@@ -6,11 +6,14 @@ import {
 } from "react";
 import type { CatalogChart } from "./types";
 import { chartKey } from "./core/b30";
+import { createFullBackup, downloadFullBackup } from "./core/backup";
 import { CATALOG_DATE, CATALOG_DISPLAY_NAME, CATALOG_VERSION, catalog, catalogByKey } from "./core/catalog";
 import { createB30Export, createB30CandidatesExport, createAjB30Export, createB50Export, generateB30Png } from "./core/b30Export";
 import { createDownloadResource, type DownloadResource } from "./core/fileDelivery";
 import { ImageExportDialog } from "./components/ImageExportDialog";
+import { RegionSwitcher } from "./components/RegionSwitcher";
 import type { WorkspaceSnapshot } from "./accountTypes";
+import { workspaceRegion } from "./core/regions";
 import { useWorkspace } from "./components/useWorkspace";
 import { useCoverDownload } from "./components/useCoverDownload";
 import { useSourceSync } from "./components/SourceSyncControls";
@@ -25,6 +28,7 @@ import { getSongCharts } from "./core/songDetails";
 import { CoverRevisionContext } from "./components/coverRevision";
 import {
   SCORE_SOURCE_LABELS,
+  type ExternalScoreSource,
   type SourceImportReport,
 } from "./core/sources";
 
@@ -46,12 +50,15 @@ interface AppProps {
 }
 
 function App({ initial, initialNotice }: AppProps) {
+  const isChina = workspaceRegion === "cn";
   const workspace = useWorkspace(initial);
   const localState = workspace.snapshot.state;
   const [activePanel, setActivePanel] = useState<WorkspacePanel>("b30");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(initialNotice ? { kind: "warning", text: initialNotice } : null);
   const covers = useCoverDownload(setNotice);
+  const [backupPending, setBackupPending] = useState(false);
+  const dataActionsBusy = workspace.busy || backupPending;
   const [selectedSong, setSelectedSong] = useState<CatalogChart | null>(null);
   const selectedAliases = useMemo(() => selectedSong ? [...new Set([
     ...catalog.filter(chart => chart.id === selectedSong.id).flatMap(chart => chart.nickname),
@@ -69,7 +76,7 @@ function App({ initial, initialNotice }: AppProps) {
     workspace.apply(result.workspace);
     setNotice({ kind: result.report.invalidEntries + result.report.unknownCharts > 0 ? "warning" : "success",
       text: `${SCORE_SOURCE_LABELS[result.source]}同步完成：${sourceReportText(result.report)}` });
-  });
+  }, isChina);
 
   const imageExportDisabled = exportingImage || sourceSync.loading;
 
@@ -148,18 +155,60 @@ function App({ initial, initialNotice }: AppProps) {
     }
   };
 
-  const handleSourceImport = async (file: File) => {
+  const handleSourceImport = async (source: ExternalScoreSource, file: File) => {
     if (file.size > 10 * 1024 * 1024) {
       setNotice({ kind: "error", text: "导入文件不能超过 10 MB" });
       return;
     }
     try {
       const raw = await file.text();
-      const result = await workspace.action({ type: "import", source: "lxns", raw, filename: file.name });
+      const result = await workspace.action({ type: "import", source, raw, filename: file.name });
       setNotice({ kind: result.report && result.report.invalidEntries + result.report.unknownCharts > 0 ? "warning" : "success",
-        text: result.report ? `${SCORE_SOURCE_LABELS.lxns}导入完成：${sourceReportText(result.report)}` : result.notice ?? "导入完成" });
+        text: result.report ? `${SCORE_SOURCE_LABELS[source]}导入完成：${sourceReportText(result.report)}` : result.notice ?? "导入完成" });
     } catch (error) {
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "来源数据导入失败" });
+    }
+  };
+
+  const importMateBackup = async (file: File) => {
+    if (dataActionsBusy) return;
+    if (file.size > 10 * 1024 * 1024) {
+      setNotice({ kind: "error", text: "备份不能超过 10 MB。" });
+      return;
+    }
+    if (!window.confirm("用此备份替换 MATE 的成绩和个人别名？")) return;
+    setBackupPending(true);
+    try {
+      const result = await workspace.action({ type: "backup", raw: await file.text(), mode: "replace" });
+      setNotice({ kind: "success", text: result.notice ?? "备份导入完成。" });
+    } catch (error) {
+      setNotice({ kind: "error", text: error instanceof Error ? error.message : "备份导入失败。" });
+    } finally {
+      setBackupPending(false);
+    }
+  };
+
+  const exportMateBackup = async () => {
+    if (dataActionsBusy) return;
+    setBackupPending(true);
+    try {
+      const result = await downloadFullBackup(createFullBackup(localState, CATALOG_VERSION, workspaceRegion));
+      if (result === "completed") setNotice({ kind: "success", text: "备份已导出。" });
+      if (result === "started") setNotice({ kind: "success", text: "备份下载已开始。" });
+    } catch (error) {
+      setNotice({ kind: "error", text: error instanceof Error ? error.message : "备份导出失败。" });
+    } finally {
+      setBackupPending(false);
+    }
+  };
+
+  const clearMateData = async () => {
+    if (dataActionsBusy || !window.confirm("清空 MATE 的全部成绩和个人别名？此操作无法撤销。")) return;
+    try {
+      const result = await workspace.action({ type: "clear" });
+      setNotice({ kind: "success", text: result.notice ?? "MATE 数据已清空。" });
+    } catch (error) {
+      setNotice({ kind: "error", text: error instanceof Error ? error.message : "清除数据失败。" });
     }
   };
 
@@ -175,8 +224,9 @@ function App({ initial, initialNotice }: AppProps) {
         <header className="site-header">
           <div className="brand-block">
             <h1>MACHUN<span>1</span></h1>
-            <div className="catalog-stamp" aria-label="曲库版本">
-              <span>{CATALOG_DISPLAY_NAME}</span>
+            <div className="catalog-stamp" aria-label="曲库版本" title={CATALOG_DISPLAY_NAME}>
+              <RegionSwitcher disabled={dataActionsBusy || Boolean(sourceSync.pending)} />
+              <span className="catalog-version-name">{CATALOG_DISPLAY_NAME}</span>
               <time dateTime={CATALOG_DATE}>{CATALOG_DATE.replaceAll("-", ".")}</time>
               <span className="catalog-count">{catalog.length.toLocaleString("zh-CN")} 张</span>
             </div>
@@ -184,8 +234,14 @@ function App({ initial, initialNotice }: AppProps) {
           <div className="site-header-tools">
             <WorkspaceNavigation activePanel={activePanel} onSelect={selectPanel} />
             <div className="site-header-settings">
-              <WorkspaceSettings covers={covers} sourceSync={sourceSync} onOpenChange={setSettingsOpen}
-                onImportSource={file => { void handleSourceImport(file); }}
+              <WorkspaceSettings region={workspaceRegion} covers={covers} sourceSync={sourceSync} onOpenChange={setSettingsOpen}
+                onImportSource={(source, file) => { void handleSourceImport(source, file); }}
+                dataActions={isChina ? undefined : {
+                  busy: dataActionsBusy,
+                  importBackup: file => { void importMateBackup(file); },
+                  exportBackup: () => { void exportMateBackup(); },
+                  clear: () => { void clearMateData(); },
+                }}
                 feedback={settingsOpen && notice && <p className={`settings-feedback ${notice.kind}`} role="status">{notice.text}</p>} />
             </div>
           </div>
@@ -225,14 +281,14 @@ function App({ initial, initialNotice }: AppProps) {
             <ConstantTableSection scores={localState.scores} onOpenSong={setSelectedSong} active={activePanel === "constants"} />
           </div>
           <div id={workspacePanelId("titles")} hidden={activePanel !== "titles"}>
-            <TitleSection scores={localState.scores} onOpenSong={setSelectedSong} />
+            <TitleSection region={workspaceRegion} scores={localState.scores} onOpenSong={setSelectedSong} />
           </div>
         </main>
       </div>
 
       <footer>
         <span>UNOFFICIAL FAN TOOL</span>
-        <p>曲库、定数和曲绘来自落雪公开数据。</p>
+        <p>{isChina ? "曲库、定数和曲绘来自落雪公开数据。" : "曲库数据来自 CHUNITHM 官方与 otoge-db。"}</p>
       </footer>
 
       {selectedSong && <SongDetailsDialog

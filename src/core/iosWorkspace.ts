@@ -1,12 +1,13 @@
 import { SyncError } from '../../server/provider';
 import { LxnsProvider } from '../../server/providers/lxns';
 import type { WorkspaceSnapshot, WorkspaceResult } from '../accountTypes';
-import detailData from '../data/song-chart-details.json';
 import { SYNC_SOURCE, type SourceConnection, type SyncResult } from '../syncTypes';
-import type { LocalState } from '../types';
-import { CATALOG_DATE, CATALOG_VERSION, catalog, catalogByKey } from './catalog';
+import type { CatalogChart, LocalState } from '../types';
 import { callIos } from './iosBridge';
+import { catalogCoverFilename } from './coverUrls';
 import { calculateChartRating } from './rating';
+import { getRegionCatalog } from './regionCatalog';
+import { workspaceRegion, type WorkspaceRegion } from './regions';
 import { importSourcePayload } from './sources';
 import { EMPTY_STATE } from './storage';
 import { mergeSyncResult } from './sync';
@@ -23,10 +24,10 @@ function invalid(error: unknown) {
   return new SyncError('INVALID_REQUEST', error instanceof Error ? error.message : '工作区请求格式无效。', 400);
 }
 
-function visibleWorkspace(snapshot: WorkspaceSnapshot): WorkspaceSnapshot {
+function visibleWorkspace(snapshot: WorkspaceSnapshot, charts: Map<string, CatalogChart>): WorkspaceSnapshot {
   const scores: LocalState['scores'] = {};
   for (const [key, record] of Object.entries(snapshot.state.scores)) {
-    const chart = catalogByKey.get(key);
+    const chart = charts.get(key);
     if (chart) scores[key] = {
       ...record, title: chart.title, constant: chart.constant,
       rating: calculateChartRating(record.score, chart.constant),
@@ -35,7 +36,15 @@ function visibleWorkspace(snapshot: WorkspaceSnapshot): WorkspaceSnapshot {
   return { ...snapshot, state: { ...snapshot.state, scores } };
 }
 
-export function createIosApiFetch(call: typeof callIos = callIos): typeof fetch {
+export function createIosApiFetch(call: typeof callIos = callIos, region: WorkspaceRegion = workspaceRegion): typeof fetch {
+  const regionalCatalog = getRegionCatalog(region);
+  const charts = new Map(regionalCatalog.charts.map(chart => [`${chart.id}:${chart.difficulty}`, chart]));
+  const coverParams: Record<string, unknown> = region === 'cn'
+    ? { songIds: [...new Set(regionalCatalog.charts.map(chart => chart.id))] }
+    : { filenames: [...new Set(regionalCatalog.charts.flatMap(chart => {
+      const name = catalogCoverFilename(chart.coverUrl);
+      return name?.endsWith('.jpg') ? [name] : [];
+    }))] };
   let workspaceWrites: Promise<unknown> = Promise.resolve();
   let sourceLoad: Promise<SourceConnection> | undefined;
   let sourceBusy = false;
@@ -48,12 +57,16 @@ export function createIosApiFetch(call: typeof callIos = callIos): typeof fetch 
     return new Response([204, 205, 304].includes(status) ? null : body, { status });
   });
 
+  async function read<T>(key: StorageKey): Promise<T | null> {
+    return await call<T | null>('storage.read', { key, region });
+  }
+
   async function write(key: StorageKey, value: object): Promise<void> {
-    if (await call<boolean>('storage.write', { key, value }) !== true) throw new Error('本机数据保存失败。');
+    if (await call<boolean>('storage.write', { key, value, region }) !== true) throw new Error('本机数据保存失败。');
   }
 
   async function getWorkspace(): Promise<WorkspaceSnapshot> {
-    return await call<WorkspaceSnapshot | null>('storage.read', { key: 'workspace' }) ?? {
+    return await read<WorkspaceSnapshot>('workspace') ?? {
       state: structuredClone(EMPTY_STATE), revision: 0, legacyMigrated: false, exportNickname: '',
     };
   }
@@ -64,7 +77,7 @@ export function createIosApiFetch(call: typeof callIos = callIos): typeof fetch 
   ): Promise<WorkspaceResult> {
     const task = workspaceWrites.then(async () => {
       const stored = await getWorkspace();
-      const before = visibleWorkspace(stored);
+      const before = visibleWorkspace(stored, charts);
       if (migrate && before.legacyMigrated) {
         return { ...before, notice: '旧浏览器数据已经迁移，未重复导入。' };
       }
@@ -79,7 +92,7 @@ export function createIosApiFetch(call: typeof callIos = callIos): typeof fetch 
       const state = replace ? snapshot.state : {
         ...snapshot.state,
         scores: {
-          ...Object.fromEntries(Object.entries(stored.state.scores).filter(([key]) => !catalogByKey.has(key))),
+          ...Object.fromEntries(Object.entries(stored.state.scores).filter(([key]) => !charts.has(key))),
           ...snapshot.state.scores,
         },
       };
@@ -92,7 +105,7 @@ export function createIosApiFetch(call: typeof callIos = callIos): typeof fetch 
 
   function getConnection(): Promise<SourceConnection> {
     sourceLoad ??= Promise.all([
-      call<SourceConnection | null>('storage.read', { key: 'source' }),
+      read<SourceConnection>('source'),
       call<boolean>('token.present'),
     ]).then(([saved, tokenPresent]) => saved?.identity && tokenPresent
       ? { ...saved, status: 'ready' as const, bound: true, error: null }
@@ -151,49 +164,55 @@ export function createIosApiFetch(call: typeof callIos = callIos): typeof fetch 
     await write('source', connection);
     // An empty transport token makes the native request read the existing Keychain item.
     const { identity, scores } = await lxns.fetchScores('', connection.identity);
-    const { state, report } = importSourcePayload(scores, SYNC_SOURCE, EMPTY_STATE, catalogByKey);
+    const { state, report } = importSourcePayload(scores, SYNC_SOURCE, EMPTY_STATE, charts);
     if (report.parsedScores > 0 && report.invalidEntries === report.parsedScores) {
       throw new SyncError('INVALID_RESPONSE', '来源返回的成绩字段无法识别，本次未更新成绩。');
     }
     const result: SyncResult = { source: SYNC_SOURCE, records: Object.values(state.scores), report, connection };
-    const workspace = await changeWorkspace(state => mergeSyncResult(state, result));
+    const workspace = await changeWorkspace(state => mergeSyncResult(state, result, charts));
     Object.assign(connection, { status: 'ready', identity, lastSuccessAt: new Date().toISOString() });
     // Score commit stays authoritative if writing sync history fails and the operation is retried.
     await write('source', connection).catch(() => undefined);
     return { ...result, workspace, report: workspace.report ?? report };
   }
 
-  const songIds = [...new Set(catalog.map(chart => chart.id))];
-
   return async (input, init) => {
     init?.signal?.throwIfAborted();
-    const path = typeof input === 'string' ? input : input instanceof URL ? input.pathname : new URL(input.url).pathname;
     const method = init?.method ?? 'GET';
     let result: unknown;
     try {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, 'machun://app/');
+      const regions = url.searchParams.getAll('region');
+      if (regions.length && (regions.length !== 1 || regions[0] !== region)) {
+        throw new SyncError('INVALID_REGION', '工作区区服无效。', 400);
+      }
+      const path = url.pathname;
+      if (region !== 'cn' && (path.startsWith('/api/sources/') || path === '/api/workspace/migrate')) {
+        throw new SyncError('NOT_FOUND', '接口不存在。', 404);
+      }
       const body: Record<string, unknown> = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
       switch (`${method} ${path}`) {
         case 'GET /api/catalog':
-          result = { date: CATALOG_DATE, version: CATALOG_VERSION, charts: catalog, details: detailData };
+          result = regionalCatalog;
           break;
         case 'GET /api/workspace':
           await workspaceWrites;
-          result = visibleWorkspace(await getWorkspace());
+          result = visibleWorkspace(await getWorkspace(), charts);
           break;
         case 'POST /api/workspace/actions':
-          try { validateWorkspaceAction(body); } catch (error) { throw invalid(error); }
-          result = await changeWorkspace(state => applyWorkspaceAction(state, body), {
+          try { validateWorkspaceAction(body, region); } catch (error) { throw invalid(error); }
+          result = await changeWorkspace(state => applyWorkspaceAction(state, body, charts, region), {
             replace: body.type === 'clear' || (body.type === 'backup' && body.mode === 'replace'),
           });
           break;
         case 'POST /api/workspace/migrate': {
           let legacy: LocalState;
           try { legacy = parseLegacyWorkspace(body); } catch (error) { throw invalid(error); }
-          result = await changeWorkspace(state => mergeLegacyWorkspace(state, legacy), { migrate: true });
+          result = await changeWorkspace(state => mergeLegacyWorkspace(state, legacy, charts), { migrate: true });
           break;
         }
         case 'GET /api/sources':
-          result = { sources: [await getConnection()] };
+          result = { sources: region === 'cn' ? [await getConnection()] : [] };
           break;
         case 'POST /api/sources/lxns/bind':
           result = await sourceOperation(connection => bind(connection, body.token));
@@ -205,10 +224,10 @@ export function createIosApiFetch(call: typeof callIos = callIos): typeof fetch 
           result = await sourceOperation(sync);
           break;
         case 'GET /api/covers/status':
-          result = await call('covers.status', { songIds });
+          result = await call('covers.status', coverParams);
           break;
         case 'POST /api/covers/download':
-          result = await call('covers.start', { songIds });
+          result = await call('covers.start', coverParams);
           break;
         default:
           throw new SyncError('NOT_FOUND', '接口不存在。', 404);
@@ -222,4 +241,5 @@ export function createIosApiFetch(call: typeof callIos = callIos): typeof fetch 
   };
 }
 
-export const iosApiFetch = createIosApiFetch();
+let localFetch: typeof fetch | undefined;
+export const iosApiFetch: typeof fetch = (input, init) => (localFetch ??= createIosApiFetch())(input, init);

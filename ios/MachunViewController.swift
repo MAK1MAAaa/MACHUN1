@@ -6,11 +6,12 @@ final class MachunViewController: UIViewController, WKNavigationDelegate, WKUIDe
     private let webView: WKWebView
     private let exporter = MachunFileExporter()
     private static let interfaceBackground = UIColor(red: 245 / 255, green: 247 / 255, blue: 252 / 255, alpha: 1)
+    private static let regionPreference = "workspaceRegion"
 
     init(services: MachunNativeServices) {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
-        configuration.setURLSchemeHandler(MachunAssetHandler(covers: services.covers), forURLScheme: "machun")
+        configuration.setURLSchemeHandler(MachunAssetHandler(services: services), forURLScheme: "machun")
         let bridge = MachunBridge(services: services)
         configuration.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "machun")
         webView = WKWebView(frame: .zero, configuration: configuration)
@@ -43,7 +44,9 @@ final class MachunViewController: UIViewController, WKNavigationDelegate, WKUIDe
     }
 
     private func loadWorkspace() {
-        webView.load(URLRequest(url: MachunAssetHandler.origin))
+        let saved = UserDefaults.standard.string(forKey: Self.regionPreference).flatMap(MachunWorkspaceRegion.init(rawValue:)) ?? .cn
+        let url = MachunAssetHandler.origin.appending(queryItems: [URLQueryItem(name: "region", value: saved.rawValue)])
+        webView.load(URLRequest(url: url))
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
@@ -61,9 +64,15 @@ final class MachunViewController: UIViewController, WKNavigationDelegate, WKUIDe
         return .cancel
     }
 
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard let url = webView.url, MachunAssetHandler.isLocal(url),
+              url.path == "/", let region = MachunWorkspaceRegion(url: url) else { return }
+        UserDefaults.standard.set(region.rawValue, forKey: Self.regionPreference)
+    }
+
     private func openExternalLink(_ url: URL) {
-        guard url.scheme == "https",
-              let host = url.host, ["maimai.lxns.net", "assets2.lxns.net"].contains(host),
+        guard url.scheme == "https", let host = url.host,
+              ["maimai.lxns.net", "assets2.lxns.net", "portal.naominet.live", "u.otogame.net"].contains(host),
               url.user == nil, url.password == nil, url.port == nil else { return }
         UIApplication.shared.open(url)
     }
@@ -110,7 +119,8 @@ private final class MachunBridge: NSObject, WKScriptMessageHandlerWithReply {
 
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage) async -> (Any?, String?) {
-        guard message.frameInfo.isMainFrame, MachunAssetHandler.isLocal(message.frameInfo.request.url),
+        guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url, MachunAssetHandler.isLocal(url),
+              let region = MachunWorkspaceRegion(url: url),
               let body = message.body as? [String: Any],
               let operation = body["operation"] as? String,
               let params = body["params"] as? [String: Any] else {
@@ -121,7 +131,7 @@ private final class MachunBridge: NSObject, WKScriptMessageHandlerWithReply {
                 guard let exporter else { return (nil, "文件导出不可用。") }
                 return (try await exporter.export(params), nil)
             }
-            return (try await services.perform(operation: operation, params: params), nil)
+            return (try await services.perform(operation: operation, params: params, region: region), nil)
         } catch {
             return (nil, error.localizedDescription)
         }

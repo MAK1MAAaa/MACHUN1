@@ -26,6 +26,25 @@
   font-weight: 800;
 }
 
+.title-plate-name[data-plate] {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.title-plate-name[data-plate="TRIBUTE"] {
+  color: #854d0e;
+  border-color: #fde68a;
+  background: #fef9c3;
+}
+
+.title-plate-name[data-plate="LEGEND"] {
+  color: #5b21b6;
+  border-color: #ddd6fe;
+  background: #ede9fe;
+}
+
 .title-plate-requirement {
   color: var(--muted);
   font-size: 0.76rem;

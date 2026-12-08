@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DEFAULT_WORKSPACE_REGION, type WorkspaceRegion } from "../src/core/regions";
 import { localEnvironment, runtimeConfig } from "./config";
 import { CoverCache } from "./coverCache";
 import { loadLocalCatalog, openLocalDatabase } from "./db/sqlite";
@@ -11,22 +12,38 @@ import { WorkspaceRepository } from "./workspace";
 
 const projectRoot = fileURLToPath(new URL("../", import.meta.url));
 
+function openRegion(region: WorkspaceRegion, dataDirectory: string, coverDirectory: string) {
+  const catalog = loadLocalCatalog(region);
+  const charts = new Map(catalog.charts.map(chart => [`${chart.id}:${chart.difficulty}`, chart]));
+  const covers = new CoverCache(coverDirectory, catalog.charts);
+  const connection = openLocalDatabase(dataDirectory);
+  const workspace = new WorkspaceRepository(connection.db, charts, region);
+  return { catalog, covers, connection, workspace };
+}
+
 function start() {
   const environment = localEnvironment(projectRoot);
   const { development, port, host, dataDirectory } = runtimeConfig(environment, projectRoot, process.argv);
-  const catalog = loadLocalCatalog();
-  const covers = new CoverCache(resolve(projectRoot, "cover-cache"), catalog.charts);
-  const connection = openLocalDatabase(dataDirectory);
-  const workspace = new WorkspaceRepository(connection.db);
+  const coverDirectory = resolve(projectRoot, "cover-cache");
+  // Keep the original database and credential location for existing CN installations.
+  const cn = openRegion(DEFAULT_WORKSPACE_REGION, dataDirectory, coverDirectory);
+  let jp: ReturnType<typeof openRegion> | undefined;
   const sources = new SourceManager({
-    store: new SqliteSourceStore(connection.db, dataDirectory),
+    store: new SqliteSourceStore(cn.connection.db, dataDirectory),
   });
   let initialization: Promise<SourceManager> | undefined;
   let stopping = false;
   const server = createAppServer({
-    workspace,
-    catalog,
-    covers,
+    workspace: cn.workspace,
+    catalog: cn.catalog,
+    covers: cn.covers,
+    regions: {
+      jp: () => {
+        if (stopping) throw new SyncError("SHUTTING_DOWN", "服务正在关闭。", 503);
+        jp ??= openRegion("jp", resolve(dataDirectory, "jp"), resolve(coverDirectory, "jp"));
+        return jp;
+      },
+    },
     manager: () => {
       if (stopping) throw new SyncError("SHUTTING_DOWN", "服务正在关闭。", 503);
       initialization ??= sources.initialize().then(() => sources).catch(error => {
@@ -44,12 +61,13 @@ function start() {
     stopping = true;
     const drained = new Promise<void>(resolve => server.close(() => resolve()));
     try {
-      await covers.close();
+      await Promise.all([cn.covers.close(), jp?.covers.close()]);
       await initialization?.catch(() => undefined);
       await sources.close();
       await drained;
     } finally {
-      connection.close();
+      jp?.connection.close();
+      cn.connection.close();
     }
   }
   function shutdown() {

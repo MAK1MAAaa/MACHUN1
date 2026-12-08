@@ -18,13 +18,13 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : "本地同步请求失败";
 }
 
-export function useSourceSync(onSynced: (result: SyncResult) => void) {
+export function useSourceSync(onSynced: (result: SyncResult) => void, enabled = true) {
   const abort = useRef(new AbortController());
   const client = useRef(createSyncClient(fetch, () => abort.current.signal)).current;
   const [connection, setConnection] = useState(INITIAL_CONNECTION);
   const [pending, setPending] = useState<PendingOperation>();
   const [serviceError, setServiceError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string>();
   const operationInFlight = useRef(false);
   const revision = useRef(0);
@@ -33,6 +33,7 @@ export function useSourceSync(onSynced: (result: SyncResult) => void) {
   useEffect(() => { syncedCallback.current = onSynced; }, [onSynced]);
 
   const refresh = useCallback(async () => {
+    if (!enabled) return;
     const request = ++listRevision.current;
     const started = revision.current;
     try {
@@ -48,7 +49,7 @@ export function useSourceSync(onSynced: (result: SyncResult) => void) {
     } finally {
       if (request === listRevision.current) setLoading(false);
     }
-  }, [client]);
+  }, [client, enabled]);
 
   useEffect(() => {
     if (abort.current.signal.aborted) abort.current = new AbortController();
@@ -69,7 +70,7 @@ export function useSourceSync(onSynced: (result: SyncResult) => void) {
   }, [running, pending, refresh]);
 
   const run = async (operation: PendingOperation, token?: string): Promise<boolean> => {
-    if (operationInFlight.current || running) return false;
+    if (!enabled || operationInFlight.current || running) return false;
     if (operation === "sync" && (!connection.bound || connection.status === "auth_required")) return false;
     operationInFlight.current = true;
     const started = ++revision.current;

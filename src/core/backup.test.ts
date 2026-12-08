@@ -101,4 +101,26 @@ describe("backup import", () => {
     expect(backup.nicknameOverrides).toEqual({ "100": ["old alias"] });
     expect(importBackup(JSON.stringify(backup), structuredClone(EMPTY_STATE), chartMap, "replace").state).toEqual(state);
   });
+
+  it.each(["Mate-2026-11-01-13plus", undefined])("restores legacy MATE backups with catalog version %s", catalogVersion => {
+    const raw = JSON.stringify({
+      schemaVersion: 2, catalogVersion,
+      scores: [{ id: "100", difficulty: "MAS", score: 1_000_000, source: "lxns", constant: 99, rating: 100 }],
+      nicknameOverrides: { "100": ["旧别名"] },
+    });
+    const { state } = importBackup(raw, EMPTY_STATE, chartMap, "replace", "jp");
+    expect(state.scores["100:MAS"]).toMatchObject({ source: "lxns", constant: 14, rating: 15 });
+    const exported = createFullBackup(state, "Mate-2026-12-05-all-difficulties", "jp");
+    expect(exported).toMatchObject({ schemaVersion: 2, region: "jp", nicknameOverrides: { "100": ["旧别名"] } });
+    expect(importBackup(JSON.stringify(exported), EMPTY_STATE, chartMap, "replace", "jp").state).toEqual(state);
+  });
+
+  it.each([
+    ["untagged CN catalog", { catalogVersion: "LXNS-CN-24000-2026-12-06" }],
+    ["region-tagged CN backup", { catalogVersion: "custom", region: "cn" }],
+    ["contradictory metadata", { catalogVersion: "LXNS-CN-24000-2026-12-06", region: "jp" }],
+  ])("rejects a %s in MATE", (_, metadata) => {
+    const raw = JSON.stringify({ schemaVersion: 2, scores: [], ...metadata });
+    expect(() => importBackup(raw, EMPTY_STATE, chartMap, "replace", "jp")).toThrow("备份与当前区服不匹配");
+  });
 });

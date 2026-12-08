@@ -285,8 +285,11 @@
   }
 }
 
-@media (max-width: 660px) and (max-height: 520px) and (orientation: portrait) {
-  .workspace-b30-view > .site-header { padding-block: 8px; }
+@media (max-width: 660px) and (max-height: 520px) {
+  .workspace-b30-view > .site-header { padding-block: 4px; }
+  .workspace-b30-view .catalog-stamp { margin-top: 3px; }
+  .workspace-b30-view .region-switcher { padding: 1px; }
+  .workspace-b30-view .region-switcher button { min-height: 26px; }
   .workspace-b30-view > .workspace-main { padding-block-start: 4px; }
   .b30-section { padding: 6px; gap: 5px; }
   .b30-preview { --b30-gap: 3px; }

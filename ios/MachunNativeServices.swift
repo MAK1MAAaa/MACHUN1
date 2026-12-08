@@ -10,10 +10,28 @@ struct MachunServiceError: LocalizedError {
     }
 }
 
+enum MachunWorkspaceRegion: String {
+    case cn, jp
+
+    init?(url: URL) {
+        let regions = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.filter { $0.name == "region" } ?? []
+        if regions.isEmpty {
+            self = .cn
+        } else {
+            guard regions.count == 1, let value = regions[0].value else { return nil }
+            self.init(rawValue: value)
+        }
+    }
+}
+
 @MainActor
 final class MachunNativeServices {
-    let covers: MachunCoverStore
-    private let storage: MachunSQLiteStore
+    private let cnCovers: MachunCoverStore
+    private let jpCovers: MachunCoverStore
+    private let cnStorage: MachunSQLiteStore
+    private let databaseDirectory: URL
+    private var jpStorage: MachunSQLiteStore?
     private let keychain = MachunTokenStore()
     private let lxns = MachunHTTPClient(timeout: 30, limit: 16 * 1024 * 1024, connections: 2)
 
@@ -28,19 +46,28 @@ final class MachunNativeServices {
     }
 
     init(databaseDirectory: URL, coverDirectory: URL) throws {
-        storage = try MachunSQLiteStore(directory: databaseDirectory)
-        covers = MachunCoverStore(directory: coverDirectory)
+        self.databaseDirectory = databaseDirectory
+        cnStorage = try MachunSQLiteStore(directory: databaseDirectory)
+        cnCovers = MachunCoverStore(directory: coverDirectory, region: .cn)
+        jpCovers = MachunCoverStore(directory: coverDirectory.appendingPathComponent("jp", isDirectory: true), region: .jp)
     }
 
-    func perform(operation: String, params: [String: Any]) async throws -> Any {
+    func covers(for region: MachunWorkspaceRegion) -> MachunCoverStore { region == .cn ? cnCovers : jpCovers }
+
+    func perform(operation: String, params: [String: Any], region: MachunWorkspaceRegion) async throws -> Any {
+        guard region == .cn || ["storage.read", "storage.write", "covers.status", "covers.start"].contains(operation) else {
+            throw MachunServiceError("当前区服不支持该操作。")
+        }
         switch operation {
         case "storage.read":
-            return try storage.read(key: storageKey(in: params))
+            let key = try storageKey(in: params, region: region)
+            return try storage(for: region).read(key: key)
         case "storage.write":
+            let key = try storageKey(in: params, region: region)
             guard let value = params["value"] as? [String: Any], JSONSerialization.isValidJSONObject(value) else {
                 throw MachunServiceError("本地数据格式无效。")
             }
-            try storage.write(key: storageKey(in: params), value: value)
+            try storage(for: region).write(key: key, value: value)
             return true
         case "token.present":
             return try keychain.read() != nil
@@ -58,18 +85,35 @@ final class MachunNativeServices {
             let token = try params["token"].map(verifiedToken) ?? keychain.read()
             return try await requestLxns(scores: scores, token: token)
         case "covers.status", "covers.start":
-            guard let songIds = params["songIds"] as? [String], songIds.count <= 10_000,
-                  songIds.allSatisfy(MachunCoverStore.isSongID) else {
+            let store = covers(for: region)
+            let filenames: [String]
+            if region == .cn, let songIds = params["songIds"] as? [String], songIds.count <= 10_000 {
+                filenames = songIds.map { "\($0).png" }
+            } else if region == .jp, let names = params["filenames"] as? [String], names.count <= 10_000 {
+                filenames = names
+            } else {
                 throw MachunServiceError("曲绘下载请求无效。")
             }
-            return operation == "covers.status" ? covers.status(songIDs: Set(songIds)) : covers.start(songIDs: Set(songIds))
+            guard filenames.allSatisfy(store.supports) else { throw MachunServiceError("曲绘下载请求无效。") }
+            let requested = Set(filenames)
+            return operation == "covers.status" ? store.status(filenames: requested) : store.start(filenames: requested)
         default:
             throw MachunServiceError("该操作在当前版本不可用。")
         }
     }
 
-    private func storageKey(in params: [String: Any]) throws -> String {
-        guard let key = params["key"] as? String, key == "workspace" || key == "source" else {
+    private func storage(for region: MachunWorkspaceRegion) throws -> MachunSQLiteStore {
+        if region == .cn { return cnStorage }
+        if let jpStorage { return jpStorage }
+        let storage = try MachunSQLiteStore(directory: databaseDirectory.appendingPathComponent("jp", isDirectory: true))
+        jpStorage = storage
+        return storage
+    }
+
+    private func storageKey(in params: [String: Any], region: MachunWorkspaceRegion) throws -> String {
+        guard params["region"] as? String == region.rawValue,
+              let key = params["key"] as? String,
+              key == "workspace" || (region == .cn && key == "source") else {
             throw MachunServiceError("本地数据请求无效。")
         }
         return key

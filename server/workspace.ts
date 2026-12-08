@@ -1,13 +1,14 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { localTransaction } from './db/sqlite';
 import { catalogByKey } from '../src/core/catalog';
+import { DEFAULT_WORKSPACE_REGION, type WorkspaceRegion } from '../src/core/regions';
 import { calculateChartRating } from '../src/core/rating';
 import { chartKey } from '../src/core/b30';
 import { EMPTY_STATE } from '../src/core/storage';
 import { applyWorkspaceAction, mergeLegacyWorkspace, parseLegacyWorkspace, validateWorkspaceAction, type WorkspaceMutation } from '../src/core/workspaceActions';
 import { mergeSyncResult } from '../src/core/sync';
 import type { SyncResult } from '../src/syncTypes';
-import type { LocalState, SingleRating } from '../src/types';
+import type { CatalogChart, LocalState, SingleRating } from '../src/types';
 import type { WorkspaceSnapshot, WorkspaceResult } from '../src/accountTypes';
 import { SyncError } from './provider';
 
@@ -26,7 +27,11 @@ type WorkspaceRow = { revision: number; legacy_migrated: number; export_nickname
 function invalid(message = '工作区请求格式无效。'): never { throw new SyncError('INVALID_REQUEST', message, 400); }
 
 export class WorkspaceRepository {
-  constructor(private readonly db: DatabaseSync) {}
+  constructor(
+    private readonly db: DatabaseSync,
+    private readonly charts: Map<string, CatalogChart> = catalogByKey,
+    private readonly region: WorkspaceRegion = DEFAULT_WORKSPACE_REGION,
+  ) {}
 
   private metadata(): WorkspaceRow {
     return this.db.prepare('SELECT revision, legacy_migrated, export_nickname FROM workspace WHERE id = 1').get() as WorkspaceRow;
@@ -36,7 +41,7 @@ export class WorkspaceRepository {
     const state = structuredClone(EMPTY_STATE);
     const scores = this.db.prepare('SELECT song_id, difficulty, score, source, combo, full_chain, clear_status, updated_at FROM scores').all() as ScoreRow[];
     for (const row of scores) {
-      const chart = catalogByKey.get(`${row.song_id}:${row.difficulty}`);
+      const chart = this.charts.get(`${row.song_id}:${row.difficulty}`);
       if (!chart) continue;
       state.scores[chartKey(chart)] = {
         id: chart.id, title: chart.title, difficulty: chart.difficulty, constant: chart.constant,
@@ -108,19 +113,20 @@ export class WorkspaceRepository {
   }
 
   async action(input: Record<string, unknown>): Promise<WorkspaceResult> {
-    try { validateWorkspaceAction(input); } catch (error) {
+    try { validateWorkspaceAction(input, this.region); } catch (error) {
       invalid(error instanceof Error ? error.message : undefined);
     }
-    return this.change(state => applyWorkspaceAction(state, input), false, input.type === 'clear' || (input.type === 'backup' && input.mode === 'replace'));
+    return this.change(state => applyWorkspaceAction(state, input, this.charts, this.region), false, input.type === 'clear' || (input.type === 'backup' && input.mode === 'replace'));
   }
   async migrate(input: Record<string, unknown>): Promise<WorkspaceResult> {
+    if (this.region !== DEFAULT_WORKSPACE_REGION) throw new SyncError('NOT_FOUND', '接口不存在。', 404);
     let legacy: LocalState;
     try { legacy = parseLegacyWorkspace(input); } catch (error) {
       invalid(error instanceof Error ? error.message : undefined);
     }
-    return this.change(state => mergeLegacyWorkspace(state, legacy), true);
+    return this.change(state => mergeLegacyWorkspace(state, legacy, this.charts), true);
   }
   async mergeSync(result: SyncResult): Promise<WorkspaceResult> {
-    return this.change(state => mergeSyncResult(state, result));
+    return this.change(state => mergeSyncResult(state, result, this.charts));
   }
 }

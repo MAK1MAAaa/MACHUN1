@@ -1,11 +1,13 @@
 import catalogData from "../data/catalog.json";
 import sources from "../data/catalog-sources.json";
+import type { CatalogSnapshot } from "../accountTypes";
 import { isDifficulty, type CatalogChart } from "../types";
+import { installChartReleaseDates } from "./chartReleaseDates";
 
 export let CATALOG_DATE = sources.date;
 export let CATALOG_VERSION = sources.version;
-export const CATALOG_GAME_VERSION = sources.versionName;
-export const CATALOG_DISPLAY_NAME = sources.gameTitle;
+export let CATALOG_GAME_VERSION = sources.versionName;
+export let CATALOG_DISPLAY_NAME = sources.gameTitle;
 
 function isNonNegativeInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0;
@@ -63,14 +65,15 @@ export function validateCatalog(value: unknown): CatalogChart[] {
   });
 }
 
-export let catalog = validateCatalog(catalogData);
+export const bundledCnCatalog = validateCatalog(catalogData);
+export let catalog = bundledCnCatalog;
 
 export let catalogByKey: Map<string, CatalogChart> = new Map(
   catalog.map((chart) => [`${chart.id}:${chart.difficulty}`, chart] as const),
 );
 
 /** Use the local service's catalog before mounting the workspace. */
-export function installCatalogSnapshot(snapshot: { date: string; version: string; charts: CatalogChart[] }): void {
+export function installCatalogSnapshot(snapshot: Omit<CatalogSnapshot, "details">): void {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(snapshot.date) || typeof snapshot.version !== "string" || !snapshot.version) throw new Error("曲库版本无效");
   const validated = validateCatalog(snapshot.charts);
   if (!validated.length) throw new Error("数据库曲库为空");
@@ -78,4 +81,7 @@ export function installCatalogSnapshot(snapshot: { date: string; version: string
   catalogByKey = new Map(catalog.map(chart => [`${chart.id}:${chart.difficulty}`, chart]));
   CATALOG_DATE = snapshot.date;
   CATALOG_VERSION = snapshot.version;
+  CATALOG_GAME_VERSION = snapshot.gameVersion ?? sources.versionName;
+  CATALOG_DISPLAY_NAME = snapshot.displayName ?? sources.gameTitle;
+  installChartReleaseDates(snapshot.releaseDates);
 }

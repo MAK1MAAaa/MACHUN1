@@ -3,26 +3,35 @@ import type { WorkspaceSnapshot } from '../accountTypes';
 import { catalogByKey } from './catalog';
 import type { callIos } from './iosBridge';
 import { createIosApiFetch } from './iosWorkspace';
+import { getRegionCatalog } from './regionCatalog';
 import { createSyncClient } from './syncClient';
 
 function createTestPhone() {
   const stored = new Map<string, object>();
   const requests: Record<string, unknown>[] = [];
+  const operations: string[] = [];
+  const coverRequests: { operation: string; params: Record<string, unknown> }[] = [];
   let keychainToken: string | null = null;
   let rejectWrite = false;
   let playerName = '测试玩家';
   let getScores: () => Promise<unknown> = async () => [];
   const bridge = (async (operation, params = {}) => {
+    operations.push(operation);
+    const storageKey = `${params.region}:${params.key}`;
     switch (operation) {
-      case 'storage.read': return structuredClone(stored.get(String(params.key)) ?? null);
+      case 'storage.read': return structuredClone(stored.get(storageKey) ?? null);
       case 'storage.write':
         if (rejectWrite && params.key === 'workspace') throw new Error('database failure');
-        stored.set(String(params.key), structuredClone(params.value as object));
+        stored.set(storageKey, structuredClone(params.value as object));
         return true;
       case 'token.present': return Boolean(keychainToken);
       case 'token.write':
         keychainToken = params.token as string | null;
         return true;
+      case 'covers.status':
+      case 'covers.start':
+        coverRequests.push({ operation, params });
+        return { state: operation === 'covers.start' ? 'downloading' : 'idle', total: 1, cached: 0, failed: 0 };
       case 'lxns.request': {
         requests.push(params);
         const token = params.token ?? keychainToken;
@@ -35,7 +44,7 @@ function createTestPhone() {
   }) as typeof callIos;
 
   return {
-    bridge, stored, requests,
+    bridge, stored, requests, operations, coverRequests,
     setPlayerName(name: string) { playerName = name; },
     setScores(loader: typeof getScores) { getScores = loader; },
     rejectWrites() { rejectWrite = true; },
@@ -54,6 +63,69 @@ async function workspace(local: typeof fetch): Promise<WorkspaceSnapshot> {
 }
 
 describe('iOS workspace', () => {
+  it('downloads MATE artwork by approved JPEG filename and keeps CN song IDs separate', async () => {
+    const phone = createTestPhone();
+    const cn = createIosApiFetch(phone.bridge, 'cn');
+    const jp = createIosApiFetch(phone.bridge, 'jp');
+
+    expect((await cn('/api/covers/status')).ok).toBe(true);
+    expect((await jp('/api/covers/status?region=jp')).ok).toBe(true);
+    expect((await jp('/api/covers/download?region=jp', { method: 'POST' })).ok).toBe(true);
+    expect((await jp('/api/covers/status?region=cn')).status).toBe(400);
+
+    const [cnStatus, jpStatus, jpStart] = phone.coverRequests;
+    expect(cnStatus).toMatchObject({ operation: 'covers.status', params: { songIds: expect.arrayContaining(['3']) } });
+    expect(cnStatus.params).not.toHaveProperty('filenames');
+    expect(jpStatus).toMatchObject({ operation: 'covers.status', params: { filenames: expect.arrayContaining(['9ed72f77163e7346.jpg']) } });
+    expect(jpStatus.params).not.toHaveProperty('songIds');
+    const names = jpStatus.params.filenames as string[];
+    expect(names.every(name => /^[A-Za-z0-9_-]+\.jpg$/.test(name))).toBe(true);
+    expect(new Set(names).size).toBe(names.length);
+    expect(jpStart).toEqual({ operation: 'covers.start', params: jpStatus.params });
+    expect(phone.coverRequests).toHaveLength(3);
+  });
+
+  it('uses a separate workspace and chart index for MATE and keeps LXNS confined to CN', async () => {
+    const phone = createTestPhone();
+    const cn = createIosApiFetch(phone.bridge, 'cn');
+    const jp = createIosApiFetch(phone.bridge, 'jp');
+    const key = '2739:MAS';
+    const cnChart = getRegionCatalog('cn').charts.find(chart => `${chart.id}:${chart.difficulty}` === key)!;
+    const jpChart = getRegionCatalog('jp').charts.find(chart => `${chart.id}:${chart.difficulty}` === key)!;
+    expect(cnChart.constant).not.toBe(jpChart.constant);
+
+    const cnClient = createSyncClient(cn);
+    await cnClient.bind('working-token');
+    expect((await action(cn, { type: 'manual', key, score: '1000000' })).ok).toBe(true);
+    expect((await action(cn, { type: 'export-nickname', nickname: '国服玩家' })).ok).toBe(true);
+
+    phone.operations.length = 0;
+    expect(await workspace(jp)).toMatchObject({ revision: 0, exportNickname: '', state: { scores: {} } });
+    expect((await action(jp, { type: 'manual', key, score: '1005000' })).ok).toBe(true);
+    expect((await action(jp, { type: 'aliases', id: jpChart.id, aliases: ['MATE 别名'] })).ok).toBe(true);
+    expect((await jp('/api/catalog?region=jp')).ok).toBe(true);
+    expect((await jp('/api/workspace?region=cn')).status).toBe(400);
+    expect((await jp('/api/workspace?region=jp&region=cn')).status).toBe(400);
+    expect((await jp('/api/workspace/migrate', { method: 'POST', body: '{}' })).status).toBe(404);
+    expect((await action(jp, { type: 'import', source: 'lxns', filename: 'scores.csv', raw: '' })).status).toBe(400);
+    const jpClient = createSyncClient(jp);
+    await expect(jpClient.list()).resolves.toEqual([]);
+    await expect(jpClient.unbind()).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect([...new Set(phone.operations)]).toEqual(['storage.read', 'storage.write']);
+
+    const reopenedJp = createIosApiFetch(phone.bridge, 'jp');
+    expect(await workspace(reopenedJp)).toMatchObject({ revision: 2, exportNickname: '', state: {
+      scores: { [key]: { score: 1_005_000, constant: jpChart.constant } },
+      nicknameOverrides: { [jpChart.id]: ['MATE 别名'] },
+    } });
+    expect((await action(reopenedJp, { type: 'clear' })).ok).toBe(true);
+    expect(await workspace(createIosApiFetch(phone.bridge, 'cn'))).toMatchObject({ revision: 2, exportNickname: '国服玩家', state: {
+      scores: { [key]: { score: 1_000_000, constant: cnChart.constant } },
+      nicknameOverrides: {},
+    } });
+    await expect(cnClient.list()).resolves.toMatchObject([{ bound: true }]);
+  });
+
   it('persists CSV scores, aliases and nickname across launches and restores a portable backup', async () => {
     const phone = createTestPhone();
     const local = createIosApiFetch(phone.bridge);

@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 
 @MainActor
 final class MachunCoverStore {
@@ -8,14 +9,21 @@ final class MachunCoverStore {
     private static let pngEnd: [UInt8] = [0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]
 
     private let directory: URL
+    private let region: MachunWorkspaceRegion
+    private let source: URL
+    let mimeType: String
     private let client = MachunHTTPClient(timeout: 15, limit: MachunCoverStore.maximumBytes, connections: MachunCoverStore.parallelDownloads)
     private var cached = Set<String>()
     private var failed = Set<String>()
     private var state = "idle"
     private var batch: Task<Void, Never>?
 
-    init(directory: URL) {
+    init(directory: URL, region: MachunWorkspaceRegion) {
         self.directory = directory
+        self.region = region
+        source = URL(string: region == .cn
+            ? "https://assets2.lxns.net/chunithm/jacket/" : "https://otoge-db.net/chunithm/jacket/")!
+        mimeType = region == .cn ? "image/png" : "image/jpeg"
         cached = scanCache()
     }
 
@@ -23,23 +31,34 @@ final class MachunCoverStore {
         !id.isEmpty && id.utf8.count <= 12 && id.utf8.allSatisfy { (48...57).contains($0) }
     }
 
-    func status(songIDs: Set<String>) -> [String: Any] {
+    func supports(_ filename: String) -> Bool {
+        if region == .cn {
+            return filename.hasSuffix(".png") && Self.isSongID(String(filename.dropLast(4)))
+        }
+        guard filename.hasSuffix(".jpg") else { return false }
+        let stem = filename.dropLast(4).utf8
+        return !stem.isEmpty && stem.count <= 128 && stem.allSatisfy {
+            (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 || $0 == 95
+        }
+    }
+
+    func status(filenames: Set<String>) -> [String: Any] {
         [
             "state": state,
-            "total": songIDs.count,
-            "cached": songIDs.intersection(cached).count,
-            "failed": songIDs.intersection(failed).count,
+            "total": filenames.count,
+            "cached": filenames.intersection(cached).count,
+            "failed": filenames.intersection(failed).count,
         ]
     }
 
-    func start(songIDs: Set<String>) -> [String: Any] {
-        guard batch == nil else { return status(songIDs: songIDs) }
+    func start(filenames: Set<String>) -> [String: Any] {
+        guard batch == nil else { return status(filenames: filenames) }
         cached = scanCache()
         failed.removeAll()
-        let missing = songIDs.subtracting(cached).sorted()
+        let missing = filenames.subtracting(cached).sorted()
         guard !missing.isEmpty else {
             state = "complete"
-            return status(songIDs: songIDs)
+            return status(filenames: filenames)
         }
         state = "downloading"
         batch = Task {
@@ -47,64 +66,61 @@ final class MachunCoverStore {
             state = "complete"
             batch = nil
         }
-        return status(songIDs: songIDs)
+        return status(filenames: filenames)
     }
 
     func image(filename: String) async throws -> Data {
-        guard let id = Self.songID(filename) else { throw MachunServiceError("曲绘路径无效。") }
-        if let data = cachedImage(id) { return data }
+        guard supports(filename) else { throw MachunServiceError("曲绘路径无效。") }
+        if let data = cachedImage(filename) { return data }
 
-        let url = URL(string: "https://assets2.lxns.net/chunithm/jacket/")!.appendingPathComponent(filename)
-        var request = URLRequest(url: url)
-        request.setValue("image/png", forHTTPHeaderField: "Accept")
+        var request = URLRequest(url: source.appendingPathComponent(filename))
+        request.setValue(mimeType, forHTTPHeaderField: "Accept")
         let response = try await client.fetch(request)
-        guard response.status == 200, response.mimeType == "image/png", Self.isPNG(response.data) else {
+        guard response.status == 200, response.mimeType == mimeType, isCoverImage(response.data) else {
             throw MachunServiceError("曲绘不可用或响应格式无效。")
         }
         return response.data
     }
 
-    private func downloadAll(_ songIDs: [String]) async {
+    private func downloadAll(_ filenames: [String]) async {
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         } catch {
-            failed.formUnion(songIDs)
+            failed.formUnion(filenames)
             return
         }
         await withTaskGroup(of: Void.self) { group in
-            var remaining = songIDs.makeIterator()
+            var remaining = filenames.makeIterator()
             for _ in 0..<Self.parallelDownloads {
-                guard let id = remaining.next() else { break }
-                group.addTask { await self.saveImage(id) }
+                guard let filename = remaining.next() else { break }
+                group.addTask { await self.saveImage(filename) }
             }
-            while await group.next() != nil, let id = remaining.next() {
-                group.addTask { await self.saveImage(id) }
+            while await group.next() != nil, let filename = remaining.next() {
+                group.addTask { await self.saveImage(filename) }
             }
         }
     }
 
-    private func saveImage(_ id: String) async {
+    private func saveImage(_ filename: String) async {
         do {
-            let data = try await image(filename: "\(id).png")
+            let data = try await image(filename: filename)
             try Task.checkCancellation()
-            try data.write(to: cacheURL(id), options: .atomic)
-            cached.insert(id)
-            failed.remove(id)
+            try data.write(to: directory.appendingPathComponent(filename), options: .atomic)
+            cached.insert(filename)
+            failed.remove(filename)
         } catch {
-            if !cached.contains(id) { failed.insert(id) }
+            if !cached.contains(filename) { failed.insert(filename) }
         }
     }
 
-    private func cacheURL(_ id: String) -> URL { directory.appendingPathComponent("\(id).png") }
-
-    private func cachedImage(_ id: String) -> Data? {
-        let file = cacheURL(id)
-        guard isCacheFile(file), let data = try? Data(contentsOf: file), Self.isPNG(data) else {
-            cached.remove(id)
+    private func cachedImage(_ filename: String) -> Data? {
+        let file = directory.appendingPathComponent(filename)
+        guard isCacheFile(file), let data = try? Data(contentsOf: file), isCoverImage(data) else {
+            cached.remove(filename)
             return nil
         }
-        cached.insert(id)
-        failed.remove(id)
+        cached.insert(filename)
+        failed.remove(filename)
         return data
     }
 
@@ -119,15 +135,21 @@ final class MachunCoverStore {
         let keys: [URLResourceKey] = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles])) ?? []
         return Set(files.compactMap { file in
-            guard isCacheFile(file) else { return nil }
-            return Self.songID(file.lastPathComponent)
+            let filename = file.lastPathComponent
+            guard supports(filename), isCacheFile(file) else { return nil }
+            return filename
         })
     }
 
-    private static func songID(_ filename: String) -> String? {
-        guard filename.hasSuffix(".png") else { return nil }
-        let id = String(filename.dropLast(4))
-        return isSongID(id) ? id : nil
+    private func isCoverImage(_ data: Data) -> Bool {
+        if region == .cn { return Self.isPNG(data) }
+        guard data.count >= 57, data.count <= Self.maximumBytes,
+              data.starts(with: [0xff, 0xd8, 0xff]), data.suffix(2).elementsEqual([0xff, 0xd9]),
+              let image = CGImageSourceCreateWithData(data as CFData, nil),
+              let dimensions = CGImageSourceCopyPropertiesAtIndex(image, 0, nil) as? [CFString: Any],
+              let width = dimensions[kCGImagePropertyPixelWidth] as? Int,
+              let height = dimensions[kCGImagePropertyPixelHeight] as? Int else { return false }
+        return (1...4_096).contains(width) && (1...4_096).contains(height)
     }
 
     private static func isPNG(_ data: Data) -> Bool {

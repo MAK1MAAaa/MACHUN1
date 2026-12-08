@@ -6,6 +6,8 @@ import { installCatalogSnapshot } from '../core/catalog';
 import { installSongChartDetails } from '../core/songDetails';
 import { loadLocalState } from '../core/storage';
 import { isIosApp } from '../core/iosBridge';
+import { workspaceRegion } from '../core/regions';
+import { RegionSwitcher } from './RegionSwitcher';
 
 type LoadState =
   | { status: 'loading' }
@@ -28,7 +30,7 @@ export function WorkspaceApp() {
         installSongChartDetails(snapshot.details);
         let initial = workspace;
         let notice: string | undefined;
-        if (!isIosApp() && !workspace.legacyMigrated) {
+        if (workspaceRegion === 'cn' && !isIosApp() && !workspace.legacyMigrated) {
           try {
             const legacy = loadLocalState(window.localStorage);
             if (Object.keys(legacy.scores).length || Object.keys(legacy.nicknameOverrides).length) {
@@ -55,6 +57,7 @@ export function WorkspaceApp() {
 
   return <div className="status-banner error" role="alert">
     <div><strong>无法加载工作台</strong><span>{loaded.message}</span></div>
+    <RegionSwitcher />
     <button type="button" onClick={() => { setLoaded({ status: 'loading' }); setAttempt(current => current + 1); }}>重试连接</button>
   </div>;
 }

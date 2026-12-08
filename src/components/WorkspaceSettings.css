@@ -90,6 +90,7 @@
   padding: 18px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  container: workspace-settings / inline-size;
 }
 
 .account-data-toolbar {
@@ -104,7 +105,7 @@
 }
 
 .account-data-toolbar h3,
-.workspace-source-settings > h3 {
+.workspace-source-heading h3 {
   margin: 0;
   font-size: 0.96rem;
   font-weight: 800;
@@ -117,11 +118,77 @@
 
 .account-data-toolbar button:disabled { opacity: 0.55; }
 
+.account-data-toolbar-expanded {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 12px;
+}
+
+.account-data-toolbar-expanded .account-data-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.account-data-toolbar-expanded button {
+  min-width: 0;
+  padding-inline: 6px;
+  white-space: normal;
+}
+
+@container workspace-settings (min-width: 28rem) {
+  .account-data-toolbar-expanded {
+    display: flex;
+  }
+
+  .account-data-toolbar-expanded .account-data-actions {
+    display: flex;
+  }
+
+  .account-data-toolbar-expanded button {
+    white-space: nowrap;
+  }
+}
+
+.account-data-toolbar .account-clear-data {
+  color: #be123c;
+  background: #fff1f2;
+  border-color: #fecdd3;
+}
+
+.account-data-toolbar .account-clear-data:hover:not(:disabled) {
+  color: #9f1239;
+  background: #ffe4e6;
+  border-color: #fb7185;
+}
+
 .workspace-source-settings {
   display: grid;
   gap: 10px;
   margin-top: 20px;
 }
+
+.workspace-source-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.workspace-source-picker {
+  max-width: 58%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-weight: 700;
+}
+
+.workspace-source-settings .source-card.munet { border-top: 3px solid #8b5cf6; }
+.workspace-source-settings .source-card.rin { border-top: 3px solid #4f46e5; }
+.workspace-source-settings .source-card.otogame { border-top: 3px solid #d97706; }
 
 .settings-feedback {
   margin: 0;

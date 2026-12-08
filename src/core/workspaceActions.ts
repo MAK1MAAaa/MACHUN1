@@ -1,7 +1,8 @@
-import type { LocalState } from '../types';
+import type { CatalogChart, LocalState } from '../types';
 import { importBackup } from './backup';
 import { catalogByKey } from './catalog';
-import { importSourceFile, type SourceImportReport } from './sources';
+import { DEFAULT_WORKSPACE_REGION, type WorkspaceRegion } from './regions';
+import { importSourceFile, type ExternalScoreSource, type SourceImportReport } from './sources';
 import { EMPTY_STATE, enterManualScore, parseLocalState } from './storage';
 import { SYNC_SOURCE } from '../syncTypes';
 
@@ -13,16 +14,25 @@ function validImportSize(input: unknown): input is string {
   return typeof input === 'string' && new TextEncoder().encode(input).byteLength <= 10 * 1024 * 1024;
 }
 
-export function validateWorkspaceAction(input: Record<string, unknown>): void {
-  if (input.type === 'import' && (input.source !== SYNC_SOURCE || Object.keys(input).some(key => !['type', 'source', 'raw', 'filename'].includes(key)))) invalid();
+function isRegionImportSource(source: unknown, region: WorkspaceRegion): source is ExternalScoreSource {
+  return region === 'jp' ? source === 'munet' || source === 'rin' || source === 'otogame' : source === SYNC_SOURCE;
+}
+
+export function validateWorkspaceAction(input: Record<string, unknown>, region: WorkspaceRegion = DEFAULT_WORKSPACE_REGION): void {
+  if (input.type === 'import' && (!isRegionImportSource(input.source, region) || Object.keys(input).some(key => !['type', 'source', 'raw', 'filename'].includes(key)))) invalid();
 }
 
 /** The caller provides a disposable state snapshot and persists only a successful result. */
-export function applyWorkspaceAction(state: LocalState, input: Record<string, unknown>): WorkspaceMutation {
+export function applyWorkspaceAction(
+  state: LocalState,
+  input: Record<string, unknown>,
+  charts: Map<string, CatalogChart> = catalogByKey,
+  region: WorkspaceRegion = DEFAULT_WORKSPACE_REGION,
+): WorkspaceMutation {
   switch (input.type) {
     case 'manual': {
       if (typeof input.key !== 'string' || typeof input.score !== 'string') invalid();
-      const chart = catalogByKey.get(input.key);
+      const chart = charts.get(input.key);
       if (!chart) invalid('谱面不在当前曲库中。');
       return { state: enterManualScore(state, chart, input.score), notice: '分数已保存，来源标记为神秘游客。' };
     }
@@ -34,7 +44,7 @@ export function applyWorkspaceAction(state: LocalState, input: Record<string, un
       return { state, exportNickname: nickname, notice: '导出昵称已保存。' };
     }
     case 'aliases': {
-      if (typeof input.id !== 'string' || ![...catalogByKey.values()].some(chart => chart.id === input.id) || !Array.isArray(input.aliases) || input.aliases.length > 128 || input.aliases.some(alias => typeof alias !== 'string' || alias.length > 128)) invalid();
+      if (typeof input.id !== 'string' || ![...charts.values()].some(chart => chart.id === input.id) || !Array.isArray(input.aliases) || input.aliases.length > 128 || input.aliases.some(alias => typeof alias !== 'string' || alias.length > 128)) invalid();
       const seen = new Set<string>();
       const aliases = (input.aliases as string[]).map(alias => alias.normalize('NFKC').trim()).filter(alias => {
         const key = alias.toLocaleLowerCase('zh-CN');
@@ -45,13 +55,14 @@ export function applyWorkspaceAction(state: LocalState, input: Record<string, un
       return { state, notice: '个人别名已保存。' };
     }
     case 'import': {
-      if (input.source !== SYNC_SOURCE || !validImportSize(input.raw) || typeof input.filename !== 'string' || input.filename.length > 512) invalid();
-      const result = importSourceFile(input.raw, input.source, state, catalogByKey, input.filename);
+      if (!isRegionImportSource(input.source, region) || !validImportSize(input.raw) || typeof input.filename !== 'string' || input.filename.length > 512) invalid();
+      const result = importSourceFile(input.raw, input.source, state, charts, input.filename);
+      if (region === 'jp' && result.report.parsedScores === result.report.invalidEntries) invalid('文件中没有可识别的成绩。');
       return { state: result.state, report: result.report, notice: `导入完成：新增 ${result.report.importedScores}，更新 ${result.report.updatedScores}，跳过 ${result.report.skippedScores + result.report.invalidEntries + result.report.unknownCharts}。` };
     }
     case 'backup': {
       if (!validImportSize(input.raw) || (input.mode !== 'merge' && input.mode !== 'replace')) invalid();
-      const result = importBackup(input.raw, state, catalogByKey, input.mode);
+      const result = importBackup(input.raw, state, charts, input.mode, region);
       return { state: result.state, notice: `备份导入完成：成绩 ${result.report.importedScores}，别名 ${result.report.importedAliases}，跳过 ${result.report.skippedScores}。` };
     }
     default: invalid();
@@ -62,8 +73,8 @@ export function parseLegacyWorkspace(input: Record<string, unknown>): LocalState
   try { return parseLocalState(JSON.stringify(input.state)); } catch { invalid('旧浏览器数据无效，原数据未删除。'); }
 }
 
-export function mergeLegacyWorkspace(state: LocalState, legacy: LocalState): WorkspaceMutation {
+export function mergeLegacyWorkspace(state: LocalState, legacy: LocalState, charts: Map<string, CatalogChart> = catalogByKey): WorkspaceMutation {
   const backup = { ...legacy, scores: Object.values(legacy.scores) };
-  const result = importBackup(JSON.stringify(backup), state, catalogByKey, 'merge');
+  const result = importBackup(JSON.stringify(backup), state, charts, 'merge');
   return { state: result.state, notice: `旧数据迁移完成：成绩 ${result.report.importedScores}，个人别名 ${result.report.importedAliases}，跳过 ${result.report.skippedScores}；浏览器原副本保留。` };
 }

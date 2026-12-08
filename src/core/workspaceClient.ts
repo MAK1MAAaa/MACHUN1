@@ -3,6 +3,7 @@ import type { CoverDownloadStatus } from '../coverTypes';
 import type { LocalState } from '../types';
 import { isIosApp } from './iosBridge';
 import { iosApiFetch } from './iosWorkspace';
+import { workspaceApiPath } from './regions';
 
 class WorkspaceApiError extends Error {
   constructor(readonly code: string, message: string) { super(message); }
@@ -10,7 +11,7 @@ class WorkspaceApiError extends Error {
 async function workspaceRequest<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
   let response: Response;
   try {
-    response = await (isIosApp() ? iosApiFetch : fetch)(`/api${path}`, { method, credentials: 'same-origin', signal,
+    response = await (isIosApp() ? iosApiFetch : fetch)(workspaceApiPath(`/api${path}`), { method, credentials: 'same-origin', signal,
       headers: { 'X-Machun-Request': '1', ...(method !== 'GET' ? { 'Content-Type': 'application/json' } : {}) },
       ...(method !== 'GET' ? { body: JSON.stringify(body ?? {}) } : {}),
     });

@@ -3,6 +3,7 @@ import { chartKey } from "../core/b30";
 import { catalog } from "../core/catalog";
 import { coverImageUrl } from "../core/coverUrls";
 import { formatScore } from "../core/rating";
+import { workspaceRegion } from "../core/regions";
 import {
   buildRecordsRows,
   cycleRecordsSort,
@@ -39,7 +40,7 @@ export function RecordsSection({ scores, nicknameOverrides, onEnterScore, onOpen
   const options = useMemo(() => getRecordsFilterOptions(catalog), [catalog]);
   const recordedSources = useMemo(() => new Set(Object.values(scores).map(record => record.source)), [scores]);
   const sourceOptions = SCORE_SOURCES.filter(source =>
-    source === "lxns" || source === "manual" || source === filters.source || recordedSources.has(source),
+    (workspaceRegion === "cn" && source === "lxns") || source === "manual" || source === filters.source || recordedSources.has(source),
   );
   const levelOptions = useMemo(() => getAvailableChartLevels(catalog, filters.difficulty), [catalog, filters.difficulty]);
   const constantOptions = useMemo(

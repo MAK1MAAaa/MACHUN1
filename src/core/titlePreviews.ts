@@ -24,13 +24,20 @@ const previewIds = new Map<string, readonly [number, number, number]>([
   ["VERSE", [9705, 9706, 9707]],
 ]);
 
+function titleVersionName(version: string): string {
+  return version === "CHUNITHM" ? "ORIGIN" : version === "PLUS" ? "ORIGIN PLUS" : version;
+}
+
+export function formatVersionTitleName(version: string, plate: TitlePlate): string {
+  return `${plate[0]}${plate.slice(1).toLowerCase()} of ${titleVersionName(version)}`;
+}
+
 export function getOfficialTitlePreview(version: string, plate: TitlePlate): { name: string; url: string } | undefined {
-  const titleVersion = version === "CHUNITHM" ? "ORIGIN" : version === "PLUS" ? "ORIGIN PLUS" : version;
-  const id = previewIds.get(titleVersion)?.[TITLE_PLATES.indexOf(plate)];
+  const id = previewIds.get(titleVersionName(version))?.[TITLE_PLATES.indexOf(plate)];
   if (id === undefined) return undefined;
 
   return {
-    name: `${plate[0]}${plate.slice(1).toLowerCase()} of ${titleVersion}`,
+    name: formatVersionTitleName(version, plate),
     url: `https://assets2.lxns.net/chunithm/trophy/${id}.png`,
   };
 }

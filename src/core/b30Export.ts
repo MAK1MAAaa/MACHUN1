@@ -54,15 +54,14 @@ export interface B50Export {
   new20: Array<B30ExportSlot | null>;
 }
 
-const currentGameVersionIndex = GAME_VERSION_ORDER.findIndex(version => version === CATALOG_GAME_VERSION);
-const B50_OLD_VERSIONS = new Set<string>(GAME_VERSION_ORDER.slice(0, Math.max(0, currentGameVersionIndex)));
-
 export function createB50Export(
   scores: Iterable<SingleRating>,
   charts: Map<string, CatalogChart>,
   catalogVersion: string,
   exportedAt = new Date().toISOString(),
 ): B50Export {
+  const currentGameVersionIndex = GAME_VERSION_ORDER.findIndex(version => version === CATALOG_GAME_VERSION);
+  const oldVersions = new Set<string>(GAME_VERSION_ORDER.slice(0, Math.max(0, currentGameVersionIndex)));
   const old = new Map<string, RankedScore>();
   const fresh = new Map<string, RankedScore>();
   for (const record of scores) {
@@ -71,7 +70,7 @@ export function createB50Export(
     const chart = charts.get(key);
     if (!chart) continue;
     const version = chart.version.normalize("NFKC").trim().toUpperCase();
-    if (version !== CATALOG_GAME_VERSION && !B50_OLD_VERSIONS.has(version)) continue;
+    if (version !== CATALOG_GAME_VERSION && !oldVersions.has(version)) continue;
     const group = version === CATALOG_GAME_VERSION ? fresh : old;
     const previous = group.get(key);
     if (!previous) group.set(key, record);

@@ -10,7 +10,7 @@ import { createFullBackup } from '../../src/core/backup';
 import type { LocalState, SingleRating } from '../../src/types';
 import { type SavedSource } from '../store';
 import { WorkspaceRepository } from '../workspace';
-import { openLocalDatabase } from './sqlite';
+import { loadLocalCatalog, openLocalDatabase } from './sqlite';
 import { SqliteSourceStore } from './sqliteSourceStore';
 
 const directories: string[] = [];
@@ -202,6 +202,25 @@ describe('local SQLite workspace', () => {
     const replacement = createFullBackup({ schemaVersion: 2, scores: {}, nicknameOverrides: {} }, 'test');
     await workspace.action({ type: 'backup', raw: JSON.stringify(replacement), mode: 'replace' });
     await expect(workspace.get()).resolves.toMatchObject({ state: { scores: {}, nicknameOverrides: {} }, revision: 2 });
+  });
+
+  it('retains MATE scores and aliases when a backup is incompatible or contains only invalid scores', async () => {
+    const { directory } = await setup();
+    const jpCharts = new Map(loadLocalCatalog('jp').charts.map(item => [chartKey(item), item]));
+    const jpChart = jpCharts.get('2739:MAS')!;
+    const mate = new WorkspaceRepository(open(join(directory, 'jp')).db, jpCharts, 'jp');
+    await mate.action({ type: 'manual', key: chartKey(jpChart), score: '1005000' });
+    await mate.action({ type: 'aliases', id: jpChart.id, aliases: ['保留别名'] });
+    const before = await mate.get();
+
+    const cnBackup = createFullBackup(before.state, loadLocalCatalog('cn').version, 'cn');
+    await expect(mate.action({ type: 'backup', mode: 'replace', raw: JSON.stringify(cnBackup) }))
+      .rejects.toMatchObject({ code: 'INVALID_REQUEST', message: '备份与当前区服不匹配' });
+
+    const invalidBackup = { schemaVersion: 2, scores: [{ id: jpChart.id, difficulty: 'MAS', score: -1 }] };
+    await expect(mate.action({ type: 'backup', mode: 'replace', raw: JSON.stringify(invalidBackup) }))
+      .rejects.toMatchObject({ code: 'INVALID_REQUEST', message: '备份中没有可恢复的成绩或别名' });
+    expect(await mate.get()).toEqual(before);
   });
 
   it('imports browser records once without discarding current local changes', async () => {

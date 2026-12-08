@@ -2,7 +2,15 @@ import type { LocalState, CatalogChart } from './types';
 import type { SourceImportReport } from './core/sources';
 import type { SongChartDetail } from './core/songDetails';
 
-export interface CatalogSnapshot { date: string; version: string; charts: CatalogChart[]; details: SongChartDetail[] }
+export interface CatalogSnapshot {
+  date: string;
+  version: string;
+  charts: CatalogChart[];
+  details: SongChartDetail[];
+  gameVersion?: string;
+  displayName?: string;
+  releaseDates?: Record<string, string | null>;
+}
 export interface WorkspaceSnapshot { state: LocalState; revision: number; legacyMigrated: boolean; exportNickname: string }
 export type WorkspaceAction =
   | { type: 'manual'; key: string; score: string }

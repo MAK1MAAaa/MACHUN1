@@ -9,6 +9,8 @@ import { loadLocalCatalog, openLocalDatabase } from "./db/sqlite";
 import { WorkspaceRepository } from "./workspace";
 import type { SourceConnection, SyncResult } from "../src/syncTypes";
 import { CoverCache } from "./coverCache";
+import { chartKey } from "../src/core/b30";
+import { calculateChartRating } from "../src/core/rating";
 
 const servers: Server[] = [];
 const directories: string[] = [];
@@ -94,6 +96,63 @@ describe("local HTTP boundary", () => {
     expect(JSON.parse((await send("/api/workspace")).text)).toEqual(workspace);
     expect((await send("/api/auth/session")).status).toBe(404);
     expect((await send("/api/auth/login", { method: "POST", headers: writeHeaders, body: "{}" })).status).toBe(404);
+  });
+
+  it("uses independent SQLite workspaces and catalogs for the same chart key", async () => {
+    const dataDirectory = await mkdtemp(join(tmpdir(), "machun-jp-http-"));
+    directories.push(dataDirectory);
+    const jpDirectory = join(dataDirectory, "jp");
+    const connection = openLocalDatabase(jpDirectory);
+    databases.push(connection);
+    const jpCatalog = loadLocalCatalog("jp");
+    const jpCharts = new Map(jpCatalog.charts.map(chart => [chartKey(chart), chart]));
+    const jpWorkspace = new WorkspaceRepository(connection.db, jpCharts, "jp");
+    const { send, manager, catalog } = await setup({ regions: { jp: () => ({ catalog: jpCatalog, workspace: jpWorkspace }) } });
+
+    const cnChart = catalog.charts.find(chart => {
+      const jpChart = jpCharts.get(chartKey(chart));
+      return jpChart && jpChart.constant !== null && chart.constant !== null && jpChart.constant !== chart.constant;
+    })!;
+    const key = chartKey(cnChart);
+    const jpChart = jpCharts.get(key)!;
+    const action = (input: object, query = "") => send(`/api/workspace/actions${query}`, {
+      method: "POST", headers: writeHeaders, body: JSON.stringify(input),
+    });
+    const read = async (query = "") => JSON.parse((await send(`/api/workspace${query}`)).text);
+
+    expect(JSON.parse((await send("/api/catalog?region=jp")).text).version).toBe(jpCatalog.version);
+    expect(jpCatalog.version).not.toBe(catalog.version);
+    expect((await action({ type: "manual", key, score: "1005000" })).status).toBe(200);
+    expect(await read("?region=jp")).toMatchObject({ revision: 0, state: { scores: {} } });
+    expect((await action({ type: "manual", key, score: "1003000" }, "?region=jp")).status).toBe(200);
+    expect((await action({ type: "export-nickname", nickname: "MATE Player" }, "?region=jp")).status).toBe(200);
+    const scoreImport = {
+      type: "import", source: "otogame", filename: "oto.json",
+      raw: JSON.stringify({ data: { base_rating_list: [{ song_id: jpChart.id, difficulty: jpChart.difficulty, score: 1006000 }] } }),
+    };
+    expect((await action(scoreImport, "?region=cn")).status).toBe(400);
+    expect((await action(scoreImport, "?region=jp")).status).toBe(200);
+    expect((await action({ ...scoreImport, raw: "{}" }, "?region=jp")).status).toBe(400);
+
+    expect(await read("?region=cn")).toMatchObject({ revision: 1, exportNickname: "", state: { scores: {
+      [key]: { score: 1005000, constant: cnChart.constant, rating: calculateChartRating(1005000, cnChart.constant) },
+    } } });
+    const reopened = openLocalDatabase(jpDirectory);
+    databases.push(reopened);
+    expect(await new WorkspaceRepository(reopened.db, jpCharts, "jp").get()).toMatchObject({
+      revision: 3, exportNickname: "MATE Player", state: { scores: {
+        [key]: { score: 1006000, constant: jpChart.constant, rating: calculateChartRating(1006000, jpChart.constant), source: "otogame" },
+      } },
+    });
+
+    expect((await action({ type: "import", source: "lxns", raw: "[]", filename: "test.json" }, "?region=jp")).status).toBe(400);
+    expect((await send("/api/workspace/migrate?region=jp", { method: "POST", headers: writeHeaders, body: "{}" })).status).toBe(404);
+    expect(JSON.parse((await send("/api/sources?region=jp")).text)).toEqual({ sources: [] });
+    expect((await send("/api/sources/lxns/sync?region=jp", { method: "POST", headers: writeHeaders, body: "{}" })).status).toBe(404);
+    expect(manager.sync).not.toHaveBeenCalled();
+    for (const query of ["region=", "region=mate", "region=cn&region=jp"]) {
+      expect((await send(`/api/workspace?${query}`)).status).toBe(400);
+    }
   });
 
   it("limits API access to loopback hosts and preserves the dev proxy host", async () => {

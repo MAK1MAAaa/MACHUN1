@@ -4,7 +4,8 @@ import { CATALOG_GAME_VERSION, catalog } from "../core/catalog";
 import { CONSTANT_TABLE_DIFFICULTY_COLORS } from "../core/constantTable";
 import { coverImageUrl } from "../core/coverUrls";
 import { getRecordsFilterOptions } from "../core/recordsView";
-import { getOfficialTitlePreview } from "../core/titlePreviews";
+import type { WorkspaceRegion } from "../core/regions";
+import { formatVersionTitleName, getOfficialTitlePreview } from "../core/titlePreviews";
 import {
   buildTitleProgress, groupTitleChartsByLevel, TITLE_DIFFICULTIES, TITLE_PLATES, TITLE_REQUIREMENTS,
   type TitleDifficulty, type TitlePlate,
@@ -17,13 +18,16 @@ import "./TitleSection.css";
 
 const difficultyLabels: Record<TitleDifficulty, string> = { MAS: "紫谱", EXP: "红谱", ADV: "黄谱", BAS: "绿谱" };
 
-export function TitleSection({ scores, onOpenSong }: {
+export function TitleSection({ region, scores, onOpenSong }: {
+  region: WorkspaceRegion;
   scores: Record<string, SingleRating>;
   onOpenSong: (chart: CatalogChart) => void;
 }) {
   const coverRevision = useContext(CoverRevisionContext);
+  const currentVersion = CATALOG_GAME_VERSION;
   const versions = useMemo(() => getRecordsFilterOptions(catalog.filter(chart => chart.difficulty !== "ULT")).versions, [catalog]);
-  const [selectedVersion, setSelectedVersion] = useState(CATALOG_GAME_VERSION);
+  const defaultVersion = region === "jp" ? versions.filter(version => version !== currentVersion).at(-1) ?? currentVersion : currentVersion;
+  const [selectedVersion, setSelectedVersion] = useState(defaultVersion);
   const [difficulty, setDifficulty] = useState<TitleDifficulty>("MAS");
   const [plate, setPlate] = useState<TitlePlate>("SPIRIT");
   const [failedPreview, setFailedPreview] = useState<string>();
@@ -31,7 +35,11 @@ export function TitleSection({ scores, onOpenSong }: {
   const { groups, earned } = useMemo(() => buildTitleProgress(catalog, scores, version, plate), [catalog, scores, version, plate]);
   const selectedGroup = groups.find(group => group.difficulty === difficulty);
   const levelGroups = useMemo(() => selectedGroup ? groupTitleChartsByLevel(selectedGroup.entries) : [], [selectedGroup]);
-  const preview = getOfficialTitlePreview(version, plate);
+  const progressPreview = region === "jp" && version === currentVersion;
+  const preview = progressPreview ? undefined : getOfficialTitlePreview(version, plate);
+  const useTierBadge = progressPreview || version === "X-VERSE" || version === "X-VERSE-X" || version === "MATE";
+  const titleName = preview?.name ?? (region === "jp" || useTierBadge
+    ? formatVersionTitleName(version, plate) : `${plate} OF ${version}`);
 
   return <WorkspaceSection id="titles-title" title="称号" className="constant-table-section title-section">
     <div className="constant-table-filters" aria-label="称号筛选">
@@ -54,9 +62,10 @@ export function TitleSection({ scores, onOpenSong }: {
           ? <img className="title-plate-preview" key={preview.url} src={preview.url} alt={preview.name}
             width={304} height={37} loading="lazy" decoding="async" referrerPolicy="no-referrer"
             onError={() => setFailedPreview(preview.url)} />
-          : <strong className="title-plate-name">{preview?.name ?? `${plate} OF ${version}`}</strong>}
+          : <strong className="title-plate-name" data-plate={useTierBadge ? plate : undefined}>{titleName}</strong>}
         <span className="title-plate-requirement">{TITLE_REQUIREMENTS[plate]}</span>
-        <span className="title-plate-state">{earned ? "称号已达成" : "称号未达成"}</span>
+        {progressPreview && <span className="title-plate-requirement">进度预览</span>}
+        <span className="title-plate-state">{progressPreview ? "完成条件" : "称号"}{earned ? "已达成" : "未达成"}</span>
       </div>}
       {selectedGroup ? <div data-difficulty={difficulty}>
         <div className="title-difficulty-progress"><strong>{difficulty} {difficultyLabels[difficulty]}</strong>
