@@ -128,7 +128,7 @@
     + var(--records-score-width) + var(--records-rating-width) + var(--records-actions-width)
   );
 }
-.records-browser .record-table:has(.records-col-actions) { --records-actions-width: 120px; }
+.records-browser .record-table:has(.records-col-actions) { --records-actions-width: 136px; }
 .records-col-difficulty,
 .records-col-level,
 .records-col-constant,
@@ -235,6 +235,15 @@
 .records-unplayed { color: var(--muted-light); font-size: 0.74rem; white-space: nowrap; }
 .records-browser .row-actions { justify-content: flex-start; align-items: center; gap: 5px; white-space: nowrap; }
 .records-browser .row-actions button { padding: 5px 8px; }
+.records-browser .row-actions button.delete {
+  border-color: rgba(225, 29, 72, 0.25);
+  color: var(--danger);
+}
+.records-browser .row-actions button.delete:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: #fff1f2;
+  color: var(--danger);
+}
 
 /* Centered Icon Pagination Bar */
 .records-pagination {
@@ -510,7 +519,6 @@
     padding-top: 10px;
     border-top: 1px solid var(--line-soft);
   }
-  .records-browser .record-table .records-actions-cell:empty { display: none; }
   .records-browser .row-actions { width: 100%; gap: 8px; }
   .records-browser .row-actions button {
     flex: 1 1 auto;

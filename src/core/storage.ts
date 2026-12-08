@@ -115,6 +115,28 @@ export function enterManualScore(state: LocalState, chart: CatalogChart, input: 
   };
 }
 
+export function correctScore(state: LocalState, chart: CatalogChart, input: string): LocalState {
+  const key = chartKey(chart);
+  const record = state.scores[key];
+  if (!record) throw new Error("该成绩已不存在，请重新选择");
+  const score = parseManualScore(input);
+  return {
+    ...state,
+    scores: {
+      ...state.scores,
+      [key]: {
+        ...record,
+        title: chart.title,
+        constant: chart.constant,
+        score,
+        rating: calculateChartRating(score, chart.constant),
+        source: "manual",
+        updatedAt: new Date().toISOString(),
+      },
+    },
+  };
+}
+
 export function upsertHighScore(state: LocalState, record: SingleRating): UpsertResult {
   const key = chartKey(record);
   const existing = state.scores[key];

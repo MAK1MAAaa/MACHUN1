@@ -3,7 +3,7 @@ import { importBackup } from './backup';
 import { catalogByKey } from './catalog';
 import { DEFAULT_WORKSPACE_REGION, type WorkspaceRegion } from './regions';
 import { importSourceFile, type ExternalScoreSource, type SourceImportReport } from './sources';
-import { EMPTY_STATE, enterManualScore, parseLocalState } from './storage';
+import { correctScore, EMPTY_STATE, enterManualScore, parseLocalState } from './storage';
 import { SYNC_SOURCE } from '../syncTypes';
 
 export type WorkspaceMutation = { state: LocalState; notice?: string; report?: SourceImportReport; exportNickname?: string };
@@ -19,7 +19,7 @@ function isRegionImportSource(source: unknown, region: WorkspaceRegion): source 
 }
 
 export function validateWorkspaceAction(input: Record<string, unknown>, region: WorkspaceRegion = DEFAULT_WORKSPACE_REGION): void {
-  if (input.type === 'manual' && region === 'cn') invalid('国服仅支持落雪成绩。');
+  if (region === 'cn' && (input.type === 'manual' || input.type === 'edit' || input.type === 'delete')) invalid('国服仅支持落雪成绩。');
   if ((input.type === 'import' || input.type === 'backup') && input.region !== undefined && input.region !== region) {
     invalid('导入目标与当前区服不匹配。');
   }
@@ -35,11 +35,21 @@ export function applyWorkspaceAction(
 ): WorkspaceMutation {
   validateWorkspaceAction(input, region);
   switch (input.type) {
-    case 'manual': {
+    case 'manual':
+    case 'edit': {
       if (typeof input.key !== 'string' || typeof input.score !== 'string') invalid();
       const chart = charts.get(input.key);
       if (!chart) invalid('谱面不在当前曲库中。');
-      return { state: enterManualScore(state, chart, input.score), notice: '分数已保存，来源标记为神秘游客。' };
+      const next = input.type === 'edit' ? correctScore(state, chart, input.score) : enterManualScore(state, chart, input.score);
+      return { state: next, notice: '分数已保存，来源标记为神秘游客。' };
+    }
+    case 'delete': {
+      if (typeof input.key !== 'string') invalid();
+      if (!charts.has(input.key)) invalid('谱面不在当前曲库中。');
+      if (!Object.hasOwn(state.scores, input.key)) return { state, notice: '成绩已删除。' };
+      const scores = { ...state.scores };
+      delete scores[input.key];
+      return { state: { ...state, scores }, notice: '成绩已删除。' };
     }
     case 'clear': return { state: structuredClone(EMPTY_STATE), notice: '本地成绩和个人别名已清空。' };
     case 'export-nickname': {

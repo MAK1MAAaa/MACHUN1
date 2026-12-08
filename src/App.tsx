@@ -5,7 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { CatalogChart } from "./types";
+import type { CatalogChart, SingleRating } from "./types";
 import { chartKey } from "./core/b30";
 import { createFullBackup, downloadFullBackup } from "./core/backup";
 import { CATALOG_DATE, CATALOG_VERSION, catalog, catalogByKey } from "./core/catalog";
@@ -21,6 +21,7 @@ import { useSourceSync } from "./components/SourceSyncControls";
 import { WorkspaceNavigation, workspacePanelId, type WorkspacePanel } from "./components/WorkspaceNavigation";
 import { WorkspaceSettings } from "./components/WorkspaceSettings";
 import { B30Section, type B30ImageMode } from "./components/B30Section";
+import { DeleteScoreDialog } from "./components/DeleteScoreDialog";
 import { RecordsSection } from "./components/RecordsSection";
 import { ConstantTableSection } from "./components/ConstantTableSection";
 import { TitleSection } from "./components/TitleSection";
@@ -65,8 +66,9 @@ function App({ initial, initialNotice }: AppProps) {
     ...catalog.filter(chart => chart.id === selectedSong.id).flatMap(chart => chart.nickname),
     ...(localState.nicknameOverrides[selectedSong.id] ?? []),
   ].map(alias => alias.trim()).filter(Boolean))] : [], [selectedSong, localState.nicknameOverrides]);
-  const [scoreEntry, setScoreEntry] = useState<{ chart: CatalogChart; score: string } | null>(null);
+  const [scoreEntry, setScoreEntry] = useState<{ chart: CatalogChart; score: string; mode: "manual" | "edit" } | null>(null);
   const [scoreEntryError, setScoreEntryError] = useState<string | null>(null);
+  const [scoreToDelete, setScoreToDelete] = useState<SingleRating | null>(null);
   const scoreEntryDialogRef = useRef<HTMLDialogElement>(null);
   const wordmarkRef = useRef<HTMLSpanElement>(null);
   const catalogStampRef = useRef<HTMLDivElement>(null);
@@ -81,6 +83,7 @@ function App({ initial, initialNotice }: AppProps) {
       text: `${SCORE_SOURCE_LABELS[result.source]}同步完成：${sourceReportText(result.report)}` });
   });
 
+  const scoreActionsBusy = dataActionsBusy || sourceSync.busy;
   const imageExportDisabled = exportingImage || sourceSync.loading;
 
   useLayoutEffect(() => {
@@ -233,6 +236,11 @@ function App({ initial, initialNotice }: AppProps) {
     }
   };
 
+  const deleteScore = async (record: SingleRating) => {
+    const result = await workspace.action({ type: "delete", key: chartKey(record) });
+    setNotice({ kind: "success", text: result.notice ?? "成绩已删除" });
+  };
+
   const selectPanel = (panel: WorkspacePanel) => {
     if (panel === activePanel) return;
     setActivePanel(panel);
@@ -289,10 +297,13 @@ function App({ initial, initialNotice }: AppProps) {
               region={workspaceRegion}
               scores={localState.scores}
               nicknameOverrides={localState.nicknameOverrides}
-              disabled={workspace.busy}
-              onEnterScore={isChina ? undefined : (chart) => {
-                setScoreEntryError(null);
-                setScoreEntry({ chart, score: "" });
+              disabled={scoreActionsBusy}
+              scoreActions={isChina ? undefined : {
+                edit: (chart, record) => {
+                  setScoreEntryError(null);
+                  setScoreEntry({ chart, score: record ? String(record.score) : "", mode: record ? "edit" : "manual" });
+                },
+                remove: setScoreToDelete,
               }}
               onOpenSong={setSelectedSong}
             />
@@ -332,16 +343,16 @@ function App({ initial, initialNotice }: AppProps) {
       <dialog ref={scoreEntryDialogRef} className="modal score-entry-dialog" aria-labelledby="score-entry-title" onCancel={() => setScoreEntry(null)}>
         {scoreEntry && <form onSubmit={async (event) => {
           event.preventDefault();
-          if (workspace.busy) return;
+          if (scoreActionsBusy) return;
           try {
-            const result = await workspace.action({ type: "manual", key: chartKey(scoreEntry.chart), score: scoreEntry.score });
+            const result = await workspace.action({ type: scoreEntry.mode, key: chartKey(scoreEntry.chart), score: scoreEntry.score });
             setScoreEntry(null);
-            setNotice({ kind: "success", text: result.notice ?? "分数已录入，来源标记为神秘游客" });
+            setNotice({ kind: "success", text: result.notice ?? "分数已保存，来源标记为神秘游客" });
           } catch (error) {
-            setScoreEntryError(error instanceof Error ? error.message : "录入失败");
+            setScoreEntryError(error instanceof Error ? error.message : "分数保存失败");
           }
         }}>
-          <h2 id="score-entry-title">录入分数</h2>
+          <h2 id="score-entry-title">{scoreEntry.mode === "edit" ? "修改分数" : "录入分数"}</h2>
           <p>{scoreEntry.chart.title} · {scoreEntry.chart.difficulty}</p>
           <label className="field-group">
             <span>分数</span>
@@ -352,10 +363,13 @@ function App({ initial, initialNotice }: AppProps) {
           {scoreEntryError && <p id="score-entry-error" role="alert">{scoreEntryError}</p>}
           <div className="modal-actions">
             <button type="button" onClick={() => setScoreEntry(null)}>取消</button>
-            <button type="submit" className="confirm" disabled={workspace.busy}>保存分数</button>
+            <button type="submit" className="confirm" disabled={scoreActionsBusy}>保存分数</button>
           </div>
         </form>}
       </dialog>
+
+      {scoreToDelete && <DeleteScoreDialog record={scoreToDelete} disabled={scoreActionsBusy}
+        onDelete={deleteScore} onClose={() => setScoreToDelete(null)} />}
 
     </div></CoverRevisionContext.Provider>
   );

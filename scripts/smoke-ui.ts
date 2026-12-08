@@ -701,7 +701,9 @@ async function verifyMateSourceImports(page: Page) {
     { source: 'rin', title: 'Rin服', button: '选择 Rin JSON 文件', score: 1_003_456,
       payload: { userMusicDetailList: [{ musicId: jpChart.id, level, scoreMax: 1_003_456 }] } },
     { source: 'otogame', title: '大饼', button: '选择大饼 JSON 文件', score: 1_004_567,
-      payload: { code: 0, data: { old_rating_list: [{ music: { name: jpChart.title }, difficulty: level, score: 1_004_567 }] } } },
+      payload: { code: 0, data: { old_rating_list: [{
+        music: { name: jpChart.title }, difficulty: level, score: 1_004_567, combo: 'aj', clear: 'hard',
+      }] } } },
   ] as const;
   const wrongRegionImport = await page.request.post('/api/workspace/actions?region=cn', {
     headers: { 'X-Machun-Request': '1' },
@@ -1058,6 +1060,98 @@ async function assertNoTitlePlateCaption(trophy: Locator) {
   assert.equal(await captions.count(), 0, 'the title plate has no visible requirement or progress caption');
 }
 
+async function verifyMateRecordActions(page: Page) {
+  const viewport = page.viewportSize();
+  assert(viewport);
+  const switcher = page.getByRole('group', { name: '工作台区服' });
+  const cnBefore = await workspace(page);
+  const jpBefore = await workspace(page, 'jp');
+  const original = jpBefore.state.scores[key];
+  assert(original);
+  assert.equal(original.source, 'otogame');
+  assert.equal(original.combo, 'aj');
+  assert.equal(original.clear, 'hard');
+
+  try {
+    await page.setViewportSize({ ...viewport, width: 1180 });
+    await switcher.getByRole('button', { name: '日服', exact: true }).click();
+    await page.waitForURL(url => url.searchParams.get('region') === 'jp');
+    await switcher.getByRole('button', { name: '日服', exact: true, pressed: true }).waitFor();
+    const row = await chartRow(page, jpChart);
+    const edit = row.getByRole('button', { name: '修改分数', exact: true });
+    const remove = row.getByRole('button', { name: '删除', exact: true });
+    const actionsHeading = page.getByRole('columnheader', { name: '操作', exact: true });
+    await actionsHeading.waitFor();
+    assert(await remove.isVisible());
+    await edit.click();
+    const dialog = page.getByRole('dialog', { name: '修改分数', exact: true });
+    const score = dialog.getByLabel('分数', { exact: true });
+    assert.equal(await score.inputValue(), String(original.score));
+    const lowerScore = original.score - 1_000;
+    await score.fill(String(lowerScore));
+    await dialog.getByRole('button', { name: '保存分数', exact: true }).click();
+    await row.getByText(formatScore(lowerScore), { exact: true }).waitFor();
+    const editedSnapshot = await workspace(page, 'jp');
+    const edited = editedSnapshot.state.scores[key];
+    assert.equal(edited.score, lowerScore);
+    assert.equal(edited.rating, calculateChartRating(lowerScore, jpChart.constant));
+    assert.equal(edited.source, 'manual');
+    assert.equal(edited.combo, original.combo);
+    assert.equal(edited.clear, original.clear);
+    assert.deepEqual(await workspace(page), cnBefore);
+
+    await page.setViewportSize({ ...viewport, width: 390 });
+    assert(!(await actionsHeading.isVisible()));
+    assert(await edit.isVisible() && await remove.isVisible());
+    const confirmation = page.getByRole('alertdialog', { name: '删除成绩？', exact: true });
+    const cancel = confirmation.getByRole('button', { name: '取消', exact: true });
+    const confirm = confirmation.getByRole('button', { name: '删除成绩', exact: true });
+    await remove.click();
+    await cancel.and(page.locator(':focus')).waitFor();
+    assert(await confirmation.getByText(jpChart.title, { exact: true }).isVisible());
+    assert(await confirmation.getByText(jpChart.difficulty, { exact: true }).isVisible());
+    assert(await confirmation.getByText(formatScore(lowerScore), { exact: true }).isVisible());
+    assert(await confirmation.evaluate(element => {
+      const { left, right } = element.getBoundingClientRect();
+      return left >= 0 && right <= innerWidth && element.scrollWidth <= element.clientWidth + 1;
+    }), 'delete confirmation fits on a narrow screen');
+
+    await cancel.click();
+    await confirmation.waitFor({ state: 'hidden' });
+    assert.deepEqual(await workspace(page, 'jp'), editedSnapshot);
+
+    await remove.click();
+    await confirmation.waitFor();
+    await page.keyboard.press('Escape');
+    await confirmation.waitFor({ state: 'hidden' });
+    assert.deepEqual(await workspace(page, 'jp'), editedSnapshot);
+
+    await remove.click();
+    await page.route('**/api/workspace/actions?region=jp', route => route.fulfill({
+      status: 500, json: { error: '测试删除失败' },
+    }), { times: 1 });
+    await confirm.click();
+    await confirmation.getByRole('alert').and(confirmation.getByText('测试删除失败', { exact: true })).waitFor();
+    assert.deepEqual(await workspace(page, 'jp'), editedSnapshot);
+    await confirm.click();
+    await confirmation.waitFor({ state: 'hidden' });
+    await row.waitFor({ state: 'detached' });
+    const remainingScores = { ...jpBefore.state.scores };
+    delete remainingScores[key];
+    assert.deepEqual((await workspace(page, 'jp')).state, { ...jpBefore.state, scores: remainingScores });
+    assert.deepEqual(await workspace(page), cnBefore);
+
+    await switcher.getByRole('button', { name: '国服', exact: true }).click();
+    await page.waitForURL(url => url.searchParams.get('region') === 'cn');
+    await switcher.getByRole('button', { name: '国服', exact: true, pressed: true }).waitFor();
+    const cnRow = await chartRow(page);
+    await cnRow.getByText(formatScore(cnBefore.state.scores[key].score), { exact: true }).waitFor();
+    assert.equal(await cnRow.getByRole('button', { name: /^(修改分数|删除)$/ }).count(), 0);
+  } finally {
+    await page.setViewportSize(viewport);
+  }
+}
+
 async function verifyRegionSwitch(page: Page, origin: string) {
   const switcher = page.getByRole('group', { name: '工作台区服' });
   const cn = switcher.getByRole('button', { name: '国服', exact: true });
@@ -1200,6 +1294,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   const importedJpScore = (await workspace(page, 'jp')).state.scores[key];
   assert(importedJpScore);
   await verifyRegionSongDetails(cnRow, '国服', cnScore.score, importedJpScore.score, cnReleaseDate);
+  await verifyMateRecordActions(page);
 }
 
 async function verifyBasicFilter(page: Page) {
@@ -1700,6 +1795,7 @@ try {
   console.log('PASS: title defaults, level groups sorted by constant, per-difficulty progress, official previews and cover overlay on desktop and mobile');
   console.log('PASS: cover download progress resumes on an open page, the PNG is stored by song ID, and the browser reloads it after a service restart');
   console.log('PASS: 国服 / 日服 switches the catalog and preserves separate scores for the same chart, including after reload and JP manual entry');
+  console.log('PASS: JP records can be edited from the desktop table and deleted from mobile cards without changing CN scores');
   console.log('PASS: song details show the selected workspace region, its score, and its release date after switching');
   console.log('PASS: MATE local data buttons align right in one row at 900px and 520px and fill two equal columns at 459px and 320px');
   console.log('PASS: MATE Settings exports a region-marked backup, confirms clearing and replacing local data without affecting CN, and downloads a usable local JPEG');

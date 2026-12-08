@@ -4,6 +4,7 @@ import { BROWSER_SOURCES, type BrowserSource, type SourceIdentity } from '../syn
 import { catalogByKey } from './catalog';
 import type { callIos } from './iosBridge';
 import { createIosApiFetch } from './iosWorkspace';
+import { calculateChartRating } from './rating';
 import { getRegionCatalog } from './regionCatalog';
 import { EMPTY_STATE } from './storage';
 import { createSyncClient } from './syncClient';
@@ -239,7 +240,7 @@ describe('iOS workspace', () => {
     await expect(reopened.unbind()).resolves.toMatchObject({ status: 'unbound' });
   });
 
-  it('accepts a first manual entry and rejects concurrent overwrites and individual deletion', async () => {
+  it('accepts a first manual entry and rejects concurrent overwrites', async () => {
     const phone = createTestPhone();
     const local = createIosApiFetch(phone.bridge, 'jp');
     const [entered, overwrite] = await Promise.all([
@@ -249,10 +250,56 @@ describe('iOS workspace', () => {
     expect(entered.status).toBe(200);
     expect(overwrite.status).toBe(400);
     expect(await overwrite.json()).toMatchObject({ code: 'INVALID_REQUEST', error: '该谱面已有成绩' });
-    expect((await action(local, { type: 'delete', key: chartId })).status).toBe(400);
     expect(await workspace(createIosApiFetch(phone.bridge, 'jp'))).toEqual({
       state: (await entered.json()).state, revision: 1, legacyMigrated: false, exportNickname: '',
     });
+  });
+
+  it('persists edits and single-chart deletions in JP while rejecting both actions in CN', async () => {
+    const phone = createTestPhone();
+    const cn = createIosApiFetch(phone.bridge, 'cn');
+    const jp = createIosApiFetch(phone.bridge, 'jp');
+    const songId = '2739';
+    const key = `${songId}:MAS`;
+    const otherKey = `${songId}:EXP`;
+    const jpChart = getRegionCatalog('jp').charts.find(chart => chart.id === songId && chart.difficulty === 'MAS')!;
+    const achievements = { combo: 'aj', fullChain: 'gold', clear: 'hard' };
+    const edit = { type: 'edit', key, score: '1000000' };
+    const remove = { type: 'delete', key };
+
+    expect((await action(cn, importScore(songId, 1_004_000))).ok).toBe(true);
+    const cnBefore = await workspace(cn);
+    expect(cnBefore.state.scores[key]).toMatchObject({ score: 1_004_000, source: 'lxns' });
+    for (const input of [edit, remove]) {
+      const rejected = await action(cn, input);
+      expect(rejected.status).toBe(400);
+      expect(await rejected.json()).toMatchObject({ code: 'INVALID_REQUEST' });
+    }
+
+    expect((await action(jp, {
+      type: 'import', source: 'rin', filename: 'scores.json',
+      raw: JSON.stringify({ userMusicDetailList: [
+        { musicId: songId, level: 3, scoreMax: 1_008_000, ...achievements },
+        { musicId: songId, level: 2, scoreMax: 1_005_000 },
+      ] }),
+    })).ok).toBe(true);
+    const jpBefore = await workspace(jp);
+    expect(jpBefore.state.scores[key]).toMatchObject({ score: 1_008_000, source: 'rin', ...achievements });
+    expect(jpBefore.state.scores[otherKey]).toMatchObject({ score: 1_005_000, source: 'rin' });
+
+    expect((await action(jp, edit)).ok).toBe(true);
+    const reopened = createIosApiFetch(phone.bridge, 'jp');
+    const edited = (await workspace(reopened)).state.scores[key];
+    expect(edited).toMatchObject({
+      score: 1_000_000, source: 'manual', rating: calculateChartRating(1_000_000, jpChart.constant), ...achievements,
+    });
+    expect(edited.rating).not.toBe(jpBefore.state.scores[key].rating);
+
+    expect((await action(reopened, remove)).ok).toBe(true);
+    expect((await workspace(createIosApiFetch(phone.bridge, 'jp'))).state.scores).toEqual({
+      [otherKey]: jpBefore.state.scores[otherKey],
+    });
+    expect(await workspace(createIosApiFetch(phone.bridge, 'cn'))).toEqual(cnBefore);
   });
 
   it('returns actionable errors and preserves the current scores if import or persistence fails', async () => {

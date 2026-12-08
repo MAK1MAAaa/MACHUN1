@@ -14,6 +14,8 @@ export interface CatalogSnapshot {
 export interface WorkspaceSnapshot { state: LocalState; revision: number; legacyMigrated: boolean; exportNickname: string }
 export type WorkspaceAction =
   | { type: 'manual'; key: string; score: string }
+  | { type: 'edit'; key: string; score: string }
+  | { type: 'delete'; key: string }
   | { type: 'clear' }
   | { type: 'export-nickname'; nickname: string }
   | { type: 'aliases'; id: string; aliases: string[] }

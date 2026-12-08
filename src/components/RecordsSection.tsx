@@ -28,12 +28,15 @@ export interface RecordsSectionProps {
   region: WorkspaceRegion;
   scores: Record<string, SingleRating>;
   nicknameOverrides: Record<string, string[]>;
-  onEnterScore?: (chart: CatalogChart) => void;
+  scoreActions?: {
+    edit: (chart: CatalogChart, record?: SingleRating) => void;
+    remove: (record: SingleRating) => void;
+  };
   onOpenSong: (chart: CatalogChart) => void;
   disabled: boolean;
 }
 
-export function RecordsSection({ region, scores, nicknameOverrides, onEnterScore, onOpenSong, disabled }: RecordsSectionProps) {
+export function RecordsSection({ region, scores, nicknameOverrides, scoreActions, onOpenSong, disabled }: RecordsSectionProps) {
   const coverRevision = useContext(CoverRevisionContext);
   const [filters, setFilters] = useState<RecordsFilters>({ ...EMPTY_RECORDS_FILTERS });
   const [requestedPage, setRequestedPage] = useState(1);
@@ -53,7 +56,7 @@ export function RecordsSection({ region, scores, nicknameOverrides, onEnterScore
     [scores, nicknameOverrides, filters],
   );
   const pagination = paginateRecords(rows, requestedPage);
-  const showScoreEntryColumn = region === "jp" && Boolean(onEnterScore) && pagination.rows.some(({ record }) => !record);
+  const actions = region === "jp" ? scoreActions : undefined;
   const activeFilterCount = [filters.difficulty, filters.level, filters.constant, filters.genre, filters.version, filters.source]
     .filter(Boolean).length + Number(filters.includeUnplayed);
   useEffect(() => {
@@ -189,7 +192,7 @@ export function RecordsSection({ region, scores, nicknameOverrides, onEnterScore
             <col className="records-col-source" />
             <col className="records-col-score" />
             <col className="records-col-rating" />
-            {showScoreEntryColumn && <col className="records-col-actions" />}
+            {actions && <col className="records-col-actions" />}
           </colgroup>
           <thead>
             <tr>
@@ -202,7 +205,7 @@ export function RecordsSection({ region, scores, nicknameOverrides, onEnterScore
               <th scope="col">来源</th>
               <th scope="col" className="records-sort-heading records-score-cell" aria-sort={sortDirection("score")}>{renderSortButton("score", "分数")}</th>
               <th scope="col" className="records-sort-heading" aria-sort={sortDirection("rating")}>{renderSortButton("rating", "Rating")}</th>
-              {showScoreEntryColumn && <th scope="col">操作</th>}
+              {actions && <th scope="col">操作</th>}
             </tr>
           </thead>
           <tbody>
@@ -234,14 +237,17 @@ export function RecordsSection({ region, scores, nicknameOverrides, onEnterScore
                 <td className="records-source-cell" data-label="来源">{record ? <span className={`score-source ${record.source}`}>{SCORE_SOURCE_LABELS[record.source]}</span> : <span className="records-unplayed">未游玩</span>}</td>
                 <td className="records-score-cell" data-label="分数">{record ? <><span className="records-score-value">{formatScore(record.score)}</span><ScoreBadges record={record} /></> : "—"}</td>
                 <td className="records-rating-cell" data-label="Rating">{record && record.rating !== null ? <strong className="rating-cell">{record.rating.toFixed(4)}</strong> : "—"}</td>
-                {showScoreEntryColumn && <td className="records-actions-cell">
-                  {!record && <div className="row-actions">
-                    <button type="button" disabled={disabled} onClick={() => onEnterScore?.(chart)}>录入分数</button>
-                  </div>}
+                {actions && <td className="records-actions-cell">
+                  <div className="row-actions">
+                    <button type="button" aria-haspopup="dialog" disabled={disabled} onClick={() => actions.edit(chart, record)}>
+                      {record ? "修改分数" : "录入分数"}
+                    </button>
+                    {record && <button type="button" className="delete" aria-haspopup="dialog" disabled={disabled} onClick={() => actions.remove(record)}>删除</button>}
+                  </div>
                 </td>}
               </tr>
             ))}
-            {pagination.rows.length === 0 && <tr><td colSpan={9} className="table-empty">暂无匹配谱面，可调整筛选或显示未游玩谱面</td></tr>}
+            {pagination.rows.length === 0 && <tr><td colSpan={actions ? 10 : 9} className="table-empty">暂无匹配谱面，可调整筛选或显示未游玩谱面</td></tr>}
           </tbody>
         </table>
       </div>

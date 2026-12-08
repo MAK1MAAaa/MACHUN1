@@ -24,7 +24,7 @@ function renderRecords(records: SingleRating[] = [], region: WorkspaceRegion = "
   return renderToStaticMarkup(createElement(RecordsSection, {
     region,
     scores: Object.fromEntries(records.map((record) => [chartKey(record), record])),
-    nicknameOverrides: {}, disabled: false, onEnterScore: vi.fn(), onOpenSong: vi.fn(),
+    nicknameOverrides: {}, disabled: false, scoreActions: { edit: vi.fn(), remove: vi.fn() }, onOpenSong: vi.fn(),
   }));
 }
 
@@ -58,19 +58,20 @@ describe("records section", () => {
     expect(html).not.toContain("来源按当前最高成绩的归属筛选");
     expect(html).not.toContain("共 12 项");
     expect(html.match(/class="record-title-details"/g)).toHaveLength(10);
-    expect(html).not.toMatch(/>(修改分数|删除|录入分数)<\/button>/);
+    expect(html).not.toContain(">录入分数</button>");
     expect(html).toContain("第 1 / 2 页");
     expect(html).not.toContain(">#11<");
     expect(html).toContain("全部分类");
     expect(html).toContain('aria-label="成绩来源"');
     expect(headers(html)[8]).toContain('aria-sort="descending"');
-    expect(headers(html)).toHaveLength(9);
+    expect(headers(html)).toHaveLength(10);
   });
 
   it("displays an accessible empty result and disables every page navigation at page one", () => {
     const html = renderRecords();
     expect(html).toContain("暂无匹配谱面");
-    expect(html).toContain('colSpan="9"');
+    expect(html).toContain('colSpan="10"');
+    expect(renderRecords([], "cn")).toContain('colSpan="9"');
     expect(html).toContain('aria-label="成绩分页"');
     expect(html).toContain("第 1 / 1 页");
     for (const label of ["首页", "上一页", "下一页", "末页"]) {
@@ -127,7 +128,7 @@ describe("records section", () => {
   it("places catalog filters above the shared table with independent level and constant options", () => {
     const html = renderRecords();
     const columns = headers(html);
-    expect(columns).toHaveLength(9);
+    expect(columns).toHaveLength(10);
     const aboveTable = html.slice(0, html.indexOf("<table"));
     for (const label of ["搜索", "难度", "等级", "定数", "分类", "版本", "成绩来源"]) {
       expect(aboveTable).toContain(`aria-label="${label}"`);
@@ -191,11 +192,11 @@ describe("records section", () => {
     expect(selectOptions(renderRecords(), "成绩来源")).toEqual(["", "manual", "rin"]);
   });
 
-  it("keeps nine catalog columns without a rank column or constant sort", () => {
+  it("keeps catalog columns in order with Japanese score actions on the right", () => {
     const html = renderRecords();
     const columns = headers(html).map((header) => header.replace(/<[^>]*>/g, "").replace(/[↕↓↑]/g, ""));
-    expect(columns).toEqual(["歌曲", "难度", "等级", "定数", "分类", "版本", "来源", "分数", "Rating"]);
-    expect(html.match(/<col\b/g)).toHaveLength(9);
+    expect(columns).toEqual(["歌曲", "难度", "等级", "定数", "分类", "版本", "来源", "分数", "Rating", "操作"]);
+    expect(html.match(/<col\b/g)).toHaveLength(10);
     expect(html).toContain('class="record-table records-catalog-table"');
     expect(html).not.toContain('data-label="排名"');
     expect(html).not.toContain('aria-label="按定数排序"');
@@ -226,7 +227,7 @@ describe("records section", () => {
     expect(mobile.match(/aria-pressed="true"/g)).toHaveLength(1);
   });
 
-  it("offers score entry for unplayed charts on the Japanese server only", () => {
+  it("offers edit and delete for played Japanese charts and entry for unplayed Japanese charts", () => {
     const chart = catalog[0];
     renderState.filters = { includeUnplayed: true };
     const record = {
@@ -235,7 +236,7 @@ describe("records section", () => {
     } satisfies SingleRating;
     const china = renderRecords([record], "cn");
     expect(headers(china)).toHaveLength(9);
-    expect(china).not.toContain(">录入分数</button>");
+    expect(china).not.toMatch(/>(修改分数|删除|录入分数)<\/button>/);
     expect(china.match(/class="record-title-details"/g)).toHaveLength(10);
     const html = renderRecords([{ ...record, source: "rin" }]);
     const rows = html.match(/<tbody>([\s\S]*?)<\/tbody>/)?.[1].match(/<tr>[\s\S]*?<\/tr>/g) ?? [];
@@ -243,9 +244,14 @@ describe("records section", () => {
     expect(headers(html).at(-1)).toBe('<th scope="col">操作</th>');
     expect(html.match(/<col\b/g)).toHaveLength(10);
     expect(played).toContain('class="records-score-value">1,009,000');
-    expect(played).not.toMatch(/>(修改分数|删除|录入分数)<\/button>/);
+    expect(played).toContain(">修改分数</button>");
+    expect(played).toContain(">删除</button>");
+    expect(played).not.toContain(">录入分数</button>");
     expect(unplayed).toHaveLength(9);
-    for (const row of unplayed) expect(row).toContain(">录入分数</button>");
+    for (const row of unplayed) {
+      expect(row).toContain(">录入分数</button>");
+      expect(row).not.toMatch(/>(修改分数|删除)<\/button>/);
+    }
   });
 
   it("preserves played-chart details and score information for the mobile card layout", () => {
@@ -255,7 +261,7 @@ describe("records section", () => {
       score: 1_009_000, rating: 16.9, source: "rin", combo: "aj", fullChain: "platinum", updatedAt: "2026-10-13T00:00:00Z",
     }]);
     expect(html.match(/class="record-title-details"/g)).toHaveLength(1);
-    expect(html).not.toContain('class="records-actions-cell"');
+    expect(html).toContain('class="records-actions-cell"');
     for (const label of ["难度", "等级", "定数", "分类", "版本", "来源", "分数", "Rating"]) {
       expect(html).toContain(`data-label="${label}"`);
     }
@@ -294,7 +300,7 @@ describe("records section", () => {
     const html = renderToStaticMarkup(createElement(RecordsSection, {
       region: "jp",
       scores: { [chartKey(record)]: record }, nicknameOverrides: {},
-      disabled: true, onEnterScore: vi.fn(), onOpenSong: vi.fn(),
+      disabled: true, scoreActions: { edit: vi.fn(), remove: vi.fn() }, onOpenSong: vi.fn(),
     }));
     const detailsButton = html.match(/<button\b[^>]*class="record-title-details"[^>]*>[\s\S]*?<\/button>/)?.[0];
     const escapedTitle = chart.title.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#x27;" })[character]!);
@@ -304,6 +310,7 @@ describe("records section", () => {
     expect(detailsButton).toContain('aria-haspopup="dialog"');
     expect(detailsButton).toContain(`>${escapedTitle}</button>`);
     expect(detailsButton).not.toContain("disabled");
+    expect(html.match(/disabled="">(?:修改分数|删除)<\/button>/g)).toHaveLength(2);
     expect(html).not.toContain("record-title-copy");
     expect(record).toEqual(original);
   });

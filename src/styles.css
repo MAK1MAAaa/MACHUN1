@@ -759,17 +759,40 @@ footer p { margin: 0; }
   background: linear-gradient(135deg, var(--cyan-hover), var(--cyan));
 }
 
-.score-entry-dialog {
+.score-entry-dialog,
+.delete-score-dialog {
   max-width: calc(100vw - 32px);
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
 }
-.score-entry-dialog::backdrop {
+.score-entry-dialog::backdrop,
+.delete-score-dialog::backdrop {
   background: rgba(15, 23, 42, 0.42);
   backdrop-filter: blur(8px);
 }
-.score-entry-dialog form > p { margin: 0; color: var(--muted); font-size: 0.8rem; line-height: 1.6; }
-.score-entry-dialog form > [role="alert"] { color: var(--danger); font-weight: 600; }
+:is(.score-entry-dialog, .delete-score-dialog) form > p { margin: 0; color: var(--muted); font-size: 0.8rem; line-height: 1.6; }
+:is(.score-entry-dialog, .delete-score-dialog) form > [role="alert"] { color: var(--danger); font-weight: 600; }
+
+.delete-score-dialog { width: 420px; padding: clamp(18px, 5vw, 28px); }
+.delete-score-dialog h2 { margin: 0; }
+.delete-score-dialog form { gap: 14px; }
+
+.delete-score-record {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  overflow-wrap: anywhere;
+}
+
+.delete-score-summary { display: flex; align-items: center; gap: 10px; }
+.delete-score-value { font-family: var(--font-numeric); font-weight: 700; }
+.delete-score-dialog .modal-actions button { min-height: 44px; }
+.modal-actions button.delete-score-confirm { border-color: var(--danger); background: var(--danger); color: #fff; }
+.modal-actions .delete-score-confirm:hover:not(:disabled) { border-color: #be123c; background: #be123c; }
+.delete-score-dialog .modal-actions button:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .source-help-modal {
   width: min(720px, calc(100vw - 24px));
