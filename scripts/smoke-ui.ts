@@ -282,14 +282,18 @@ async function verifyResponsiveHeaderLayout(page: Page) {
       }
       assert(await header.evaluate(element => element.scrollWidth <= element.clientWidth), `header overflows at ${width}px`);
       await verifyCatalogStamp(page, catalog.date);
-      const [wordmark, stamp] = await Promise.all([
-        header.locator('.brand-wordmark').boundingBox(),
-        header.locator('.catalog-stamp').boundingBox(),
-      ]);
-      assert(wordmark && stamp && Math.abs(wordmark.x - stamp.x) <= 1
-        && Math.abs(wordmark.x + wordmark.width - stamp.x - stamp.width) <= 1
-        && wordmark.y + wordmark.height <= stamp.y + 1,
-        `brand wordmark sits above and aligns with the region and date row at ${width}px`);
+      // Viewport resizing can finish before the wordmark's ResizeObserver updates its transform.
+      const alignment = await page.waitForFunction(() => {
+        const wordmark = document.querySelector('.site-header .brand-wordmark')?.getBoundingClientRect();
+        const stamp = document.querySelector('.site-header .catalog-stamp')?.getBoundingClientRect();
+        return wordmark && stamp && wordmark.width > 0 && stamp.width > 0
+          && Math.abs(wordmark.left - stamp.left) <= 1
+          && Math.abs(wordmark.right - stamp.right) <= 1
+          && wordmark.bottom <= stamp.top + 1;
+      }, undefined, { timeout: 3_000 }).catch(error => {
+        throw new Error(`brand wordmark must sit above and align with the region and date row at ${width}px`, { cause: error });
+      });
+      await alignment.dispose();
     }
   } finally {
     await page.setViewportSize(viewport);
