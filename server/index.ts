@@ -5,9 +5,14 @@ import { localEnvironment, runtimeConfig } from "./config";
 import { CoverCache } from "./coverCache";
 import { loadLocalCatalog, openLocalDatabase } from "./db/sqlite";
 import { SqliteSourceStore } from "./db/sqliteSourceStore";
+import { JpSourceStore } from "./db/jpSourceStore";
 import { createAppServer } from "./http";
+import { JpSourceManager } from "./jpSourceManager";
 import { SourceManager, safeError } from "./manager";
 import { SyncError } from "./provider";
+import { munetProvider } from "./providers/munet";
+import { otogameProvider } from "./providers/otogame";
+import { rinProvider } from "./providers/rin";
 import { WorkspaceRepository } from "./workspace";
 
 const projectRoot = fileURLToPath(new URL("../", import.meta.url));
@@ -18,7 +23,7 @@ function openRegion(region: WorkspaceRegion, dataDirectory: string, coverDirecto
   const covers = new CoverCache(coverDirectory, catalog.charts);
   const connection = openLocalDatabase(dataDirectory);
   const workspace = new WorkspaceRepository(connection.db, charts, region);
-  return { catalog, covers, connection, workspace };
+  return { catalog, charts, covers, connection, workspace };
 }
 
 function start() {
@@ -27,7 +32,8 @@ function start() {
   const coverDirectory = resolve(projectRoot, "cover-cache");
   // Keep the original database and credential location for existing CN installations.
   const cn = openRegion(DEFAULT_WORKSPACE_REGION, dataDirectory, coverDirectory);
-  let jp: ReturnType<typeof openRegion> | undefined;
+  let jp: (ReturnType<typeof openRegion> & { sources: JpSourceManager }) | undefined;
+  let jpInitialization: Promise<JpSourceManager> | undefined;
   const sources = new SourceManager({
     store: new SqliteSourceStore(cn.connection.db, dataDirectory),
   });
@@ -40,8 +46,28 @@ function start() {
     regions: {
       jp: () => {
         if (stopping) throw new SyncError("SHUTTING_DOWN", "服务正在关闭。", 503);
-        jp ??= openRegion("jp", resolve(dataDirectory, "jp"), resolve(coverDirectory, "jp"));
-        return jp;
+        if (!jp) {
+          const directory = resolve(dataDirectory, "jp");
+          const region = openRegion("jp", directory, resolve(coverDirectory, "jp"));
+          jp = { ...region, sources: new JpSourceManager({
+            store: new JpSourceStore(region.connection.db, directory),
+            providers: { munet: munetProvider, rin: rinProvider, otogame: otogameProvider },
+            charts: region.charts,
+            mergeSync: result => region.workspace.mergeSync(result),
+          }) };
+        }
+        const jpSources = jp.sources;
+        return {
+          ...jp,
+          browserManager: () => {
+            if (stopping) throw new SyncError("SHUTTING_DOWN", "服务正在关闭。", 503);
+            jpInitialization ??= jpSources.initialize().then(() => jpSources).catch(error => {
+              jpInitialization = undefined;
+              throw error;
+            });
+            return jpInitialization;
+          },
+        };
       },
     },
     manager: () => {
@@ -62,8 +88,8 @@ function start() {
     const drained = new Promise<void>(resolve => server.close(() => resolve()));
     try {
       await Promise.all([cn.covers.close(), jp?.covers.close()]);
-      await initialization?.catch(() => undefined);
-      await sources.close();
+      await Promise.all([initialization?.catch(() => undefined), jpInitialization?.catch(() => undefined)]);
+      await Promise.all([sources.close(), jp?.sources.close()]);
       await drained;
     } finally {
       jp?.connection.close();

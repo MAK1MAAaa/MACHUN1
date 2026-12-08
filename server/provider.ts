@@ -1,4 +1,17 @@
-import type { SourceIdentity } from "../src/syncTypes";
+import type { BrowserContext, Page } from "playwright";
+import type { BrowserSource, SourceIdentity, SyncProgress } from "../src/syncTypes";
+
+export interface BrowserSession {
+  context: BrowserContext;
+  page: Page;
+}
+
+export interface BrowserProvider {
+  source: BrowserSource;
+  loginUrl: string;
+  identify(session: BrowserSession): Promise<SourceIdentity>;
+  fetchScores(session: BrowserSession, identity: SourceIdentity, onProgress?: (progress: SyncProgress) => void): Promise<unknown>;
+}
 
 export class SyncError extends Error {
   constructor(public readonly code: string, message: string, public readonly status = 502) {

@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createSyncClient } from "../core/syncClient";
-import { SYNC_SOURCE, type ConnectionStatus, type SourceConnection, type SyncResult } from "../syncTypes";
+import type { ExternalScoreSource } from "../core/sources";
+import { SYNC_SOURCE, SYNC_SOURCES, type ConnectionStatus, type SourceConnection, type SyncResult } from "../syncTypes";
 
 type PendingOperation = "bind" | "sync" | "unbind";
 
-const INITIAL_CONNECTION: SourceConnection = {
-  source: SYNC_SOURCE, status: "unbound", bound: false, identity: null,
-  lastAttemptAt: null, lastSuccessAt: null, error: null,
-};
+function initialConnections() {
+  return Object.fromEntries(SYNC_SOURCES.map(source => [source, {
+    source, status: "unbound", bound: false, identity: null,
+    lastAttemptAt: null, lastSuccessAt: null, error: null,
+  } satisfies SourceConnection])) as Record<ExternalScoreSource, SourceConnection>;
+}
 
 const STATUS_LABEL: Record<ConnectionStatus, string> = {
-  unbound: "未绑定", binding: "正在验证 Token", ready: "已绑定", syncing: "正在同步",
+  unbound: "未绑定", binding: "等待网页登录", ready: "已绑定", syncing: "正在同步",
   auth_required: "需要重新绑定", error: "操作失败",
 };
 
@@ -21,13 +24,13 @@ function errorText(error: unknown): string {
 export function useSourceSync(onSynced: (result: SyncResult) => void, enabled = true) {
   const abort = useRef(new AbortController());
   const client = useRef(createSyncClient(fetch, () => abort.current.signal)).current;
-  const [connection, setConnection] = useState(INITIAL_CONNECTION);
-  const [pending, setPending] = useState<PendingOperation>();
+  const [connections, setConnections] = useState(initialConnections);
+  const [pending, setPending] = useState<Partial<Record<ExternalScoreSource, PendingOperation>>>({});
   const [serviceError, setServiceError] = useState<string | null>(null);
   const [loading, setLoading] = useState(enabled);
-  const [error, setError] = useState<string>();
-  const operationInFlight = useRef(false);
-  const revision = useRef(0);
+  const [errors, setErrors] = useState<Partial<Record<ExternalScoreSource, string>>>({});
+  const operations = useRef<Partial<Record<ExternalScoreSource, PendingOperation>>>({});
+  const revisions = useRef({ munet: 0, rin: 0, otogame: 0, lxns: 0 });
   const listRevision = useRef(0);
   const syncedCallback = useRef(onSynced);
   useEffect(() => { syncedCallback.current = onSynced; }, [onSynced]);
@@ -35,14 +38,20 @@ export function useSourceSync(onSynced: (result: SyncResult) => void, enabled = 
   const refresh = useCallback(async () => {
     if (!enabled) return;
     const request = ++listRevision.current;
-    const started = revision.current;
+    const started = { ...revisions.current };
     try {
       const sources = await client.list();
       if (request !== listRevision.current) return;
-      if (started === revision.current) {
-        const active = sources.find(item => item.source === SYNC_SOURCE);
-        if (active) setConnection(active);
-      }
+      setConnections(current => {
+        const next = { ...current };
+        for (const connection of sources) {
+          const source = connection.source;
+          if (SYNC_SOURCES.includes(source) && started[source] === revisions.current[source]) {
+            next[source] = connection;
+          }
+        }
+        return next;
+      });
       setServiceError(null);
     } catch (error) {
       if (request === listRevision.current) setServiceError(errorText(error));
@@ -56,75 +65,85 @@ export function useSourceSync(onSynced: (result: SyncResult) => void, enabled = 
     void refresh();
     return () => {
       abort.current.abort();
-      revision.current++;
+      for (const source of SYNC_SOURCES) revisions.current[source]++;
       listRevision.current++;
-      operationInFlight.current = false;
+      operations.current = {};
     };
   }, [refresh]);
 
-  const running = connection.status === "binding" || connection.status === "syncing";
+  const busy = Object.values(pending).some(Boolean) || Object.values(connections).some(connection =>
+    connection.status === "binding" || connection.status === "syncing");
   useEffect(() => {
-    if (!running || pending) return;
+    if (!busy) return;
     const timer = window.setInterval(() => { void refresh(); }, 1_500);
     return () => window.clearInterval(timer);
-  }, [running, pending, refresh]);
+  }, [busy, refresh]);
 
-  const run = async (operation: PendingOperation, token?: string): Promise<boolean> => {
-    if (!enabled || operationInFlight.current || running) return false;
+  const run = async (source: ExternalScoreSource, operation: PendingOperation, token?: string): Promise<boolean> => {
+    const connection = connections[source];
+    if (!enabled || operations.current[source] || connection.status === "syncing") return false;
+    if (connection.status === "binding" && (operation !== "unbind" || source === SYNC_SOURCE)) return false;
     if (operation === "sync" && (!connection.bound || connection.status === "auth_required")) return false;
-    operationInFlight.current = true;
-    const started = ++revision.current;
-    setPending(operation);
-    setError(undefined);
+    operations.current[source] = operation;
+    const started = ++revisions.current[source];
+    setPending(current => ({ ...current, [source]: operation }));
+    setErrors(current => ({ ...current, [source]: undefined }));
     try {
       if (operation === "sync") {
-        const result = await client.sync();
-        if (started !== revision.current) return false;
+        const result = await client.sync(source);
+        if (started !== revisions.current[source]) return false;
         syncedCallback.current(result);
-        setConnection(result.connection);
+        setConnections(current => ({ ...current, [source]: result.connection }));
       } else {
-        const next = operation === "bind" ? await client.bind(token) : await client.unbind();
-        if (started !== revision.current) return false;
-        setConnection(next);
+        const next = operation === "bind" ? await client.bind(token, source) : await client.unbind(source);
+        if (started !== revisions.current[source]) return false;
+        setConnections(current => ({ ...current, [source]: next }));
       }
       setServiceError(null);
       return true;
     } catch (error) {
-      if (started === revision.current) setError(errorText(error));
+      if (started === revisions.current[source]) {
+        setErrors(current => ({ ...current, [source]: errorText(error) }));
+      }
       return false;
     } finally {
-      if (started === revision.current) {
-        revision.current++;
-        operationInFlight.current = false;
-        setPending(undefined);
+      if (started === revisions.current[source]) {
+        revisions.current[source]++;
+        delete operations.current[source];
+        setPending(current => ({ ...current, [source]: undefined }));
         void refresh();
       }
     }
   };
 
-  return { connection, pending, serviceError, loading, error, refresh, run };
+  return { connections, pending, serviceError, loading, errors, refresh, run, busy };
 }
 
 type SourceSyncController = ReturnType<typeof useSourceSync>;
 
-export function SourceSyncControls({ controller }: { controller: SourceSyncController }) {
+export function SourceSyncControls({ source, controller }: { source: ExternalScoreSource; controller: SourceSyncController }) {
   const [token, setToken] = useState("");
   const [editingToken, setEditingToken] = useState(false);
-  const connection = controller.connection;
-  const operation = controller.pending;
+  const connection = controller.connections[source];
+  const operation = controller.pending[source];
+  const usesToken = source === SYNC_SOURCE;
   const running = connection.status === "binding" || connection.status === "syncing";
   const busy = Boolean(operation) || running;
-  const showToken = !connection.bound || connection.status === "auth_required" || editingToken;
+  const showToken = usesToken && (!connection.bound || connection.status === "auth_required" || editingToken);
   const canUnbind = connection.bound || running || Boolean(operation) || connection.status !== "unbound";
-  const error = controller.error ?? connection.error;
-  const status = operation === "unbind" ? "正在清除绑定" : operation === "sync" ? "正在同步" : operation === "bind" ? "正在建立绑定" : STATUS_LABEL[connection.status];
+  const error = controller.errors[source] ?? connection.error;
+  const status = operation === "unbind" ? "正在清除绑定"
+    : operation === "sync" ? "正在同步"
+    : operation === "bind" ? "正在建立绑定"
+    : usesToken && connection.status === "binding" ? "正在验证 Token"
+    : STATUS_LABEL[connection.status];
 
   const bind = async () => {
-    if (!showToken) {
+    if (usesToken && !showToken) {
       setEditingToken(true);
       return;
     }
-    if (await controller.run("bind", token)) {
+    if (await controller.run(source, "bind", token)) {
       setToken("");
       setEditingToken(false);
     }
@@ -139,16 +158,24 @@ export function SourceSyncControls({ controller }: { controller: SourceSyncContr
       <span>个人 API Token</span>
       <input type="password" value={token} onChange={(event) => setToken(event.target.value)} placeholder="首次绑定时填写" autoComplete="off" disabled={busy} />
     </label>}
+    {!usesToken && connection.status === "binding" && <p className="source-sync-note">请在打开的网页中完成登录。</p>}
+    {connection.status === "syncing" && connection.progress && <p className="source-sync-note" role="status">
+      已读取 {connection.progress.completedPages} 页。
+      {connection.progress.retryAt && `下次尝试 ${new Date(connection.progress.retryAt).toLocaleTimeString("zh-CN", { hour12: false })}`}
+    </p>}
     <div className="source-actions source-sync-actions">
       <button type="button" disabled={busy || controller.loading || (showToken && !token.trim())} onClick={() => { void bind(); }}>
-        {showToken ? "保存 Token" : "更换 Token"}
+        {usesToken ? (showToken ? "保存 Token" : "更换 Token")
+          : connection.bound || connection.status === "auth_required" ? "重新登录" : "绑定账号"}
       </button>
-      <button type="button" className="primary" disabled={busy || controller.loading || !connection.bound || connection.status === "auth_required"} onClick={() => { void controller.run("sync"); }}>
+      <button type="button" className="primary" disabled={busy || controller.loading || !connection.bound || connection.status === "auth_required"} onClick={() => { void controller.run(source, "sync"); }}>
         {operation === "sync" || connection.status === "syncing" ? "正在同步" : "同步成绩"}
       </button>
-      {canUnbind && <button type="button" className="source-unbind-button" disabled={busy || controller.loading} onClick={async () => {
-        if (await controller.run("unbind")) { setToken(""); setEditingToken(false); }
-      }}>解绑</button>}
+      {canUnbind && <button type="button" className="source-unbind-button"
+        disabled={Boolean(operation) || controller.loading || connection.status === "syncing" || (usesToken && running)}
+        onClick={async () => {
+          if (await controller.run(source, "unbind")) { setToken(""); setEditingToken(false); }
+        }}>{!usesToken && connection.status === "binding" ? "取消绑定" : "解绑"}</button>}
     </div>
     <div className="source-sync-history">
       <span>最近成功：{connection.lastSuccessAt ? new Date(connection.lastSuccessAt).toLocaleString("zh-CN") : "尚未同步"}</span>

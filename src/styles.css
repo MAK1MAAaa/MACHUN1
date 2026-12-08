@@ -528,7 +528,9 @@ input::placeholder { color: var(--muted-light); opacity: 1; }
 .source-sync-actions button { flex: 1 1 auto; padding-inline: 12px; }
 .source-sync-actions .source-unbind-button { flex: 0 1 auto; color: var(--muted); background: transparent; }
 .source-sync-history { display: grid; gap: 3px; color: var(--muted); font-size: 0.7rem; line-height: 1.6; }
+.source-sync-note,
 .source-sync-error { margin: 0; font-size: 0.74rem; line-height: 1.6; overflow-wrap: anywhere; }
+.source-sync-note { color: var(--muted); }
 .source-sync-error { color: var(--danger); font-weight: 600; }
 
 .source-service-error {

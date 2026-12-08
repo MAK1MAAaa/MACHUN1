@@ -8,7 +8,7 @@ import { chromium, type Browser, type Locator, type Page } from 'playwright';
 import { CoverCache } from '../server/coverCache';
 import { loadLocalCatalog, openLocalDatabase } from '../server/db/sqlite';
 import { SqliteSourceStore } from '../server/db/sqliteSourceStore';
-import { createAppServer } from '../server/http';
+import { createAppServer, type HttpBrowserManager } from '../server/http';
 import { SourceManager } from '../server/manager';
 import { LxnsProvider } from '../server/providers/lxns';
 import { WorkspaceRepository } from '../server/workspace';
@@ -18,6 +18,7 @@ import { CATALOG_GAME_VERSION } from '../src/core/catalog';
 import { catalogCoverFilename } from '../src/core/coverUrls';
 import { calculateChartRating, calculateRating, formatScore } from '../src/core/rating';
 import { STORAGE_KEY } from '../src/core/storage';
+import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SyncResult } from '../src/syncTypes';
 import { DIFFICULTIES, type CatalogChart, type LocalState, type ScoreSource } from '../src/types';
 
 function requiredChart(chart: CatalogChart | undefined): CatalogChart {
@@ -71,14 +72,60 @@ const panelNames = {
   b30: 'BEST 30', records: '全部成绩', constants: '定数表', titles: '称号',
 } as const;
 type WorkspacePanel = keyof typeof panelNames;
+const browserSyncScore = 1_002_000;
 let lxnsNickname = '落雪测试玩家';
 let browser: Browser | undefined;
 let running: Awaited<ReturnType<typeof startServer>> | undefined;
+
+function testBrowserManager(jpWorkspace: WorkspaceRepository) {
+  const initial = (source: BrowserSource): SourceConnection => ({
+    source, status: 'unbound', bound: false, identity: null,
+    lastAttemptAt: null, lastSuccessAt: null, error: null,
+  });
+  const connections = new Map(BROWSER_SOURCES.map(source => [source, initial(source)]));
+  const manager: HttpBrowserManager = {
+    connections: () => [...connections.values()],
+    async bind(source) {
+      const connection: SourceConnection = { ...initial(source), status: 'binding' };
+      connections.set(source, connection);
+      return connection;
+    },
+    async unbind(source) {
+      const connection = initial(source);
+      connections.set(source, connection);
+      return connection;
+    },
+    async sync(source) {
+      const saved = connections.get(source);
+      assert(saved?.bound, 'The smoke fixture must be bound before syncing');
+      const date = '2026-10-04T00:00:00Z';
+      const connection = { ...saved, lastAttemptAt: date, lastSuccessAt: date };
+      const result: SyncResult = {
+        source, connection, records: [legacyScore(jpChart, browserSyncScore, source)],
+        report: { parsedScores: 1, importedScores: 1, updatedScores: 0, skippedScores: 0, unknownCharts: 0, invalidEntries: 0 },
+      };
+      const workspace = await jpWorkspace.mergeSync(result);
+      connections.set(source, connection);
+      return { ...result, workspace, report: workspace.report ?? result.report };
+    },
+  };
+  return {
+    manager,
+    completeBinding(source: BrowserSource) {
+      const connection = connections.get(source);
+      assert(connection?.status === 'binding');
+      connections.set(source, {
+        ...connection, status: 'ready', bound: true, identity: { id: 'fake-browser-account', label: '网页登录测试玩家' },
+      });
+    },
+  };
+}
 
 async function startServer() {
   const connection = openLocalDatabase(dataDirectory);
   const jpConnection = openLocalDatabase(join(dataDirectory, 'jp'));
   const jpWorkspace = new WorkspaceRepository(jpConnection.db, new Map(jpCatalog.charts.map(chart => [chartKey(chart), chart])), 'jp');
+  const browserFixture = testBrowserManager(jpWorkspace);
   const covers = new CoverCache(coverDirectory, [chart, basic], async url => {
     assert.equal(url, chart.coverUrl);
     coverFetches++;
@@ -104,7 +151,7 @@ async function startServer() {
   const server = createAppServer({
     catalog, distDirectory, covers, workspace: new WorkspaceRepository(connection.db),
     manager: async () => manager,
-    regions: { jp: () => ({ catalog: jpCatalog, workspace: jpWorkspace, covers: jpCovers }) },
+    regions: { jp: () => ({ catalog: jpCatalog, workspace: jpWorkspace, covers: jpCovers, browserManager: async () => browserFixture.manager }) },
   });
   try {
     await manager.initialize();
@@ -123,6 +170,7 @@ async function startServer() {
   assert(address && typeof address !== 'string');
   return {
     origin: `http://127.0.0.1:${address.port}`,
+    completeBrowserBinding: browserFixture.completeBinding,
     async close() {
       try {
         await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
@@ -623,7 +671,8 @@ async function verifyMateSourceImports(page: Page) {
   assert(viewport);
   const settings = await openSettings(page);
   const section = settings.getByRole('region', { name: '成绩来源', exact: true });
-  const selector = section.getByRole('combobox', { name: '选择成绩来源', exact: true });
+  const selector = section.getByRole('button', { name: '选择成绩来源', exact: true });
+  const sourceOptions = section.getByRole('group', { name: '成绩来源选项', exact: true });
   const card = section.locator('.source-card');
   const level = DIFFICULTIES.indexOf(jpChart.difficulty);
   const fixtures = [
@@ -640,26 +689,72 @@ async function verifyMateSourceImports(page: Page) {
   });
   assert.equal(wrongRegionImport.status(), 400);
   assert.equal((await wrongRegionImport.json()).error, '导入目标与当前区服不匹配。');
+  const wrongRegionBind = await page.request.post('/api/sources/munet/bind?region=cn', {
+    headers: { 'X-Machun-Request': '1' }, data: {},
+  });
+  assert.equal(wrongRegionBind.status(), 404);
   assert.deepEqual(await workspace(page), cnBefore);
   const verifyCard = async (title: string) => {
     await card.getByRole('heading', { name: title, exact: true }).waitFor();
     assert.equal(await card.count(), 1);
     assert(await section.evaluate(element => element.scrollWidth <= element.clientWidth), `${title} overflows the MATE source section`);
   };
+  const selectSource = async (title: string) => {
+    await selector.click();
+    await sourceOptions.getByRole('button', { name: title, exact: true }).click();
+    await sourceOptions.waitFor({ state: 'hidden' });
+    await verifyCard(title);
+  };
 
   try {
     await page.setViewportSize({ ...viewport, width: 320 });
-    assert.equal(await selector.inputValue(), 'munet');
+    assert.equal(await selector.textContent(), 'MuNET');
     const titleBox = await section.getByRole('heading', { name: '成绩来源', exact: true }).boundingBox();
     const selectorBox = await selector.boundingBox();
     assert(titleBox && selectorBox && selectorBox.x >= titleBox.x + titleBox.width
       && selectorBox.y < titleBox.y + titleBox.height && selectorBox.y + selectorBox.height > titleBox.y,
     'MATE source selector stays to the right of the heading on mobile');
-    assert.deepEqual(await selector.locator('option').evaluateAll(options => options.map(option => (option as HTMLOptionElement).value)),
-      ['munet', 'rin', 'otogame', 'lxns']);
+    await selector.click();
+    await sourceOptions.waitFor();
+    assert.deepEqual(await sourceOptions.getByRole('button').allTextContents(), ['MuNET', 'Rin服', '大饼', '国服 · 落雪']);
+    assert.equal(await sourceOptions.getByRole('button', { name: 'MuNET', exact: true }).getAttribute('aria-pressed'), 'true');
+    const menuBox = await sourceOptions.boundingBox();
+    assert(menuBox && menuBox.x >= 0 && menuBox.x + menuBox.width <= 320 + 1, 'source menu fits the mobile viewport');
+    await sourceOptions.getByRole('button', { name: 'MuNET', exact: true }).and(page.locator(':focus')).waitFor();
+    await page.keyboard.press('Escape');
+    await sourceOptions.waitFor({ state: 'hidden' });
+    await selector.and(page.locator(':focus')).waitFor();
+    assert(await settings.isVisible(), 'Escape dismisses the menu without closing Settings');
+
+    const bind = card.getByRole('button', { name: '绑定账号', exact: true });
+    const sync = card.getByRole('button', { name: '同步成绩', exact: true });
+    await card.getByText('未绑定', { exact: true }).waitFor();
+    assert(await sync.isDisabled());
+    await bind.click();
+    await card.getByText('等待网页登录', { exact: true }).waitFor();
+    assert(await card.getByRole('button', { name: '取消绑定', exact: true }).isEnabled());
+    assert(running);
+    running.completeBrowserBinding('munet');
+    await card.getByText('已绑定', { exact: true }).waitFor();
+    await card.getByText('网页登录测试玩家', { exact: true }).waitFor();
+    assert(await card.getByRole('button', { name: '重新登录', exact: true }).isEnabled());
+    assert(await sync.isEnabled());
+    const [syncResponse] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === '/api/sources/munet/sync'),
+      sync.click(),
+    ]);
+    assert(syncResponse.ok());
+    await settings.getByText(/MuNET同步完成/).waitFor();
+    assert.equal((await workspace(page, 'jp')).state.scores[key]?.score, browserSyncScore);
+    assert.equal((await workspace(page, 'jp')).state.scores[key]?.source, 'munet');
+    assert.deepEqual(await workspace(page), cnBefore);
+    await card.getByRole('button', { name: '解绑', exact: true }).click();
+    await card.getByText('未绑定', { exact: true }).waitFor();
+
     for (const { source, title, button, score, payload } of fixtures) {
-      await selector.selectOption(source);
-      await verifyCard(title);
+      await selectSource(title);
+      assert(await bind.isVisible());
+      assert(await sync.isDisabled());
       const [chooser] = await Promise.all([
         page.waitForEvent('filechooser'), card.getByRole('button', { name: button, exact: true }).click(),
       ]);
@@ -683,8 +778,7 @@ async function verifyMateSourceImports(page: Page) {
       page.locator('.records-source-cell .score-source'), ['大饼', '神秘游客'],
     );
     await openSettings(page);
-    await selector.selectOption('lxns');
-    await verifyCard('国服 · 落雪');
+    await selectSource('国服 · 落雪');
     assert.equal(await card.getByLabel('个人 API Token', { exact: true }).count(), 0);
     await card.getByRole('button', { name: '切换到国服', exact: true }).click();
     await page.waitForURL(url => url.searchParams.get('region') === 'cn');
@@ -1574,7 +1668,7 @@ try {
   console.log('PASS: song details show the selected workspace region, its score, and its release date after switching');
   console.log('PASS: MATE local data buttons align right in one row at 900px and 520px and fill two equal columns at 459px and 320px');
   console.log('PASS: MATE Settings exports a region-marked backup, confirms clearing and replacing local data without affecting CN, and downloads a usable local JPEG');
-  console.log('PASS: MATE Settings switches between four source cards at 320px, imports MuNET, Rin and OTO JSON only into MATE, and rejects a JP import sent to CN');
+  console.log('PASS: MATE Settings uses a keyboard-accessible source menu at 320px, binds/syncs/unbinds via the browser fixture, and isolates JP imports and sync from CN');
   console.log('PASS: X-VERSE and X-VERSE-X show their three title badges and progress for each available regional catalog');
   console.log('PASS: MATE previews all three completion tiers and loads shared ORIGIN and VERSE trophy images');
 } finally {

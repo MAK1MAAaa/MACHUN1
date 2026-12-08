@@ -1,4 +1,5 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { isIosApp } from "../core/iosBridge";
 import { selectWorkspaceRegion, type WorkspaceRegion } from "../core/regions";
 import { SCORE_SOURCE_LABELS, type ExternalScoreSource } from "../core/sources";
 import { SourceSyncControls, type useSourceSync } from "./SourceSyncControls";
@@ -18,6 +19,7 @@ const SOURCE_CARDS: Record<ExternalScoreSource, {
     title: "MuNET",
     importLabel: "选择 MuNET JSON 文件",
     format: "选择 MuNET 导出的完整 CHUNITHM 存档，文件需包含 userMusicDetailList 成绩列表。",
+    portal: { url: "https://portal.mumur.net/", label: "打开 MuNET 门户" },
   },
   rin: {
     title: "Rin服",
@@ -59,11 +61,32 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
   const help = useRef<HTMLDialogElement>(null);
   const sourceFile = useRef<HTMLInputElement>(null);
   const backupFile = useRef<HTMLInputElement>(null);
+  const sourcePicker = useRef<HTMLDivElement>(null);
+  const sourceToggle = useRef<HTMLButtonElement>(null);
   const [selectedSource, setSelectedSource] = useState<ExternalScoreSource>("munet");
+  const [sourceMenuOpen, setSourceMenuOpen] = useState(false);
   const isChina = region === "cn";
   const source = isChina ? "lxns" : selectedSource;
   const card = SOURCE_CARDS[source];
   const canImport = isChina || source !== "lxns";
+  const canBindBrowser = !isChina && source !== "lxns" && !isIosApp();
+  const canSync = isChina || canBindBrowser;
+  const helpTitle = isChina ? "国服 · 落雪同步方法" : `${card.title} ${canBindBrowser ? "同步与导入帮助" : "导入帮助"}`;
+
+  useEffect(() => {
+    if (!sourceMenuOpen) return;
+    sourcePicker.current?.querySelector<HTMLButtonElement>('.workspace-source-options [aria-pressed="true"]')?.focus();
+    function closeOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !sourcePicker.current?.contains(event.target)) setSourceMenuOpen(false);
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [sourceMenuOpen]);
+
+  function closeSourceMenu() {
+    setSourceMenuOpen(false);
+    sourceToggle.current?.focus({ preventScroll: true });
+  }
 
   return <>
     <button type="button" className="workspace-settings-trigger" aria-haspopup="dialog" aria-controls="workspace-settings"
@@ -78,7 +101,10 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
       设置
     </button>
     <dialog ref={settings} className="workspace-settings-dialog" id="workspace-settings" aria-labelledby="workspace-settings-title"
-      onClose={() => onOpenChange(false)} onClick={event => {
+      onClose={() => {
+        setSourceMenuOpen(false);
+        onOpenChange(false);
+      }} onClick={event => {
         if (event.target === event.currentTarget) event.currentTarget.close();
       }}>
       <header className="workspace-settings-heading">
@@ -112,15 +138,48 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
         <section className="workspace-source-settings" aria-labelledby="workspace-sources-title">
           <div className="workspace-source-heading">
             <h3 id="workspace-sources-title">成绩来源</h3>
-            {!isChina && <select className="workspace-source-picker" aria-label="选择成绩来源" aria-controls="workspace-source-card"
-              value={selectedSource} onChange={event => {
-                const next = MATE_SOURCE_OPTIONS.find(option => option === event.target.value);
-                if (next) setSelectedSource(next);
+            {!isChina && <div ref={sourcePicker} className="workspace-source-control"
+              onBlur={event => {
+                const next = event.relatedTarget;
+                // WebKit can move focus to the dialog before clicking a button inside the menu.
+                if (next instanceof Node && next !== settings.current && !event.currentTarget.contains(next)) setSourceMenuOpen(false);
+              }}
+              onKeyDown={event => {
+                if (event.key === "Escape" && sourceMenuOpen) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  closeSourceMenu();
+                  return;
+                }
+                if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+                event.preventDefault();
+                if (!sourceMenuOpen) {
+                  setSourceMenuOpen(true);
+                  return;
+                }
+                const options = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>(".workspace-source-options button"));
+                const current = options.findIndex(option => option === event.target);
+                const step = event.key === "ArrowDown" ? 1 : -1;
+                const next = current < 0 ? (step > 0 ? 0 : options.length - 1) : (current + step + options.length) % options.length;
+                options[next]?.focus();
               }}>
-              {MATE_SOURCE_OPTIONS.map(option => <option key={option} value={option}>{SOURCE_CARDS[option].title}</option>)}
-            </select>}
+              <button ref={sourceToggle} type="button" className="workspace-source-picker"
+                aria-label="选择成绩来源" aria-describedby="workspace-source-current"
+                aria-expanded={sourceMenuOpen} aria-controls="workspace-source-options"
+                onClick={() => setSourceMenuOpen(open => !open)}>
+                <span id="workspace-source-current">{card.title}</span>
+              </button>
+              <div id="workspace-source-options" className="workspace-source-options"
+                role="group" aria-label="成绩来源选项" hidden={!sourceMenuOpen}>
+                {MATE_SOURCE_OPTIONS.map(option => <button key={option} type="button" aria-pressed={option === selectedSource}
+                  aria-controls="workspace-source-card" onClick={() => {
+                    setSelectedSource(option);
+                    closeSourceMenu();
+                  }}>{SOURCE_CARDS[option].title}</button>)}
+              </div>
+            </div>}
           </div>
-          {isChina && sourceSync.serviceError && <div className="source-service-error" role="alert">
+          {canSync && sourceSync.serviceError && <div className="source-service-error" role="alert">
             <p>{sourceSync.serviceError}</p>
             <button type="button" onClick={() => { void sourceSync.refresh(); }}>重新连接</button>
           </div>}
@@ -130,11 +189,11 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
               <div className="source-card-tools">
                 <span className={`score-source ${source}`}>{SCORE_SOURCE_LABELS[source]}</span>
                 {canImport && <button type="button" className="source-help-button" aria-haspopup="dialog" aria-controls="source-help"
-                  aria-label={isChina ? "查看国服落雪同步帮助" : `查看 ${card.title} 导入帮助`}
+                  aria-label={isChina ? "查看国服落雪同步帮助" : `查看 ${helpTitle}`}
                   onClick={() => help.current?.showModal()}>?</button>}
               </div>
             </div>
-            {isChina && <SourceSyncControls controller={sourceSync} />}
+            {canSync && <SourceSyncControls key={source} source={source} controller={sourceSync} />}
             <div className="source-actions split">
               {canImport ? <>
                 <button type="button" className="source-import-button" onClick={() => sourceFile.current?.click()}>{card.importLabel}</button>
@@ -158,7 +217,7 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
         if (event.target === event.currentTarget) event.currentTarget.close();
       }}>
       <div className="source-help-heading">
-        <h2 id="source-help-title">{isChina ? "国服 · 落雪同步方法" : `${card.title} 导入帮助`}</h2>
+        <h2 id="source-help-title">{helpTitle}</h2>
         <button type="button" aria-label="关闭帮助" onClick={() => help.current?.close()}>关闭</button>
       </div>
       {isChina && <ol className="source-help-steps">
@@ -166,6 +225,10 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
         <li>在设置的「成绩来源」中粘贴 Token，点击「保存 Token」。</li>
         <li>绑定成功后点击「同步成绩」，同步会合并更高分和达成标记。</li>
         <li>也可以在落雪「中二节奏 → 成绩管理 → 备份成绩」导出成绩，再通过「选择落雪 CSV / JSON」导入。</li>
+      </ol>}
+      {canBindBrowser && <ol className="source-help-steps">
+        <li>点击「绑定账号」，在打开的网页中完成登录。</li>
+        <li>设置中显示已绑定后，点击「同步成绩」。</li>
       </ol>}
       <dl className="source-help-details">
         <div>

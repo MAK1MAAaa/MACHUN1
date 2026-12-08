@@ -175,15 +175,65 @@
   gap: 12px;
 }
 
-.workspace-source-picker {
+.workspace-source-control {
+  position: relative;
   max-width: 58%;
+}
+
+.workspace-source-picker,
+.workspace-source-options button {
   min-height: 44px;
-  padding: 6px 10px;
+  padding: 5px 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  background: var(--surface-solid);
   color: var(--text-secondary);
+  font-size: 0.76rem;
   font-weight: 700;
+  white-space: nowrap;
+}
+
+.workspace-source-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.workspace-source-picker::after {
+  content: "";
+  inline-size: 6px;
+  block-size: 6px;
+  margin-block-start: -3px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+.workspace-source-options {
+  position: absolute;
+  z-index: 5;
+  inset: calc(100% + 6px) 0 auto auto;
+  display: grid;
+  gap: 6px;
+  min-inline-size: 12.5rem;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-hover);
+}
+
+.workspace-source-options[hidden] { display: none; }
+.workspace-source-options button { text-align: start; }
+.workspace-source-options button[aria-pressed="true"] {
+  background: var(--cyan-soft);
+  color: var(--cyan);
+}
+
+.workspace-source-picker:hover,
+.workspace-source-options button:hover {
+  border-color: var(--cyan);
+  color: var(--cyan);
 }
 
 .workspace-source-settings .source-card.munet { border-top: 3px solid #8b5cf6; }

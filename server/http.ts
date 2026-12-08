@@ -1,19 +1,22 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
-import { SYNC_SOURCE } from "../src/syncTypes";
+import { BROWSER_SOURCES, SYNC_SOURCE } from "../src/syncTypes";
 import { DEFAULT_WORKSPACE_REGION, isWorkspaceRegion, type WorkspaceRegion } from "../src/core/regions";
 import type { CoverCache } from "./coverCache";
 import type { SourceManager } from "./manager";
 import { safeError } from "./manager";
+import type { JpSourceManager } from "./jpSourceManager";
 import { SyncError } from "./provider";
 import type { WorkspaceRepository } from "./workspace";
 import type { CatalogSnapshot } from "../src/accountTypes";
 
 export type HttpManager = Pick<SourceManager, "connections" | "bind" | "unbind" | "sync">;
+export type HttpBrowserManager = Pick<JpSourceManager, "connections" | "bind" | "unbind" | "sync">;
 
 interface RegionServices {
   manager?(): Promise<HttpManager>;
+  browserManager?(): Promise<HttpBrowserManager>;
   workspace: Pick<WorkspaceRepository, "get" | "action" | "migrate" | "mergeSync">;
   catalog: CatalogSnapshot;
   covers?: Pick<CoverCache, "status" | "start" | "lookup">;
@@ -131,19 +134,36 @@ export function createAppServer(options: HttpOptions) {
         return;
       }
       if (path === "/api/sources" && method === "GET") {
-        const manager = await services.manager?.();
+        const manager = await (region === "jp" ? services.browserManager?.() : services.manager?.());
         json(response, 200, { sources: manager?.connections() ?? [] });
         return;
       }
       const match = /^\/api\/sources\/([^/]+)\/(bind|binding|sync)$/.exec(path);
-      if (!match || match[1] !== SYNC_SOURCE || !services.manager) throw new SyncError("NOT_FOUND", "接口不存在。", 404);
-      const [, , action] = match;
+      if (!match) throw new SyncError("NOT_FOUND", "接口不存在。", 404);
+      const [, source, action] = match;
+      const browserSource = region === "jp" ? BROWSER_SOURCES.find(item => item === source) : undefined;
+      const cnManager = region === "cn" && source === SYNC_SOURCE ? services.manager : undefined;
+      const jpManager = browserSource ? services.browserManager : undefined;
+      if (!cnManager && !jpManager) throw new SyncError("NOT_FOUND", "接口不存在。", 404);
       if ((action === "binding" && method !== "DELETE") || (action !== "binding" && method !== "POST")) {
         throw new SyncError("METHOD_NOT_ALLOWED", "不支持该请求方法。", 405);
       }
       write();
       const input = await body(request);
-      const manager = await services.manager();
+      if (browserSource && jpManager) {
+        if (Object.keys(input).length) throw new SyncError("INVALID_REQUEST", "网页登录操作无需参数。", 400);
+        const manager = await jpManager();
+        if (action === "bind") {
+          json(response, 202, { connection: await manager.bind(browserSource) });
+        } else if (action === "binding") {
+          json(response, 200, { connection: await manager.unbind(browserSource) });
+        } else {
+          json(response, 200, await manager.sync(browserSource));
+        }
+        return;
+      }
+      if (!cnManager) throw new SyncError("NOT_FOUND", "接口不存在。", 404);
+      const manager = await cnManager();
       if (action === "bind") {
         if (input.token !== undefined && typeof input.token !== "string") throw new SyncError("INVALID_REQUEST", "Token 格式无效。", 400);
         const connection = await manager.bind(input.token as string | undefined);

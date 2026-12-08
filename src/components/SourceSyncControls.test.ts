@@ -2,18 +2,18 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { SourceSyncControls, type useSourceSync } from "./SourceSyncControls";
-import type { SourceConnection } from "../syncTypes";
+import { SYNC_SOURCES, type SourceConnection } from "../syncTypes";
 
-function render(overrides: Partial<SourceConnection> = {}) {
+function render(overrides: Partial<SourceConnection> = {}, source: SourceConnection["source"] = "lxns") {
+  const connections = Object.fromEntries(SYNC_SOURCES.map(id => [id, {
+    source: id, status: "unbound", bound: false, identity: null,
+    lastAttemptAt: null, lastSuccessAt: null, error: null, ...(id === source ? overrides : {}),
+  } satisfies SourceConnection])) as Record<SourceConnection["source"], SourceConnection>;
   const controller: ReturnType<typeof useSourceSync> = {
-    connection: {
-      source: "lxns", status: "unbound", bound: false, identity: null,
-      lastAttemptAt: null, lastSuccessAt: null, error: null, ...overrides,
-    },
-    pending: undefined, error: undefined, serviceError: null, loading: false,
+    connections, pending: {}, errors: {}, serviceError: null, loading: false, busy: false,
     refresh: vi.fn(), run: vi.fn(),
   };
-  return renderToStaticMarkup(createElement(SourceSyncControls, { controller }));
+  return renderToStaticMarkup(createElement(SourceSyncControls, { source, controller }));
 }
 
 function button(markup: string, label: string): string {
@@ -52,5 +52,21 @@ describe("LXNS sync controls", () => {
     const syncing = render({ status: "syncing", bound: true });
     expect(button(syncing, "正在同步")).toContain("disabled");
     expect(button(syncing, "解绑")).toContain("disabled");
+  });
+});
+
+describe("JP browser sync controls", () => {
+  it.each(["munet", "rin", "otogame"] as const)("offers browser binding for %s and allows cancelling login", source => {
+    const unbound = render({}, source);
+    expect(unbound).not.toContain('type="password"');
+    expect(button(unbound, "绑定账号")).toMatch(/^<button(?![^>]*disabled)/);
+    expect(button(unbound, "同步成绩")).toContain("disabled");
+    const binding = render({ status: "binding" }, source);
+    expect(binding).toContain("等待网页登录");
+    expect(button(binding, "取消绑定")).toMatch(/^<button(?![^>]*disabled)/);
+    const bound = render({ status: "ready", bound: true }, source);
+    for (const label of ["重新登录", "同步成绩", "解绑"]) {
+      expect(button(bound, label)).toMatch(/^<button(?![^>]*disabled)/);
+    }
   });
 });

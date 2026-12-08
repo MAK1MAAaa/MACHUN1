@@ -13,6 +13,7 @@ import { createB30Export, createB30CandidatesExport, createAjB30Export, createB5
 import { createDownloadResource, type DownloadResource } from "./core/fileDelivery";
 import { ImageExportDialog } from "./components/ImageExportDialog";
 import { RegionSwitcher } from "./components/RegionSwitcher";
+import { isIosApp } from "./core/iosBridge";
 import type { WorkspaceSnapshot } from "./accountTypes";
 import { workspaceRegion } from "./core/regions";
 import { useWorkspace } from "./components/useWorkspace";
@@ -79,7 +80,7 @@ function App({ initial, initialNotice }: AppProps) {
     workspace.apply(result.workspace);
     setNotice({ kind: result.report.invalidEntries + result.report.unknownCharts > 0 ? "warning" : "success",
       text: `${SCORE_SOURCE_LABELS[result.source]}同步完成：${sourceReportText(result.report)}` });
-  }, isChina);
+  }, isChina || !isIosApp());
 
   const imageExportDisabled = exportingImage || sourceSync.loading;
 
@@ -150,7 +151,7 @@ function App({ initial, initialNotice }: AppProps) {
         setNotice({ kind: "warning", text: "暂无定数 13.0+ 的 AJ 或 AJC 成绩。" });
         return;
       }
-      const result = await generateB30Png(data, { nickname: sourceSync.connection.identity?.label });
+      const result = await generateB30Png(data, { nickname: sourceSync.connections.lxns.identity?.label });
       if (version !== imageGeneration.current.version) return;
       const file = createDownloadResource(result.blob, result.filename);
       imageExportRef.current?.dispose();
@@ -246,7 +247,7 @@ function App({ initial, initialNotice }: AppProps) {
           <div className="brand-block">
             <h1><span ref={wordmarkRef} className="brand-wordmark">MACHUN<span className="brand-suffix">1</span></span></h1>
             <div ref={catalogStampRef} className="catalog-stamp">
-              <RegionSwitcher disabled={dataActionsBusy || Boolean(sourceSync.pending)} />
+              <RegionSwitcher disabled={dataActionsBusy || sourceSync.busy} />
               <time dateTime={CATALOG_DATE} title="曲库日期">{CATALOG_DATE.replaceAll("-", ".")}</time>
             </div>
           </div>

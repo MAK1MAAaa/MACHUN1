@@ -3,7 +3,7 @@ import { request as httpRequest, type Server } from "node:http";
 import { mkdtemp, mkdir, readFile, readdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { createAppServer, type HttpManager, type HttpOptions } from "./http";
+import { createAppServer, type HttpBrowserManager, type HttpManager, type HttpOptions } from "./http";
 import { SyncError } from "./provider";
 import { loadLocalCatalog, openLocalDatabase } from "./db/sqlite";
 import { WorkspaceRepository } from "./workspace";
@@ -167,6 +167,54 @@ describe("local HTTP boundary", () => {
     for (const query of ["region=", "region=mate", "region=cn&region=jp"]) {
       expect((await send(`/api/workspace?${query}`)).status).toBe(400);
     }
+  });
+
+  it("keeps browser binding and its synced scores in the JP workspace", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "machun-jp-binding-http-"));
+    directories.push(directory);
+    const database = openLocalDatabase(directory);
+    databases.push(database);
+    const jpCatalog = loadLocalCatalog("jp");
+    const chart = jpCatalog.charts[0];
+    const key = chartKey(chart);
+    const workspace = new WorkspaceRepository(database.db, new Map([[key, chart]]), "jp");
+    const connection: SourceConnection = {
+      source: "munet", status: "ready", bound: true, identity: { id: "test", label: "日服玩家" },
+      lastAttemptAt: null, lastSuccessAt: null, error: null,
+    };
+    const browserManager: HttpBrowserManager = {
+      connections: vi.fn(() => [connection]),
+      bind: vi.fn(async () => ({ ...connection, status: "binding" as const })),
+      unbind: vi.fn(async () => ({ ...connection, status: "unbound" as const, bound: false, identity: null })),
+      sync: vi.fn(async (): Promise<SyncResult> => {
+        const result: SyncResult = {
+          connection, source: "munet", records: [{
+            id: chart.id, title: chart.title, difficulty: chart.difficulty, constant: chart.constant,
+            score: 1_005_000, rating: calculateChartRating(1_005_000, chart.constant),
+            source: "munet", updatedAt: "2026-12-08T00:00:00.000Z",
+          }],
+          report: { parsedScores: 1, importedScores: 1, updatedScores: 0, skippedScores: 0, unknownCharts: 0, invalidEntries: 0 },
+        };
+        return { ...result, workspace: await workspace.mergeSync(result) };
+      }),
+    };
+    const { send } = await setup({ regions: { jp: () => ({ catalog: jpCatalog, workspace, browserManager: async () => browserManager }) } });
+    const post = { method: "POST", headers: writeHeaders, body: "{}" };
+    expect(JSON.parse((await send("/api/sources?region=jp")).text)).toEqual({ sources: [connection] });
+    expect(JSON.parse((await send("/api/sources?region=cn")).text).sources.map((item: SourceConnection) => item.source)).toEqual(["lxns"]);
+    expect((await send("/api/sources/munet/bind?region=cn", post)).status).toBe(404);
+    expect((await send("/api/sources/lxns/bind?region=jp", post)).status).toBe(404);
+    expect((await send("/api/sources/munet/bind?region=jp", { ...post, body: '{"token":"unexpected"}' })).status).toBe(400);
+    expect((await send("/api/sources/munet/bind?region=jp", post)).status).toBe(202);
+    expect(browserManager.bind).toHaveBeenCalledExactlyOnceWith("munet");
+    const synced = await send("/api/sources/munet/sync?region=jp", post);
+    expect(synced.status).toBe(200);
+    expect(JSON.parse(synced.text).workspace).toMatchObject({ revision: 1, state: { scores: { [key]: { source: "munet" } } } });
+    expect(JSON.parse((await send("/api/workspace?region=cn")).text)).toMatchObject({ revision: 0, state: { scores: {} } });
+    expect((await send("/api/sources/munet/binding?region=jp", {
+      ...post, method: "DELETE", headers: { ...writeHeaders, "Content-Length": "2" },
+    })).status).toBe(200);
+    expect(browserManager.unbind).toHaveBeenCalledExactlyOnceWith("munet");
   });
 
   it("limits API access to loopback hosts and preserves the dev proxy host", async () => {

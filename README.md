@@ -29,7 +29,9 @@ pnpm start
 
 ## 绑定与导入
 
-打开右上角的「设置」，在「成绩来源」填写落雪的中二节奏个人 API Token，绑定后点击「同步成绩」。也可在同一位置导入落雪成绩 CSV 或个人成绩 JSON，单个文件最大 10 MB。
+在国服的「设置」中，填写落雪的中二节奏个人 API Token，绑定后点击「同步成绩」。也可在同一位置导入落雪成绩 CSV 或个人成绩 JSON，单个文件最大 10 MB。
+
+日服桌面网页版可在「成绩来源」选择 MuNET、Rin服或大饼。点击「绑定账号」，在弹出的来源网页完成登录，回到设置后点击「同步成绩」。网页绑定需要本机 Chrome 或通过 `pnpm browser:install` 安装的 Chromium。日服网页与 iPhone 也可直接导入来源导出的 JSON。
 
 同步与导入支持 BAS、ADV、EXP、MAS、ULT，保留来源提供的 CLEAR、FC、AJ、AJC 等标记。[使用指南](docs/usage.md#sync) · [落雪个人 API](https://maimai.lxns.net/docs/api/chunithm#个人-api)
 
@@ -63,7 +65,7 @@ GitHub Release 提供未签名 IPA。下载后需要自行签名，再安装到�
 | `pnpm dev` | 启动开发环境，网页端口 4399，API 端口 4398 |
 | `pnpm test` | 运行逻辑和 SQLite 集成测试 |
 | `pnpm build` | 运行 TypeScript 检查并构建前端 |
-| `pnpm browser:install` | 安装浏览器测试所需的 Chromium |
+| `pnpm browser:install` | 安装日服网页绑定和浏览器测试所需的 Chromium |
 | `pnpm test:browser` | 在 Chromium 中验证工作台 |
 | `pnpm catalog:refresh 24000 2026-12-06` | 从落雪公开 API 刷新指定国服版本的曲库快照 |
 
