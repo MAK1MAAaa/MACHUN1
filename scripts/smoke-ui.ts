@@ -632,6 +632,12 @@ async function verifyMateSourceImports(page: Page) {
       assert.equal((await workspace(page, 'jp')).state.scores[key]?.score, score);
       assert.deepEqual(await workspace(page), cnBefore);
     }
+    await closeSettings(settings);
+    await selectWorkspacePanel(page, 'records');
+    await verifyRecordBadgeWidths(
+      page.locator('.records-source-cell .score-source'), ['大饼', '神秘游客'],
+    );
+    await openSettings(page);
     await selector.selectOption('lxns');
     await verifyCard('国服 · 落雪');
     assert.equal(await card.getByLabel('个人 API Token', { exact: true }).count(), 0);
@@ -754,6 +760,68 @@ async function verifyRecordsTableWidth(page: Page) {
       'dragging the records scrollbar must reveal the last column');
   } finally {
     await scroller.evaluate(element => { element.scrollLeft = 0; });
+    await page.setViewportSize(viewport);
+  }
+}
+
+async function verifyRecordBadgeWidths(badges: Locator, expectedLabels: readonly string[]) {
+  const measurements = await badges.evaluateAll(elements => elements.map(element => {
+    const box = element.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const text = range.getBoundingClientRect();
+    return {
+      label: element.textContent?.trim(),
+      width: box.width,
+      fits: text.left >= box.left - 1 && text.right <= box.right + 1,
+    };
+  }));
+  for (const label of expectedLabels) {
+    assert(measurements.some(badge => badge.label === label), `record badge ${label} is missing`);
+  }
+  assert(measurements.every(badge => badge.fits && Math.abs(badge.width - measurements[0].width) <= 1),
+    `record badges should have equal widths and fit their labels: ${expectedLabels.join(', ')}`);
+}
+
+async function verifyRecordsCardLayout(page: Page) {
+  const viewport = page.viewportSize();
+  assert(viewport);
+  const cards = page.locator('.records-catalog-table tbody tr');
+  try {
+    for (const width of [859, 320]) {
+      await page.setViewportSize({ ...viewport, width });
+      await page.evaluate(async () => { await document.fonts.ready; });
+      const layout = await cards.evaluateAll(rows => rows.map(row => {
+        const fields = ['song', 'difficulty', 'level', 'constant', 'genre', 'version', 'source', 'score', 'rating'];
+        const cells = fields.map(field => row.querySelector(`.records-${field}-cell`)!);
+        const [song, difficulty, level, constant, genre, version, source, score, rating] =
+          cells.map(cell => cell.getBoundingClientRect());
+        const first = [difficulty, level, constant];
+        const second = [genre, version, source];
+        return {
+          grid: song.bottom <= difficulty.top + 1 && difficulty.bottom <= genre.top + 1
+            && first.every((column, index) => Math.abs(column.top - difficulty.top) <= 1
+              && Math.abs(second[index].top - genre.top) <= 1 && Math.abs(column.left - second[index].left) <= 1
+              && Math.abs(column.width - difficulty.width) <= 1 && Math.abs(second[index].width - difficulty.width) <= 1
+              && (index === 0 || column.left >= first[index - 1].right - 1))
+            && Math.abs(difficulty.left - song.left) <= 1 && Math.abs(constant.right - song.right) <= 1,
+          scores: genre.bottom <= score.top + 1 && Math.abs(score.top - rating.top) <= 1 && score.right <= rating.left + 1,
+          fits: row.scrollWidth <= row.clientWidth + 1
+            && cells.slice(1, 7).every(cell => cell.scrollWidth <= cell.clientWidth + 1),
+          borderless: cells.slice(1, 7).every(cell => {
+            const style = getComputedStyle(cell);
+            return [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth]
+              .every(width => width === '0px');
+          }),
+        };
+      }));
+      assert.equal(layout.length, DIFFICULTIES.length);
+      assert(layout.every(card => card.grid && card.scores && card.fits && card.borderless),
+        `record cards should have two aligned rows of metadata without borders above the scores at ${width}px`);
+      await verifyRecordBadgeWidths(cards.locator('.score-grade'), ['S+', 'SSS']);
+      await verifyRecordBadgeWidths(cards.locator('[class*="score-clear-"]'), ['CLEAR', 'CATASTROPHY']);
+    }
+  } finally {
     await page.setViewportSize(viewport);
   }
 }
@@ -934,6 +1002,7 @@ async function importNewSong(page: Page, settings: Locator) {
       success: true, code: 0,
       data: newSong.scores.map((score, difficulty) => ({
         id: newSong.id, level_index: difficulty, score,
+        ...(difficulty === 0 ? { clear: 'clear' } : {}),
         ...(difficulty === 2 || difficulty === 4 ? { full_combo: 'alljustice' } : {}),
         ...(difficulty === 1 ? { clear: 'catastrophy', full_chain: 'gold' } : {}),
       })),
@@ -1363,6 +1432,7 @@ try {
   assert.equal(await phone.getByRole('searchbox', { name: '搜索' }).inputValue(), chart.title);
   await verifyBasicFilter(phone);
   await verifyNewSongDetails(phone);
+  await verifyRecordsCardLayout(phone);
   await verifyGroupedRecordsLevels(phone);
   await verifyNewSongConstantTable(phone, { covers: 4, scores: 2 }, [463]);
   await verifyTitleProgress(phone);
@@ -1376,6 +1446,7 @@ try {
   console.log('PASS: desktop records filters and actions share equal grid columns at 1024px, 1180px, 1440px and 1536px');
   console.log('PASS: expanded records filters align their bottom actions with both columns at 390px and 859px');
   console.log('PASS: the desktop records table shrinks the song column first and scrolls to its right edge; mobile cards fit without horizontal scrolling');
+  console.log('PASS: record cards align six metadata fields in two rows and use consistent widths for source, grade and clear badges');
   console.log('PASS: CN migrates only LXNS scores, hides manual score entry and filters, imports LXNS files, and persists after SQLite restart');
   console.log('PASS: cover download is the only CN local data action; B30 exports only PNG, using the bound LXNS nickname or the unbound fallback');
   console.log('PASS: LXNS token binding, score sync and JSON import of all five chart difficulties, including ULT 15.0 with its release date');
