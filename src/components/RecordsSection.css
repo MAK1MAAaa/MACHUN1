@@ -271,7 +271,6 @@
 @media (max-width: 700px) {
   .records-browser .records-filter-search { flex-basis: 100%; max-width: none; }
   .records-filter { flex: 1 1 calc(50% - 5px); width: auto; }
-  .records-filter-actions { width: 100%; }
 }
 
 @media (max-width: 900px) {
@@ -308,18 +307,21 @@
     font-size: 0.72rem;
   }
   .records-browser .records-advanced-filters { display: none; }
-  .records-browser .records-advanced-filters.is-expanded {
+  .records-browser .records-advanced-filters.is-expanded,
+  .records-browser .records-mobile-sort {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
+  }
+  .records-browser .records-advanced-filters.is-expanded {
     padding: 14px;
     border: 1px solid var(--line-soft);
     border-radius: 12px;
     background: var(--surface-2);
   }
   .records-browser .records-filter { width: auto; min-width: 0; grid-template-rows: 18px 44px; font-size: 0.75rem; }
-  .records-browser .records-filter-actions { grid-column: 1 / -1; width: 100%; }
-  .records-browser .records-filter-actions button { flex: 1 1 auto; min-height: 44px; }
+  .records-browser .records-filter-actions { display: contents; }
+  .records-browser .records-filter-actions button { min-height: 44px; }
 
   /* Mobile Card Reflow */
   .records-browser .record-table-wrap { overflow: visible; border: 0; background: transparent; border-radius: 0; }
@@ -337,12 +339,7 @@
     border: 0;
   }
   .records-browser .record-table thead { display: none; }
-  .records-browser .records-mobile-sort {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    margin-top: 10px;
-  }
+  .records-browser .records-mobile-sort { margin-top: 10px; }
   .records-browser .records-mobile-sort .records-column-sort {
     justify-content: center;
     margin-left: 0;

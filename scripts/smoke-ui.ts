@@ -642,6 +642,34 @@ async function verifyMateSourceImports(page: Page) {
   }
 }
 
+async function verifyRecordsFilterLayout(page: Page) {
+  const viewport = page.viewportSize();
+  assert(viewport);
+  const records = page.getByRole('region', { name: '全部成绩', exact: true });
+  const controls = ['难度', '等级'].map(name => records.getByRole('combobox', { name, exact: true }));
+  const actions = ['显示未游玩谱面', '清除筛选'].map(name => records.getByRole('button', { name, exact: true }));
+  const sort = records.getByRole('group', { name: '成绩排序', exact: true });
+  const sortButtons = ['按分数排序', '按Rating排序'].map(name => sort.getByRole('button', { name, exact: true }));
+  try {
+    for (const width of [viewport.width, 859]) {
+      await page.setViewportSize({ ...viewport, width });
+      const [left, right, first, second, score, rating] = await Promise.all(
+        [...controls, ...actions, ...sortButtons].map(item => item.boundingBox()),
+      );
+      assert(left && right && first && second && score && rating);
+      for (const [filter, action] of [[left, first], [right, second]]) {
+        assert(Math.abs(filter.x - action.x) <= 1 && Math.abs(filter.width - action.width) <= 1,
+          `record filter actions do not match their columns at ${width}px`);
+      }
+      assert(Math.abs(first.y - second.y) <= 1, `record filter actions wrap at ${width}px`);
+      assert(Math.abs((first.x + first.width + second.x) - (score.x + score.width + rating.x)) / 2 <= 1,
+        `record filter and sort column dividers differ at ${width}px`);
+    }
+  } finally {
+    await page.setViewportSize(viewport);
+  }
+}
+
 async function verifyRegionSwitch(page: Page, origin: string) {
   const switcher = page.getByRole('group', { name: '工作台区服' });
   const cn = switcher.getByRole('button', { name: '国服', exact: true });
@@ -731,6 +759,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   const row = await chartRow(page, jpChart);
   const showFilters = page.getByRole('button', { name: '展开筛选', exact: true });
   if (await showFilters.isVisible()) await showFilters.click();
+  await verifyRecordsFilterLayout(page);
   await page.getByRole('button', { name: '显示未游玩谱面' }).click();
   async function enterScore(target: Locator, score: number) {
     await target.getByRole('button', { name: '录入分数' }).click();
@@ -1251,6 +1280,7 @@ try {
   console.log('PASS: all 30 B30 preview cards, scores and Ratings fit in the viewport on desktop and phone without scrolling, including landscape');
   console.log('PASS: desktop header keeps navigation and settings aligned, with four columns when space permits and a two-by-two grid when narrow; mobile navigation stays fixed with a two-by-two grid');
   console.log('PASS: desktop and floating mobile navigation switch one panel at a time, preserve filters and generated results, and keep downloads and syncing in Settings');
+  console.log('PASS: expanded records filters align their bottom actions with both columns at 390px and 859px');
   console.log('PASS: CN migrates only LXNS scores, hides manual score entry and filters, imports LXNS files, and persists after SQLite restart');
   console.log('PASS: cover download is the only CN local data action; B30 exports only PNG, using the bound LXNS nickname or the unbound fallback');
   console.log('PASS: LXNS token binding, score sync and JSON import of all five chart difficulties, including ULT 15.0 with its release date');
