@@ -292,6 +292,7 @@ function App({ initial, initialNotice }: AppProps) {
       </footer>
 
       {selectedSong && <SongDetailsDialog
+        region={workspaceRegion}
         chart={selectedSong}
         charts={getSongCharts(selectedSong.id)}
         scores={localState.scores}

@@ -633,6 +633,21 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   const jp = switcher.getByRole('button', { name: 'MATE', exact: true });
   const cnScore = (await workspace(page)).state.scores[key];
   assert(cnScore && cnScore.score >= 975_000);
+  const cnReleaseDate = catalog.releaseDates?.[key];
+  const jpReleaseDate = jpCatalog.releaseDates?.[key];
+  assert(cnReleaseDate && jpReleaseDate && cnReleaseDate !== jpReleaseDate);
+
+  async function verifyRegionSongDetails(row: Locator, region: '国服' | '日服', score: number, otherScore: number, releaseDate: string) {
+    assert.notEqual(score, otherScore);
+    await row.getByRole('button', { name: `查看歌曲详情：${chart.title}`, exact: true }).click();
+    const details = page.getByRole('dialog', { name: chart.title, exact: true });
+    assert.equal(await details.locator('span.song-details-region').textContent(), region);
+    const chartDetails = details.locator(`.song-details-${chart.difficulty.toLowerCase()}`);
+    assert.equal(await chartDetails.getByLabel(`${chart.difficulty} 成绩`, { exact: true }).textContent(), formatScore(score));
+    assert.equal(await details.getByText(formatScore(otherScore), { exact: true }).count(), 0);
+    assert.equal(await chartDetails.locator('time').getAttribute('datetime'), releaseDate);
+    await details.getByRole('button', { name: '关闭歌曲详情', exact: true }).click();
+  }
 
   await cn.and(switcher.getByRole('button', { pressed: true })).waitFor();
   await jp.click();
@@ -715,6 +730,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   assert.equal(saved.score, jpScore);
   assert.equal(saved.constant, jpChart.constant);
   assert.deepEqual((await workspace(page)).state.scores[key], cnScore);
+  await verifyRegionSongDetails(row, '日服', jpScore, cnScore.score, jpReleaseDate);
 
   await selectWorkspacePanel(page, 'titles');
   assert.equal(await version.inputValue(), jpChart.version);
@@ -743,7 +759,11 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   await jp.and(switcher.getByRole('button', { pressed: true })).waitFor();
   await verifyMateSourceImports(page);
   await cn.and(switcher.getByRole('button', { pressed: true })).waitFor();
-  await (await chartRow(page)).getByText(formatScore(cnScore.score), { exact: true }).waitFor();
+  const cnRow = await chartRow(page);
+  await cnRow.getByText(formatScore(cnScore.score), { exact: true }).waitFor();
+  const importedJpScore = (await workspace(page, 'jp')).state.scores[key];
+  assert(importedJpScore);
+  await verifyRegionSongDetails(cnRow, '国服', cnScore.score, importedJpScore.score, cnReleaseDate);
 }
 
 async function verifyBasicFilter(page: Page) {
@@ -1209,6 +1229,7 @@ try {
   console.log('PASS: title defaults, level groups sorted by constant, per-difficulty progress, official previews and cover overlay on desktop and mobile');
   console.log('PASS: cover download progress resumes on an open page, the PNG is stored by song ID, and the browser reloads it after a service restart');
   console.log('PASS: 国服 / MATE switches the catalog and preserves separate scores for the same chart, including after reload');
+  console.log('PASS: song details show the selected workspace region, its score, and its release date after switching');
   console.log('PASS: MATE local data buttons align right in one row at 900px and 520px and fill two equal columns at 459px and 320px');
   console.log('PASS: MATE Settings exports a region-marked backup, confirms clearing and replacing local data without affecting CN, and downloads a usable local JPEG');
   console.log('PASS: MATE Settings switches between four source cards at 320px and imports MuNET, Rin and OTO JSON only into MATE');

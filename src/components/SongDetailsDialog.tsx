@@ -4,6 +4,7 @@ import { getChartReleaseDate } from "../core/chartReleaseDates";
 import { coverImageUrl } from "../core/coverUrls";
 import { formatScore } from "../core/rating";
 import { getChartLevel } from "../core/recordsView";
+import type { WorkspaceRegion } from "../core/regions";
 import type { SongChartDetail } from "../core/songDetails";
 import { DIFFICULTIES, type CatalogChart, type SingleRating } from "../types";
 import { ScoreBadges } from "./ScoreBadges";
@@ -11,6 +12,7 @@ import { CoverRevisionContext } from "./coverRevision";
 import "./SongDetailsDialog.css";
 
 export interface SongDetailsDialogProps {
+  region: WorkspaceRegion;
   chart: CatalogChart;
   charts: readonly SongChartDetail[];
   scores: Record<string, SingleRating>;
@@ -20,7 +22,7 @@ export interface SongDetailsDialogProps {
   onClose: () => void;
 }
 
-export function SongDetailsDialog({ chart, charts, scores, aliases, personalAliases = [], onSaveAliases, onClose }: SongDetailsDialogProps) {
+export function SongDetailsDialog({ region, chart, charts, scores, aliases, personalAliases = [], onSaveAliases, onClose }: SongDetailsDialogProps) {
   const coverUrl = coverImageUrl(chart.coverUrl, useContext(CoverRevisionContext));
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -72,7 +74,10 @@ export function SongDetailsDialog({ chart, charts, scores, aliases, personalAlia
           <img key={coverUrl} src={coverUrl} alt="" onError={(event) => { event.currentTarget.style.opacity = "0"; }} />
         </span>
         <div className="song-details-title-group">
-          <span className="song-details-id">{chart.id}</span>
+          <div className="song-details-tags">
+            <span className="song-details-id">{chart.id}</span>
+            <span className="song-details-region">{region === "cn" ? "国服" : "日服"}</span>
+          </div>
           <h2 id={titleId}>{chart.title}</h2>
         </div>
       </header>
