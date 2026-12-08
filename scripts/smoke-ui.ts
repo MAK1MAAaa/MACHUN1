@@ -230,6 +230,26 @@ async function verifyResponsiveHeaderLayout(page: Page) {
   const toggle = header.getByRole('button', { name: '导航', exact: true });
   const settings = header.getByRole('button', { name: '设置', exact: true });
   try {
+    const compactSettings = [];
+    for (const width of [661, 660, 659, 440, 320]) {
+      await page.setViewportSize({ ...viewport, width });
+      const box = await settings.evaluate(button => {
+        const { width, height, right, top } = button.getBoundingClientRect();
+        const { backgroundColor, borderTopColor } = getComputedStyle(button);
+        return { width, height, rightInset: innerWidth - right, top, backgroundColor, borderTopColor };
+      });
+      assert.equal(box.backgroundColor, 'rgba(0, 0, 0, 0)', `settings have a transparent background at ${width}px`);
+      assert.equal(box.borderTopColor, 'rgba(0, 0, 0, 0)', `settings have a transparent border at ${width}px`);
+      assert(box.height >= 44, `settings keep a 44px touch target at ${width}px`);
+      if (width >= 659) compactSettings.push(box);
+    }
+    const [above, at, below] = compactSettings;
+    for (const box of [at, below]) {
+      assert(Math.abs(box.width - above.width) <= 1 && Math.abs(box.height - above.height) <= 1
+        && Math.abs(box.rightInset - above.rightInset) <= 1 && Math.abs(box.top - above.top) <= 1,
+      'settings do not jump when crossing 660px');
+    }
+
     for (const width of [1440, 859, 761, 760, 700, 320]) {
       await page.setViewportSize({ ...viewport, width });
       if (width <= 760) {
@@ -1033,6 +1053,11 @@ async function verifyRecordsCardLayout(page: Page) {
   }
 }
 
+async function assertNoTitlePlateCaption(trophy: Locator) {
+  const captions = trophy.getByText(/^(?:S 及以上|SSS 及以上|AJ|进度预览)$/).filter({ visible: true });
+  assert.equal(await captions.count(), 0, 'the title plate has no visible requirement or progress caption');
+}
+
 async function verifyRegionSwitch(page: Page, origin: string) {
   const switcher = page.getByRole('group', { name: '工作台区服' });
   const cn = switcher.getByRole('button', { name: '国服', exact: true });
@@ -1064,15 +1089,18 @@ async function verifyRegionSwitch(page: Page, origin: string) {
 
   await selectWorkspacePanel(page, 'titles');
   const titles = page.getByRole('region', { name: '称号', exact: true });
-  const difficulty = titles.getByLabel('称号难度', { exact: true });
-  const version = titles.getByLabel('称号版本', { exact: true });
-  const plate = titles.getByLabel('称号牌子', { exact: true });
-  const progress = titles.locator('[data-difficulty="MAS"]');
-  const titleChart = progress.locator(`[data-chart-key="${key}"]`);
+  const filters = titles.getByRole('group', { name: '称号筛选', exact: true });
+  const difficulty = filters.getByLabel('称号难度', { exact: true });
+  const version = filters.getByLabel('称号版本', { exact: true });
+  const plate = titles.locator('.workspace-section-header > h2 + select')
+    .and(titles.getByRole('combobox', { name: '称号档位', exact: true }));
+  const progress = titles.locator('.workspace-section-header > select + .title-difficulty-progress');
+  const masterCharts = titles.locator('.constant-table-results[data-difficulty="MAS"]');
+  const titleChart = masterCharts.locator(`[data-chart-key="${key}"]`);
   const countCharts = (gameVersion: string) => jpCatalog.charts.filter(item => item.version === gameVersion && item.difficulty === 'MAS').length;
   const latestCompletedVersion = 'X-VERSE-X';
   const mateChart = requiredChart(jpCatalog.charts.find(item => item.version === 'MATE' && item.difficulty === 'MAS'));
-  const mateTitleChart = progress.locator(`[data-chart-key="${chartKey(mateChart)}"]`);
+  const mateTitleChart = masterCharts.locator(`[data-chart-key="${chartKey(mateChart)}"]`);
 
   assert.equal(await difficulty.inputValue(), 'MAS');
   assert.equal(await difficulty.locator('option[value="ULT"]').count(), 0);
@@ -1085,15 +1113,14 @@ async function verifyRegionSwitch(page: Page, origin: string) {
     const chartTotal = countCharts(gameVersion);
     assert(chartTotal > 0);
     await progress.getByText(`0/${chartTotal}`, { exact: true }).waitFor();
-    assert.equal(await progress.locator('[data-chart-key]').count(), chartTotal);
-    assert.equal(await trophy.getByText('进度预览', { exact: true }).count(), Number(gameVersion === 'MATE'));
-    for (const [selection, name, requirement] of [
-      ['SPIRIT', 'Spirit', 'S 及以上'], ['TRIBUTE', 'Tribute', 'SSS 及以上'], ['LEGEND', 'Legend', 'AJ'],
+    assert.equal(await masterCharts.locator('[data-chart-key]').count(), chartTotal);
+    for (const [selection, name] of [
+      ['SPIRIT', 'Spirit'], ['TRIBUTE', 'Tribute'], ['LEGEND', 'Legend'],
     ] as const) {
       await plate.selectOption(selection);
       const badge = trophy.locator(`strong.title-plate-name[data-plate="${selection}"]`);
       await badge.and(trophy.getByText(`${name} of ${gameVersion}`, { exact: true })).waitFor();
-      await trophy.getByText(requirement, { exact: true }).waitFor();
+      await assertNoTitlePlateCaption(trophy);
     }
   }
 
@@ -1103,6 +1130,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
       await plate.selectOption(selection);
       const image = trophy.getByRole('img', { name: `${name} of ${title}`, exact: true });
       await image.waitFor();
+      await assertNoTitlePlateCaption(trophy);
       assert.equal(await image.getAttribute('src'), `https://assets2.lxns.net/chunithm/trophy/${id + offset}.png`);
       assert.equal(await image.evaluate(async element => {
         const preview = element as HTMLImageElement;
@@ -1429,12 +1457,18 @@ async function verifyNewSongConstantTable(page: Page, gridColumns: { covers: num
 async function verifyTitleProgress(page: Page) {
   await selectWorkspacePanel(page, 'titles');
   const titles = page.getByRole('region', { name: '称号' });
-  const difficulty = titles.getByLabel('称号难度', { exact: true });
-  const version = titles.getByLabel('称号版本', { exact: true });
-  const plate = titles.getByLabel('称号牌子', { exact: true });
+  const filters = titles.getByRole('group', { name: '称号筛选', exact: true });
+  const difficulty = filters.getByLabel('称号难度', { exact: true });
+  const version = filters.getByLabel('称号版本', { exact: true });
+  const plate = titles.locator('.workspace-section-header > h2 + select')
+    .and(titles.getByRole('combobox', { name: '称号档位', exact: true }));
+  const progress = titles.locator('.workspace-section-header > select + .title-difficulty-progress');
   assert.deepEqual(await difficulty.locator('option').evaluateAll(options => options.map(option => (option as HTMLOptionElement).value)),
     ['MAS', 'EXP', 'ADV', 'BAS']);
-  assert.equal(await titles.locator('select').count(), 3);
+  assert.deepEqual(await filters.locator('select').evaluateAll(selects => selects.map(select => select.getAttribute('aria-label'))),
+    ['称号难度', '称号版本']);
+  assert(await plate.isVisible(), 'the tier selector immediately follows the title heading');
+  assert(!(await titles.getByText('牌子', { exact: true }).isVisible()), 'the tier selector has no visible label');
   assert.equal(await titles.getByRole('button', { name: /生成|导出|显示成绩/ }).count(), 0);
   assert.equal(await difficulty.inputValue(), 'MAS');
   assert.equal(await version.inputValue(), CATALOG_GAME_VERSION);
@@ -1442,16 +1476,17 @@ async function verifyTitleProgress(page: Page) {
   assert.equal(await titles.locator(`[data-chart-key="${newUltKey}"]`).count(), 0);
 
   async function checkProgress(groupDifficulty: 'MAS' | 'BAS' | 'EXP', expected: number) {
-    const group = titles.locator(`[data-difficulty="${groupDifficulty}"]`);
+    const group = titles.locator(`.constant-table-results[data-difficulty="${groupDifficulty}"]`);
     const charts = catalog.charts.filter(chart => chart.difficulty === groupDifficulty && chart.version === CATALOG_GAME_VERSION);
-    await group.getByText(`${expected}/${charts.length}`, { exact: true }).waitFor();
+    await progress.getByText(`${expected}/${charts.length}`, { exact: true }).waitFor();
     assert.equal(await group.locator('[data-achieved="true"]').count(), expected);
     assert.equal(await group.locator('[data-level] [data-chart-key]').count(), charts.length);
   }
 
-  const spiritBadge = titles.locator('.title-plate strong.title-plate-name[data-plate="SPIRIT"]');
+  const trophy = titles.locator('.title-plate');
+  const spiritBadge = trophy.locator('strong.title-plate-name[data-plate="SPIRIT"]');
   await spiritBadge.and(titles.getByText(`Spirit of ${CATALOG_GAME_VERSION}`, { exact: true })).waitFor();
-  await titles.locator('.title-plate').getByText('S 及以上', { exact: true }).waitFor();
+  await assertNoTitlePlateCaption(trophy);
   await checkProgress('MAS', 1);
   const levelGroups = titles.locator('[data-difficulty="MAS"] [data-level]');
   assert.deepEqual(await levelGroups.locator('h3 strong').allTextContents(), ['15+', '15', '14+', '14', '13+', '13', '12+']);
@@ -1473,7 +1508,7 @@ async function verifyTitleProgress(page: Page) {
   await details.getByRole('button', { name: '关闭歌曲详情', exact: true }).click();
 
   await plate.selectOption('TRIBUTE');
-  await titles.locator('.title-plate').getByText('SSS 及以上', { exact: true }).waitFor();
+  await assertNoTitlePlateCaption(trophy);
   await checkProgress('MAS', 0);
   assert.equal(await master.getAttribute('data-achieved'), 'false');
   assert.equal(await overlay.count(), 0);
@@ -1481,7 +1516,7 @@ async function verifyTitleProgress(page: Page) {
   await checkProgress('BAS', 1);
 
   await plate.selectOption('LEGEND');
-  await titles.locator('.title-plate').getByText('AJ', { exact: true }).waitFor();
+  await assertNoTitlePlateCaption(trophy);
   await checkProgress('BAS', 0);
   await difficulty.selectOption('EXP');
   await checkProgress('EXP', 1);

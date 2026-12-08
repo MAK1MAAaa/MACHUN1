@@ -10,12 +10,6 @@ export type TitlePlate = (typeof TITLE_PLATES)[number];
 export const TITLE_DIFFICULTIES = ["MAS", "EXP", "ADV", "BAS"] as const;
 export type TitleDifficulty = (typeof TITLE_DIFFICULTIES)[number];
 
-export const TITLE_REQUIREMENTS: Record<TitlePlate, string> = {
-  SPIRIT: "S 及以上",
-  TRIBUTE: "SSS 及以上",
-  LEGEND: "AJ",
-};
-
 interface TitleChartProgress {
   chart: CatalogChart;
   achieved: boolean;

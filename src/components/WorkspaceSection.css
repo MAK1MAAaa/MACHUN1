@@ -1,3 +1,7 @@
+.workspace-section {
+  --workspace-section-inset: clamp(16px, calc(16px + (100vw - 660px) * 0.06), 22px);
+}
+
 .records-section.workspace-section,
 .constant-table-section.workspace-section {
   padding: 0;
@@ -9,13 +13,17 @@
   backdrop-filter: blur(14px);
 }
 
-.workspace-section-heading {
+.workspace-section-header {
   display: flex;
   align-items: center;
-  min-height: 64px;
-  margin: 0;
-  padding: 0 22px;
+  gap: 10px;
+  min-height: clamp(56px, calc(56px + (100vw - 660px) * 0.08), 64px);
+  padding: 0 var(--workspace-section-inset);
   border-bottom: 1px solid var(--line-soft);
+}
+
+.workspace-section-heading {
+  margin: 0;
   color: var(--text);
   font-size: 1.32rem;
   font-weight: 800;
@@ -24,10 +32,5 @@
 
 .workspace-section-content {
   min-width: 0;
-  padding: 22px;
-}
-
-@media (max-width: 660px) {
-  .workspace-section-heading { min-height: 56px; padding-inline: 16px; }
-  .workspace-section-content { padding: 16px; }
+  padding: var(--workspace-section-inset);
 }

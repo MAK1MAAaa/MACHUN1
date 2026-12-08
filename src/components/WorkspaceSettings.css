@@ -15,11 +15,9 @@
   align-items: center;
   gap: 6px;
   padding: 7px 11px;
+  border-color: transparent;
+  background: transparent;
   white-space: nowrap;
-}
-
-@media (min-width: 661px) {
-  .workspace-settings-trigger { background: transparent; border-color: transparent; }
 }
 
 .workspace-settings-trigger svg,
@@ -29,7 +27,8 @@
   flex: none;
 }
 
-.workspace-settings-trigger:hover,
+.workspace-settings-trigger:hover { color: var(--cyan); }
+
 .workspace-settings-close:hover,
 .account-data-toolbar button:hover:not(:disabled) {
   color: var(--cyan);

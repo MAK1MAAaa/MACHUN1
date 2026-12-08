@@ -46,6 +46,7 @@
   --ultima: #18181b;
 
   /* Geometry & Elevation */
+  --shell-gutter: clamp(12px, calc(12px + (100vw - 660px) * 0.12), 24px);
   --radius-sm: 10px;
   --radius-md: 14px;
   --radius-lg: 20px;
@@ -135,7 +136,7 @@ button, a {
 main,
 footer,
 .status-banner {
-  width: min(1440px, calc(100% - 48px));
+  width: min(1440px, calc(100% - 2 * var(--shell-gutter)));
   margin-inline: auto;
 }
 
@@ -191,7 +192,7 @@ footer,
 .brand-block h1 {
   contain: inline-size;
   margin: 0;
-  font-size: 2.25rem;
+  font-size: clamp(2.05rem, calc(2.05rem + (100vw - 660px) * 0.032), 2.25rem);
   line-height: 0.94;
   letter-spacing: -0.055em;
   font-weight: 800;
@@ -891,8 +892,6 @@ footer p { margin: 0; }
 }
 
 @media (max-width: 660px) {
-  .site-header, main, footer, .status-banner { width: min(100% - 24px, 1440px); }
-  .brand-block h1 { font-size: 2.05rem; }
   .panel, .records-section { padding: 18px; }
   .panel-heading, .section-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
   .section-heading { padding-bottom: 14px; }

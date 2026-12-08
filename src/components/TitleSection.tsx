@@ -7,7 +7,7 @@ import { getRecordsFilterOptions } from "../core/recordsView";
 import type { WorkspaceRegion } from "../core/regions";
 import { formatVersionTitleName, getOfficialTitlePreview } from "../core/titlePreviews";
 import {
-  buildTitleProgress, groupTitleChartsByLevel, TITLE_DIFFICULTIES, TITLE_PLATES, TITLE_REQUIREMENTS,
+  buildTitleProgress, groupTitleChartsByLevel, TITLE_DIFFICULTIES, TITLE_PLATES,
   type TitleDifficulty, type TitlePlate,
 } from "../core/titleProgress";
 import type { CatalogChart, SingleRating } from "../types";
@@ -41,8 +41,18 @@ export function TitleSection({ region, scores, onOpenSong }: {
   const titleName = preview?.name ?? (region === "jp" || useTierBadge
     ? formatVersionTitleName(version, plate) : `${plate} OF ${version}`);
 
-  return <WorkspaceSection id="titles-title" title="称号" className="constant-table-section title-section">
-    <div className="constant-table-filters" aria-label="称号筛选">
+  return <WorkspaceSection id="titles-title" title="称号" className="constant-table-section title-section"
+    headingAction={<>
+      <select className="constant-table-filter-select" aria-label="称号档位" value={plate}
+        onChange={event => setPlate(event.target.value as TitlePlate)}>
+        {TITLE_PLATES.map(value => <option key={value} value={value}>{value}</option>)}
+      </select>
+      {selectedGroup && <div className="title-difficulty-progress">
+        <strong>{difficulty}</strong>
+        <span title="已达成 / 谱面总数">{selectedGroup.achieved}/{selectedGroup.entries.length}</span>
+      </div>}
+    </>}>
+    <div className="constant-table-filters" role="group" aria-label="称号筛选">
       <label><span>难度</span><select aria-label="称号难度" value={difficulty}
         onChange={event => setDifficulty(event.target.value as TitleDifficulty)}>
         {TITLE_DIFFICULTIES.map(value => <option key={value} value={value}>{value} {difficultyLabels[value]}</option>)}
@@ -51,26 +61,18 @@ export function TitleSection({ region, scores, onOpenSong }: {
         onChange={event => setSelectedVersion(event.target.value)}>
         {versions.map(value => <option key={value} value={value}>{value}</option>)}
       </select></label>
-      <label><span>牌子</span><select aria-label="称号牌子" value={plate}
-        onChange={event => setPlate(event.target.value as TitlePlate)}>
-        {TITLE_PLATES.map(value => <option key={value} value={value}>{value}</option>)}
-      </select></label>
     </div>
-    <div className="constant-table-results" aria-label="称号进度">
+    <div className="constant-table-results" data-difficulty={selectedGroup?.difficulty} aria-label="称号进度">
       {version && <div className="title-plate" data-earned={earned} role="status">
         {preview && failedPreview !== preview.url
           ? <img className="title-plate-preview" key={preview.url} src={preview.url} alt={preview.name}
             width={304} height={37} loading="lazy" decoding="async" referrerPolicy="no-referrer"
             onError={() => setFailedPreview(preview.url)} />
           : <strong className="title-plate-name" data-plate={useTierBadge ? plate : undefined}>{titleName}</strong>}
-        <span className="title-plate-requirement">{TITLE_REQUIREMENTS[plate]}</span>
-        {progressPreview && <span className="title-plate-requirement">进度预览</span>}
         <span className="title-plate-state">{progressPreview ? "完成条件" : "称号"}{earned ? "已达成" : "未达成"}</span>
       </div>}
-      {selectedGroup ? <div data-difficulty={difficulty}>
-        <div className="title-difficulty-progress"><strong>{difficulty} {difficultyLabels[difficulty]}</strong>
-          <span title="已达成 / 谱面总数">{selectedGroup.achieved}/{selectedGroup.entries.length}</span></div>
-        {levelGroups.map(group => <div key={group.level ?? "unknown"} className="constant-table-group" data-level={group.level ?? "unknown"}>
+      {selectedGroup
+        ? levelGroups.map(group => <div key={group.level ?? "unknown"} className="constant-table-group" data-level={group.level ?? "unknown"}>
           <h3><strong>{group.level ?? "等级未知"}</strong><span>{group.entries.length} 张</span></h3>
           <ol className="constant-table-grid" aria-label={`${difficulty} ${group.level ?? "等级未知"} 称号谱面`}>
             {group.entries.map(({ chart, achieved }) => {
@@ -87,8 +89,8 @@ export function TitleSection({ region, scores, onOpenSong }: {
               </li>;
             })}
           </ol>
-        </div>)}
-      </div> : <p className="constant-table-empty">当前筛选下没有谱面。</p>}
+        </div>)
+        : <p className="constant-table-empty">当前筛选下没有谱面。</p>}
     </div>
   </WorkspaceSection>;
 }

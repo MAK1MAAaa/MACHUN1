@@ -22,7 +22,7 @@
   font-weight: 700;
 }
 .constant-table-filters label > span { line-height: 18px; }
-.constant-table-filters select {
+:is(.constant-table-filters select, .constant-table-filter-select) {
   width: 100%;
   min-width: 0;
   min-height: 42px;
@@ -34,8 +34,9 @@
   background: #ffffff;
   font: inherit;
   font-size: 0.84rem;
+  font-weight: 700;
 }
-.constant-table-filters select:focus {
+:is(.constant-table-filters select, .constant-table-filter-select):focus {
   outline: none;
   border-color: var(--cyan);
   box-shadow: 0 0 0 3px var(--cyan-soft);
@@ -279,7 +280,7 @@
   .constant-table-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .constant-table-filters label { grid-template-rows: 18px 44px; }
   .constant-table-filters label:last-child { grid-column: 1 / -1; }
-  .constant-table-filters select { min-height: 44px; height: 44px; font-size: 16px; }
+  :is(.constant-table-filters select, .constant-table-filter-select) { min-height: 44px; height: 44px; font-size: 16px; }
   .constant-table-actions button { min-height: 44px; flex: 1 1 auto; padding-inline: 10px; font-size: 0.76rem; }
   .constant-table-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
   .constant-table-results.show-scores .constant-table-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
