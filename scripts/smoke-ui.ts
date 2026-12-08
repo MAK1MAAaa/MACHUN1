@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rename, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,7 +40,8 @@ const dataDirectory = await mkdtemp(join(tmpdir(), 'machun-smoke-ui-'));
 const coverDirectory = join(dataDirectory, 'cover-cache');
 const coverFilename = catalogCoverFilename(chart.coverUrl);
 assert(coverFilename);
-const coverFile = join(coverDirectory, coverFilename);
+const coverFile = join(coverDirectory, `${chart.id}.jpg`);
+const legacyCoverFile = join(coverDirectory, coverFilename);
 const coverPath = `/api/covers/${coverFilename}`;
 const coverJpeg = Buffer.from('/9j/4AAQSkZJRgABAgAAAQABAAD//gAQTGF2YzYzLjI0LjEwMAD/2wBDAAgEBAQEBAUFBQUFBQYGBgYGBgYGBgYGBgYHBwcICAgHBwcGBgcHCAgICAkJCQgICAgJCQoKCgwMCwsODg4RERT/xABMAAEBAAAAAAAAAAAAAAAAAAAABgEBAQAAAAAAAAAAAAAAAAAABgcQAQAAAAAAAAAAAAAAAAAAAAARAQAAAAAAAAAAAAAAAAAAAAD/wAARCAAQABADASIAAhEAAxEA/9oADAMBAAIRAxEAPwCLAE1/f//Z', 'base64');
 const allowCoverDownload = Promise.withResolvers<void>();
@@ -137,6 +138,7 @@ async function verifyCoverDownload(page: Page, image: Locator) {
   await resumed.getByText('封面下载完成，已保存 1/1 张。').waitFor();
   await resumed.close();
   assert.deepEqual(await readFile(coverFile), coverJpeg);
+  assert(!existsSync(legacyCoverFile));
   assert.deepEqual(await (await localResponse).body(), coverJpeg);
   assert(await image.evaluate(async element => {
     const cover = element as HTMLImageElement;
@@ -462,6 +464,7 @@ try {
 
   await running.close();
   running = undefined;
+  await rename(coverFile, legacyCoverFile);
   running = await startServer();
   const phone = await browser.newPage({ baseURL: running.origin, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const mobile = await openWorkspace(phone, running.origin);
@@ -469,6 +472,8 @@ try {
   const cachedCover = await phone.request.get(coverPath, { maxRedirects: 0 });
   assert.equal(cachedCover.status(), 200);
   assert.deepEqual(await cachedCover.body(), coverJpeg);
+  assert.deepEqual(await readFile(coverFile), coverJpeg);
+  assert(!existsSync(legacyCoverFile));
   assert.equal(coverFetches, 1);
   await (await chartRow(phone)).getByText(formatScore(score), { exact: true }).waitFor();
   await verifyBasicFilter(phone);
@@ -483,7 +488,7 @@ try {
   console.log('PASS: equal song-details card heights and badge widths, paired rows aligned, and no overflow down to 320px');
   console.log('PASS: difficulty-specific level options, stale filter reset, and level 16 in the 15+ group on desktop and mobile');
   console.log('PASS: constant-table cover opens song details by click and keyboard, preserving filters, display mode, and focus on desktop and mobile');
-  console.log('PASS: cover download progress resumes on an open page, an existing image reloads from disk, and the JPEG survives a service restart');
+  console.log('PASS: cover downloads use song IDs, legacy files migrate on restart, and the browser reloads the local JPEG');
 } finally {
   allowCoverDownload.resolve();
   try {

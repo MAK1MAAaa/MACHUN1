@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, mkdir, open, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { link, lstat, mkdir, open, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { CoverDownloadStatus } from "../src/coverTypes";
 import { catalogCoverFilename } from "../src/core/coverUrls";
@@ -8,8 +8,13 @@ import type { CatalogChart } from "../src/types";
 import { SyncError } from "./provider";
 
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
-const DOWNLOAD_WORKERS = 4;
+const COVER_WORKERS = 4;
 const DOWNLOAD_TIMEOUT_MS = 15_000;
+
+interface CoverSource {
+  url: string;
+  filenames: string[];
+}
 
 function isJpeg(bytes: Buffer): boolean {
   return bytes.length >= 5 && bytes.length <= MAX_COVER_BYTES
@@ -47,7 +52,8 @@ async function downloadJpeg(fetcher: typeof fetch, url: string, signal: AbortSig
 }
 
 export class CoverCache {
-  private readonly urls = new Map<string, string>();
+  private readonly sources = new Map<string, CoverSource>();
+  private readonly filenames = new Set<string>();
   private readonly cached = new Set<string>();
   private readonly failures = new Set<string>();
   private state: CoverDownloadStatus["state"] = "idle";
@@ -55,10 +61,16 @@ export class CoverCache {
   private job?: Promise<void>;
   private readonly shutdown = new AbortController();
 
-  constructor(private readonly directory: string, charts: readonly Pick<CatalogChart, "coverUrl">[], private readonly fetcher = fetch) {
-    for (const { coverUrl } of charts) {
-      const filename = catalogCoverFilename(coverUrl);
-      if (filename) this.urls.set(filename, coverUrl);
+  constructor(private readonly directory: string, charts: readonly Pick<CatalogChart, "id" | "coverUrl">[], private readonly fetcher = fetch) {
+    for (const { id, coverUrl } of charts) {
+      const sourceName = catalogCoverFilename(coverUrl);
+      if (!sourceName || !/^[0-9]+$/.test(id)) continue;
+      const filename = `${id}.jpg`;
+      if (this.filenames.has(filename)) continue;
+      this.filenames.add(filename);
+      const source = this.sources.get(sourceName);
+      if (source) source.filenames.push(filename);
+      else this.sources.set(sourceName, { url: coverUrl, filenames: [filename] });
     }
   }
 
@@ -66,13 +78,31 @@ export class CoverCache {
     const directory = await lstat(this.directory).catch(() => undefined);
     if (!directory?.isDirectory()) return;
     const files = await readdir(this.directory, { withFileTypes: true }).catch(() => []);
-    for (const file of files) {
-      if (file.isFile() && this.urls.has(file.name)) this.cached.add(file.name);
+    const regularFiles = new Set(files.filter(file => file.isFile()).map(file => file.name));
+    for (const filename of this.filenames) {
+      if (regularFiles.has(filename)) this.cached.add(filename);
     }
+    await this.forEachSource(async (sourceName, source) => {
+      if (!regularFiles.has(sourceName)) return;
+      const legacy = await this.readLegacy(sourceName);
+      if (!legacy) return;
+      const legacyPath = join(this.directory, sourceName);
+      let canRemoveLegacy = true;
+      for (const filename of source.filenames) {
+        let data = await this.read(filename);
+        if (!data) {
+          // An atomic link keeps a concurrently created ID file intact.
+          await link(legacyPath, join(this.directory, filename)).catch(() => undefined);
+          data = await this.read(filename);
+        }
+        if (!data?.equals(legacy)) canRemoveLegacy = false;
+      }
+      if (canRemoveLegacy) await rm(legacyPath, { force: true }).catch(() => undefined);
+    });
   }
 
   private snapshot(): CoverDownloadStatus {
-    return { state: this.state, total: this.urls.size, cached: this.cached.size, failed: this.failures.size };
+    return { state: this.state, total: this.filenames.size, cached: this.cached.size, failed: this.failures.size };
   }
 
   async status(): Promise<CoverDownloadStatus> {
@@ -87,7 +117,7 @@ export class CoverCache {
     this.state = "downloading";
     this.failures.clear();
     this.job = this.downloadAll(this.shutdown.signal).catch(() => {
-      for (const filename of this.urls.keys()) {
+      for (const filename of this.filenames) {
         if (!this.cached.has(filename)) this.failures.add(filename);
       }
     }).finally(() => {
@@ -99,58 +129,85 @@ export class CoverCache {
 
   async close(): Promise<void> {
     this.shutdown.abort();
+    await this.initialScan;
     await this.job;
   }
 
-  async lookup(filename: string): Promise<{ url: string; data: Buffer | null } | undefined> {
-    const url = this.urls.get(filename);
-    if (!url) return;
+  async lookup(sourceName: string): Promise<{ url: string; data: Buffer | null } | undefined> {
+    const source = this.sources.get(sourceName);
+    if (!source) return;
+    const { url, filenames } = source;
     await (this.initialScan ??= this.scan());
     const directory = await lstat(this.directory).catch(() => undefined);
     if (!directory?.isDirectory()) {
-      this.cached.delete(filename);
+      for (const filename of filenames) this.cached.delete(filename);
       return { url, data: null };
     }
-    return { url, data: await this.read(filename) };
+    for (const filename of filenames) {
+      const data = await this.read(filename);
+      if (data) return { url, data };
+    }
+    return { url, data: await this.readLegacy(sourceName) };
   }
 
   private async read(filename: string): Promise<Buffer | null> {
     const wasCached = this.cached.has(filename);
+    const data = await this.readJpeg(filename);
+    if (data) {
+      this.cached.add(filename);
+      this.failures.delete(filename);
+    } else if (wasCached) this.cached.delete(filename);
+    return data;
+  }
+
+  private async readLegacy(sourceName: string): Promise<Buffer | null> {
+    // A numeric upstream name may already be a different song's ID filename.
+    return this.filenames.has(sourceName) ? null : this.readJpeg(sourceName);
+  }
+
+  private async readJpeg(filename: string): Promise<Buffer | null> {
     try {
       const file = await open(join(this.directory, filename), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
       try {
         const info = await file.stat();
         if (info.isFile() && info.size <= MAX_COVER_BYTES) {
           const data = await file.readFile();
-          if (isJpeg(data)) {
-            this.cached.add(filename);
-            this.failures.delete(filename);
-            return data;
-          }
+          if (isJpeg(data)) return data;
         }
       } finally {
         await file.close();
       }
     } catch { /* An unreadable cover can be served from its original URL. */ }
-    if (wasCached) this.cached.delete(filename);
     return null;
+  }
+
+  private async forEachSource(action: (sourceName: string, source: CoverSource) => Promise<void>): Promise<void> {
+    const queue = this.sources.entries();
+    const worker = async () => {
+      for (const [sourceName, source] of queue) {
+        if (this.shutdown.signal.aborted) return;
+        await action(sourceName, source);
+      }
+    };
+    await Promise.all(Array.from({ length: COVER_WORKERS }, worker));
   }
 
   private async downloadAll(signal: AbortSignal): Promise<void> {
     await mkdir(this.directory, { recursive: true, mode: 0o700 });
     if (!(await lstat(this.directory)).isDirectory()) throw new Error("Cover cache must be a directory");
-    const queue = this.urls.entries();
-    const worker = async () => {
-      for (const [filename, url] of queue) {
+    await this.forEachSource(async (sourceName, { url, filenames }) => {
+      let download: Promise<Buffer> | undefined;
+      for (const filename of filenames) {
         if (signal.aborted) return;
         try {
           if (await this.read(filename)) continue;
-          const data = await downloadJpeg(this.fetcher, url, signal);
+          download ??= this.readLegacy(sourceName).then(data => data ?? downloadJpeg(this.fetcher, url, signal));
+          const data = await download;
           signal.throwIfAborted();
           const temporary = join(this.directory, `.${filename}.${randomUUID()}.tmp`);
           try {
             await writeFile(temporary, data, { flag: "wx", mode: 0o600 });
-            await rename(temporary, join(this.directory, filename));
+            if (!(await this.read(filename))) await rename(temporary, join(this.directory, filename));
           } finally {
             await rm(temporary, { force: true });
           }
@@ -159,7 +216,6 @@ export class CoverCache {
           if (!signal.aborted && !this.cached.has(filename)) this.failures.add(filename);
         }
       }
-    };
-    await Promise.all(Array.from({ length: DOWNLOAD_WORKERS }, worker));
+    });
   }
 }

@@ -21,15 +21,17 @@ async function setup() {
 }
 
 describe("cover cache", () => {
-  it("deduplicates approved covers, downloads missing files and retries only missing covers", async () => {
+  it("stores one file per song ID and shares requests for duplicate source URLs", async () => {
     const directory = await setup();
     const charts = [
-      { coverUrl: url("cached.jpg") }, { coverUrl: url("cached.jpg") },
-      { coverUrl: url("download.jpg") }, { coverUrl: url("retry.jpg") },
-      { coverUrl: "https://example.test/ignored.jpg" },
+      { id: "101", coverUrl: url("cached.jpg") }, { id: "101", coverUrl: url("cached.jpg") },
+      { id: "102", coverUrl: url("download.jpg") }, { id: "103", coverUrl: url("retry.jpg") },
+      { id: "104", coverUrl: url("download.jpg") },
+      { id: "105", coverUrl: "https://example.test/ignored.jpg" },
+      { id: "../106", coverUrl: url("invalid-id.jpg") },
     ];
     await mkdir(directory);
-    await writeFile(join(directory, "cached.jpg"), jpeg);
+    await writeFile(join(directory, "101.jpg"), jpeg);
     let retryAvailable = false;
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
@@ -40,41 +42,76 @@ describe("cover cache", () => {
     });
     const cache = new CoverCache(directory, charts, fetcher);
     caches.push(cache);
-    expect(await cache.status()).toEqual({ state: "idle", total: 3, cached: 1, failed: 0 });
+    expect(await cache.status()).toEqual({ state: "idle", total: 4, cached: 1, failed: 0 });
     expect(await cache.lookup("cached.jpg")).toEqual({ url: url("cached.jpg"), data: Buffer.from(jpeg) });
     expect(await cache.lookup("download.jpg")).toEqual({ url: url("download.jpg"), data: null });
     expect(await cache.lookup("ignored.jpg")).toBeUndefined();
-    expect(await cache.start()).toMatchObject({ state: "downloading", cached: 1 });
-    expect(await cache.start()).toMatchObject({ state: "downloading", cached: 1 });
-    release();
-    await vi.waitFor(async () => expect(await cache.status()).toEqual({ state: "complete", total: 3, cached: 2, failed: 1 }));
+    expect(await cache.lookup("invalid-id.jpg")).toBeUndefined();
+    try {
+      expect(await cache.start()).toMatchObject({ state: "downloading", cached: 1 });
+      expect(await cache.start()).toMatchObject({ state: "downloading", cached: 1 });
+    } finally {
+      release();
+    }
+    await vi.waitFor(async () => expect(await cache.status()).toEqual({ state: "complete", total: 4, cached: 3, failed: 1 }));
     expect(fetcher.mock.calls.map(([request]) => request).sort()).toEqual([url("download.jpg"), url("retry.jpg")]);
-    expect(await readFile(join(directory, "download.jpg"))).toEqual(Buffer.from(jpeg));
-    expect((await readdir(directory)).sort()).toEqual(["cached.jpg", "download.jpg"]);
+    expect(await readFile(join(directory, "102.jpg"))).toEqual(Buffer.from(jpeg));
+    expect(await readFile(join(directory, "104.jpg"))).toEqual(Buffer.from(jpeg));
+    expect((await readdir(directory)).sort()).toEqual(["101.jpg", "102.jpg", "104.jpg"]);
 
     retryAvailable = true;
     await cache.start();
-    await vi.waitFor(async () => expect(await cache.status()).toEqual({ state: "complete", total: 3, cached: 3, failed: 0 }));
+    await vi.waitFor(async () => expect(await cache.status()).toEqual({ state: "complete", total: 4, cached: 4, failed: 0 }));
     expect(fetcher).toHaveBeenCalledTimes(3);
     expect(fetcher.mock.calls.at(-1)?.[0]).toBe(url("retry.jpg"));
     const restarted = new CoverCache(directory, charts, fetcher);
     caches.push(restarted);
-    expect(await restarted.status()).toEqual({ state: "idle", total: 3, cached: 3, failed: 0 });
+    expect(await restarted.status()).toEqual({ state: "idle", total: 4, cached: 4, failed: 0 });
+  });
+
+  it("migrates valid legacy covers, preserves conflicting ID files, and skips unrelated or invalid files", async () => {
+    const directory = await setup();
+    await mkdir(directory);
+    const custom = Uint8Array.from([0xff, 0xd8, 0xff, 0xe1, 0xff, 0xd9]);
+    await Promise.all([
+      writeFile(join(directory, "legacy.jpg"), jpeg),
+      writeFile(join(directory, "206.jpg"), jpeg),
+      writeFile(join(directory, "conflict.jpg"), jpeg),
+      writeFile(join(directory, "207.jpg"), custom),
+      writeFile(join(directory, "broken.jpg"), "not a JPEG"),
+      writeFile(join(directory, "unrelated.jpg"), jpeg),
+    ]);
+    await symlink(join(directory, "unrelated.jpg"), join(directory, "linked.jpg"));
+    const fetcher = vi.fn<typeof fetch>();
+    const cache = new CoverCache(directory, [
+      { id: "205", coverUrl: url("legacy.jpg") }, { id: "206", coverUrl: url("legacy.jpg") },
+      { id: "207", coverUrl: url("conflict.jpg") }, { id: "208", coverUrl: url("broken.jpg") },
+      { id: "209", coverUrl: url("linked.jpg") },
+    ], fetcher);
+    caches.push(cache);
+    expect(await cache.status()).toEqual({ state: "idle", total: 5, cached: 3, failed: 0 });
+    expect(await cache.lookup("legacy.jpg")).toEqual({ url: url("legacy.jpg"), data: Buffer.from(jpeg) });
+    expect(await cache.lookup("conflict.jpg")).toEqual({ url: url("conflict.jpg"), data: Buffer.from(custom) });
+    expect(await cache.lookup("broken.jpg")).toEqual({ url: url("broken.jpg"), data: null });
+    expect(await cache.lookup("linked.jpg")).toEqual({ url: url("linked.jpg"), data: null });
+    expect(await readFile(join(directory, "205.jpg"))).toEqual(Buffer.from(jpeg));
+    expect((await readdir(directory)).sort()).toEqual(["205.jpg", "206.jpg", "207.jpg", "broken.jpg", "conflict.jpg", "linked.jpg", "unrelated.jpg"]);
+    expect(fetcher).not.toHaveBeenCalled();
   });
 
   it("falls back from invalid files and leaves oversized downloads outside the cache", async () => {
     const directory = await setup();
     await mkdir(directory);
-    await writeFile(join(directory, "bad.jpg"), "not a JPEG");
+    await writeFile(join(directory, "301.jpg"), "not a JPEG");
     const fetcher = vi.fn<typeof fetch>(async () => new Response(jpeg, { headers: { "Content-Length": "6000000" } }));
-    const cache = new CoverCache(directory, [{ coverUrl: url("bad.jpg") }], fetcher);
+    const cache = new CoverCache(directory, [{ id: "301", coverUrl: url("bad.jpg") }], fetcher);
     caches.push(cache);
     expect(await cache.lookup("bad.jpg")).toEqual({ url: url("bad.jpg"), data: null });
     await cache.start();
     await vi.waitFor(async () => expect(await cache.status()).toEqual({ state: "complete", total: 1, cached: 0, failed: 1 }));
     expect(await cache.lookup("bad.jpg")).toEqual({ url: url("bad.jpg"), data: null });
     expect(fetcher.mock.calls[0][1]).toMatchObject({ redirect: "error" });
-    expect(await readdir(directory)).toEqual(["bad.jpg"]);
+    expect(await readdir(directory)).toEqual(["301.jpg"]);
   });
 
   it("falls back to the original cover when the cache directory is a symlink", async () => {
@@ -84,7 +121,7 @@ describe("cover cache", () => {
     await writeFile(join(redirectedDirectory, "cover.jpg"), jpeg);
     await symlink(redirectedDirectory, directory, "dir");
     const fetcher = vi.fn<typeof fetch>();
-    const cache = new CoverCache(directory, [{ coverUrl: url("cover.jpg") }], fetcher);
+    const cache = new CoverCache(directory, [{ id: "401", coverUrl: url("cover.jpg") }], fetcher);
     caches.push(cache);
     expect(await cache.status()).toEqual({ state: "idle", total: 1, cached: 0, failed: 0 });
     expect(await cache.lookup("cover.jpg")).toEqual({ url: url("cover.jpg"), data: null });
