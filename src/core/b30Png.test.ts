@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CatalogChart, SingleRating } from "../types";
 import { createAjB30Export, createB30CandidatesExport, createB30Export, createB50Export, generateB30Png } from "./b30Export";
+import absoluteBadge from "../assets/chunithm-badges/clear-absolute.png?url";
+import failedBadge from "../assets/chunithm-badges/clear-failed.png?url";
+import fcBadge from "../assets/chunithm-badges/combo-fc.png?url";
+import ajBadge from "../assets/chunithm-badges/combo-aj.png?url";
+import ajcBadge from "../assets/chunithm-badges/combo-ajc.png?url";
+import sssPlusBadge from "../assets/chunithm-badges/rank-sssplus.png?url";
 
 describe("B30 PNG generation", () => {
   const drawnText: string[] = [];
@@ -10,6 +16,19 @@ describe("B30 PNG generation", () => {
   let lineStart = { x: 0, y: 0 };
   const encodedSizes: Array<{ width: number; height: number }> = [];
   const generatedBlob = new Blob(["png"], { type: "image/png" });
+  const badgeUrls = [absoluteBadge, failedBadge, fcBadge, ajBadge, ajcBadge, sssPlusBadge];
+  class LoadedImage {
+    url = "";
+    onload?: () => void;
+    onerror?: () => void;
+    get naturalWidth() { return badgeUrls.includes(this.url) ? 64 : 459; }
+    get naturalHeight() { return badgeUrls.includes(this.url) ? 18 : 199; }
+    set src(url: string) {
+      this.url = url;
+      if (url) queueMicrotask(() => this.onload?.());
+    }
+  }
+  const drawnImageUrls = () => drawnImages.flatMap(({ image }) => image instanceof LoadedImage ? [image.url] : []);
   const context = new Proxy({}, {
     get(_target, property) {
       if (property === "measureText") return (text: string) => ({ width: text.length * 6 });
@@ -52,13 +71,7 @@ describe("B30 PNG generation", () => {
       clearTimeout: (id: ReturnType<typeof setTimeout>) => clearTimeout(id),
     });
     vi.stubGlobal("document", { createElement, fonts: { ready: Promise.resolve() } });
-    vi.stubGlobal("Image", class {
-      naturalWidth = 459;
-      naturalHeight = 199;
-      onload?: () => void;
-      onerror?: () => void;
-      set src(url: string) { if (url) queueMicrotask(() => this.onload?.()); }
-    });
+    vi.stubGlobal("Image", LoadedImage);
   });
 
   afterEach(() => {
@@ -93,7 +106,8 @@ describe("B30 PNG generation", () => {
     const result = await generateB30Png(data, { nickname: "示例昵称" });
     expect(result).toEqual({ blob: generatedBlob, filename: "machun1-b50-2026-11-02.png", missingCovers: 0 });
     expect(encodedSizes).toEqual([{ width: 2360, height: 2268 }]);
-    expect(drawnText).toEqual(expect.arrayContaining(["B50", "OLD 30", "NEW 20", "示例昵称", "Rin服", "ABSOLUTE", "ALL JUSTICE", "SSS+"]));
+    expect(drawnText).toEqual(expect.arrayContaining(["B50", "OLD 30", "NEW 20", "示例昵称", "Rin服"]));
+    expect(drawnImageUrls()).toEqual(expect.arrayContaining([absoluteBadge, ajBadge, sssPlusBadge]));
     expect(drawnText.filter(text => text === "EMPTY SLOT")).toHaveLength(48);
     expect(drawnText.filter(text => text === "#01")).toHaveLength(2);
     expect(drawnText.filter(text => text === "#20")).toHaveLength(2);
@@ -133,7 +147,8 @@ describe("B30 PNG generation", () => {
     expect(encodedSizes).toEqual([{ width: 2360, height: 1360 }]);
     expect(canvas.toBlob).toHaveBeenCalledWith(expect.any(Function), "image/png");
     expect(createElement.mock.calls).toEqual([["canvas"]]);
-    expect(drawnText).toEqual(expect.arrayContaining(["FULL COMBO", "ALL JUSTICE", "SSS+", "金 FCHAIN", "MASTER 14.0", "Rin服", "Rating: 16.1500"]));
+    expect(drawnText).toEqual(expect.arrayContaining(["金 FCHAIN", "MASTER 14.0", "Rin服", "Rating: 16.1500"]));
+    expect(drawnImageUrls()).toEqual(expect.arrayContaining([fcBadge, ajBadge, sssPlusBadge]));
     expect(drawnText).toContain("B30");
     expect(drawnText).toContain("神秘游客");
     expect(drawnText).not.toContain("AJ B30");
@@ -151,7 +166,9 @@ describe("B30 PNG generation", () => {
     const result = await generateB30Png(data);
     expect(result).toEqual({ blob: generatedBlob, filename: "machun1-aj-b30-2026-10-17.png", missingCovers: 0 });
     expect(encodedSizes).toEqual([{ width: 2360, height: 1360 }]);
-    expect(drawnText).toEqual(expect.arrayContaining(["AJ B30", "ALL JUSTICE", "ALL JUSTICE CRITICAL", "SSS+", "金 FCHAIN", "MASTER 14.0", "Song 2", "Song 3"]));
+    expect(drawnText).toEqual(expect.arrayContaining(["AJ B30", "金 FCHAIN", "MASTER 14.0", "Song 2", "Song 3"]));
+    expect(drawnImageUrls()).toEqual(expect.arrayContaining([ajBadge, ajcBadge, sssPlusBadge]));
+    expect(drawnImageUrls()).not.toContain(fcBadge);
     expect(drawnText).not.toContain("B30");
     expect(drawnText).not.toContain("FC");
     expect(drawnText).not.toContain("Song 1");
@@ -221,18 +238,25 @@ describe("B30 PNG generation", () => {
     expect(drawnText).toContain("神秘游客");
   });
 
-  it("places source above score, rank at the right, and CLEAR before grade when no combo exists", async () => {
+  it("centers the official clear and grade PNGs in equal-width footer cells", async () => {
     const record = { ...makeRecord("clear", undefined), clear: "absolute" as const };
     await generateB30Png(createB30Export([record], new Map(), "test"));
     const source = drawnPositions.find(({ text }) => text === "Rin服")!;
     const rank = drawnPositions.find(({ text }) => text === "#01")!;
     const score = drawnPositions.find(({ text }) => text === "1,009,000")!;
-    const status = drawnPositions.find(({ text }) => text === "ABSOLUTE")!;
-    const grade = drawnPositions.find(({ text }) => text === "SSS+")!;
+    const status = drawnImages.find(({ image }) => image instanceof LoadedImage && image.url === absoluteBadge)!;
+    const grade = drawnImages.find(({ image }) => image instanceof LoadedImage && image.url === sssPlusBadge)!;
+    const contentX = 210;
+    const contentWidth = 262.8;
     expect(source.x).toBeLessThan(rank.x);
     expect(source.y).toBeLessThan(score.y);
-    expect(status.x).toBeLessThan(grade.x);
-    expect(status.y).toBe(grade.y);
+    expect(status.x + status.width / 2).toBeCloseTo(contentX + contentWidth / 4);
+    expect(grade.x + grade.width / 2).toBeCloseTo(contentX + contentWidth * 3 / 4);
+    expect(status.y + status.height / 2).toBe(300.5);
+    expect(grade.y + grade.height / 2).toBe(300.5);
+    expect(status.width / status.height).toBeCloseTo(64 / 18);
+    expect(grade.width).toBe(status.width);
+    expect(grade.height).toBe(status.height);
   });
 
   it("prefers combo lamps without inventing a CLEAR for unknown records", async () => {
@@ -242,9 +266,8 @@ describe("B30 PNG generation", () => {
       makeRecord("unknown", undefined),
     ];
     await generateB30Png(createB30Export(records, new Map(), "test"));
-    expect(drawnText).toContain("ALL JUSTICE");
-    expect(drawnText).not.toContain("ABSOLUTE");
-    expect(drawnText).toContain("FAILED");
+    expect(drawnImageUrls()).toEqual(expect.arrayContaining([ajBadge, failedBadge]));
+    expect(drawnImageUrls()).not.toContain(absoluteBadge);
     expect(drawnText).toContain("—");
     expect(drawnText).not.toContain("CLEAR");
   });
@@ -267,6 +290,8 @@ describe("B30 PNG generation", () => {
     expect(drawnText).toContain("NO COVER");
     expect(drawnText).toContain("CHUNITHM");
     expect(drawnText).toContain("MATE");
+    expect(drawnText).toContain("FULL COMBO");
+    expect(drawnText).toContain("SSS+");
   });
 
   it('falls back from a stalled logo without counting it as a missing cover', async () => {
