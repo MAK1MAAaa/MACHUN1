@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { request as httpRequest, type Server } from "node:http";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createAppServer, type HttpManager, type HttpOptions } from "./http";
@@ -111,9 +111,10 @@ describe("local HTTP boundary", () => {
   it("serves approved local covers and offers the original URL until downloaded", async () => {
     const directory = await mkdtemp(join(tmpdir(), "machun-http-covers-"));
     directories.push(directory);
+    const coverDirectory = join(directory, "cover-cache");
     const coverUrl = "https://otoge-db.net/chunithm/jacket/jacket.jpg";
     const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0xff, 0xd9]);
-    const covers = new CoverCache(join(directory, "cover-cache"), [{ coverUrl }], async () => new Response(jpeg));
+    const covers = new CoverCache(coverDirectory, [{ id: "2746", coverUrl }], async () => new Response(jpeg));
     const { send } = await setup({ covers });
     try {
       expect(await send("/api/covers/jacket.jpg")).toMatchObject({
@@ -127,6 +128,8 @@ describe("local HTTP boundary", () => {
         const status = await send("/api/covers/status");
         expect(JSON.parse(status.text)).toEqual({ state: "complete", total: 1, cached: 1, failed: 0 });
       });
+      expect(await readdir(coverDirectory)).toEqual(["2746.jpg"]);
+      expect(await readFile(join(coverDirectory, "2746.jpg"))).toEqual(Buffer.from(jpeg));
       expect(await send("/api/covers/jacket.jpg")).toMatchObject({
         status: 200, text: Buffer.from(jpeg).toString(), headers: {
           "content-type": "image/jpeg", "content-length": String(jpeg.length), "x-content-type-options": "nosniff",

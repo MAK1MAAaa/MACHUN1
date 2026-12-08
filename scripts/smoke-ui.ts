@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rename, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,7 +40,8 @@ const dataDirectory = await mkdtemp(join(tmpdir(), 'machun-smoke-ui-'));
 const coverDirectory = join(dataDirectory, 'cover-cache');
 const coverFilename = catalogCoverFilename(chart.coverUrl);
 assert(coverFilename);
-const coverFile = join(coverDirectory, coverFilename);
+const coverFile = join(coverDirectory, `${chart.id}.jpg`);
+const legacyCoverFile = join(coverDirectory, coverFilename);
 const coverPath = `/api/covers/${coverFilename}`;
 const coverJpeg = Buffer.from('/9j/4AAQSkZJRgABAgAAAQABAAD//gAQTGF2YzYzLjI0LjEwMAD/2wBDAAgEBAQEBAUFBQUFBQYGBgYGBgYGBgYGBgYHBwcICAgHBwcGBgcHCAgICAkJCQgICAgJCQoKCgwMCwsODg4RERT/xABMAAEBAAAAAAAAAAAAAAAAAAAABgEBAQAAAAAAAAAAAAAAAAAABgcQAQAAAAAAAAAAAAAAAAAAAAARAQAAAAAAAAAAAAAAAAAAAAD/wAARCAAQABADASIAAhEAAxEA/9oADAMBAAIRAxEAPwCLAE1/f//Z', 'base64');
 const allowCoverDownload = Promise.withResolvers<void>();
@@ -137,6 +138,7 @@ async function verifyCoverDownload(page: Page, image: Locator) {
   await resumed.getByText('封面下载完成，已保存 1/1 张。').waitFor();
   await resumed.close();
   assert.deepEqual(await readFile(coverFile), coverJpeg);
+  assert(!existsSync(legacyCoverFile));
   assert.deepEqual(await (await localResponse).body(), coverJpeg);
   assert(await image.evaluate(async element => {
     const cover = element as HTMLImageElement;
@@ -169,6 +171,67 @@ async function verifyBasicFilter(page: Page) {
   assert.equal(await row.locator('[data-label="等级"]').textContent(), basicLevel);
   assert.equal(await row.locator('[data-label="定数"]').textContent(), basicConstant);
   assert.equal(await row.locator('[data-label="Rating"]').textContent(), basicRating);
+}
+
+async function verifySongDetailsCardLayout(page: Page) {
+  const records = page.getByRole('region', { name: '全部成绩' });
+  await records.getByRole('row').filter({ has: page.getByText(`ID ${basic.id}`, { exact: true }) })
+    .getByRole('button', { name: `查看歌曲详情：${basic.title}`, exact: true }).click();
+  const details = page.getByRole('dialog', { name: basic.title });
+  await details.waitFor();
+  await page.evaluate(async () => { await document.fonts.ready; });
+  assert.deepEqual(await details.locator('.song-details-exp .score-badge').allTextContents(), ['SSS', 'CATASTROPHY', '金 FCHAIN']);
+  assert.equal(await details.locator('.song-details-adv .score-badge, .song-details-mas .score-badge').count(), 0);
+
+  const viewport = page.viewportSize();
+  assert(viewport);
+  const viewports = viewport.width < 600 ? [viewport, { width: 476, height: 736 }, { width: 320, height: 568 }] : [viewport];
+  for (const size of viewports) {
+    const { width } = size;
+    if (size !== viewport) await page.setViewportSize(size);
+    const layout = await details.locator('.song-details-chart').evaluateAll(cards => {
+      return cards.map(card => {
+        const cardBox = card.getBoundingClientRect();
+        const summary = card.querySelector('.song-details-chart-summary')!.getBoundingClientRect();
+        const score = card.querySelector('.song-details-score')?.getBoundingClientRect();
+        const release = card.querySelector('.song-details-release-date')!.getBoundingClientRect();
+        const badges = Array.from(card.querySelectorAll('.score-badge'), badge => {
+          const box = badge.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(badge);
+          const text = range.getBoundingClientRect();
+          return { box, width: box.width, fits: box.left >= cardBox.left && box.right <= cardBox.right
+            && text.left >= box.left && text.right <= box.right };
+        });
+        const firstBadge = badges[0]?.box;
+        const summaryCenter = summary.top + summary.height / 2;
+        const releaseCenter = release.top + release.height / 2;
+        return {
+          height: cardBox.height,
+          fits: card.scrollWidth <= card.clientWidth + 1 && badges.every(badge => badge.fits),
+          summaryOffset: summaryCenter - cardBox.top,
+          releaseOffset: releaseCenter - cardBox.top,
+          scoreAlignment: score && badges.length ? Math.abs(summaryCenter - score.top - score.height / 2) : 0,
+          badgeAlignment: firstBadge ? Math.abs(releaseCenter - firstBadge.top - firstBadge.height / 2) : 0,
+          separatesColumns: !firstBadge || (summary.right <= score!.left && release.right <= firstBadge.left),
+          badgeWidths: badges.map(badge => badge.width),
+        };
+      });
+    });
+    assert.equal(layout.length, DIFFICULTIES.length);
+    const badgeWidths = layout.flatMap(card => card.badgeWidths);
+    assert(badgeWidths.length >= 6);
+    for (const card of layout) {
+      assert(card.fits && card.separatesColumns, `content overlaps or overflows at ${width}px`);
+      assert(Math.abs(card.height - layout[0].height) < 1, `card heights differ at ${width}px`);
+      assert(Math.abs(card.summaryOffset - layout[0].summaryOffset) < 1, `summary row offsets differ at ${width}px`);
+      assert(Math.abs(card.releaseOffset - layout[0].releaseOffset) < 1, `date row offsets differ at ${width}px`);
+      assert(card.scoreAlignment < 1 && card.badgeAlignment < 1, `score or badge rows misalign at ${width}px`);
+    }
+    assert(badgeWidths.every(badge => Math.abs(badge - badgeWidths[0]) < 1), `badge widths differ at ${width}px`);
+  }
+  await page.setViewportSize(viewport);
+  await details.getByRole('button', { name: '关闭歌曲详情', exact: true }).click();
 }
 
 async function importNewSong(page: Page) {
@@ -384,10 +447,14 @@ try {
     page.waitForEvent('filechooser'), page.getByRole('button', { name: '选择 MuNET JSON 文件' }).click(),
   ]);
   await sourceChooser.setFiles({ name: 'munet.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({
-    userMusicDetailList: [{ musicId: Number(basic.id), level: 0, scoreMax: basicScore, isFullCombo: true }],
+    userMusicDetailList: [
+      { musicId: Number(basic.id), level: 0, scoreMax: basicScore, isFullCombo: true },
+      { musicId: Number(basic.id), level: 2, scoreMax: 1_008_500, clear: 'catastrophy', fullChain: 'gold' },
+    ],
   })) });
   await verifyBasicFilter(page);
   assert.equal((await workspace(page)).state.scores[basicKey].combo, 'fc');
+  await verifySongDetailsCardLayout(page);
   await importNewSong(page);
   await verifyNewSongDetails(page);
   await verifyGroupedRecordsLevels(page);
@@ -397,6 +464,7 @@ try {
 
   await running.close();
   running = undefined;
+  await rename(coverFile, legacyCoverFile);
   running = await startServer();
   const phone = await browser.newPage({ baseURL: running.origin, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const mobile = await openWorkspace(phone, running.origin);
@@ -404,9 +472,12 @@ try {
   const cachedCover = await phone.request.get(coverPath, { maxRedirects: 0 });
   assert.equal(cachedCover.status(), 200);
   assert.deepEqual(await cachedCover.body(), coverJpeg);
+  assert.deepEqual(await readFile(coverFile), coverJpeg);
+  assert(!existsSync(legacyCoverFile));
   assert.equal(coverFetches, 1);
   await (await chartRow(phone)).getByText(formatScore(score), { exact: true }).waitFor();
   await verifyBasicFilter(phone);
+  await verifySongDetailsCardLayout(phone);
   await verifyNewSongDetails(phone);
   await verifyGroupedRecordsLevels(phone);
   await verifyNewSongConstantTable(phone);
@@ -414,9 +485,10 @@ try {
   assert.deepEqual(mobile.unexpected, []);
   console.log('PASS: desktop and mobile, legacy migration, score entry, backup restore, BAS file import and filters, and persistence after SQLite restart');
   console.log('PASS: OTO title/difficulty import of all five new charts, ULT 15.6 and 2026-11-26 in song details and the filtered constant table on desktop and mobile');
+  console.log('PASS: equal song-details card heights and badge widths, paired rows aligned, and no overflow down to 320px');
   console.log('PASS: difficulty-specific level options, stale filter reset, and level 16 in the 15+ group on desktop and mobile');
   console.log('PASS: constant-table cover opens song details by click and keyboard, preserving filters, display mode, and focus on desktop and mobile');
-  console.log('PASS: cover download progress resumes on an open page, an existing image reloads from disk, and the JPEG survives a service restart');
+  console.log('PASS: cover downloads use song IDs, legacy files migrate on restart, and the browser reloads the local JPEG');
 } finally {
   allowCoverDownload.resolve();
   try {
