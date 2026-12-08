@@ -114,32 +114,26 @@
 }
 .records-browser .record-table {
   --records-song-min-width: 260px;
-  --records-difficulty-width: 96px;
-  --records-level-width: 80px;
-  --records-constant-width: 92px;
-  --records-genre-width: 124px;
-  --records-version-width: 112px;
+  --records-metadata-width: 112px;
   --records-source-width: 104px;
   --records-score-padding: 5px;
-  /* Reserve space for three badges, their gaps and the cell padding. */
-  --records-score-width: calc(3 * var(--records-score-badge-width) + 2 * var(--records-score-padding) + 10px);
+  /* Fit two badges plus their gap, cell padding and borders. */
+  --records-score-width: calc(2 * var(--records-score-badge-width) + 2 * var(--records-score-padding) + 6px);
   --records-rating-width: 106px;
   --records-actions-width: 0px;
   table-layout: fixed;
   /* The song column takes the remaining width once the other columns are fixed. */
   min-width: calc(
-    var(--records-song-min-width) + var(--records-difficulty-width) + var(--records-level-width)
-    + var(--records-constant-width) + var(--records-genre-width) + var(--records-version-width)
-    + var(--records-source-width) + var(--records-score-width) + var(--records-rating-width)
-    + var(--records-actions-width)
+    var(--records-song-min-width) + 5 * var(--records-metadata-width) + var(--records-source-width)
+    + var(--records-score-width) + var(--records-rating-width) + var(--records-actions-width)
   );
 }
 .records-browser .record-table:has(.records-col-actions) { --records-actions-width: 120px; }
-.records-col-difficulty { width: var(--records-difficulty-width); }
-.records-col-level { width: var(--records-level-width); }
-.records-col-constant { width: var(--records-constant-width); }
-.records-col-genre { width: var(--records-genre-width); }
-.records-col-version { width: var(--records-version-width); }
+.records-col-difficulty,
+.records-col-level,
+.records-col-constant,
+.records-col-genre,
+.records-col-version { width: var(--records-metadata-width); }
 .records-col-source { width: var(--records-source-width); }
 .records-col-score { width: var(--records-score-width); }
 .records-col-rating { width: var(--records-rating-width); }
@@ -327,7 +321,7 @@
   border: 0;
 }
 
-.records-browser .records-score-cell .score-badges { flex-wrap: nowrap; margin-top: 5px; }
+.records-browser .records-score-cell .score-badges { margin-top: 5px; }
 .records-browser .records-score-cell .score-badges .score-badge {
   /* Fit CATASTROPHY and keep all three badges on one line at 320px. */
   width: var(--records-score-badge-width);
@@ -490,6 +484,7 @@
   .records-browser .records-score-cell .score-badges {
     /* The score cell is half the card; the badges can use the space below Rating. */
     width: 200%;
+    flex-wrap: nowrap;
   }
   .records-browser .record-table .records-actions-cell {
     grid-column: 1 / -1;

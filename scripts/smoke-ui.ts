@@ -776,7 +776,11 @@ async function verifyRecordsTableWidth(page: Page) {
     const medium = await measure(1180);
     const narrow = await measure(1000);
     assert(wide.columns.length > 1 && wide.overflow === 0);
-    assert(wide.scoreWidth !== undefined && wide.scoreWidth < 249, 'the desktop score column should be narrower than 249px');
+    const metadataColumns = wide.columns.slice(1, 6);
+    assert(metadataColumns.length === 5 && metadataColumns.every(width => Math.abs(width - metadataColumns[0]) <= 1),
+      'difficulty, level, constant, genre and version should use equal column widths');
+    assert(wide.scoreWidth !== undefined && Math.abs(wide.scoreWidth - 162) <= 1,
+      'the desktop score column should be just wide enough for two badges');
     assert(wide.columns[0] > medium.columns[0] && medium.columns[0] >= narrow.columns[0] - 1,
       'the song column should shrink as the table narrows');
     for (const size of [medium, narrow]) {
@@ -841,24 +845,28 @@ async function verifyRecordsCardLayout(page: Page) {
     for (const width of [1440, 859, 761, 760, 320]) {
       await page.setViewportSize({ ...viewport, width });
       await page.evaluate(async () => { await document.fonts.ready; });
+      const desktop = width === 1440;
       const badgeWidths = await Promise.all([
         verifyRecordBadgeWidths(cards.locator('.score-badges .score-badge:visible'), ['S+', 'SSS', 'CLEAR', 'CATASTROPHY', '金 FCHAIN']),
         verifyRecordBadgeWidths(cards.locator('.records-source-cell .score-source'), ['国服']),
         verifyRecordBadgeWidths(cards.locator('.records-difficulty-cell .diff-tag'), DIFFICULTIES),
       ]);
-      const badgeRows = await cards.locator('.score-badges:visible').evaluateAll(strips => strips.map(strip => {
+      const badgeRows = await cards.locator('.score-badges:visible').evaluateAll((strips, desktop) => strips.map(strip => {
         const row = strip.closest('tr')!.getBoundingClientRect();
         const group = strip.getBoundingClientRect();
         const badges = Array.from(strip.querySelectorAll('.score-badge'), badge => badge.getBoundingClientRect());
+        const firstLine = desktop ? badges.slice(0, 2) : badges;
         return {
           count: badges.length,
-          fits: badges.every(box => Math.abs(box.top - badges[0].top) <= 1
-            && box.left >= Math.max(group.left, row.left) - 1 && box.right <= Math.min(group.right, row.right) + 1),
+          fits: badges.every(box => box.left >= Math.max(group.left, row.left) - 1
+            && box.right <= Math.min(group.right, row.right) + 1 && box.bottom <= Math.min(group.bottom, row.bottom) + 1)
+            && firstLine.every(box => Math.abs(box.top - badges[0].top) <= 1)
+            && (!desktop || badges.length < 3 || badges[2].top >= badges[0].bottom - 1),
         };
-      }));
+      }), desktop);
       assert(badgeRows.some(row => row.count === 3) && badgeRows.every(row => row.fits),
-        `record badges should fit on one row, including all three badges, at ${width}px`);
-      if (width === 1440) {
+        `record badges should fit ${desktop ? 'two per row in the score column' : 'on one row, including all three badges'} at ${width}px`);
+      if (desktop) {
         assert(await page.getByRole('columnheader', { name: '歌曲' }).isVisible(), 'wide records use a table');
         desktopWidths = badgeWidths;
         continue;
@@ -1525,7 +1533,7 @@ try {
   console.log('PASS: desktop and floating mobile navigation switch one panel at a time, preserve filters and generated results, and keep downloads and syncing in Settings');
   console.log('PASS: desktop records filters and actions share equal grid columns at 1024px, 1180px, 1440px and 1536px');
   console.log('PASS: expanded records filters align their bottom actions with both columns at 390px and 859px');
-  console.log('PASS: the desktop records table shrinks the song column first and scrolls to its right edge; mobile cards fit without horizontal scrolling');
+  console.log('PASS: the desktop records table uses equal metadata columns and a compact score column, shrinks the song column first, and scrolls to its right edge');
   console.log('PASS: record cards switch from one row of six fields to two rows of three with the navigation, keeping score badges on one line down to 320px');
   console.log('PASS: CN migrates only LXNS scores, hides manual score entry and filters, imports LXNS files, and persists after SQLite restart');
   console.log('PASS: cover download is the only CN local data action; B30 exports only PNG, using the bound LXNS nickname or the unbound fallback');
