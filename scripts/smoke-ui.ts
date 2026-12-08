@@ -160,6 +160,20 @@ async function verifyNavigationGrid(navigation: Locator, columns: 2 | 4, width: 
   assert(await navigation.evaluate(element => element.scrollWidth <= element.clientWidth), `navigation overflows at ${width}px`);
 }
 
+async function verifyCatalogStamp(page: Page, catalogDate: string) {
+  const stamp = page.locator('.catalog-stamp');
+  const switcher = stamp.getByRole('group', { name: '工作台区服', exact: true });
+  const date = stamp.locator(':scope > time');
+  assert.equal(await stamp.locator(':scope > *').count(), 2);
+  assert.equal(await date.getAttribute('datetime'), catalogDate);
+  assert.equal(await date.textContent(), catalogDate.replaceAll('-', '.'));
+  const [switcherBox, dateBox] = await Promise.all([switcher.boundingBox(), date.boundingBox()]);
+  assert(switcherBox && dateBox && dateBox.x >= switcherBox.x + switcherBox.width,
+    'the catalog date must be visible immediately to the right of the region switcher');
+  assert(Math.abs(dateBox.y + dateBox.height / 2 - switcherBox.y - switcherBox.height / 2) <= 1,
+    'the catalog date and region switcher must stay on the same line');
+}
+
 async function verifyDesktopHeaderLayout(page: Page) {
   const viewport = page.viewportSize();
   assert(viewport);
@@ -177,6 +191,7 @@ async function verifyDesktopHeaderLayout(page: Page) {
       const settingsCenter = settingsBox.y + settingsBox.height / 2;
       assert(settingsCenter >= navBox.y && settingsCenter <= navBox.y + navBox.height, `settings align with navigation at ${width}px`);
       assert(await header.evaluate(element => element.scrollWidth <= element.clientWidth), `header overflows at ${width}px`);
+      await verifyCatalogStamp(page, catalog.date);
     }
   } finally {
     await page.setViewportSize(viewport);
@@ -716,8 +731,10 @@ async function verifyRecordsTableWidth(page: Page) {
     return scroller.evaluate(node => {
       const element = node as HTMLElement;
       const style = getComputedStyle(element);
+      const scoreHeading = element.querySelector('thead button[aria-label="按分数排序"]')?.closest('th');
       return {
         columns: Array.from(element.querySelectorAll('thead th'), header => header.getBoundingClientRect().width),
+        scoreWidth: scoreHeading?.getBoundingClientRect().width,
         overflow: element.scrollWidth - element.clientWidth,
         trackHeight: element.offsetHeight - element.clientHeight - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth),
       };
@@ -729,6 +746,7 @@ async function verifyRecordsTableWidth(page: Page) {
     const medium = await measure(1180);
     const narrow = await measure(1000);
     assert(wide.columns.length > 1 && wide.overflow === 0);
+    assert(wide.scoreWidth !== undefined && wide.scoreWidth < 249, 'the desktop score column should be narrower than 249px');
     assert(wide.columns[0] > medium.columns[0] && medium.columns[0] >= narrow.columns[0] - 1,
       'the song column should shrink as the table narrows');
     for (const size of [medium, narrow]) {
@@ -781,16 +799,42 @@ async function verifyRecordBadgeWidths(badges: Locator, expectedLabels: readonly
   }
   assert(measurements.every(badge => badge.fits && Math.abs(badge.width - measurements[0].width) <= 1),
     `record badges should have equal widths and fit their labels: ${expectedLabels.join(', ')}`);
+  return measurements[0].width;
 }
 
 async function verifyRecordsCardLayout(page: Page) {
   const viewport = page.viewportSize();
   assert(viewport);
   const cards = page.locator('.records-catalog-table tbody tr');
+  let desktopWidths: number[] | undefined;
   try {
-    for (const width of [859, 320]) {
+    for (const width of [1440, 859, 320]) {
       await page.setViewportSize({ ...viewport, width });
       await page.evaluate(async () => { await document.fonts.ready; });
+      const badgeWidths = await Promise.all([
+        verifyRecordBadgeWidths(cards.locator('.score-badges .score-badge:visible'), ['S+', 'SSS', 'CLEAR', 'CATASTROPHY', '金 FCHAIN']),
+        verifyRecordBadgeWidths(cards.locator('.records-source-cell .score-source'), ['国服']),
+        verifyRecordBadgeWidths(cards.locator('.records-difficulty-cell .diff-tag'), DIFFICULTIES),
+      ]);
+      const badgeRows = await cards.locator('.score-badges:visible').evaluateAll(strips => strips.map(strip => {
+        const row = strip.closest('tr')!.getBoundingClientRect();
+        const group = strip.getBoundingClientRect();
+        const badges = Array.from(strip.querySelectorAll('.score-badge'), badge => badge.getBoundingClientRect());
+        return {
+          count: badges.length,
+          fits: badges.every(box => Math.abs(box.top - badges[0].top) <= 1
+            && box.left >= Math.max(group.left, row.left) - 1 && box.right <= Math.min(group.right, row.right) + 1),
+        };
+      }));
+      assert(badgeRows.some(row => row.count === 3) && badgeRows.every(row => row.fits),
+        `record badges should fit on one row, including all three badges, at ${width}px`);
+      if (width === 1440) {
+        desktopWidths = badgeWidths;
+        continue;
+      }
+      const baseline = desktopWidths;
+      assert(baseline && badgeWidths.every((badgeWidth, index) => Math.abs(badgeWidth - baseline[index]) <= 1),
+        `record badge widths should match the desktop table at ${width}px`);
       const layout = await cards.evaluateAll(rows => rows.map(row => {
         const fields = ['song', 'difficulty', 'level', 'constant', 'genre', 'version', 'source', 'score', 'rating'];
         const cells = fields.map(field => row.querySelector(`.records-${field}-cell`)!);
@@ -818,8 +862,6 @@ async function verifyRecordsCardLayout(page: Page) {
       assert.equal(layout.length, DIFFICULTIES.length);
       assert(layout.every(card => card.grid && card.scores && card.fits && card.borderless),
         `record cards should have two aligned rows of metadata without borders above the scores at ${width}px`);
-      await verifyRecordBadgeWidths(cards.locator('.score-grade'), ['S+', 'SSS']);
-      await verifyRecordBadgeWidths(cards.locator('[class*="score-clear-"]'), ['CLEAR', 'CATASTROPHY']);
     }
   } finally {
     await page.setViewportSize(viewport);
@@ -852,7 +894,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   await jp.click();
   await page.waitForURL(url => url.searchParams.get('region') === 'jp');
   await jp.and(switcher.getByRole('button', { pressed: true })).waitFor();
-  assert.equal(await page.locator('.catalog-stamp time').getAttribute('datetime'), jpCatalog.date);
+  await verifyCatalogStamp(page, jpCatalog.date);
   assert.deepEqual((await workspace(page, 'jp')).state.scores, {});
 
   await selectWorkspacePanel(page, 'titles');
@@ -959,6 +1001,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   await jp.and(switcher.getByRole('button', { pressed: true })).waitFor();
   await verifyMateSourceImports(page);
   await cn.and(switcher.getByRole('button', { pressed: true })).waitFor();
+  await verifyCatalogStamp(page, catalog.date);
   const cnRow = await chartRow(page);
   await cnRow.getByText(formatScore(cnScore.score), { exact: true }).waitFor();
   const importedJpScore = (await workspace(page, 'jp')).state.scores[key];
@@ -1442,11 +1485,12 @@ try {
   assert.deepEqual(mobile.unexpected, []);
   console.log('PASS: all 30 B30 preview cards, scores and Ratings fit in the viewport on desktop and phone without scrolling, including landscape');
   console.log('PASS: desktop header keeps navigation and settings aligned, with four columns when space permits and a two-by-two grid when narrow; mobile navigation stays fixed with a two-by-two grid');
+  console.log('PASS: the catalog stamp shows only the region switcher and the current region’s catalog date side by side');
   console.log('PASS: desktop and floating mobile navigation switch one panel at a time, preserve filters and generated results, and keep downloads and syncing in Settings');
   console.log('PASS: desktop records filters and actions share equal grid columns at 1024px, 1180px, 1440px and 1536px');
   console.log('PASS: expanded records filters align their bottom actions with both columns at 390px and 859px');
   console.log('PASS: the desktop records table shrinks the song column first and scrolls to its right edge; mobile cards fit without horizontal scrolling');
-  console.log('PASS: record cards align six metadata fields in two rows and use consistent widths for source, grade and clear badges');
+  console.log('PASS: record cards align six metadata fields in two rows, keep score badges on one line down to 320px, and match desktop badge widths');
   console.log('PASS: CN migrates only LXNS scores, hides manual score entry and filters, imports LXNS files, and persists after SQLite restart');
   console.log('PASS: cover download is the only CN local data action; B30 exports only PNG, using the bound LXNS nickname or the unbound fallback');
   console.log('PASS: LXNS token binding, score sync and JSON import of all five chart difficulties, including ULT 15.0 with its release date');

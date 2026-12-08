@@ -239,14 +239,10 @@ footer,
   color: var(--cyan);
 }
 
-.catalog-stamp :is(time, .catalog-count) {
+.catalog-stamp time {
   padding-inline-start: 7px;
   border-inline-start: 1px solid var(--line);
   font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 940px) {
-  .catalog-version-name { display: none; }
 }
 
 main { padding: 24px 0 28px; }
@@ -882,7 +878,6 @@ footer p { margin: 0; }
   .site-header { grid-template-columns: minmax(0, 1fr) max-content; padding: 18px 0 14px; gap: 12px; }
   .site-header-tools { grid-template-columns: max-content; width: auto; gap: 0; }
   .site-header-settings { padding: 0; border: 0; }
-  .catalog-count { display: none; }
   .brand-block h1 { font-size: clamp(2rem, 8.8vw, 2.6rem); }
   .panel, .records-section { padding: 18px; }
   .panel-heading, .section-heading { align-items: flex-start; flex-direction: column; gap: 12px; }

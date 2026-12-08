@@ -200,7 +200,7 @@ export function RecordsSection({ region, scores, nicknameOverrides, onEnterScore
               <th scope="col">分类</th>
               <th scope="col">版本</th>
               <th scope="col">来源</th>
-              <th scope="col" className="records-sort-heading" aria-sort={sortDirection("score")}>{renderSortButton("score", "分数")}</th>
+              <th scope="col" className="records-sort-heading records-score-cell" aria-sort={sortDirection("score")}>{renderSortButton("score", "分数")}</th>
               <th scope="col" className="records-sort-heading" aria-sort={sortDirection("rating")}>{renderSortButton("rating", "Rating")}</th>
               {showScoreEntryColumn && <th scope="col">操作</th>}
             </tr>

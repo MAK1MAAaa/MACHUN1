@@ -1,5 +1,6 @@
 .records-browser {
   --records-filter-gap: 10px;
+  --records-score-badge-width: 73px;
   min-width: 0;
 }
 .records-filters {
@@ -119,7 +120,9 @@
   --records-genre-width: 124px;
   --records-version-width: 112px;
   --records-source-width: 104px;
-  --records-score-width: 128px;
+  --records-score-padding: 5px;
+  /* Reserve space for three badges, their gaps and the cell padding. */
+  --records-score-width: calc(3 * var(--records-score-badge-width) + 2 * var(--records-score-padding) + 10px);
   --records-rating-width: 106px;
   --records-actions-width: 0px;
   table-layout: fixed;
@@ -148,6 +151,7 @@
   vertical-align: middle;
   padding: 12px 10px;
 }
+.records-browser .record-table .records-score-cell { padding-inline: var(--records-score-padding); }
 .records-browser .record-table th:not(:last-child),
 .records-browser .record-table td:not(:last-child) {
   border-right: 1px solid var(--line-soft);
@@ -197,7 +201,14 @@
   text-underline-offset: 3px;
 }
 .records-browser .diff-tag { margin-right: 0; }
-.records-browser .score-source { max-width: 100%; padding: 3px 8px; letter-spacing: normal; }
+.records-browser .records-source-cell .score-source {
+  /* Four ideographs fit the longest source label, 神秘游客. */
+  width: calc(4ic + 18px);
+  max-width: 100%;
+  justify-content: center;
+  padding: 3px 8px;
+  letter-spacing: normal;
+}
 
 .records-column-sort {
   display: inline-flex;
@@ -223,6 +234,7 @@
 }
 .records-column-sort span { font-size: 0.8rem; }
 .records-column-sort:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.records-browser .records-score-cell .records-column-sort { margin-left: -4px; }
 
 .records-mobile-sort { display: none; }
 .records-browser .records-metadata-cell { font-size: 0.74rem; color: var(--muted); }
@@ -315,7 +327,14 @@
   border: 0;
 }
 
-.records-score-cell .score-badges { margin-top: 5px; }
+.records-browser .records-score-cell .score-badges { flex-wrap: nowrap; margin-top: 5px; }
+.records-browser .records-score-cell .score-badges .score-badge {
+  /* Fit CATASTROPHY and keep all three badges on one line at 320px. */
+  width: var(--records-score-badge-width);
+  flex: none;
+  justify-content: center;
+  padding-inline: 2px;
+}
 
 @media (max-width: 900px) {
   .records-browser .records-filters { grid-template-columns: minmax(0, 1fr); }
@@ -458,12 +477,7 @@
   .records-browser .record-table tbody td:is(.records-genre-cell, .records-version-cell, .records-source-cell) {
     grid-row: 3;
   }
-  .records-browser .records-source-cell .score-source {
-    /* Four ideographs fit the longest source label, 神秘游客. */
-    width: calc(4ic + 18px);
-    justify-content: center;
-  }
-  .records-browser .record-table .records-score-cell { grid-column: 1 / 4; padding-right: 6px; }
+  .records-browser .record-table .records-score-cell { grid-column: 1 / 4; padding-inline: 0; }
   .records-browser .record-table .records-rating-cell { grid-column: 4 / 7; }
   .records-browser .record-table :is(.records-score-cell, .records-rating-cell) { grid-row: 4; }
   .records-browser .records-score-cell::before,
@@ -475,13 +489,10 @@
     letter-spacing: -0.035em;
     font-variant-numeric: tabular-nums;
   }
-  .records-browser .records-score-cell .score-badges .score-badge {
-    /* Use the widest achievement, CATASTROPHY, for the achievement badges. */
-    width: calc(11ch + 14px);
-    flex: none;
-    justify-content: center;
+  .records-browser .records-score-cell .score-badges {
+    /* The score cell is half the card; the badges can use the space below Rating. */
+    width: 200%;
   }
-  .records-browser .records-score-cell .score-badges .score-grade { width: calc(4ch + 14px); }
   .records-browser .record-table .records-actions-cell {
     grid-column: 1 / -1;
     grid-row: 5;

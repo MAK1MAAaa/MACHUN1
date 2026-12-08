@@ -7,7 +7,7 @@ import {
 import type { CatalogChart } from "./types";
 import { chartKey } from "./core/b30";
 import { createFullBackup, downloadFullBackup } from "./core/backup";
-import { CATALOG_DATE, CATALOG_DISPLAY_NAME, CATALOG_VERSION, catalog, catalogByKey } from "./core/catalog";
+import { CATALOG_DATE, CATALOG_VERSION, catalog, catalogByKey } from "./core/catalog";
 import { createB30Export, createB30CandidatesExport, createAjB30Export, createB50Export, generateB30Png } from "./core/b30Export";
 import { createDownloadResource, type DownloadResource } from "./core/fileDelivery";
 import { ImageExportDialog } from "./components/ImageExportDialog";
@@ -224,11 +224,9 @@ function App({ initial, initialNotice }: AppProps) {
         <header className="site-header">
           <div className="brand-block">
             <h1>MACHUN<span>1</span></h1>
-            <div className="catalog-stamp" aria-label="曲库版本" title={CATALOG_DISPLAY_NAME}>
+            <div className="catalog-stamp">
               <RegionSwitcher disabled={dataActionsBusy || Boolean(sourceSync.pending)} />
-              <span className="catalog-version-name">{CATALOG_DISPLAY_NAME}</span>
-              <time dateTime={CATALOG_DATE}>{CATALOG_DATE.replaceAll("-", ".")}</time>
-              <span className="catalog-count">{catalog.length.toLocaleString("zh-CN")} 张</span>
+              <time dateTime={CATALOG_DATE} title="曲库日期">{CATALOG_DATE.replaceAll("-", ".")}</time>
             </div>
           </div>
           <div className="site-header-tools">
