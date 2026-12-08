@@ -37,7 +37,7 @@ export function WorkspaceNavigation({ activePanel, onSelect }: {
       setExpanded(false);
       toggle.current?.focus({ preventScroll: true });
     };
-    const mobile = window.matchMedia("(max-width: 660px)");
+    const mobile = window.matchMedia("(max-width: 760px)");
     const closeOnDesktop = (event: MediaQueryListEvent) => {
       if (!event.matches) setExpanded(false);
     };

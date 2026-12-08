@@ -1,6 +1,5 @@
 .workspace-navigation {
   min-width: 0;
-  container: workspace-navigation / inline-size;
 }
 
 .workspace-navigation-panel {
@@ -12,15 +11,11 @@
 
 .workspace-navigation-panel ul {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-@container workspace-navigation (min-width: 25.5rem) {
-  .workspace-navigation-panel ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 .workspace-navigation button {
@@ -63,7 +58,8 @@
 
 .workspace-navigation-toggle { display: none; }
 
-@media (max-width: 660px) {
+/* Match the breakpoint that splits a record card into two metadata rows. */
+@media (max-width: 760px) {
   .workspace-navigation {
     position: fixed;
     right: calc(12px + env(safe-area-inset-right));
@@ -73,7 +69,6 @@
     flex-direction: column-reverse;
     align-items: flex-end;
     gap: 8px;
-    container-type: normal;
   }
 
   .workspace-navigation-toggle {
@@ -99,5 +94,10 @@
   }
 
   .workspace-navigation[data-expanded="true"] .workspace-navigation-panel { display: block; }
-  .workspace-navigation-panel button { min-height: 44px; }
+  .workspace-navigation-panel ul { grid-template-columns: minmax(0, 1fr); }
+  .workspace-navigation-panel button {
+    min-height: 44px;
+    justify-content: flex-start;
+    padding-inline: 12px;
+  }
 }

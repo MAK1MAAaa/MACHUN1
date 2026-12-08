@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -67,6 +68,8 @@ function App({ initial, initialNotice }: AppProps) {
   const [scoreEntry, setScoreEntry] = useState<{ chart: CatalogChart; score: string } | null>(null);
   const [scoreEntryError, setScoreEntryError] = useState<string | null>(null);
   const scoreEntryDialogRef = useRef<HTMLDialogElement>(null);
+  const wordmarkRef = useRef<HTMLSpanElement>(null);
+  const catalogStampRef = useRef<HTMLDivElement>(null);
   const [exportingImage, setExportingImage] = useState(false);
   const [imageExport, setImageExport] = useState<{ file: DownloadResource; label: string; missingCovers: number } | null>(null);
   const imageExportRef = useRef<DownloadResource | null>(null);
@@ -79,6 +82,24 @@ function App({ initial, initialNotice }: AppProps) {
   }, isChina);
 
   const imageExportDisabled = exportingImage || sourceSync.loading;
+
+  useLayoutEffect(() => {
+    const wordmark = wordmarkRef.current;
+    const stamp = catalogStampRef.current;
+    if (!wordmark || !stamp) return;
+    const alignWordmark = () => {
+      // The computed width excludes the transform, including after a font swap.
+      const naturalWidth = Number.parseFloat(getComputedStyle(wordmark).width);
+      if (naturalWidth > 0) {
+        wordmark.style.transform = `scaleX(${stamp.getBoundingClientRect().width / naturalWidth})`;
+      }
+    };
+    alignWordmark();
+    const observer = new ResizeObserver(alignWordmark);
+    observer.observe(wordmark);
+    observer.observe(stamp);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (scoreEntry && !scoreEntryDialogRef.current?.open) scoreEntryDialogRef.current?.showModal();
@@ -223,8 +244,8 @@ function App({ initial, initialNotice }: AppProps) {
       <div className={activePanel === "b30" ? "workspace-b30-view" : undefined}>
         <header className="site-header">
           <div className="brand-block">
-            <h1>MACHUN<span>1</span></h1>
-            <div className="catalog-stamp">
+            <h1><span ref={wordmarkRef} className="brand-wordmark">MACHUN<span className="brand-suffix">1</span></span></h1>
+            <div ref={catalogStampRef} className="catalog-stamp">
               <RegionSwitcher disabled={dataActionsBusy || Boolean(sourceSync.pending)} />
               <time dateTime={CATALOG_DATE} title="曲库日期">{CATALOG_DATE.replaceAll("-", ".")}</time>
             </div>

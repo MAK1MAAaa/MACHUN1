@@ -457,15 +457,13 @@
   .records-browser .record-song-info { flex: 1; max-width: calc(100% - 54px); }
   .records-browser .record-title-details { min-height: 44px; padding: 2px 0; font-size: 0.92rem; line-height: 1.35; }
   .records-browser .record-song-info small { margin-top: 0; }
-  .records-browser .record-table :is(.records-difficulty-cell, .records-genre-cell) { grid-column: 1 / 3; }
-  .records-browser .record-table :is(.records-level-cell, .records-version-cell) { grid-column: 3 / 5; }
-  .records-browser .record-table :is(.records-constant-cell, .records-source-cell) { grid-column: 5 / 7; }
   .records-browser .record-table tbody td:is(
     .records-difficulty-cell, .records-level-cell, .records-constant-cell,
     .records-genre-cell, .records-version-cell, .records-source-cell
   ) {
     display: grid;
     grid-row: 2;
+    grid-column: span var(--records-field-span, 1);
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
     justify-items: start;
@@ -475,11 +473,11 @@
     font-size: 0.78rem;
   }
   .records-browser .record-table tbody td:is(.records-genre-cell, .records-version-cell, .records-source-cell) {
-    grid-row: 3;
+    grid-row: var(--records-secondary-fields-row, 2);
   }
   .records-browser .record-table .records-score-cell { grid-column: 1 / 4; padding-inline: 0; }
   .records-browser .record-table .records-rating-cell { grid-column: 4 / 7; }
-  .records-browser .record-table :is(.records-score-cell, .records-rating-cell) { grid-row: 4; }
+  .records-browser .record-table :is(.records-score-cell, .records-rating-cell) { grid-row: 3; }
   .records-browser .records-score-cell::before,
   .records-browser .records-rating-cell::before { margin-bottom: 4px; }
   .records-browser .records-score-value,
@@ -495,7 +493,7 @@
   }
   .records-browser .record-table .records-actions-cell {
     grid-column: 1 / -1;
-    grid-row: 5;
+    grid-row: 4;
     padding-top: 10px;
     border-top: 1px solid var(--line-soft);
   }
@@ -520,4 +518,13 @@
   .records-browser .records-page-controls button { flex-basis: 44px; width: 44px; height: 44px; }
   .records-browser .records-page-jump { gap: 4px; padding-inline: 6px; }
   .records-browser .records-page-jump select { min-height: 44px; height: 44px; font-size: 16px; }
+}
+
+@media (max-width: 760px) {
+  .records-browser .record-table {
+    --records-field-span: 2;
+    --records-secondary-fields-row: 3;
+  }
+  .records-browser .record-table :is(.records-score-cell, .records-rating-cell) { grid-row: 4; }
+  .records-browser .record-table .records-actions-cell { grid-row: 5; }
 }

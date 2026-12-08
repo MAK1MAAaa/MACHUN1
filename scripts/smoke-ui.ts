@@ -145,7 +145,7 @@ async function openWorkspaceNavigation(page: Page) {
   return navigation;
 }
 
-async function verifyNavigationGrid(navigation: Locator, columns: 2 | 4, width: number) {
+async function verifyNavigationGrid(navigation: Locator, columns: 1 | 4, width: number) {
   const buttons = await navigation.getByRole('button').evaluateAll(items => items.map(item => {
     const { left, top } = item.getBoundingClientRect();
     return { left: Math.round(left), top: Math.round(top) };
@@ -174,24 +174,54 @@ async function verifyCatalogStamp(page: Page, catalogDate: string) {
     'the catalog date and region switcher must stay on the same line');
 }
 
-async function verifyDesktopHeaderLayout(page: Page) {
+async function verifyResponsiveHeaderLayout(page: Page) {
   const viewport = page.viewportSize();
   assert(viewport);
   const header = page.locator('header.site-header');
-  const navigation = header.getByRole('navigation', { name: '工作台导航', exact: true });
+  const navigation = workspaceNavigation(page);
+  const toggle = header.getByRole('button', { name: '导航', exact: true });
   const settings = header.getByRole('button', { name: '设置', exact: true });
   try {
-    for (const [width, columns] of [[1440, 4], [859, 4], [700, 2]] as const) {
+    for (const width of [1440, 859, 761, 760, 700, 320]) {
       await page.setViewportSize({ ...viewport, width });
-      await verifyNavigationGrid(navigation, columns, width);
-      const navBox = await navigation.boundingBox();
-      const settingsBox = await settings.boundingBox();
-      assert(navBox && settingsBox);
-      assert(settingsBox.x >= navBox.x + navBox.width, `settings are to the right of navigation at ${width}px`);
-      const settingsCenter = settingsBox.y + settingsBox.height / 2;
-      assert(settingsCenter >= navBox.y && settingsCenter <= navBox.y + navBox.height, `settings align with navigation at ${width}px`);
+      if (width <= 760) {
+        assert(!(await navigation.isVisible()), `top navigation is hidden at ${width}px`);
+        const anchor = await toggle.evaluate(button => {
+          const box = button.getBoundingClientRect();
+          return {
+            position: getComputedStyle(button.parentElement!).position,
+            right: window.innerWidth - box.right,
+            bottom: window.innerHeight - box.bottom,
+          };
+        });
+        assert(anchor.position === 'fixed' && anchor.right >= 0 && anchor.right <= 32
+          && anchor.bottom >= 0 && anchor.bottom <= 32, `navigation is fixed at the bottom right at ${width}px`);
+        await toggle.click();
+        await verifyNavigationGrid(navigation, 1, width);
+        await page.keyboard.press('Escape');
+        await navigation.waitFor({ state: 'hidden' });
+        assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+        assert(await toggle.evaluate(button => document.activeElement === button), 'Escape returns focus to the navigation toggle');
+      } else {
+        assert(!(await toggle.isVisible()), `floating navigation is hidden at ${width}px`);
+        await verifyNavigationGrid(navigation, 4, width);
+        const navBox = await navigation.boundingBox();
+        const settingsBox = await settings.boundingBox();
+        assert(navBox && settingsBox);
+        assert(settingsBox.x >= navBox.x + navBox.width, `settings are to the right of navigation at ${width}px`);
+        const settingsCenter = settingsBox.y + settingsBox.height / 2;
+        assert(settingsCenter >= navBox.y && settingsCenter <= navBox.y + navBox.height, `settings align with navigation at ${width}px`);
+      }
       assert(await header.evaluate(element => element.scrollWidth <= element.clientWidth), `header overflows at ${width}px`);
       await verifyCatalogStamp(page, catalog.date);
+      const [wordmark, stamp] = await Promise.all([
+        header.locator('.brand-wordmark').boundingBox(),
+        header.locator('.catalog-stamp').boundingBox(),
+      ]);
+      assert(wordmark && stamp && Math.abs(wordmark.x - stamp.x) <= 1
+        && Math.abs(wordmark.x + wordmark.width - stamp.x - stamp.width) <= 1
+        && wordmark.y + wordmark.height <= stamp.y + 1,
+        `brand wordmark sits above and aligns with the region and date row at ${width}px`);
     }
   } finally {
     await page.setViewportSize(viewport);
@@ -274,7 +304,7 @@ async function openWorkspace(page: Page, origin: string) {
   if (isMobile) {
     assert.equal(await mobileToggle.getAttribute('aria-expanded'), 'true');
     assert.equal(await mobileToggle.evaluate(button => getComputedStyle(button.parentElement!).position), 'fixed');
-    await verifyNavigationGrid(nav, 2, page.viewportSize()!.width);
+    await verifyNavigationGrid(nav, 1, page.viewportSize()!.width);
     await page.keyboard.press('Escape');
     await nav.waitFor({ state: 'hidden' });
     assert.equal(await mobileToggle.getAttribute('aria-expanded'), 'false');
@@ -808,7 +838,7 @@ async function verifyRecordsCardLayout(page: Page) {
   const cards = page.locator('.records-catalog-table tbody tr');
   let desktopWidths: number[] | undefined;
   try {
-    for (const width of [1440, 859, 320]) {
+    for (const width of [1440, 859, 761, 760, 320]) {
       await page.setViewportSize({ ...viewport, width });
       await page.evaluate(async () => { await document.fonts.ready; });
       const badgeWidths = await Promise.all([
@@ -829,27 +859,33 @@ async function verifyRecordsCardLayout(page: Page) {
       assert(badgeRows.some(row => row.count === 3) && badgeRows.every(row => row.fits),
         `record badges should fit on one row, including all three badges, at ${width}px`);
       if (width === 1440) {
+        assert(await page.getByRole('columnheader', { name: '歌曲' }).isVisible(), 'wide records use a table');
         desktopWidths = badgeWidths;
         continue;
       }
+      assert.equal(await workspaceNavigation(page).isVisible(), width > 760, `header navigation matches the records layout at ${width}px`);
+      assert.equal(await page.getByRole('button', { name: '导航', exact: true }).isVisible(), width <= 760,
+        `floating navigation matches the records layout at ${width}px`);
       const baseline = desktopWidths;
       assert(baseline && badgeWidths.every((badgeWidth, index) => Math.abs(badgeWidth - baseline[index]) <= 1),
         `record badge widths should match the desktop table at ${width}px`);
-      const layout = await cards.evaluateAll(rows => rows.map(row => {
+      const layout = await cards.evaluateAll((rows, wide) => rows.map(row => {
         const fields = ['song', 'difficulty', 'level', 'constant', 'genre', 'version', 'source', 'score', 'rating'];
         const cells = fields.map(field => row.querySelector(`.records-${field}-cell`)!);
         const [song, difficulty, level, constant, genre, version, source, score, rating] =
           cells.map(cell => cell.getBoundingClientRect());
-        const first = [difficulty, level, constant];
-        const second = [genre, version, source];
+        const rowsOfFields = wide ? [[difficulty, level, constant, genre, version, source]]
+          : [[difficulty, level, constant], [genre, version, source]];
         return {
-          grid: song.bottom <= difficulty.top + 1 && difficulty.bottom <= genre.top + 1
-            && first.every((column, index) => Math.abs(column.top - difficulty.top) <= 1
-              && Math.abs(second[index].top - genre.top) <= 1 && Math.abs(column.left - second[index].left) <= 1
-              && Math.abs(column.width - difficulty.width) <= 1 && Math.abs(second[index].width - difficulty.width) <= 1
-              && (index === 0 || column.left >= first[index - 1].right - 1))
-            && Math.abs(difficulty.left - song.left) <= 1 && Math.abs(constant.right - song.right) <= 1,
-          scores: genre.bottom <= score.top + 1 && Math.abs(score.top - rating.top) <= 1 && score.right <= rating.left + 1,
+          grid: rowsOfFields.every((metadataRow, rowIndex) =>
+            Math.abs(metadataRow[0].left - song.left) <= 1 && Math.abs(metadataRow.at(-1)!.right - song.right) <= 1
+            && metadataRow.every((column, index) => Math.abs(column.top - metadataRow[0].top) <= 1
+              && Math.abs(column.width - difficulty.width) <= 1
+              && Math.abs(column.left - rowsOfFields[0][index].left) <= 1
+              && (index === 0 || column.left >= metadataRow[index - 1].right - 1)
+              && column.top >= (rowIndex === 0 ? song.bottom : rowsOfFields[rowIndex - 1][index].bottom) - 1
+              && column.bottom <= score.top + 1)),
+          scores: Math.abs(score.top - rating.top) <= 1 && score.right <= rating.left + 1,
           fits: row.scrollWidth <= row.clientWidth + 1
             && cells.slice(1, 7).every(cell => cell.scrollWidth <= cell.clientWidth + 1),
           borderless: cells.slice(1, 7).every(cell => {
@@ -858,10 +894,10 @@ async function verifyRecordsCardLayout(page: Page) {
               .every(width => width === '0px');
           }),
         };
-      }));
+      }), width > 760);
       assert.equal(layout.length, DIFFICULTIES.length);
       assert(layout.every(card => card.grid && card.scores && card.fits && card.borderless),
-        `record cards should have two aligned rows of metadata without borders above the scores at ${width}px`);
+        `record cards should have ${width > 760 ? 'one row of six' : 'two rows of three'} borderless fields at ${width}px`);
     }
   } finally {
     await page.setViewportSize(viewport);
@@ -1370,7 +1406,7 @@ try {
   await desktop.addInitScript(({ storageKey, snapshot }) => localStorage.setItem(storageKey, JSON.stringify(snapshot)), { storageKey: STORAGE_KEY, snapshot: legacy });
   const page = await desktop.newPage();
   const { unexpected } = await openWorkspace(page, running.origin);
-  await verifyDesktopHeaderLayout(page);
+  await verifyResponsiveHeaderLayout(page);
   const migrated = await workspace(page);
   assert(migrated.legacyMigrated);
   assert.deepEqual(migrated.state.nicknameOverrides, legacy.nicknameOverrides);
@@ -1484,13 +1520,13 @@ try {
   await verifyRegionSwitch(phone, running.origin);
   assert.deepEqual(mobile.unexpected, []);
   console.log('PASS: all 30 B30 preview cards, scores and Ratings fit in the viewport on desktop and phone without scrolling, including landscape');
-  console.log('PASS: desktop header keeps navigation and settings aligned, with four columns when space permits and a two-by-two grid when narrow; mobile navigation stays fixed with a two-by-two grid');
+  console.log('PASS: the brand matches the region and date row; navigation is a single header row or a fixed toggle with a vertical panel');
   console.log('PASS: the catalog stamp shows only the region switcher and the current region’s catalog date side by side');
   console.log('PASS: desktop and floating mobile navigation switch one panel at a time, preserve filters and generated results, and keep downloads and syncing in Settings');
   console.log('PASS: desktop records filters and actions share equal grid columns at 1024px, 1180px, 1440px and 1536px');
   console.log('PASS: expanded records filters align their bottom actions with both columns at 390px and 859px');
   console.log('PASS: the desktop records table shrinks the song column first and scrolls to its right edge; mobile cards fit without horizontal scrolling');
-  console.log('PASS: record cards align six metadata fields in two rows, keep score badges on one line down to 320px, and match desktop badge widths');
+  console.log('PASS: record cards switch from one row of six fields to two rows of three with the navigation, keeping score badges on one line down to 320px');
   console.log('PASS: CN migrates only LXNS scores, hides manual score entry and filters, imports LXNS files, and persists after SQLite restart');
   console.log('PASS: cover download is the only CN local data action; B30 exports only PNG, using the bound LXNS nickname or the unbound fallback');
   console.log('PASS: LXNS token binding, score sync and JSON import of all five chart difficulties, including ULT 15.0 with its release date');
