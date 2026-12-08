@@ -1,10 +1,9 @@
 import { chmodSync, closeSync, mkdirSync, openSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { catalog, CATALOG_DATE, CATALOG_VERSION } from '../../src/core/catalog';
-import detailData from '../../src/data/song-chart-details.json';
+import { getRegionCatalog } from '../../src/core/regionCatalog';
+import { DEFAULT_WORKSPACE_REGION, type WorkspaceRegion } from '../../src/core/regions';
 import type { CatalogSnapshot } from '../../src/accountTypes';
-import type { SongChartDetail } from '../../src/core/songDetails';
 import { DIFFICULTIES } from '../../src/types';
 import { SyncError } from '../provider';
 
@@ -101,6 +100,6 @@ export function openLocalDatabase(dataDirectory: string) {
   });
 }
 
-export function loadLocalCatalog(): CatalogSnapshot {
-  return { date: CATALOG_DATE, version: CATALOG_VERSION, charts: catalog, details: detailData as SongChartDetail[] };
+export function loadLocalCatalog(region: WorkspaceRegion = DEFAULT_WORKSPACE_REGION): CatalogSnapshot {
+  return getRegionCatalog(region);
 }

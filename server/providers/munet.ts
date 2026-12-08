@@ -1,5 +1,5 @@
 import type { SourceIdentity } from "../../src/syncTypes";
-import { requireIdentity, SyncError, type BrowserProvider, type BrowserSession } from "../provider";
+import { requireIdentity, SyncError, type BrowserProvider, type ProviderSession } from "../provider";
 import { identifier, isObject, REQUEST_TIMEOUT, safeMusicDetails } from "./browserHttp";
 
 const PORTAL = "https://portal.mumur.net";
@@ -13,14 +13,13 @@ interface MuNetState {
 }
 
 async function requestJson(
-  session: BrowserSession,
+  session: ProviderSession,
   url: string,
   options: { method?: "GET" | "POST"; headers?: Record<string, string>; data?: unknown; v3?: boolean } = {},
   acceptedErrors: readonly number[] = [],
 ): Promise<{ status: number; payload: unknown }> {
   try {
-    // MuNET accepts requests from its portal browser, but rejects Playwright's
-    // separate APIRequestContext transport with HTTP 418, even for public APIs.
+    // MuNET exposes these account requests to its signed-in portal page.
     const result = await session.page.evaluate(async ({ url, options, portal, timeout }) => {
       if (location.origin !== portal) return { status: 0, payload: null, wrongOrigin: true };
       const controller = new AbortController();
@@ -67,7 +66,9 @@ async function requestJson(
 
 function subject(token: string): string {
   try {
-    const claims: unknown = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
+    const encoded = token.split(".")[1].replaceAll("-", "+").replaceAll("_", "/");
+    const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
+    const claims: unknown = JSON.parse(new TextDecoder().decode(bytes));
     if (isObject(claims)) {
       const id = identifier(claims.sub);
       if (id && /^\d+$/.test(id) && Number.isSafeInteger(Number(id))) return id;
@@ -76,16 +77,17 @@ function subject(token: string): string {
   throw new SyncError("AUTH_REQUIRED", "MuNET 登录状态无效，请重新网页登录。", 401);
 }
 
-async function createClient(session: BrowserSession) {
+async function createClient(session: ProviderSession) {
   if (new URL(session.page.url()).origin !== PORTAL) {
     throw new SyncError("AUTH_REQUIRED", "请先在 MuNET 门户完成登录。", 401);
   }
-  const state: MuNetState = await session.page.evaluate(() => ({
+  const initialState = await session.page.evaluate((origin) => location.origin === origin ? ({
     token: localStorage.getItem("token") ?? "",
     refreshToken: localStorage.getItem("refreshToken") ?? "",
     environmentKey: localStorage.getItem("environmentKey") ?? "",
-  }));
-  if (!state.token) throw new SyncError("AUTH_REQUIRED", "请先在 MuNET 门户完成登录。", 401);
+  }) : null, PORTAL);
+  if (!initialState?.token) throw new SyncError("AUTH_REQUIRED", "请先在 MuNET 门户完成登录。", 401);
+  const state: MuNetState = initialState;
   const initialSubject = subject(state.token);
   let refreshed = false;
   const headers = () => ({
@@ -105,11 +107,12 @@ async function createClient(session: BrowserSession) {
     }
     const token = result.payload;
     if (subject(token) !== initialSubject) throw new SyncError("IDENTITY_CHANGED", "MuNET 登录账号已变化，请重新绑定。", 409);
-    const saved = await session.page.evaluate(({ oldToken, refreshToken, token }) => {
+    const saved = await session.page.evaluate(({ origin, oldToken, refreshToken, token }) => {
+      if (location.origin !== origin) return false;
       if (localStorage.getItem("token") !== oldToken || localStorage.getItem("refreshToken") !== refreshToken) return false;
       localStorage.setItem("token", token);
       return true;
-    }, { oldToken: state.token, refreshToken: state.refreshToken, token });
+    }, { origin: PORTAL, oldToken: state.token, refreshToken: state.refreshToken, token });
     if (!saved) throw new SyncError("IDENTITY_CHANGED", "MuNET 登录状态已变化，请重试绑定。", 409);
     state.token = token;
   }

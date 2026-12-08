@@ -1,0 +1,36 @@
+.workspace-section {
+  --workspace-section-inset: clamp(16px, calc(16px + (100vw - 660px) * 0.06), 22px);
+}
+
+.records-section.workspace-section,
+.constant-table-section.workspace-section {
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line-soft);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(14px);
+}
+
+.workspace-section-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: clamp(56px, calc(56px + (100vw - 660px) * 0.08), 64px);
+  padding: 0 var(--workspace-section-inset);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.workspace-section-heading {
+  margin: 0;
+  color: var(--text);
+  font-size: 1.32rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.workspace-section-content {
+  min-width: 0;
+  padding: var(--workspace-section-inset);
+}

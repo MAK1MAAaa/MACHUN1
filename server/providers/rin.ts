@@ -1,5 +1,5 @@
 import type { SourceIdentity } from "../../src/syncTypes";
-import { requireIdentity, SyncError, type BrowserProvider, type BrowserSession } from "../provider";
+import { requireIdentity, SyncError, type BrowserProvider, type ProviderSession } from "../provider";
 import { identifier, isObject, requestJson, safeMusicDetails } from "./browserHttp";
 
 const PORTAL = "https://portal.naominet.live";
@@ -25,16 +25,19 @@ function statusCode(payload: unknown): unknown {
   return isObject(payload) && isObject(payload.status) ? payload.status.code : undefined;
 }
 
-async function createClient(session: BrowserSession) {
+async function createClient(session: ProviderSession) {
   if (new URL(session.page.url()).origin !== PORTAL) throw new SyncError("AUTH_REQUIRED", "请先在 Rin 门户完成登录。", 401);
-  let account = readAccount(await session.page.evaluate(() => localStorage.getItem("currentAccount")));
+  const readPortalAccount = async () => readAccount(await session.page.evaluate(
+    (origin) => location.origin === origin ? localStorage.getItem("currentAccount") : null, PORTAL,
+  ));
+  let account = await readPortalAccount();
   let refreshed = false;
   const headers = () => ({ Accept: "application/json", Authorization: `${account.tokenType} ${account.accessToken}` });
 
   async function refresh(): Promise<void> {
     if (refreshed || !account.refreshToken) throw new SyncError("AUTH_REQUIRED", "Rin 登录已过期，请重新网页登录。", 401);
     refreshed = true;
-    const latest = readAccount(await session.page.evaluate(() => localStorage.getItem("currentAccount")));
+    const latest = await readPortalAccount();
     if (latest.refreshToken !== account.refreshToken) {
       throw new SyncError("IDENTITY_CHANGED", "Rin 登录状态已变化，请重新绑定。", 409);
     }
@@ -49,7 +52,8 @@ async function createClient(session: BrowserSession) {
       throw new SyncError("AUTH_REQUIRED", "Rin 登录已过期，请重新网页登录。", 401);
     }
     const updated = { ...account, accessToken: payload.data.accessToken };
-    const saved = await session.page.evaluate(({ previous, updated }) => {
+    const saved = await session.page.evaluate(({ origin, previous, updated }) => {
+      if (location.origin !== origin) return null;
       try {
         const current = JSON.parse(localStorage.getItem("currentAccount") ?? "null");
         if (!current || current.refreshToken !== previous.refreshToken) return null;
@@ -57,7 +61,7 @@ async function createClient(session: BrowserSession) {
         localStorage.setItem("currentAccount", JSON.stringify(updated));
         return JSON.stringify(updated);
       } catch { return null; }
-    }, { previous: account, updated });
+    }, { origin: PORTAL, previous: account, updated });
     if (!saved) throw new SyncError("IDENTITY_CHANGED", "Rin 登录状态已变化，请重新绑定。", 409);
     account = readAccount(saved);
   }

@@ -8,9 +8,9 @@ import { catalog, catalogByKey } from '../../src/core/catalog';
 import { calculateChartRating } from '../../src/core/rating';
 import { createFullBackup } from '../../src/core/backup';
 import type { LocalState, SingleRating } from '../../src/types';
-import { SourceStore, type SavedSource } from '../store';
+import { type SavedSource } from '../store';
 import { WorkspaceRepository } from '../workspace';
-import { openLocalDatabase } from './sqlite';
+import { loadLocalCatalog, openLocalDatabase } from './sqlite';
 import { SqliteSourceStore } from './sqliteSourceStore';
 
 const directories: string[] = [];
@@ -36,12 +36,13 @@ async function setup() {
 describe('local SQLite workspace', () => {
   const chart = catalog.find(item => item.difficulty === 'MAS' && item.constant !== null && item.constant >= 13)!;
   const key = chartKey(chart);
+  const importScore = (score: number) => ({ type: 'import', source: 'lxns', filename: 'scores.csv', raw: `id,level_index,score\n${chart.id},3,${score}` });
 
   it('persists revisions, scores, aliases and export nickname after closing and reopening', async () => {
     const { directory, db, close, path } = await setup();
     const workspace = new WorkspaceRepository(db);
     await expect(workspace.get()).resolves.toMatchObject({ revision: 0, exportNickname: '' });
-    await workspace.action({ type: 'manual', key, score: '1005000' });
+    await workspace.action(importScore(1_005_000));
     await workspace.action({ type: 'aliases', id: chart.id, aliases: ['  ｐｃ  ', 'PC'] });
     await workspace.action({ type: 'export-nickname', nickname: '  Local Player  ' });
     expect((await stat(path)).mode & 0o777).toBe(0o600);
@@ -52,7 +53,7 @@ describe('local SQLite workspace', () => {
       revision: 3,
       exportNickname: 'Local Player',
       state: {
-        scores: { [key]: { score: 1005000, source: 'manual', rating: calculateChartRating(1005000, chart.constant) } },
+        scores: { [key]: { score: 1005000, source: 'lxns', rating: calculateChartRating(1005000, chart.constant) } },
         nicknameOverrides: { [chart.id]: ['pc'] },
       },
     });
@@ -62,7 +63,7 @@ describe('local SQLite workspace', () => {
     const directory = await mkdtemp(join(tmpdir(), 'machun-sqlite-v1-'));
     directories.push(directory);
     const timestamp = '2026-10-04T12:00:00.000Z';
-    const sourceState: SavedSource = {
+    const sourceState = {
       binding: { profile: 'rin-01234567-89ab-cdef-0123-456789abcdef', identity: { id: 'migration-test', label: '测试账号' } },
       lastAttemptAt: timestamp,
       lastSuccessAt: timestamp,
@@ -102,14 +103,14 @@ describe('local SQLite workspace', () => {
 
     const { db, close } = open(directory);
     const workspace = new WorkspaceRepository(db);
-    const sources = new SqliteSourceStore(db, directory);
     expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(2);
     expect(() => db.prepare("UPDATE scores SET difficulty = 'WE'").run()).toThrow('CHECK constraint');
-    await expect(sources.load('rin')).resolves.toEqual(sourceState);
+    expect(db.prepare('SELECT * FROM scores').get()).toMatchObject({ score: 1_005_000, source: 'rin', combo: 'aj', full_chain: 'gold', clear_status: 'hard', updated_at: timestamp });
+    expect(db.prepare("SELECT state FROM source_states WHERE source = 'rin'").get()?.state).toBe(JSON.stringify(sourceState));
     await expect(workspace.get()).resolves.toMatchObject({
       revision: 8, legacyMigrated: true, exportNickname: 'Old Player',
       state: {
-        scores: { [key]: { score: 1_005_000, source: 'rin', combo: 'aj', fullChain: 'gold', clear: 'hard', updatedAt: timestamp } },
+        scores: {},
         nicknameOverrides: { [chart.id]: ['Legacy Alias'] },
       },
     });
@@ -126,24 +127,28 @@ describe('local SQLite workspace', () => {
       raw: `id,level_index,score,combo\n${basic.id},0,1005000,aj\n${advance.id},1,1002000,fc`,
     });
     expect(imported.report).toMatchObject({ importedScores: 2, invalidEntries: 0, unknownCharts: 0 });
-    const manual = await workspace.action({ type: 'manual', key: chartKey(basic), score: '1003000' });
-    expect(manual.state.scores[chartKey(basic)]).toMatchObject({
-      score: 1_003_000, combo: 'aj', constant: null, rating: null, source: 'manual',
+    await expect(workspace.action({ type: 'manual', key: basicKey, score: '1003000' })).rejects.toMatchObject({
+      code: 'INVALID_REQUEST', message: '国服仅支持落雪成绩。',
+    });
+    const afterRejectedEntry = await workspace.get();
+    expect(afterRejectedEntry.revision).toBe(imported.revision);
+    expect(afterRejectedEntry.state.scores[basicKey]).toMatchObject({
+      score: 1_005_000, combo: 'aj', constant: null, rating: null, source: 'lxns',
     });
     const synced = await workspace.mergeSync({
-      source: 'rin',
+      source: 'lxns',
       records: [{
         id: basic.id, title: basic.title, difficulty: 'BAS', constant: null, rating: null,
-        score: 1_007_500, updatedAt: timestamp, source: 'rin',
+        score: 1_007_500, updatedAt: timestamp, source: 'lxns',
       }],
       report: { parsedScores: 1, importedScores: 1, updatedScores: 0, skippedScores: 0, unknownCharts: 0, invalidEntries: 0 },
-      connection: { source: 'rin', status: 'ready', bound: true, identity: null, lastAttemptAt: timestamp, lastSuccessAt: timestamp, error: null },
+      connection: { source: 'lxns', status: 'ready', bound: true, identity: null, lastAttemptAt: timestamp, lastSuccessAt: timestamp, error: null },
     });
     expect(synced.report?.updatedScores).toBe(1);
-    expect(synced.state.scores[chartKey(basic)]).toMatchObject({ score: 1_007_500, combo: 'aj', rating: null, source: 'rin' });
+    expect(synced.state.scores[chartKey(basic)]).toMatchObject({ score: 1_007_500, combo: 'aj', rating: null, source: 'lxns' });
     expect(synced.state.scores[chartKey(advance)]).toMatchObject({ score: 1_002_000, combo: 'fc', source: 'lxns' });
     const beforeRestart = await workspace.get();
-    expect(beforeRestart.revision).toBe(11);
+    expect(beforeRestart.revision).toBe(10);
     close();
 
     catalogByKey.set(basicKey, basic);
@@ -155,7 +160,7 @@ describe('local SQLite workspace', () => {
         [basicKey]: { ...beforeRestart.state.scores[basicKey], constant: basic.constant, rating: calculateChartRating(1_007_500, basic.constant) },
       } },
     });
-    await expect(new SqliteSourceStore(restored.db, directory).load('rin')).resolves.toEqual(sourceState);
+    expect(restored.db.prepare("SELECT state FROM source_states WHERE source = 'rin'").get()?.state).toBe(JSON.stringify(sourceState));
   });
 
   it('restores a backup with scores for the entire bundled catalog within the import limits', async () => {
@@ -165,7 +170,7 @@ describe('local SQLite workspace', () => {
     const timestamp = '2026-10-04T12:00:00.000Z';
     const scores = Object.fromEntries(catalog.map(item => [chartKey(item), {
       id: item.id, title: item.title, difficulty: item.difficulty, constant: item.constant,
-      score, rating: calculateChartRating(score, item.constant), source: 'rin', updatedAt: timestamp,
+      score, rating: calculateChartRating(score, item.constant), source: 'lxns', updatedAt: timestamp,
       combo: 'aj', fullChain: 'gold', clear: 'hard',
     } satisfies SingleRating]));
     const state: LocalState = { schemaVersion: 2, scores, nicknameOverrides: { [chart.id]: ['全难度备份'] } };
@@ -183,12 +188,16 @@ describe('local SQLite workspace', () => {
     const workspace = new WorkspaceRepository(db);
     const raw = JSON.stringify({
       schemaVersion: 2,
-      scores: [{ id: chart.id, difficulty: chart.difficulty, score: 1005000, source: 'rin', combo: 'aj', fullChain: 'gold', clear: 'hard' }],
+      scores: [{ id: chart.id, difficulty: chart.difficulty, score: 1005000, source: 'lxns', combo: 'aj', fullChain: 'gold', clear: 'hard' }],
       nicknameOverrides: { [chart.id]: ['saved alias'] },
     });
     await workspace.action({ type: 'backup', raw, mode: 'replace' });
     const before = await workspace.get();
     expect(before.state.scores[key]).toMatchObject({ combo: 'aj', fullChain: 'gold', clear: 'hard' });
+    const foreign = JSON.stringify({ schemaVersion: 2, scores: [{ ...before.state.scores[key], source: 'manual', score: 1_010_000 }] });
+    await expect(workspace.action({ type: 'backup', raw: foreign, mode: 'replace', region: 'cn' }))
+      .rejects.toMatchObject({ code: 'INVALID_REQUEST', message: '国服备份仅支持落雪成绩' });
+    expect(await workspace.get()).toEqual(before);
 
     db.exec(`CREATE TEMP TRIGGER reject_revision BEFORE UPDATE ON workspace
       BEGIN SELECT RAISE(ABORT, 'forced failure after data deletion'); END;`);
@@ -201,16 +210,39 @@ describe('local SQLite workspace', () => {
     await expect(workspace.get()).resolves.toMatchObject({ state: { scores: {}, nicknameOverrides: {} }, revision: 2 });
   });
 
+  it('retains MATE scores and aliases when a backup is incompatible or contains only invalid scores', async () => {
+    const { directory } = await setup();
+    const jpCharts = new Map(loadLocalCatalog('jp').charts.map(item => [chartKey(item), item]));
+    const jpChart = jpCharts.get('2739:MAS')!;
+    const mate = new WorkspaceRepository(open(join(directory, 'jp')).db, jpCharts, 'jp');
+    await mate.action({ type: 'manual', key: chartKey(jpChart), score: '1005000' });
+    await mate.action({ type: 'aliases', id: jpChart.id, aliases: ['保留别名'] });
+    const before = await mate.get();
+
+    const cnBackup = createFullBackup(before.state, loadLocalCatalog('cn').version, 'cn');
+    await expect(mate.action({ type: 'backup', mode: 'replace', raw: JSON.stringify(cnBackup) }))
+      .rejects.toMatchObject({ code: 'INVALID_REQUEST', message: '备份与当前区服不匹配' });
+
+    const invalidBackup = { schemaVersion: 2, scores: [{ id: jpChart.id, difficulty: 'MAS', score: -1 }] };
+    await expect(mate.action({ type: 'backup', mode: 'replace', raw: JSON.stringify(invalidBackup) }))
+      .rejects.toMatchObject({ code: 'INVALID_REQUEST', message: '备份中没有可恢复的成绩或别名' });
+    expect(await mate.get()).toEqual(before);
+  });
+
   it('imports browser records once without discarding current local changes', async () => {
     const { db } = await setup();
     const workspace = new WorkspaceRepository(db);
-    await workspace.action({ type: 'manual', key, score: '1005000' });
+    await workspace.action(importScore(1_005_000));
     const current = await workspace.get();
     const legacy = structuredClone(current.state);
     legacy.scores[key].score = 1001000;
+    const otherChart = catalog.find(item => chartKey(item) !== key)!;
+    const otherKey = chartKey(otherChart);
+    legacy.scores[otherKey] = { ...legacy.scores[key], id: otherChart.id, difficulty: otherChart.difficulty, score: 1_010_000, source: 'manual' };
     const migrated = await workspace.migrate({ state: legacy });
     expect(migrated).toMatchObject({ revision: 2, legacyMigrated: true, state: { scores: { [key]: { score: 1005000 } } } });
-    await workspace.action({ type: 'delete', key });
+    expect(migrated.state.scores[otherKey]).toBeUndefined();
+    await workspace.action({ type: 'clear' });
     const repeated = await workspace.migrate({ state: legacy });
     expect(repeated.revision).toBe(3);
     expect(repeated.state.scores).toEqual({});
@@ -223,71 +255,66 @@ describe('local SQLite workspace', () => {
     const otherChart = catalog.find(item => chartKey(item) !== key)!;
     const otherKey = chartKey(otherChart);
     const timestamp = '2026-10-04T12:00:00.000Z';
-    await workspace.action({ type: 'manual', key, score: '1005000' });
+    await workspace.action(importScore(1_005_000));
+    db.prepare("INSERT INTO scores (song_id, difficulty, score, source, updated_at) VALUES (?, ?, 1010000, 'manual', ?)")
+      .run(otherChart.id, otherChart.difficulty, timestamp);
+    expect((await workspace.get()).state.scores[otherKey]).toBeUndefined();
     const merged = await second.mergeSync({
-      source: 'rin',
+      source: 'lxns',
       records: [chart, otherChart].map(item => ({
         id: item.id, title: item.title, difficulty: item.difficulty, constant: item.constant,
-        score: 1003000, rating: calculateChartRating(1003000, item.constant), source: 'rin', updatedAt: timestamp,
+        score: 1003000, rating: calculateChartRating(1003000, item.constant), source: 'lxns', updatedAt: timestamp,
       })),
       report: { parsedScores: 2, importedScores: 2, updatedScores: 0, skippedScores: 0, unknownCharts: 0, invalidEntries: 0 },
-      connection: { source: 'rin', status: 'ready', bound: true, identity: null, lastAttemptAt: timestamp, lastSuccessAt: timestamp, error: null },
+      connection: { source: 'lxns', status: 'ready', bound: true, identity: null, lastAttemptAt: timestamp, lastSuccessAt: timestamp, error: null },
     });
 
     expect(merged).toMatchObject({ revision: 2, report: { importedScores: 1, skippedScores: 1 } });
     expect((await workspace.get()).state.scores).toMatchObject({
-      [key]: { score: 1005000, source: 'manual' },
-      [otherKey]: { score: 1003000, source: 'rin' },
+      [key]: { score: 1005000, source: 'lxns' },
+      [otherKey]: { score: 1003000, source: 'lxns' },
     });
   });
 });
 
 describe('local SQLite source state', () => {
-  it('moves legacy binding state into SQLite once while continuing to use the existing profile', async () => {
+  it('moves only the legacy LXNS binding into SQLite and preserves the original files', async () => {
     const { directory, db, close } = await setup();
-    const legacy = new SourceStore(directory);
-    await legacy.initialize();
-    const profile = await legacy.newProfile('otogame');
-    const sessionFile = join(legacy.profilePath(profile), 'existing-session');
-    await writeFile(sessionFile, 'session files remain in place');
-    const identity = { id: 'synthetic-account', label: '测试账号', cardId: 'synthetic-card' };
     const state: SavedSource = {
-      binding: { identity, profile },
+      binding: { identity: { id: 'synthetic-account', label: '测试账号' }, token: 'fake-token' },
       lastAttemptAt: '2026-10-04T12:00:00.000Z',
       lastSuccessAt: '2026-10-04T12:01:00.000Z',
-      otogameCache: {
-        identity,
-        records: [],
-        checkpoint: { timestamp: 1791111111000, boundaryKeys: ['ab'.repeat(32)] },
-      },
     };
-    await legacy.save('otogame', state);
+    const legacy = join(directory, 'lxns.json');
+    const removedSource = join(directory, 'otogame.json');
+    await writeFile(legacy, JSON.stringify(state));
+    await writeFile(removedSource, 'invalid old state');
 
     const store = new SqliteSourceStore(db, directory);
     await store.initialize();
-    expect(store.profilePath(profile)).toBe(legacy.profilePath(profile));
-    expect(await readFile(join(store.profilePath(profile), 'existing-session'), 'utf8')).toBe('session files remain in place');
-    expect(await store.load('otogame')).toEqual(state);
+    expect(await store.load('lxns')).toEqual(state);
+    expect(db.prepare('SELECT source FROM source_states').all()).toEqual([{ source: 'lxns' }]);
 
     const unbound = { binding: null, lastAttemptAt: null, lastSuccessAt: null };
-    await store.save('otogame', unbound);
+    await store.save('lxns', unbound);
     close();
 
     const restored = new SqliteSourceStore(open(directory).db, directory);
     await restored.initialize();
-    expect(await restored.load('otogame')).toEqual(unbound);
-    expect(await legacy.load('otogame')).toEqual(state);
+    expect(await restored.load('lxns')).toEqual(unbound);
+    expect(JSON.parse(await readFile(legacy, 'utf8'))).toEqual(state);
+    expect(await readFile(removedSource, 'utf8')).toBe('invalid old state');
   });
 
   it('keeps source migration retryable when an older binding file cannot be read', async () => {
     const { directory, db } = await setup();
     const store = new SqliteSourceStore(db, directory);
-    await writeFile(join(directory, 'rin.json'), 'invalid data');
+    await writeFile(join(directory, 'lxns.json'), 'invalid data');
     await expect(store.initialize()).rejects.toMatchObject({ code: 'STORAGE_ERROR' });
     expect(db.prepare('SELECT COUNT(*) AS count FROM source_states').get()?.count).toBe(0);
 
-    await rm(join(directory, 'rin.json'));
+    await rm(join(directory, 'lxns.json'));
     await store.initialize();
-    expect(await store.load('rin')).toMatchObject({ binding: null });
+    expect(await store.load('lxns')).toMatchObject({ binding: null });
   });
 });

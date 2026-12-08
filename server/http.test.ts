@@ -3,12 +3,15 @@ import { request as httpRequest, type Server } from "node:http";
 import { mkdtemp, mkdir, readFile, readdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { createAppServer, type HttpManager, type HttpOptions } from "./http";
+import { createAppServer, type HttpBrowserManager, type HttpManager, type HttpOptions } from "./http";
 import { SyncError } from "./provider";
 import { loadLocalCatalog, openLocalDatabase } from "./db/sqlite";
 import { WorkspaceRepository } from "./workspace";
 import type { SourceConnection, SyncResult } from "../src/syncTypes";
 import { CoverCache } from "./coverCache";
+import { chartKey } from "../src/core/b30";
+import { calculateChartRating } from "../src/core/rating";
+import { DIFFICULTIES, type CatalogChart } from "../src/types";
 
 const servers: Server[] = [];
 const directories: string[] = [];
@@ -23,10 +26,10 @@ afterEach(async () => {
 });
 
 async function setup(options: Partial<HttpOptions> = {}) {
-  const connection: SourceConnection = { source: "rin", status: "ready", bound: true, identity: { id: "1", label: "玩家" }, lastAttemptAt: null, lastSuccessAt: null, error: null };
+  const connection: SourceConnection = { source: "lxns", status: "ready", bound: true, identity: { id: "1", label: "玩家" }, lastAttemptAt: null, lastSuccessAt: null, error: null };
   const manager: HttpManager = {
     connections: vi.fn(() => [connection]), bind: vi.fn(async () => connection), unbind: vi.fn(async () => connection),
-    sync: vi.fn(async (): Promise<SyncResult> => ({ source: "rin", records: [], report: { parsedScores: 0, importedScores: 0, updatedScores: 0, skippedScores: 0, unknownCharts: 0, invalidEntries: 0 }, connection })),
+    sync: vi.fn(async (): Promise<SyncResult> => ({ source: "lxns", records: [], report: { parsedScores: 0, importedScores: 0, updatedScores: 0, skippedScores: 0, unknownCharts: 0, invalidEntries: 0 }, connection })),
   };
   const directory = await mkdtemp(join(tmpdir(), "machun-http-"));
   directories.push(directory);
@@ -64,6 +67,11 @@ async function setup(options: Partial<HttpOptions> = {}) {
 
 const writeHeaders = { "Content-Type": "application/json", "X-Machun-Request": "1" };
 
+const importLxnsScore = (chart: CatalogChart) => ({
+  type: "import", source: "lxns", filename: "scores.json",
+  raw: JSON.stringify([{ id: chart.id, level_index: DIFFICULTIES.indexOf(chart.difficulty), score: 1005000 }]),
+});
+
 describe("local HTTP boundary", () => {
   it("loads and writes the local workspace without a session", async () => {
     const { send, catalog } = await setup();
@@ -77,14 +85,136 @@ describe("local HTTP boundary", () => {
     const { id, difficulty } = catalog.charts[0];
     const key = `${id}:${difficulty}`;
     const stored = await send("/api/workspace/actions", {
-      method: "POST", headers: writeHeaders, body: JSON.stringify({ type: "manual", key, score: "1005000" }),
+      method: "POST", headers: writeHeaders, body: JSON.stringify(importLxnsScore(catalog.charts[0])),
     });
     expect(stored.status).toBe(200);
-    expect(JSON.parse((await send("/api/workspace")).text)).toMatchObject({
+    const workspace = JSON.parse((await send("/api/workspace")).text);
+    expect(workspace).toMatchObject({
       revision: 1, state: { scores: { [key]: { score: 1005000 } } },
     });
+    for (const action of [{ type: "manual", key, score: "1006000" }, { type: "delete", key }]) {
+      const rejected = await send("/api/workspace/actions", {
+        method: "POST", headers: writeHeaders, body: JSON.stringify(action),
+      });
+      expect(rejected.status).toBe(400);
+      expect(JSON.parse(rejected.text).code).toBe("INVALID_REQUEST");
+    }
+    expect(JSON.parse((await send("/api/workspace")).text)).toEqual(workspace);
     expect((await send("/api/auth/session")).status).toBe(404);
     expect((await send("/api/auth/login", { method: "POST", headers: writeHeaders, body: "{}" })).status).toBe(404);
+  });
+
+  it("uses independent SQLite workspaces and catalogs for the same chart key", async () => {
+    const dataDirectory = await mkdtemp(join(tmpdir(), "machun-jp-http-"));
+    directories.push(dataDirectory);
+    const jpDirectory = join(dataDirectory, "jp");
+    const connection = openLocalDatabase(jpDirectory);
+    databases.push(connection);
+    const jpCatalog = loadLocalCatalog("jp");
+    const jpCharts = new Map(jpCatalog.charts.map(chart => [chartKey(chart), chart]));
+    const jpWorkspace = new WorkspaceRepository(connection.db, jpCharts, "jp");
+    const { send, manager, catalog } = await setup({ regions: { jp: () => ({ catalog: jpCatalog, workspace: jpWorkspace }) } });
+
+    const cnChart = catalog.charts.find(chart => {
+      const jpChart = jpCharts.get(chartKey(chart));
+      return jpChart && jpChart.constant !== null && chart.constant !== null && jpChart.constant !== chart.constant;
+    })!;
+    const key = chartKey(cnChart);
+    const jpChart = jpCharts.get(key)!;
+    const action = (input: object, query = "") => send(`/api/workspace/actions${query}`, {
+      method: "POST", headers: writeHeaders, body: JSON.stringify(input),
+    });
+    const read = async (query = "") => JSON.parse((await send(`/api/workspace${query}`)).text);
+
+    expect(JSON.parse((await send("/api/catalog?region=jp")).text).version).toBe(jpCatalog.version);
+    expect(jpCatalog.version).not.toBe(catalog.version);
+    const lxnsImport = importLxnsScore(cnChart);
+    expect((await action({ ...lxnsImport, region: "cn" })).status).toBe(200);
+    const cnBefore = await read("?region=cn");
+    expect(await read("?region=jp")).toMatchObject({ revision: 0, state: { scores: {} } });
+    expect((await action({ type: "manual", key, score: "1003000" }, "?region=jp")).status).toBe(200);
+    expect((await action({ type: "export-nickname", nickname: "MATE Player" }, "?region=jp")).status).toBe(200);
+    const scoreImport = {
+      type: "import", source: "otogame", filename: "oto.json",
+      raw: JSON.stringify({ data: { base_rating_list: [{ song_id: jpChart.id, difficulty: jpChart.difficulty, score: 1006000 }] } }),
+    };
+    expect((await action(scoreImport, "?region=cn")).status).toBe(400);
+    expect((await action({ ...lxnsImport, region: "jp" }, "?region=cn")).status).toBe(400);
+    expect((await action({ ...lxnsImport, raw: JSON.stringify([{ song_id: jpChart.id, difficulty: jpChart.difficulty, score: 1010000 }]) }, "?region=cn")).status).toBe(400);
+    const raw = JSON.stringify({ schemaVersion: 2, scores: Object.values(cnBefore.state.scores) });
+    expect((await action({ type: "backup", mode: "replace", region: "jp", raw }, "?region=cn")).status).toBe(400);
+    expect(await read("?region=cn")).toEqual(cnBefore);
+    expect((await action({ ...scoreImport, region: "cn" }, "?region=jp")).status).toBe(400);
+    expect((await action(scoreImport, "?region=jp")).status).toBe(200);
+    expect((await action({ ...scoreImport, raw: "{}" }, "?region=jp")).status).toBe(400);
+
+    expect(await read("?region=cn")).toMatchObject({ revision: 1, exportNickname: "", state: { scores: {
+      [key]: { score: 1005000, constant: cnChart.constant, rating: calculateChartRating(1005000, cnChart.constant) },
+    } } });
+    const reopened = openLocalDatabase(jpDirectory);
+    databases.push(reopened);
+    expect(await new WorkspaceRepository(reopened.db, jpCharts, "jp").get()).toMatchObject({
+      revision: 3, exportNickname: "MATE Player", state: { scores: {
+        [key]: { score: 1006000, constant: jpChart.constant, rating: calculateChartRating(1006000, jpChart.constant), source: "otogame" },
+      } },
+    });
+
+    expect((await action({ type: "import", source: "lxns", raw: "[]", filename: "test.json" }, "?region=jp")).status).toBe(400);
+    expect((await send("/api/workspace/migrate?region=jp", { method: "POST", headers: writeHeaders, body: "{}" })).status).toBe(404);
+    expect(JSON.parse((await send("/api/sources?region=jp")).text)).toEqual({ sources: [] });
+    expect((await send("/api/sources/lxns/sync?region=jp", { method: "POST", headers: writeHeaders, body: "{}" })).status).toBe(404);
+    expect(manager.sync).not.toHaveBeenCalled();
+    for (const query of ["region=", "region=mate", "region=cn&region=jp"]) {
+      expect((await send(`/api/workspace?${query}`)).status).toBe(400);
+    }
+  });
+
+  it("keeps browser binding and its synced scores in the JP workspace", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "machun-jp-binding-http-"));
+    directories.push(directory);
+    const database = openLocalDatabase(directory);
+    databases.push(database);
+    const jpCatalog = loadLocalCatalog("jp");
+    const chart = jpCatalog.charts[0];
+    const key = chartKey(chart);
+    const workspace = new WorkspaceRepository(database.db, new Map([[key, chart]]), "jp");
+    const connection: SourceConnection = {
+      source: "munet", status: "ready", bound: true, identity: { id: "test", label: "日服玩家" },
+      lastAttemptAt: null, lastSuccessAt: null, error: null,
+    };
+    const browserManager: HttpBrowserManager = {
+      connections: vi.fn(() => [connection]),
+      bind: vi.fn(async () => ({ ...connection, status: "binding" as const })),
+      unbind: vi.fn(async () => ({ ...connection, status: "unbound" as const, bound: false, identity: null })),
+      sync: vi.fn(async (): Promise<SyncResult> => {
+        const result: SyncResult = {
+          connection, source: "munet", records: [{
+            id: chart.id, title: chart.title, difficulty: chart.difficulty, constant: chart.constant,
+            score: 1_005_000, rating: calculateChartRating(1_005_000, chart.constant),
+            source: "munet", updatedAt: "2026-12-08T00:00:00.000Z",
+          }],
+          report: { parsedScores: 1, importedScores: 1, updatedScores: 0, skippedScores: 0, unknownCharts: 0, invalidEntries: 0 },
+        };
+        return { ...result, workspace: await workspace.mergeSync(result) };
+      }),
+    };
+    const { send } = await setup({ regions: { jp: () => ({ catalog: jpCatalog, workspace, browserManager: async () => browserManager }) } });
+    const post = { method: "POST", headers: writeHeaders, body: "{}" };
+    expect(JSON.parse((await send("/api/sources?region=jp")).text)).toEqual({ sources: [connection] });
+    expect(JSON.parse((await send("/api/sources?region=cn")).text).sources.map((item: SourceConnection) => item.source)).toEqual(["lxns"]);
+    expect((await send("/api/sources/munet/bind?region=cn", post)).status).toBe(404);
+    expect((await send("/api/sources/lxns/bind?region=jp", post)).status).toBe(404);
+    expect((await send("/api/sources/munet/bind?region=jp", { ...post, body: '{"token":"unexpected"}' })).status).toBe(400);
+    expect((await send("/api/sources/munet/bind?region=jp", post)).status).toBe(202);
+    expect(browserManager.bind).toHaveBeenCalledExactlyOnceWith("munet");
+    const synced = await send("/api/sources/munet/sync?region=jp", post);
+    expect(synced.status).toBe(200);
+    expect(JSON.parse(synced.text).workspace).toMatchObject({ revision: 1, state: { scores: { [key]: { source: "munet" } } } });
+    expect(JSON.parse((await send("/api/workspace?region=cn")).text)).toMatchObject({ revision: 0, state: { scores: {} } });
+    expect((await send("/api/sources/munet/binding?region=jp", {
+      ...post, method: "DELETE", headers: { ...writeHeaders, "Content-Length": "2" },
+    })).status).toBe(200);
+    expect(browserManager.unbind).toHaveBeenCalledExactlyOnceWith("munet");
   });
 
   it("limits API access to loopback hosts and preserves the dev proxy host", async () => {
@@ -145,27 +275,20 @@ describe("local HTTP boundary", () => {
     const { send, manager } = await setup();
     expect((await send("/api/sources", { headers: { Host: "attacker.example" } })).status).toBe(403);
     expect((await send("/api/sources", { headers: { Origin: "https://attacker.example" } })).status).toBe(403);
-    expect((await send("/api/sources/rin/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status).toBe(403);
-    expect((await send("/api/sources/rin/sync", { method: "POST", headers: { ...writeHeaders, "Content-Type": "text/plain" }, body: "{}" })).status).toBe(415);
+    expect((await send("/api/sources/lxns/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status).toBe(403);
+    expect((await send("/api/sources/lxns/sync", { method: "POST", headers: { ...writeHeaders, "Content-Type": "text/plain" }, body: "{}" })).status).toBe(415);
     expect(manager.sync).not.toHaveBeenCalled();
   });
 
   it("accepts same-origin writes, rejects arbitrary sources and invalid methods", async () => {
     const { send, manager, port } = await setup();
-    expect((await send("/api/sources/rin/sync", { method: "POST", headers: { ...writeHeaders, Origin: `http://127.0.0.1:${port}` }, body: "{}" })).status).toBe(200);
-    expect(manager.sync).toHaveBeenCalledWith("rin");
-    expect((await send("/api/sources/unknown/sync", { method: "POST", headers: writeHeaders })).status).toBe(404);
-    expect((await send("/api/sources/rin/sync")).status).toBe(405);
-  });
-
-  it("permits explicit Otogame full calibration and rejects malformed or unrelated options", async () => {
-    const { send, manager } = await setup();
-    expect((await send("/api/sources/otogame/sync", { method: "POST", headers: writeHeaders, body: '{"full":true}' })).status).toBe(200);
-    expect(manager.sync).toHaveBeenCalledExactlyOnceWith("otogame", { full: true });
-    for (const [source, full] of [["rin", true], ["otogame", "true"]] as const) {
-      expect((await send(`/api/sources/${source}/sync`, { method: "POST", headers: writeHeaders, body: JSON.stringify({ full }) })).status).toBe(400);
+    expect((await send("/api/sources/lxns/sync", { method: "POST", headers: { ...writeHeaders, Origin: `http://127.0.0.1:${port}` }, body: "{}" })).status).toBe(200);
+    expect(manager.sync).toHaveBeenCalledWith();
+    expect(JSON.parse((await send("/api/sources")).text).sources.map((source: SourceConnection) => source.source)).toEqual(["lxns"]);
+    for (const source of ["unknown", "rin", "munet", "otogame"]) {
+      expect((await send(`/api/sources/${source}/sync`, { method: "POST", headers: writeHeaders, body: "{}" })).status).toBe(404);
     }
-    expect(manager.sync).toHaveBeenCalledTimes(1);
+    expect((await send("/api/sources/lxns/sync")).status).toBe(405);
   });
 
   it("rejects removed score override options before contacting a source", async () => {
@@ -175,6 +298,7 @@ describe("local HTTP boundary", () => {
       { mergeOptions: { overwriteMunet: false } },
       { mergeOptions: {} },
       { overwriteMunet: true },
+      { full: true },
     ]) {
       const response = await send("/api/sources/lxns/sync", { method: "POST", headers: writeHeaders, body: JSON.stringify(input) });
       expect(response.status).toBe(400);
@@ -204,10 +328,10 @@ describe("local HTTP boundary", () => {
   it("returns controlled source errors but strips unexpected exception messages", async () => {
     const { send, manager } = await setup();
     vi.mocked(manager.sync).mockRejectedValueOnce(new Error("Authorization: private-token"));
-    const failure = await send("/api/sources/rin/sync", { method: "POST", headers: writeHeaders, body: "{}" });
+    const failure = await send("/api/sources/lxns/sync", { method: "POST", headers: writeHeaders, body: "{}" });
     expect(failure.status).toBe(500);
     expect(failure.text).not.toContain("private-token");
     vi.mocked(manager.sync).mockRejectedValueOnce(new SyncError("AUTH_REQUIRED", "请重新登录", 401));
-    expect((await send("/api/sources/rin/sync", { method: "POST", headers: writeHeaders, body: "{}" })).status).toBe(401);
+    expect((await send("/api/sources/lxns/sync", { method: "POST", headers: writeHeaders, body: "{}" })).status).toBe(401);
   });
 });

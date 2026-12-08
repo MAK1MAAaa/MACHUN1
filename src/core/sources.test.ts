@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { DIFFICULTIES, type CatalogChart } from "../types";
 import { EMPTY_STATE, parseLocalState } from "./storage";
 import { createB30Export } from "./b30Export";
-import { fetchLxnsScores, importSourceFile, importSourceJson, importSourcePayload, type ExternalScoreSource } from "./sources";
+import { importSourceFile, importSourceJson, importSourcePayload, type ExternalScoreSource } from "./sources";
 
 const charts: CatalogChart[] = [
   { id: "100", title: "Master Song", difficulty: "MAS", constant: 14.3, genre: "ORIGINAL", version: "AIR PLUS", nickname: [], coverUrl: "https://example.com/cover.jpg", bpm: 180, notes: { total: 1000, tap: 500, hold: 100, slide: 150, air: 200, flick: 50 } },
@@ -364,24 +364,23 @@ describe("external score sources", () => {
     expect(report.invalidEntries).toBe(1);
   });
 
-  it("sends LXNS token only in the request header", async () => {
-    const fetcher = vi.fn().mockResolvedValue(new Response(
-      JSON.stringify({ success: true, data: [] }),
-      { status: 200, headers: { "Content-Type": "application/json" } },
-    ));
-    await expect(fetchLxnsScores(" token-value ", fetcher as typeof fetch)).resolves.toMatchObject({ success: true });
-    expect(fetcher).toHaveBeenCalledWith(
-      "https://maimai.lxns.net/api/v0/user/chunithm/player/scores",
-      { headers: { Accept: "application/json", "X-User-Token": "token-value" } },
-    );
+  it("rejects invalid JSON and non-LXNS export envelopes", () => {
+    expect(() => importSourceJson("nope", "lxns", EMPTY_STATE, chartMap)).toThrow("JSON");
+    for (const payload of [
+      { userMusicDetailList: [{ musicId: 100, level: 3, scoreMax: 1_005_000 }] },
+      { data: { base_rating_list: [{ song_id: 100, difficulty: 3, score: 1_005_000 }] } },
+      [{ song_id: 100, difficulty: 3, score: 1_005_000 }],
+      { data: [{ id: 100, level_index: 3, score: 1_005_000, source: "otogame" }] },
+      { success: false, data: [] },
+    ]) {
+      expect(() => importSourceJson(JSON.stringify(payload), "lxns", EMPTY_STATE, chartMap)).toThrow("落雪");
+    }
   });
 
-  it("rejects invalid JSON and API failures", async () => {
-    expect(() => importSourceJson("nope", "rin", structuredClone(EMPTY_STATE), chartMap)).toThrow("JSON");
-    const fetcher = vi.fn().mockResolvedValue(new Response(
-      JSON.stringify({ success: false, code: 401 }),
-      { status: 401, headers: { "Content-Type": "application/json" } },
-    ));
-    await expect(fetchLxnsScores("bad", fetcher as typeof fetch)).rejects.toThrow("401");
+  it("uses only LXNS identifiers and rejects foreign rows in an LXNS CSV", () => {
+    const raw = "id,level_index,score,source,song_id,difficulty\n100,3,1005000,,200,EXP\n200,2,1010000,rin,,";
+    const { state, report } = importSourceFile(raw, "lxns", EMPTY_STATE, chartMap, "scores.csv");
+    expect(state.scores).toEqual({ "100:MAS": expect.objectContaining({ score: 1_005_000, source: "lxns" }) });
+    expect(report).toMatchObject({ importedScores: 1, invalidEntries: 1 });
   });
 });

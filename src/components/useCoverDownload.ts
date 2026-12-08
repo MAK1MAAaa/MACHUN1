@@ -4,7 +4,7 @@ import { workspaceClient } from '../core/workspaceClient';
 
 const POLL_INTERVAL = 1000;
 
-export function useCoverDownload(notify: (notice: { kind: 'success' | 'warning' | 'error'; text: string }) => void) {
+export function useCoverDownload(notify: (notice: { kind: 'success' | 'warning' | 'error'; text: string }) => void, enabled = true) {
   const [status, setStatus] = useState<CoverDownloadStatus>();
   const [starting, setStarting] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -24,6 +24,7 @@ export function useCoverDownload(notify: (notice: { kind: 'success' | 'warning' 
   }, [notify]);
 
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
     initialRead.current = controller;
     void workspaceClient.coverStatus(controller.signal).then(next => {
@@ -35,10 +36,10 @@ export function useCoverDownload(notify: (notice: { kind: 'success' | 'warning' 
       controller.abort();
       startRequest.current?.abort();
     };
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
-    if (!downloading) return;
+    if (!enabled || !downloading) return;
     const controller = new AbortController();
     let timer: number;
     let reportedPollError = false;
@@ -63,10 +64,10 @@ export function useCoverDownload(notify: (notice: { kind: 'success' | 'warning' 
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [downloading, notify, update]);
+  }, [downloading, enabled, notify, update]);
 
   async function start() {
-    if (startRequest.current || downloading) return;
+    if (!enabled || startRequest.current || downloading) return;
     initialRead.current?.abort();
     const controller = new AbortController();
     startRequest.current = controller;

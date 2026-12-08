@@ -3,6 +3,7 @@ import { chartKey } from "../core/b30";
 import { catalog } from "../core/catalog";
 import { coverImageUrl } from "../core/coverUrls";
 import { formatScore } from "../core/rating";
+import type { WorkspaceRegion } from "../core/regions";
 import {
   buildRecordsRows,
   cycleRecordsSort,
@@ -19,25 +20,32 @@ import {
 import { SCORE_SOURCE_LABELS } from "../core/sources";
 import { DIFFICULTIES, SCORE_SOURCES, type CatalogChart, type SingleRating } from "../types";
 import { ScoreBadges } from "./ScoreBadges";
-import { CollapsibleSection } from "./CollapsibleSection";
+import { WorkspaceSection } from "./WorkspaceSection";
 import { CoverRevisionContext } from "./coverRevision";
 import "./RecordsSection.css";
 
 export interface RecordsSectionProps {
+  region: WorkspaceRegion;
   scores: Record<string, SingleRating>;
   nicknameOverrides: Record<string, string[]>;
-  onEdit: (chart: CatalogChart, record?: SingleRating) => void;
-  onDelete: (record: SingleRating) => void;
+  scoreActions?: {
+    edit: (chart: CatalogChart, record?: SingleRating) => void;
+    remove: (record: SingleRating) => void;
+  };
   onOpenSong: (chart: CatalogChart) => void;
   disabled: boolean;
 }
 
-export function RecordsSection({ scores, nicknameOverrides, onEdit, onDelete, onOpenSong, disabled }: RecordsSectionProps) {
+export function RecordsSection({ region, scores, nicknameOverrides, scoreActions, onOpenSong, disabled }: RecordsSectionProps) {
   const coverRevision = useContext(CoverRevisionContext);
   const [filters, setFilters] = useState<RecordsFilters>({ ...EMPTY_RECORDS_FILTERS });
   const [requestedPage, setRequestedPage] = useState(1);
   const [filtersExpanded, setFiltersExpanded] = useState(false);
   const options = useMemo(() => getRecordsFilterOptions(catalog), [catalog]);
+  const recordedSources = useMemo(() => new Set(Object.values(scores).map(record => record.source)), [scores]);
+  const sourceOptions = SCORE_SOURCES.filter(source => region === "cn"
+    ? source === "lxns"
+    : source === "manual" || source === filters.source || recordedSources.has(source));
   const levelOptions = useMemo(() => getAvailableChartLevels(catalog, filters.difficulty), [catalog, filters.difficulty]);
   const constantOptions = useMemo(
     () => getAvailableChartConstants(catalog, filters),
@@ -48,10 +56,11 @@ export function RecordsSection({ scores, nicknameOverrides, onEdit, onDelete, on
     [scores, nicknameOverrides, filters],
   );
   const pagination = paginateRecords(rows, requestedPage);
+  const actions = region === "jp" ? scoreActions : undefined;
   const activeFilterCount = [filters.difficulty, filters.level, filters.constant, filters.genre, filters.version, filters.source]
     .filter(Boolean).length + Number(filters.includeUnplayed);
   useEffect(() => {
-    // Deleting the last row on a page should return to the remaining last page.
+    // Score or catalog updates can reduce the number of matching pages.
     setRequestedPage((page) => Math.min(page, pagination.pageCount));
   }, [pagination.pageCount]);
 
@@ -89,7 +98,7 @@ export function RecordsSection({ scores, nicknameOverrides, onEdit, onDelete, on
   }
 
   return (
-    <CollapsibleSection id="records-title" index="04" title="全部成绩" className="records-section records-browser">
+    <WorkspaceSection id="records-title" title="全部成绩" className="records-section records-browser">
       <div className="records-filters" aria-label="成绩筛选">
         <label className="record-search records-filter-search">
           <span>搜索</span>
@@ -98,7 +107,7 @@ export function RecordsSection({ scores, nicknameOverrides, onEdit, onDelete, on
             aria-label="搜索"
             value={filters.query}
             onChange={(event) => changeFilter("query", event.target.value)}
-            placeholder="曲名、别名、ID 或难度"
+            placeholder="曲名/别名/ID/难度"
           />
         </label>
         <button
@@ -132,25 +141,25 @@ export function RecordsSection({ scores, nicknameOverrides, onEdit, onDelete, on
               {constantOptions.map((constant) => <option key={constant} value={constant}>{constant}</option>)}
             </select>
           </label>
-          <label className="records-filter records-genre-filter">
+          <label className="records-filter">
             <span>分类</span>
             <select aria-label="分类" value={filters.genre} onChange={(event) => changeFilter("genre", event.target.value)}>
               <option value="">全部分类</option>
               {options.genres.map((genre) => <option key={genre} value={genre}>{genre}</option>)}
             </select>
           </label>
-          <label className="records-filter records-version-filter">
+          <label className="records-filter">
             <span>版本</span>
             <select aria-label="版本" value={filters.version} onChange={(event) => changeFilter("version", event.target.value)}>
               <option value="">全部版本</option>
               {options.versions.map((version) => <option key={version} value={version}>{version}</option>)}
             </select>
           </label>
-          <label className="records-filter records-source-filter">
+          <label className="records-filter">
             <span>来源</span>
             <select aria-label="成绩来源" value={filters.source} onChange={(event) => changeFilter("source", event.target.value as RecordsFilters["source"])}>
               <option value="">全部来源</option>
-              {SCORE_SOURCES.map((source) => <option key={source} value={source}>{SCORE_SOURCE_LABELS[source]}</option>)}
+              {sourceOptions.map((source) => <option key={source} value={source}>{SCORE_SOURCE_LABELS[source]}</option>)}
             </select>
           </label>
           <div className="records-filter-actions">
@@ -183,7 +192,7 @@ export function RecordsSection({ scores, nicknameOverrides, onEdit, onDelete, on
             <col className="records-col-source" />
             <col className="records-col-score" />
             <col className="records-col-rating" />
-            <col className="records-col-actions" />
+            {actions && <col className="records-col-actions" />}
           </colgroup>
           <thead>
             <tr>
@@ -194,9 +203,9 @@ export function RecordsSection({ scores, nicknameOverrides, onEdit, onDelete, on
               <th scope="col">分类</th>
               <th scope="col">版本</th>
               <th scope="col">来源</th>
-              <th scope="col" className="records-sort-heading" aria-sort={sortDirection("score")}>{renderSortButton("score", "分数")}</th>
+              <th scope="col" className="records-sort-heading records-score-cell" aria-sort={sortDirection("score")}>{renderSortButton("score", "分数")}</th>
               <th scope="col" className="records-sort-heading" aria-sort={sortDirection("rating")}>{renderSortButton("rating", "Rating")}</th>
-              <th scope="col">操作</th>
+              {actions && <th scope="col">操作</th>}
             </tr>
           </thead>
           <tbody>
@@ -228,15 +237,17 @@ export function RecordsSection({ scores, nicknameOverrides, onEdit, onDelete, on
                 <td className="records-source-cell" data-label="来源">{record ? <span className={`score-source ${record.source}`}>{SCORE_SOURCE_LABELS[record.source]}</span> : <span className="records-unplayed">未游玩</span>}</td>
                 <td className="records-score-cell" data-label="分数">{record ? <><span className="records-score-value">{formatScore(record.score)}</span><ScoreBadges record={record} /></> : "—"}</td>
                 <td className="records-rating-cell" data-label="Rating">{record && record.rating !== null ? <strong className="rating-cell">{record.rating.toFixed(4)}</strong> : "—"}</td>
-                <td className="records-actions-cell">
+                {actions && <td className="records-actions-cell">
                   <div className="row-actions">
-                    <button type="button" disabled={disabled} onClick={() => onEdit(chart, record)}>{record ? "修改分数" : "录入分数"}</button>
-                    {record && <button type="button" className="delete" disabled={disabled} onClick={() => onDelete(record)}>删除</button>}
+                    <button type="button" aria-haspopup="dialog" disabled={disabled} onClick={() => actions.edit(chart, record)}>
+                      {record ? "修改分数" : "录入分数"}
+                    </button>
+                    {record && <button type="button" className="delete" aria-haspopup="dialog" disabled={disabled} onClick={() => actions.remove(record)}>删除</button>}
                   </div>
-                </td>
+                </td>}
               </tr>
             ))}
-            {pagination.rows.length === 0 && <tr><td colSpan={10} className="table-empty">暂无匹配谱面，可调整筛选或显示未游玩谱面</td></tr>}
+            {pagination.rows.length === 0 && <tr><td colSpan={actions ? 10 : 9} className="table-empty">暂无匹配谱面，可调整筛选或显示未游玩谱面</td></tr>}
           </tbody>
         </table>
       </div>
@@ -265,6 +276,6 @@ export function RecordsSection({ scores, nicknameOverrides, onEdit, onDelete, on
           </button>
         </div>
       </nav>
-    </CollapsibleSection>
+    </WorkspaceSection>
   );
 }

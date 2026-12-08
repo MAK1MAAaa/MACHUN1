@@ -1,7 +1,6 @@
-import { createHash } from "node:crypto";
 import type { SourceIdentity, SyncProgress } from "../../src/syncTypes";
 import { requireIdentity, SyncError } from "../provider";
-import type { BrowserProvider, BrowserSession, OtogameCheckpoint } from "../provider";
+import type { BrowserProvider, ProviderSession } from "../provider";
 import type { ScoreAchievements } from "../../src/types";
 import { mergeScoreAchievements, readScoreAchievements } from "../../src/core/scoreAchievements";
 
@@ -85,7 +84,7 @@ class OtogameApi {
   private readonly abort = new AbortController();
   private readonly onClose = () => this.abort.abort();
 
-  constructor(private readonly session: BrowserSession, private readonly reportProgress?: ProgressReporter) {
+  constructor(private readonly session: ProviderSession, private readonly reportProgress?: ProgressReporter) {
     session.context.on("close", this.onClose);
   }
 
@@ -343,10 +342,6 @@ function historyChanged(): SyncError {
   return new SyncError("HISTORY_CHANGED", "大饼历史记录在同步期间发生变化，本次未导入成绩。请稍后重新同步。", 409);
 }
 
-function historyAnchorMissing(): SyncError {
-  return new SyncError("HISTORY_ANCHOR_MISSING", "大饼历史记录中找不到上次同步的位置，可能已被截断或删除。请点击“全量校准”重新建立基线。本次未导入成绩。", 409);
-}
-
 function normalizeHistoryEntry(value: unknown): HistoryEntry {
   const record = object(value);
   const music = object(record?.music);
@@ -359,11 +354,10 @@ function normalizeHistoryEntry(value: unknown): HistoryEntry {
     || typeof difficulty !== "number" || !Number.isInteger(difficulty) || difficulty < 0 || difficulty > 5
     || typeof score !== "number" || !Number.isInteger(score) || score < 0 || score > 1_010_000
     || track !== undefined && (typeof track !== "number" || !Number.isInteger(track) || track < 0)) throw invalidResponse();
-  // Keep the fingerprint compatible with existing timestamp checkpoints. Repeated
-  // rows can still carry stronger achievement metadata, which is merged separately.
-  const key = createHash("sha256").update(JSON.stringify([
+  // Repeated plays can still carry stronger achievement metadata.
+  const key = JSON.stringify([
     timestamp, identifier(music.musicId) ?? null, music.name, difficulty, score, track ?? null,
-  ])).digest("hex");
+  ]);
   return {
     timestamp, key,
     score: difficulty <= 4 ? {
@@ -397,36 +391,19 @@ function historyPageSignature(page: HistoryPage): string {
   return JSON.stringify([page.total, page.totalPage, page.entries.map((entry) => entry.key)]);
 }
 
-async function collectHistory(api: OtogameApi, checkpoint?: OtogameCheckpoint): Promise<{ scores: ScoreCandidate[]; checkpoint: OtogameCheckpoint }> {
+async function collectHistory(api: OtogameApi): Promise<ScoreCandidate[]> {
   const first = await historyPage(api, 1);
-  const latest = first.entries[0]?.timestamp ?? null;
-  if (checkpoint?.timestamp !== undefined && checkpoint.timestamp !== null
-    && (latest === null || latest < checkpoint.timestamp)) throw historyAnchorMissing();
-  const originalBoundary = new Set(checkpoint?.boundaryKeys ?? []);
-  if (checkpoint && checkpoint.timestamp !== null && originalBoundary.size === 0) throw invalidResponse();
-  const seenOriginalBoundary = new Set<string>();
-  const latestBoundary = new Set<string>();
   const scoredPlays = new Map<string, ScoreCandidate>();
   let previousTimestamp = Infinity;
-  let finished = false;
   let readCount = 0;
-  for (let page = 1; page <= Math.max(1, first.totalPage) && !finished; page += 1) {
+  for (let page = 1; page <= Math.max(1, first.totalPage); page += 1) {
     const current = page === 1 ? first : await historyPage(api, page);
     if (current.total !== first.total || current.totalPage !== first.totalPage) throw historyChanged();
     readCount += current.entries.length;
     for (const entry of current.entries) {
       if (entry.timestamp > previousTimestamp) throw historyChanged();
       previousTimestamp = entry.timestamp;
-      if (entry.timestamp === latest) latestBoundary.add(entry.key);
-      // Without a checkpoint, read the entire retained history. Later syncs stop
-      // only after the previous boundary second, including new plays in that second.
-      if (checkpoint && checkpoint.timestamp !== null && entry.timestamp < checkpoint.timestamp) {
-        finished = true;
-        continue;
-      }
-      if (entry.timestamp === checkpoint?.timestamp && originalBoundary.has(entry.key)) {
-        seenOriginalBoundary.add(entry.key);
-      } else if (entry.score) {
+      if (entry.score) {
         scoredPlays.set(entry.key, {
           ...entry.score,
           ...mergeScoreAchievements(scoredPlays.get(entry.key) ?? {}, entry.score),
@@ -434,14 +411,11 @@ async function collectHistory(api: OtogameApi, checkpoint?: OtogameCheckpoint): 
       }
     }
   }
-  if (!finished && readCount !== first.total) throw invalidResponse();
-  if (checkpoint?.timestamp !== undefined && checkpoint.timestamp !== null
-    && [...originalBoundary].some((key) => !seenOriginalBoundary.has(key))) throw historyAnchorMissing();
-  // Offset pagination has no snapshot token. Re-read the head before advancing
-  // the cursor so new plays shifting page offsets cannot silently skip a row.
+  if (readCount !== first.total) throw invalidResponse();
+  // New plays can shift offsets during a read; verify the head before importing.
   const confirmed = await historyPage(api, 1);
   if (historyPageSignature(confirmed) !== historyPageSignature(first)) throw historyChanged();
-  return { scores: [...scoredPlays.values()], checkpoint: { timestamp: latest, boundaryKeys: [...latestBoundary].sort() } };
+  return [...scoredPlays.values()];
 }
 
 export const otogameProvider: BrowserProvider = {
@@ -462,23 +436,9 @@ export const otogameProvider: BrowserProvider = {
       await api.restore();
       requireIdentity(await api.identify(), identity);
       await api.renewCardToken();
-      const { scores } = await collectHistory(api);
+      const scores = await collectHistory(api);
       requireIdentity(await api.identify(), identity);
       return scores;
-    } finally {
-      api.dispose();
-    }
-  },
-  async fetchScoreChanges(session, identity, checkpoint, reportProgress?: ProgressReporter) {
-    const api = new OtogameApi(session, reportProgress);
-    try {
-      await api.restore();
-      requireIdentity(await api.identify(), identity);
-      await api.renewCardToken();
-      const history = await collectHistory(api, checkpoint);
-      // Account/main-card changes invalidate both the scores and the new cursor.
-      requireIdentity(await api.identify(), identity);
-      return { payload: history.scores, checkpoint: history.checkpoint };
     } finally {
       api.dispose();
     }

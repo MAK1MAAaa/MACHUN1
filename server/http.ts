@@ -1,22 +1,29 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
-import { SYNC_SOURCES } from "../src/syncTypes";
+import { BROWSER_SOURCES, SYNC_SOURCE } from "../src/syncTypes";
+import { DEFAULT_WORKSPACE_REGION, isWorkspaceRegion, type WorkspaceRegion } from "../src/core/regions";
 import type { CoverCache } from "./coverCache";
-import type { ExternalScoreSource } from "../src/core/sources";
 import type { SourceManager } from "./manager";
 import { safeError } from "./manager";
+import type { JpSourceManager } from "./jpSourceManager";
 import { SyncError } from "./provider";
 import type { WorkspaceRepository } from "./workspace";
 import type { CatalogSnapshot } from "../src/accountTypes";
 
 export type HttpManager = Pick<SourceManager, "connections" | "bind" | "unbind" | "sync">;
+export type HttpBrowserManager = Pick<JpSourceManager, "connections" | "bind" | "unbind" | "sync">;
 
-export interface HttpOptions {
-  manager(): Promise<HttpManager>;
+interface RegionServices {
+  manager?(): Promise<HttpManager>;
+  browserManager?(): Promise<HttpBrowserManager>;
   workspace: Pick<WorkspaceRepository, "get" | "action" | "migrate" | "mergeSync">;
   catalog: CatalogSnapshot;
   covers?: Pick<CoverCache, "status" | "start" | "lookup">;
+}
+
+export interface HttpOptions extends RegionServices {
+  regions?: Partial<Record<WorkspaceRegion, () => RegionServices>>;
   distDirectory?: string;
   additionalOrigins?: string[];
 }
@@ -68,37 +75,42 @@ export function createAppServer(options: HttpOptions) {
     if (!allowedHosts.has(request.headers.host ?? "")) throw new SyncError("FORBIDDEN", "不允许的访问地址。", 403);
     const origin = request.headers.origin;
     if (origin && !allowedOrigins.has(origin)) throw new SyncError("FORBIDDEN", "不允许跨站访问本地服务。", 403);
-    const path = new URL(request.url ?? "/", `http://127.0.0.1:${port}`).pathname;
+    const url = new URL(request.url ?? "/", `http://127.0.0.1:${port}`);
+    const path = url.pathname;
     const method = request.method ?? "GET";
     if (path === '/healthz' && method === 'GET') { json(response, 200, { status: 'ok' }); return; }
 
     if (path.startsWith("/api/")) {
       if (request.headers["sec-fetch-site"] === "cross-site") throw new SyncError("FORBIDDEN", "不允许跨站访问本地服务。", 403);
+      const [region = DEFAULT_WORKSPACE_REGION, duplicate] = url.searchParams.getAll("region");
+      if (!isWorkspaceRegion(region) || duplicate !== undefined) throw new SyncError("INVALID_REQUEST", "区服参数无效。", 400);
+      const services = region === DEFAULT_WORKSPACE_REGION ? options : options.regions?.[region]?.();
+      if (!services) throw new SyncError("NOT_FOUND", "区服不可用。", 404);
       const write = () => {
         if (request.headers["x-machun-request"] !== "1") throw new SyncError("FORBIDDEN", "缺少本地请求标记。", 403);
       };
-      if (path.startsWith("/api/covers/") && options.covers) {
+      if (path.startsWith("/api/covers/") && services.covers) {
         if (path === "/api/covers/status") {
           if (method !== "GET") throw new SyncError("METHOD_NOT_ALLOWED", "不支持该请求方法。", 405);
-          json(response, 200, await options.covers.status());
+          json(response, 200, await services.covers.status());
           return;
         }
         if (path === "/api/covers/download") {
           if (method !== "POST") throw new SyncError("METHOD_NOT_ALLOWED", "不支持该请求方法。", 405);
           write();
           if (Object.keys(await body(request)).length) throw new SyncError("INVALID_REQUEST", "封面下载无需参数。", 400);
-          const status = await options.covers.start();
+          const status = await services.covers.start();
           json(response, status.state === "downloading" ? 202 : 200, status);
           return;
         }
-        const filename = /^\/api\/covers\/([A-Za-z0-9_-]+\.jpg)$/.exec(path)?.[1];
+        const filename = /^\/api\/covers\/([A-Za-z0-9_-]+\.jpg|\d+\.png)$/.exec(path)?.[1];
         if (!filename) throw new SyncError("NOT_FOUND", "封面不存在。", 404);
         if (method !== "GET" && method !== "HEAD") throw new SyncError("METHOD_NOT_ALLOWED", "不支持该请求方法。", 405);
-        const cover = await options.covers.lookup(filename);
+        const cover = await services.covers.lookup(filename);
         if (!cover) throw new SyncError("NOT_FOUND", "封面不存在。", 404);
         const headers = { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
         if (cover.data) {
-          response.writeHead(200, { ...headers, "Content-Type": "image/jpeg", "Content-Length": cover.data.length, "Cache-Control": "private, max-age=86400" });
+          response.writeHead(200, { ...headers, "Content-Type": filename.endsWith(".png") ? "image/png" : "image/jpeg", "Content-Length": cover.data.length, "Cache-Control": "private, max-age=86400" });
           response.end(method === "HEAD" ? undefined : cover.data);
         } else {
           response.writeHead(302, { ...headers, Location: cover.url, "Cache-Control": "no-store" });
@@ -107,47 +119,63 @@ export function createAppServer(options: HttpOptions) {
         return;
       }
       if (path === "/api/catalog" && method === "GET") {
-        json(response, 200, options.catalog);
+        json(response, 200, services.catalog);
         return;
       }
       if (path === "/api/workspace" && method === "GET") {
-        json(response, 200, await options.workspace.get());
+        json(response, 200, await services.workspace.get());
         return;
       }
       if ((path === "/api/workspace/actions" || path === "/api/workspace/migrate") && method === "POST") {
         write();
         const input = await body(request, 22 * 1024 * 1024);
-        const result = path.endsWith("/migrate") ? await options.workspace.migrate(input) : await options.workspace.action(input);
+        const result = path.endsWith("/migrate") ? await services.workspace.migrate(input) : await services.workspace.action(input);
         json(response, 200, result);
         return;
       }
       if (path === "/api/sources" && method === "GET") {
-        const manager = await options.manager();
-        json(response, 200, { sources: manager.connections() });
+        const manager = await (region === "jp" ? services.browserManager?.() : services.manager?.());
+        json(response, 200, { sources: manager?.connections() ?? [] });
         return;
       }
       const match = /^\/api\/sources\/([^/]+)\/(bind|binding|sync)$/.exec(path);
-      if (!match || !(SYNC_SOURCES as readonly string[]).includes(match[1])) throw new SyncError("NOT_FOUND", "接口不存在。", 404);
-      const [, rawSource, action] = match;
+      if (!match) throw new SyncError("NOT_FOUND", "接口不存在。", 404);
+      const [, source, action] = match;
+      const browserSource = region === "jp" ? BROWSER_SOURCES.find(item => item === source) : undefined;
+      const cnManager = region === "cn" && source === SYNC_SOURCE ? services.manager : undefined;
+      const jpManager = browserSource ? services.browserManager : undefined;
+      if (!cnManager && !jpManager) throw new SyncError("NOT_FOUND", "接口不存在。", 404);
       if ((action === "binding" && method !== "DELETE") || (action !== "binding" && method !== "POST")) {
         throw new SyncError("METHOD_NOT_ALLOWED", "不支持该请求方法。", 405);
       }
       write();
       const input = await body(request);
-      const manager = await options.manager();
-      const source = rawSource as ExternalScoreSource;
+      if (browserSource && jpManager) {
+        if (Object.keys(input).length) throw new SyncError("INVALID_REQUEST", "网页登录操作无需参数。", 400);
+        const manager = await jpManager();
+        if (action === "bind") {
+          json(response, 202, { connection: await manager.bind(browserSource) });
+        } else if (action === "binding") {
+          json(response, 200, { connection: await manager.unbind(browserSource) });
+        } else {
+          json(response, 200, await manager.sync(browserSource));
+        }
+        return;
+      }
+      if (!cnManager) throw new SyncError("NOT_FOUND", "接口不存在。", 404);
+      const manager = await cnManager();
       if (action === "bind") {
         if (input.token !== undefined && typeof input.token !== "string") throw new SyncError("INVALID_REQUEST", "Token 格式无效。", 400);
-        const connection = await manager.bind(source, input.token as string | undefined);
-        json(response, source === "lxns" ? 200 : 202, { connection });
+        const connection = await manager.bind(input.token as string | undefined);
+        json(response, 200, { connection });
       } else if (action === "binding") {
-        json(response, 200, { connection: await manager.unbind(source) });
+        json(response, 200, { connection: await manager.unbind() });
       } else {
-        if (Object.keys(input).some(key => key !== "full") || (input.full !== undefined && (typeof input.full !== "boolean" || source !== "otogame"))) {
+        if (Object.keys(input).length > 0) {
           throw new SyncError("INVALID_REQUEST", "同步参数无效。", 400);
         }
-        const result = input.full === undefined ? await manager.sync(source) : await manager.sync(source, { full: input.full });
-        const workspace = await options.workspace.mergeSync(result);
+        const result = await manager.sync();
+        const workspace = await services.workspace.mergeSync(result);
         json(response, 200, { ...result, report: workspace.report ?? result.report, workspace });
       }
       return;

@@ -2,8 +2,10 @@ import type { WorkspaceSnapshot } from "./accountTypes";
 import type { SingleRating } from "./types";
 import type { ExternalScoreSource, SourceImportReport } from "./core/sources";
 
-export const SYNC_SOURCES = ["munet", "rin", "otogame", "lxns"] as const;
-export type BrowserSource = Exclude<ExternalScoreSource, "lxns">;
+export const SYNC_SOURCE = "lxns";
+export const BROWSER_SOURCES = ["munet", "rin", "otogame"] as const;
+export const SYNC_SOURCES = [...BROWSER_SOURCES, SYNC_SOURCE] as const;
+export type BrowserSource = (typeof BROWSER_SOURCES)[number];
 export type ConnectionStatus = "unbound" | "binding" | "ready" | "syncing" | "auth_required" | "error";
 
 export interface SourceIdentity {
@@ -34,10 +36,6 @@ export interface SyncResult {
   records: SingleRating[];
   report: SourceImportReport;
   connection: SourceConnection;
-}
-
-export interface SyncOptions {
-  full?: boolean;
 }
 
 export interface ApiError {

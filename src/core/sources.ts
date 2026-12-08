@@ -234,6 +234,17 @@ export function importSourcePayload(
   return { state, report };
 }
 
+function parseLxnsScoreRow(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  const id = typeof row.id === "string" || typeof row.id === "number" ? String(row.id).trim() : "";
+  const level = typeof row.level_index === "string" || typeof row.level_index === "number" ? String(row.level_index).trim() : "";
+  const score = parseScore(row.score);
+  if (!/^\d+$/.test(id) || !/^[0-5]$/.test(level) || score === null
+    || (row.source !== undefined && row.source !== "" && row.source !== "lxns")) return null;
+  return { id, level_index: Number(level), score, ...readScoreAchievements(row), updatedAt: parseUpdatedAt(row, "") };
+}
+
 export function importSourceJson(
   raw: string,
   source: ExternalScoreSource,
@@ -245,6 +256,16 @@ export function importSourceJson(
     payload = JSON.parse(raw.replace(/^\uFEFF/, ""));
   } catch {
     throw new Error("导入文件不是有效的 JSON");
+  }
+  if (source === "lxns") {
+    const envelope = payload as { success?: boolean; data?: unknown } | null;
+    const rows = Array.isArray(payload) ? payload : envelope?.success === false ? null : envelope?.data;
+    if (!Array.isArray(rows)) {
+      throw new Error("请选择落雪导出的个人成绩 JSON");
+    }
+    const scores = rows.map(parseLxnsScoreRow);
+    if (scores.some(row => row === null)) throw new Error("请选择落雪导出的个人成绩 JSON");
+    payload = scores;
   }
   return importSourcePayload(payload, source, current, charts);
 }
@@ -309,39 +330,8 @@ export function importSourceFile(
   const isCsv = filename.toLocaleLowerCase("en-US").endsWith(".csv");
   if (isCsv) {
     if (source !== "lxns") throw new Error("CSV 文件只支持从国服 · 落雪入口导入");
-    return importSourcePayload(parseCsv(raw), source, current, charts);
+    const rows = parseCsv(raw).map(row => parseLxnsScoreRow(row) ?? { score: null });
+    return importSourcePayload(rows, source, current, charts);
   }
   return importSourceJson(raw, source, current, charts);
-}
-
-const LXNS_SCORES_URL = "https://maimai.lxns.net/api/v0/user/chunithm/player/scores";
-
-export async function fetchLxnsScores(
-  token: string,
-  fetcher: typeof fetch = fetch,
-): Promise<unknown> {
-  const normalizedToken = token.trim();
-  if (!normalizedToken) throw new Error("请输入落雪个人 API Token");
-  const response = await fetcher(LXNS_SCORES_URL, {
-    headers: {
-      Accept: "application/json",
-      "X-User-Token": normalizedToken,
-    },
-  });
-  let payload: unknown;
-  try {
-    payload = await response.json();
-  } catch {
-    throw new Error(`落雪接口返回了无效数据（HTTP ${response.status}）`);
-  }
-  const envelope = payload && typeof payload === "object" ? payload as Record<string, unknown> : null;
-  if (!response.ok || envelope?.success === false) {
-    const message = typeof envelope?.message === "string"
-      ? envelope.message
-      : typeof envelope?.code === "number"
-        ? `错误码 ${envelope.code}`
-        : `HTTP ${response.status}`;
-    throw new Error(`落雪同步失败：${message}`);
-  }
-  return payload;
 }

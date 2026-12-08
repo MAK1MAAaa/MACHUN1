@@ -7,18 +7,21 @@ import {
   type ScoreSource,
   type SingleRating,
 } from "../types";
+import { SYNC_SOURCE } from "../syncTypes";
 import { calculateChartRating } from "./rating";
+import { isWorkspaceRegion, type WorkspaceRegion } from "./regions";
 import { readScoreAchievements } from "./scoreAchievements";
 import { upsertHighScore } from "./storage";
 import { downloadBlob } from "./fileDelivery";
 
-export function createFullBackup(state: LocalState, catalogVersion: string) {
+export function createFullBackup(state: LocalState, catalogVersion: string, region?: WorkspaceRegion) {
   return { schemaVersion: 2, catalogVersion, exportedAt: new Date().toISOString(),
+    ...(region ? { region } : {}),
     scores: Object.values(state.scores), nicknameOverrides: structuredClone(state.nicknameOverrides) };
 }
 
-export function downloadFullBackup(backup: ReturnType<typeof createFullBackup>): void {
-  downloadBlob(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }), "machun1-backup.json");
+export function downloadFullBackup(backup: ReturnType<typeof createFullBackup>) {
+  return downloadBlob(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }), "machun1-backup.json");
 }
 
 function normalizeAliases(aliases: unknown): string[] {
@@ -41,6 +44,7 @@ export function importBackup(
   current: LocalState,
   charts: Map<string, CatalogChart>,
   mode: ImportMode,
+  expectedRegion?: WorkspaceRegion,
 ): { state: LocalState; report: ImportReport } {
   let parsed: unknown;
   try {
@@ -52,6 +56,14 @@ export function importBackup(
   const backup = parsed as Record<string, unknown>;
   if (backup.schemaVersion !== 1 && backup.schemaVersion !== 2) {
     throw new Error("备份版本不受支持");
+  }
+  if (expectedRegion) {
+    if (backup.region !== undefined && !isWorkspaceRegion(backup.region)) throw new Error("备份区服无效");
+    const catalogVersion = typeof backup.catalogVersion === "string" ? backup.catalogVersion : "";
+    const catalogRegion = catalogVersion.startsWith("LXNS-CN-") ? "cn" : /^Mate-/i.test(catalogVersion) ? "jp" : undefined;
+    if ((backup.region && backup.region !== expectedRegion) || (catalogRegion && catalogRegion !== expectedRegion)) {
+      throw new Error("备份与当前区服不匹配");
+    }
   }
   const scoreList = Array.isArray(backup.scores) ? backup.scores
     : backup.scores && typeof backup.scores === "object" ? Object.values(backup.scores) : null;
@@ -85,6 +97,9 @@ export function importBackup(
     ) {
       report.skippedScores += 1;
       continue;
+    }
+    if (expectedRegion === "cn" && candidate.source !== SYNC_SOURCE) {
+      throw new Error("国服备份仅支持落雪成绩");
     }
 
     const key = `${candidate.id}:${candidate.difficulty}`;
@@ -124,6 +139,10 @@ export function importBackup(
       state.nicknameOverrides[id] = merged;
       report.importedAliases += merged.length - existing.length;
     }
+  }
+
+  if (mode === "replace" && scoreList.length && !report.importedScores && !report.importedAliases) {
+    throw new Error("备份中没有可恢复的成绩或别名");
   }
 
   return { state, report };

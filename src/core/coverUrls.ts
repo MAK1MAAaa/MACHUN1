@@ -1,13 +1,13 @@
-const CATALOG_COVER_PREFIX = "https://otoge-db.net/chunithm/jacket/";
+import { workspaceApiPath } from './regions';
 
 export function catalogCoverFilename(url: string): string | null {
-  if (!url.startsWith(CATALOG_COVER_PREFIX)) return null;
-  const filename = url.slice(CATALOG_COVER_PREFIX.length);
-  return /^[A-Za-z0-9_-]+\.jpg$/.exec(filename)?.[0] === filename ? filename : null;
+  return /^https:\/\/assets2\.lxns\.net\/chunithm\/jacket\/(\d+\.png)$/.exec(url)?.[1]
+    ?? /^https:\/\/otoge-db\.net\/chunithm\/jacket\/([A-Za-z0-9_-]+\.jpg)$/.exec(url)?.[1]
+    ?? null;
 }
 
 export function coverImageUrl(remoteUrl: string, revision = 0): string {
   const filename = catalogCoverFilename(remoteUrl);
   if (!filename) return remoteUrl;
-  return `/api/covers/${filename}${revision ? `?v=${revision}` : ""}`;
+  return workspaceApiPath(`/api/covers/${filename}${revision ? `?v=${revision}` : ""}`);
 }

@@ -13,6 +13,7 @@ function response(payload: unknown, status = 200) {
 
 function session(responses: ReturnType<typeof response>[]) {
   const storage = new Map([ ["currentAccount", JSON.stringify(account)] ]);
+  vi.stubGlobal("location", { origin: "https://portal.naominet.live" });
   vi.stubGlobal("localStorage", { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) });
   const fetch = vi.fn(async (_url: string, _options?: Record<string, unknown>) => {
     const next = responses.shift();
@@ -31,6 +32,13 @@ function session(responses: ReturnType<typeof response>[]) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Rin browser provider", () => {
+  it("does not read account data after the browser navigates off the portal", async () => {
+    const mock = session([]);
+    vi.stubGlobal("location", { origin: "https://example.com" });
+    await expect(rinProvider.identify(mock.value)).rejects.toMatchObject({ code: "AUTH_REQUIRED" });
+    expect(mock.fetch).not.toHaveBeenCalled();
+  });
+
   it("verifies the remote account and chooses its default card", async () => {
     const mock = session([response(me())]);
     await expect(rinProvider.identify(mock.value)).resolves.toEqual(identity);

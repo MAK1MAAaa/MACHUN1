@@ -1,18 +1,17 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { localTransaction } from './db/sqlite';
 import { catalogByKey } from '../src/core/catalog';
+import { DEFAULT_WORKSPACE_REGION, type WorkspaceRegion } from '../src/core/regions';
 import { calculateChartRating } from '../src/core/rating';
 import { chartKey } from '../src/core/b30';
-import { enterManualScore, EMPTY_STATE, parseLocalState } from '../src/core/storage';
-import { importSourceFile, type ExternalScoreSource, type SourceImportReport } from '../src/core/sources';
-import { importBackup } from '../src/core/backup';
+import { EMPTY_STATE } from '../src/core/storage';
+import { applyWorkspaceAction, mergeLegacyWorkspace, parseLegacyWorkspace, validateWorkspaceAction, type WorkspaceMutation } from '../src/core/workspaceActions';
 import { mergeSyncResult } from '../src/core/sync';
-import { SYNC_SOURCES, type SyncResult } from '../src/syncTypes';
-import type { LocalState, SingleRating } from '../src/types';
+import { SYNC_SOURCE, type SyncResult } from '../src/syncTypes';
+import type { CatalogChart, LocalState, SingleRating } from '../src/types';
 import type { WorkspaceSnapshot, WorkspaceResult } from '../src/accountTypes';
 import { SyncError } from './provider';
 
-type WorkspaceMutation = { state: LocalState; notice?: string; report?: SourceImportReport; exportNickname?: string };
 type ScoreRow = {
   song_id: SingleRating['id'];
   difficulty: SingleRating['difficulty'];
@@ -28,7 +27,11 @@ type WorkspaceRow = { revision: number; legacy_migrated: number; export_nickname
 function invalid(message = '工作区请求格式无效。'): never { throw new SyncError('INVALID_REQUEST', message, 400); }
 
 export class WorkspaceRepository {
-  constructor(private readonly db: DatabaseSync) {}
+  constructor(
+    private readonly db: DatabaseSync,
+    private readonly charts: Map<string, CatalogChart> = catalogByKey,
+    private readonly region: WorkspaceRegion = DEFAULT_WORKSPACE_REGION,
+  ) {}
 
   private metadata(): WorkspaceRow {
     return this.db.prepare('SELECT revision, legacy_migrated, export_nickname FROM workspace WHERE id = 1').get() as WorkspaceRow;
@@ -38,7 +41,8 @@ export class WorkspaceRepository {
     const state = structuredClone(EMPTY_STATE);
     const scores = this.db.prepare('SELECT song_id, difficulty, score, source, combo, full_chain, clear_status, updated_at FROM scores').all() as ScoreRow[];
     for (const row of scores) {
-      const chart = catalogByKey.get(`${row.song_id}:${row.difficulty}`);
+      if (this.region === 'cn' && row.source !== SYNC_SOURCE) continue;
+      const chart = this.charts.get(`${row.song_id}:${row.difficulty}`);
       if (!chart) continue;
       state.scores[chartKey(chart)] = {
         id: chart.id, title: chart.title, difficulty: chart.difficulty, constant: chart.constant,
@@ -110,62 +114,23 @@ export class WorkspaceRepository {
   }
 
   async action(input: Record<string, unknown>): Promise<WorkspaceResult> {
-    if (input.type === 'import' && Object.keys(input).some(key => !['type', 'source', 'raw', 'filename'].includes(key))) invalid();
-    return this.change(state => {
-      switch (input.type) {
-        case 'manual': {
-          if (typeof input.key !== 'string' || typeof input.score !== 'string') invalid();
-          const chart = catalogByKey.get(input.key);
-          if (!chart) invalid('谱面不在当前曲库中。');
-          return { state: enterManualScore(state, chart, input.score), notice: '分数已保存，来源标记为神秘游客。' };
-        }
-        case 'delete': {
-          if (typeof input.key !== 'string') invalid();
-          delete state.scores[input.key];
-          return { state, notice: '成绩已删除。' };
-        }
-        case 'clear': return { state: structuredClone(EMPTY_STATE), notice: '本地成绩和个人别名已清空。' };
-        case 'export-nickname': {
-          if (typeof input.nickname !== 'string') invalid('导出昵称格式无效。');
-          const nickname = input.nickname.trim();
-          if (Array.from(nickname).length > 32 || /[\u0000-\u001f\u007f]/u.test(nickname)) invalid('导出昵称最多 32 个字符，且不能包含换行或控制字符。');
-          return { state, exportNickname: nickname, notice: '导出昵称已保存。' };
-        }
-        case 'aliases': {
-          if (typeof input.id !== 'string' || ![...catalogByKey.values()].some(chart => chart.id === input.id) || !Array.isArray(input.aliases) || input.aliases.length > 128 || input.aliases.some(alias => typeof alias !== 'string' || alias.length > 128)) invalid();
-          const seen = new Set<string>();
-          const aliases = (input.aliases as string[]).map(alias => alias.normalize('NFKC').trim()).filter(alias => {
-            const key = alias.toLocaleLowerCase('zh-CN');
-            if (!alias || seen.has(key)) return false;
-            seen.add(key); return true;
-          });
-          if (aliases.length) state.nicknameOverrides[input.id] = aliases; else delete state.nicknameOverrides[input.id];
-          return { state, notice: '个人别名已保存。' };
-        }
-        case 'import': {
-          if (!SYNC_SOURCES.includes(input.source as ExternalScoreSource) || typeof input.raw !== 'string' || Buffer.byteLength(input.raw) > 10 * 1024 * 1024 || typeof input.filename !== 'string' || input.filename.length > 512) invalid();
-          const result = importSourceFile(input.raw, input.source as ExternalScoreSource, state, catalogByKey, input.filename);
-          return { state: result.state, report: result.report, notice: `导入完成：新增 ${result.report.importedScores}，更新 ${result.report.updatedScores}，跳过 ${result.report.skippedScores + result.report.invalidEntries + result.report.unknownCharts}。` };
-        }
-        case 'backup': {
-          if (typeof input.raw !== 'string' || Buffer.byteLength(input.raw) > 10 * 1024 * 1024 || !['merge', 'replace'].includes(input.mode as string)) invalid();
-          const result = importBackup(input.raw, state, catalogByKey, input.mode as 'merge' | 'replace');
-          return { state: result.state, notice: `备份导入完成：成绩 ${result.report.importedScores}，别名 ${result.report.importedAliases}，跳过 ${result.report.skippedScores}。` };
-        }
-        default: invalid();
-      }
-    }, false, input.type === 'clear' || (input.type === 'backup' && input.mode === 'replace'));
+    try { validateWorkspaceAction(input, this.region); } catch (error) {
+      invalid(error instanceof Error ? error.message : undefined);
+    }
+    return this.change(state => applyWorkspaceAction(state, input, this.charts, this.region), false, input.type === 'clear' || (input.type === 'backup' && input.mode === 'replace'));
   }
   async migrate(input: Record<string, unknown>): Promise<WorkspaceResult> {
+    if (this.region !== DEFAULT_WORKSPACE_REGION) throw new SyncError('NOT_FOUND', '接口不存在。', 404);
     let legacy: LocalState;
-    try { legacy = parseLocalState(JSON.stringify(input.state)); } catch { invalid('旧浏览器数据无效，原数据未删除。'); }
-    return this.change(state => {
-      const backup = { ...legacy, scores: Object.values(legacy.scores) };
-      const result = importBackup(JSON.stringify(backup), state, catalogByKey, 'merge');
-      return { state: result.state, notice: `旧数据迁移完成：成绩 ${result.report.importedScores}，个人别名 ${result.report.importedAliases}，跳过 ${result.report.skippedScores}；浏览器原副本保留。` };
-    }, true);
+    try { legacy = parseLegacyWorkspace(input); } catch (error) {
+      invalid(error instanceof Error ? error.message : undefined);
+    }
+    return this.change(state => mergeLegacyWorkspace(state, legacy, this.charts), true);
   }
   async mergeSync(result: SyncResult): Promise<WorkspaceResult> {
-    return this.change(state => mergeSyncResult(state, result));
+    if (this.region === 'cn' && (result.source !== SYNC_SOURCE || result.records.some(record => record.source !== SYNC_SOURCE))) {
+      invalid('国服仅支持落雪成绩。');
+    }
+    return this.change(state => mergeSyncResult(state, result, this.charts));
   }
 }

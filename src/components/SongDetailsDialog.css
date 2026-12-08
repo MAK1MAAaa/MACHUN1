@@ -58,16 +58,28 @@
 }
 
 .song-details-title-group { min-width: 0; }
-.song-details-id {
-  display: inline-block;
+.song-details-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   margin-bottom: 8px;
+}
+.song-details-id,
+.song-details-region {
   padding: 3px 9px;
   border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+.song-details-id {
   background: var(--cyan-soft);
   color: var(--cyan);
   font-family: var(--font-numeric);
-  font-size: 0.75rem;
-  font-weight: 800;
+}
+.song-details-region {
+  background: var(--surface-2);
+  color: var(--text-secondary);
 }
 .song-details-heading h2 {
   margin: 0;

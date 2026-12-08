@@ -99,34 +99,37 @@ function parseManualScore(input: string): number {
   return Number(value);
 }
 
-/** Explicit manual entry can create an unplayed chart or lower its current score. */
 export function enterManualScore(state: LocalState, chart: CatalogChart, input: string): LocalState {
+  const key = chartKey(chart);
+  if (state.scores[key]) throw new Error("该谱面已有成绩");
   const score = parseManualScore(input);
   return {
     ...state,
     scores: {
       ...state.scores,
-      [chartKey(chart)]: {
+      [key]: {
         id: chart.id, title: chart.title, difficulty: chart.difficulty, constant: chart.constant,
         score, rating: calculateChartRating(score, chart.constant), source: "manual", updatedAt: new Date().toISOString(),
-        ...mergeScoreAchievements(state.scores[chartKey(chart)] ?? {}, {}),
       },
     },
   };
 }
 
-export function correctScore(state: LocalState, key: string, input: string): LocalState {
-  const score = parseManualScore(input);
+export function correctScore(state: LocalState, chart: CatalogChart, input: string): LocalState {
+  const key = chartKey(chart);
   const record = state.scores[key];
   if (!record) throw new Error("该成绩已不存在，请重新选择");
+  const score = parseManualScore(input);
   return {
     ...state,
     scores: {
       ...state.scores,
       [key]: {
         ...record,
+        title: chart.title,
+        constant: chart.constant,
         score,
-        rating: calculateChartRating(score, record.constant),
+        rating: calculateChartRating(score, chart.constant),
         source: "manual",
         updatedAt: new Date().toISOString(),
       },
