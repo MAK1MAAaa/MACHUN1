@@ -16,9 +16,9 @@ import type { WorkspaceResult, WorkspaceSnapshot } from '../src/accountTypes';
 import { B30_SIZE, chartKey } from '../src/core/b30';
 import { CATALOG_GAME_VERSION } from '../src/core/catalog';
 import { catalogCoverFilename } from '../src/core/coverUrls';
-import { calculateRating, formatScore } from '../src/core/rating';
+import { calculateChartRating, calculateRating, formatScore } from '../src/core/rating';
 import { STORAGE_KEY } from '../src/core/storage';
-import { DIFFICULTIES, type CatalogChart } from '../src/types';
+import { DIFFICULTIES, type CatalogChart, type LocalState, type ScoreSource } from '../src/types';
 
 function requiredChart(chart: CatalogChart | undefined): CatalogChart {
   assert(chart, 'A chart fixture is missing from the catalog');
@@ -58,7 +58,15 @@ const coverJpeg = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJC
 const allowCoverDownload = Promise.withResolvers<void>();
 let coverFetches = 0;
 const distDirectory = fileURLToPath(new URL('../dist/', import.meta.url));
-const legacy = { schemaVersion: 2, scores: {}, nicknameOverrides: { [chart.id]: ['测试专用别名'] } };
+const legacyScore = (target: CatalogChart, score: number, source: ScoreSource) => ({
+  id: target.id, title: target.title, difficulty: target.difficulty, constant: target.constant,
+  score, rating: calculateChartRating(score, target.constant), source, updatedAt: '2026-10-04T00:00:00Z',
+});
+const legacy: LocalState = {
+  schemaVersion: 2,
+  scores: { [basicKey]: legacyScore(basic, 900_000, 'lxns'), [key]: legacyScore(chart, 1_010_000, 'manual') },
+  nicknameOverrides: { [chart.id]: ['测试专用别名'] },
+};
 const panelNames = {
   b30: 'BEST 30', records: '全部成绩', constants: '定数表', titles: '称号',
 } as const;
@@ -581,6 +589,13 @@ async function verifyMateSourceImports(page: Page) {
     { source: 'otogame', title: '大饼', button: '选择大饼 JSON 文件', score: 1_004_567,
       payload: { code: 0, data: { old_rating_list: [{ music: { name: jpChart.title }, difficulty: level, score: 1_004_567 }] } } },
   ] as const;
+  const wrongRegionImport = await page.request.post('/api/workspace/actions?region=cn', {
+    headers: { 'X-Machun-Request': '1' },
+    data: { type: 'import', source: 'munet', filename: 'munet.json', region: 'jp', raw: JSON.stringify(fixtures[0].payload) },
+  });
+  assert.equal(wrongRegionImport.status(), 400);
+  assert.equal((await wrongRegionImport.json()).error, '导入目标与当前区服不匹配。');
+  assert.deepEqual(await workspace(page), cnBefore);
   const verifyCard = async (title: string) => {
     await card.getByRole('heading', { name: title, exact: true }).waitFor();
     assert.equal(await card.count(), 1);
@@ -630,7 +645,7 @@ async function verifyMateSourceImports(page: Page) {
 async function verifyRegionSwitch(page: Page, origin: string) {
   const switcher = page.getByRole('group', { name: '工作台区服' });
   const cn = switcher.getByRole('button', { name: '国服', exact: true });
-  const jp = switcher.getByRole('button', { name: 'MATE', exact: true });
+  const jp = switcher.getByRole('button', { name: '日服', exact: true });
   const cnScore = (await workspace(page)).state.scores[key];
   assert(cnScore && cnScore.score >= 975_000);
   const cnReleaseDate = catalog.releaseDates?.[key];
@@ -1129,6 +1144,9 @@ try {
   const migrated = await workspace(page);
   assert(migrated.legacyMigrated);
   assert.deepEqual(migrated.state.nicknameOverrides, legacy.nicknameOverrides);
+  assert.deepEqual(Object.keys(migrated.state.scores), [basicKey]);
+  assert.equal(migrated.state.scores[basicKey]?.source, 'lxns');
+  assert.equal(migrated.state.scores[basicKey]?.score, legacy.scores[basicKey].score);
   const initialSettings = await openSettings(page);
   const cards = initialSettings.locator('.source-card');
   assert.equal(await cards.count(), 1);
@@ -1140,14 +1158,27 @@ try {
 
   const row = await chartRow(page);
   await page.getByRole('button', { name: '显示未游玩谱面' }).click();
-  await row.getByRole('button', { name: '录入分数' }).click();
-  const scoreDialog = page.getByRole('dialog', { name: '录入分数' });
+  await row.getByText('未游玩', { exact: true }).first().waitFor();
+  assert.equal(await row.getByRole('button', { name: '录入分数', exact: true }).count(), 0);
+  const sourceFilter = page.getByRole('combobox', { name: '成绩来源', exact: true });
+  assert.deepEqual(await sourceFilter.locator('option').evaluateAll(options => options.map(option => (option as HTMLOptionElement).value)), ['', 'lxns']);
   const score = 1_005_000;
-  await scoreDialog.getByLabel('分数', { exact: true }).fill(String(score));
-  await scoreDialog.getByRole('button', { name: '保存分数' }).click();
+  const scoreImportSettings = await openSettings(page);
+  const [scoreChooser] = await Promise.all([
+    page.waitForEvent('filechooser'), scoreImportSettings.getByRole('button', { name: '选择落雪 CSV / JSON', exact: true }).click(),
+  ]);
+  const [scoreResponse] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === '/api/workspace/actions' && response.request().method() === 'POST'),
+    scoreChooser.setFiles({ name: 'scores.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify([
+      { id: chart.id, level_index: DIFFICULTIES.indexOf(chart.difficulty), score },
+    ])) }),
+  ]);
+  assert(scoreResponse.ok());
+  await closeSettings(scoreImportSettings);
   await row.getByText(formatScore(score), { exact: true }).waitFor();
   assert.equal(await row.getByRole('button', { name: /^(修改分数|录入分数|删除)$/ }).count(), 0);
   assert.equal((await workspace(page)).state.scores[key].score, score);
+  assert.equal((await workspace(page)).state.scores[key].source, 'lxns');
   await verifyCoverDownload(page, row.locator('.record-cover img'));
 
   await verifyImageNickname(page, '神秘游客');
@@ -1220,7 +1251,7 @@ try {
   console.log('PASS: all 30 B30 preview cards, scores and Ratings fit in the viewport on desktop and phone without scrolling, including landscape');
   console.log('PASS: desktop header keeps navigation and settings aligned, with four columns when space permits and a two-by-two grid when narrow; mobile navigation stays fixed with a two-by-two grid');
   console.log('PASS: desktop and floating mobile navigation switch one panel at a time, preserve filters and generated results, and keep downloads and syncing in Settings');
-  console.log('PASS: desktop and mobile, legacy migration, score entry, BAS file import and filters, and persistence after SQLite restart');
+  console.log('PASS: CN migrates only LXNS scores, hides manual score entry and filters, imports LXNS files, and persists after SQLite restart');
   console.log('PASS: cover download is the only CN local data action; B30 exports only PNG, using the bound LXNS nickname or the unbound fallback');
   console.log('PASS: LXNS token binding, score sync and JSON import of all five chart difficulties, including ULT 15.0 with its release date');
   console.log('PASS: song details card heights and badge widths match, with aligned rows and no overflow down to 320px');
@@ -1228,11 +1259,11 @@ try {
   console.log('PASS: constant-table cover and score modes use the expected columns, open song details, and preserve filters and focus on desktop and mobile');
   console.log('PASS: title defaults, level groups sorted by constant, per-difficulty progress, official previews and cover overlay on desktop and mobile');
   console.log('PASS: cover download progress resumes on an open page, the PNG is stored by song ID, and the browser reloads it after a service restart');
-  console.log('PASS: 国服 / MATE switches the catalog and preserves separate scores for the same chart, including after reload');
+  console.log('PASS: 国服 / 日服 switches the catalog and preserves separate scores for the same chart, including after reload and JP manual entry');
   console.log('PASS: song details show the selected workspace region, its score, and its release date after switching');
   console.log('PASS: MATE local data buttons align right in one row at 900px and 520px and fill two equal columns at 459px and 320px');
   console.log('PASS: MATE Settings exports a region-marked backup, confirms clearing and replacing local data without affecting CN, and downloads a usable local JPEG');
-  console.log('PASS: MATE Settings switches between four source cards at 320px and imports MuNET, Rin and OTO JSON only into MATE');
+  console.log('PASS: MATE Settings switches between four source cards at 320px, imports MuNET, Rin and OTO JSON only into MATE, and rejects a JP import sent to CN');
   console.log('PASS: X-VERSE and X-VERSE-X show their three title badges and progress for each available regional catalog');
   console.log('PASS: MATE previews all three completion tiers and loads shared ORIGIN and VERSE trophy images');
 } finally {

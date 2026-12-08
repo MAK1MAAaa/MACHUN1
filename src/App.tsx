@@ -162,7 +162,7 @@ function App({ initial, initialNotice }: AppProps) {
     }
     try {
       const raw = await file.text();
-      const result = await workspace.action({ type: "import", source, raw, filename: file.name });
+      const result = await workspace.action({ type: "import", source, raw, filename: file.name, region: workspaceRegion });
       setNotice({ kind: result.report && result.report.invalidEntries + result.report.unknownCharts > 0 ? "warning" : "success",
         text: result.report ? `${SCORE_SOURCE_LABELS[source]}导入完成：${sourceReportText(result.report)}` : result.notice ?? "导入完成" });
     } catch (error) {
@@ -179,7 +179,7 @@ function App({ initial, initialNotice }: AppProps) {
     if (!window.confirm("用此备份替换 MATE 的成绩和个人别名？")) return;
     setBackupPending(true);
     try {
-      const result = await workspace.action({ type: "backup", raw: await file.text(), mode: "replace" });
+      const result = await workspace.action({ type: "backup", raw: await file.text(), mode: "replace", region: workspaceRegion });
       setNotice({ kind: "success", text: result.notice ?? "备份导入完成。" });
     } catch (error) {
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "备份导入失败。" });
@@ -267,10 +267,11 @@ function App({ initial, initialNotice }: AppProps) {
 
           <div id={workspacePanelId("records")} hidden={activePanel !== "records"}>
             <RecordsSection
+              region={workspaceRegion}
               scores={localState.scores}
               nicknameOverrides={localState.nicknameOverrides}
               disabled={workspace.busy}
-              onEnterScore={(chart) => {
+              onEnterScore={isChina ? undefined : (chart) => {
                 setScoreEntryError(null);
                 setScoreEntry({ chart, score: "" });
               }}

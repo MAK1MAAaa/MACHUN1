@@ -3,7 +3,7 @@ import { chartKey } from "../core/b30";
 import { catalog } from "../core/catalog";
 import { coverImageUrl } from "../core/coverUrls";
 import { formatScore } from "../core/rating";
-import { workspaceRegion } from "../core/regions";
+import type { WorkspaceRegion } from "../core/regions";
 import {
   buildRecordsRows,
   cycleRecordsSort,
@@ -25,23 +25,24 @@ import { CoverRevisionContext } from "./coverRevision";
 import "./RecordsSection.css";
 
 export interface RecordsSectionProps {
+  region: WorkspaceRegion;
   scores: Record<string, SingleRating>;
   nicknameOverrides: Record<string, string[]>;
-  onEnterScore: (chart: CatalogChart) => void;
+  onEnterScore?: (chart: CatalogChart) => void;
   onOpenSong: (chart: CatalogChart) => void;
   disabled: boolean;
 }
 
-export function RecordsSection({ scores, nicknameOverrides, onEnterScore, onOpenSong, disabled }: RecordsSectionProps) {
+export function RecordsSection({ region, scores, nicknameOverrides, onEnterScore, onOpenSong, disabled }: RecordsSectionProps) {
   const coverRevision = useContext(CoverRevisionContext);
   const [filters, setFilters] = useState<RecordsFilters>({ ...EMPTY_RECORDS_FILTERS });
   const [requestedPage, setRequestedPage] = useState(1);
   const [filtersExpanded, setFiltersExpanded] = useState(false);
   const options = useMemo(() => getRecordsFilterOptions(catalog), [catalog]);
   const recordedSources = useMemo(() => new Set(Object.values(scores).map(record => record.source)), [scores]);
-  const sourceOptions = SCORE_SOURCES.filter(source =>
-    (workspaceRegion === "cn" && source === "lxns") || source === "manual" || source === filters.source || recordedSources.has(source),
-  );
+  const sourceOptions = SCORE_SOURCES.filter(source => region === "cn"
+    ? source === "lxns"
+    : source === "manual" || source === filters.source || recordedSources.has(source));
   const levelOptions = useMemo(() => getAvailableChartLevels(catalog, filters.difficulty), [catalog, filters.difficulty]);
   const constantOptions = useMemo(
     () => getAvailableChartConstants(catalog, filters),
@@ -52,7 +53,7 @@ export function RecordsSection({ scores, nicknameOverrides, onEnterScore, onOpen
     [scores, nicknameOverrides, filters],
   );
   const pagination = paginateRecords(rows, requestedPage);
-  const showScoreEntryColumn = pagination.rows.some(({ record }) => !record);
+  const showScoreEntryColumn = region === "jp" && Boolean(onEnterScore) && pagination.rows.some(({ record }) => !record);
   const activeFilterCount = [filters.difficulty, filters.level, filters.constant, filters.genre, filters.version, filters.source]
     .filter(Boolean).length + Number(filters.includeUnplayed);
   useEffect(() => {
@@ -235,7 +236,7 @@ export function RecordsSection({ scores, nicknameOverrides, onEnterScore, onOpen
                 <td className="records-rating-cell" data-label="Rating">{record && record.rating !== null ? <strong className="rating-cell">{record.rating.toFixed(4)}</strong> : "—"}</td>
                 {showScoreEntryColumn && <td className="records-actions-cell">
                   {!record && <div className="row-actions">
-                    <button type="button" disabled={disabled} onClick={() => onEnterScore(chart)}>录入分数</button>
+                    <button type="button" disabled={disabled} onClick={() => onEnterScore?.(chart)}>录入分数</button>
                   </div>}
                 </td>}
               </tr>

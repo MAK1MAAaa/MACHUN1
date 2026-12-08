@@ -10,6 +10,8 @@ export const SCORE_SOURCES = ["manual", "rin", "otogame", "lxns", "munet"] as co
 
 export type ScoreSource = (typeof SCORE_SOURCES)[number];
 
+export type WorkspaceRegion = "cn" | "jp";
+
 export type ComboStatus = "fc" | "aj" | "ajc";
 export type FullChainStatus = "fchain" | "gold" | "platinum";
 export const CLEAR_STATUSES = ["failed", "clear", "hard", "brave", "absolute", "catastrophy"] as const;

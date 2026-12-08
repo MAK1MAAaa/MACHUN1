@@ -1,6 +1,7 @@
+import type { WorkspaceRegion } from '../types';
 import { isIosApp } from './iosBridge';
 
-export type WorkspaceRegion = 'cn' | 'jp';
+export type { WorkspaceRegion } from '../types';
 export const DEFAULT_WORKSPACE_REGION: WorkspaceRegion = 'cn';
 const STORAGE_KEY = 'machun1-workspace-region';
 

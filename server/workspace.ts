@@ -7,7 +7,7 @@ import { chartKey } from '../src/core/b30';
 import { EMPTY_STATE } from '../src/core/storage';
 import { applyWorkspaceAction, mergeLegacyWorkspace, parseLegacyWorkspace, validateWorkspaceAction, type WorkspaceMutation } from '../src/core/workspaceActions';
 import { mergeSyncResult } from '../src/core/sync';
-import type { SyncResult } from '../src/syncTypes';
+import { SYNC_SOURCE, type SyncResult } from '../src/syncTypes';
 import type { CatalogChart, LocalState, SingleRating } from '../src/types';
 import type { WorkspaceSnapshot, WorkspaceResult } from '../src/accountTypes';
 import { SyncError } from './provider';
@@ -41,6 +41,7 @@ export class WorkspaceRepository {
     const state = structuredClone(EMPTY_STATE);
     const scores = this.db.prepare('SELECT song_id, difficulty, score, source, combo, full_chain, clear_status, updated_at FROM scores').all() as ScoreRow[];
     for (const row of scores) {
+      if (this.region === 'cn' && row.source !== SYNC_SOURCE) continue;
       const chart = this.charts.get(`${row.song_id}:${row.difficulty}`);
       if (!chart) continue;
       state.scores[chartKey(chart)] = {
@@ -127,6 +128,9 @@ export class WorkspaceRepository {
     return this.change(state => mergeLegacyWorkspace(state, legacy, this.charts), true);
   }
   async mergeSync(result: SyncResult): Promise<WorkspaceResult> {
+    if (this.region === 'cn' && (result.source !== SYNC_SOURCE || result.records.some(record => record.source !== SYNC_SOURCE))) {
+      invalid('国服仅支持落雪成绩。');
+    }
     return this.change(state => mergeSyncResult(state, result, this.charts));
   }
 }

@@ -19,7 +19,11 @@ function isRegionImportSource(source: unknown, region: WorkspaceRegion): source 
 }
 
 export function validateWorkspaceAction(input: Record<string, unknown>, region: WorkspaceRegion = DEFAULT_WORKSPACE_REGION): void {
-  if (input.type === 'import' && (!isRegionImportSource(input.source, region) || Object.keys(input).some(key => !['type', 'source', 'raw', 'filename'].includes(key)))) invalid();
+  if (input.type === 'manual' && region === 'cn') invalid('国服仅支持落雪成绩。');
+  if ((input.type === 'import' || input.type === 'backup') && input.region !== undefined && input.region !== region) {
+    invalid('导入目标与当前区服不匹配。');
+  }
+  if (input.type === 'import' && (!isRegionImportSource(input.source, region) || Object.keys(input).some(key => !['type', 'source', 'raw', 'filename', 'region'].includes(key)))) invalid();
 }
 
 /** The caller provides a disposable state snapshot and persists only a successful result. */
@@ -29,6 +33,7 @@ export function applyWorkspaceAction(
   charts: Map<string, CatalogChart> = catalogByKey,
   region: WorkspaceRegion = DEFAULT_WORKSPACE_REGION,
 ): WorkspaceMutation {
+  validateWorkspaceAction(input, region);
   switch (input.type) {
     case 'manual': {
       if (typeof input.key !== 'string' || typeof input.score !== 'string') invalid();
@@ -57,7 +62,8 @@ export function applyWorkspaceAction(
     case 'import': {
       if (!isRegionImportSource(input.source, region) || !validImportSize(input.raw) || typeof input.filename !== 'string' || input.filename.length > 512) invalid();
       const result = importSourceFile(input.raw, input.source, state, charts, input.filename);
-      if (region === 'jp' && result.report.parsedScores === result.report.invalidEntries) invalid('文件中没有可识别的成绩。');
+      const { parsedScores, invalidEntries } = result.report;
+      if (parsedScores === invalidEntries && (region === 'jp' || invalidEntries > 0)) invalid('文件中没有可识别的成绩。');
       return { state: result.state, report: result.report, notice: `导入完成：新增 ${result.report.importedScores}，更新 ${result.report.updatedScores}，跳过 ${result.report.skippedScores + result.report.invalidEntries + result.report.unknownCharts}。` };
     }
     case 'backup': {
@@ -74,7 +80,9 @@ export function parseLegacyWorkspace(input: Record<string, unknown>): LocalState
 }
 
 export function mergeLegacyWorkspace(state: LocalState, legacy: LocalState, charts: Map<string, CatalogChart> = catalogByKey): WorkspaceMutation {
-  const backup = { ...legacy, scores: Object.values(legacy.scores) };
-  const result = importBackup(JSON.stringify(backup), state, charts, 'merge');
-  return { state: result.state, notice: `旧数据迁移完成：成绩 ${result.report.importedScores}，个人别名 ${result.report.importedAliases}，跳过 ${result.report.skippedScores}；浏览器原副本保留。` };
+  const legacyScores = Object.values(legacy.scores);
+  const scores = legacyScores.filter(score => score.source === SYNC_SOURCE);
+  const result = importBackup(JSON.stringify({ ...legacy, scores }), state, charts, 'merge', 'cn');
+  const skipped = result.report.skippedScores + legacyScores.length - scores.length;
+  return { state: result.state, notice: `旧数据迁移完成：成绩 ${result.report.importedScores}，个人别名 ${result.report.importedAliases}，跳过 ${skipped}；浏览器原副本保留。` };
 }

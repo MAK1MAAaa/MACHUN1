@@ -24,9 +24,10 @@ function invalid(error: unknown) {
   return new SyncError('INVALID_REQUEST', error instanceof Error ? error.message : '工作区请求格式无效。', 400);
 }
 
-function visibleWorkspace(snapshot: WorkspaceSnapshot, charts: Map<string, CatalogChart>): WorkspaceSnapshot {
+function visibleWorkspace(snapshot: WorkspaceSnapshot, charts: Map<string, CatalogChart>, region: WorkspaceRegion): WorkspaceSnapshot {
   const scores: LocalState['scores'] = {};
   for (const [key, record] of Object.entries(snapshot.state.scores)) {
+    if (region === 'cn' && record.source !== SYNC_SOURCE) continue;
     const chart = charts.get(key);
     if (chart) scores[key] = {
       ...record, title: chart.title, constant: chart.constant,
@@ -77,7 +78,7 @@ export function createIosApiFetch(call: typeof callIos = callIos, region: Worksp
   ): Promise<WorkspaceResult> {
     const task = workspaceWrites.then(async () => {
       const stored = await getWorkspace();
-      const before = visibleWorkspace(stored, charts);
+      const before = visibleWorkspace(stored, charts, region);
       if (migrate && before.legacyMigrated) {
         return { ...before, notice: '旧浏览器数据已经迁移，未重复导入。' };
       }
@@ -197,7 +198,7 @@ export function createIosApiFetch(call: typeof callIos = callIos, region: Worksp
           break;
         case 'GET /api/workspace':
           await workspaceWrites;
-          result = visibleWorkspace(await getWorkspace(), charts);
+          result = visibleWorkspace(await getWorkspace(), charts, region);
           break;
         case 'POST /api/workspace/actions':
           try { validateWorkspaceAction(body, region); } catch (error) { throw invalid(error); }

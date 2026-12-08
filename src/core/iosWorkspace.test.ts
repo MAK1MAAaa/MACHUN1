@@ -4,6 +4,7 @@ import { catalogByKey } from './catalog';
 import type { callIos } from './iosBridge';
 import { createIosApiFetch } from './iosWorkspace';
 import { getRegionCatalog } from './regionCatalog';
+import { EMPTY_STATE } from './storage';
 import { createSyncClient } from './syncClient';
 
 function createTestPhone() {
@@ -58,6 +59,10 @@ function action(local: typeof fetch, body: object) {
   return local('/api/workspace/actions', { method: 'POST', body: JSON.stringify(body) });
 }
 
+function importScore(id: string, score: number) {
+  return { type: 'import', source: 'lxns', filename: 'scores.csv', raw: `id,level_index,score\n${id},3,${score}` };
+}
+
 async function workspace(local: typeof fetch): Promise<WorkspaceSnapshot> {
   return (await local('/api/workspace')).json();
 }
@@ -96,7 +101,9 @@ describe('iOS workspace', () => {
 
     const cnClient = createSyncClient(cn);
     await cnClient.bind('working-token');
-    expect((await action(cn, { type: 'manual', key, score: '1000000' })).ok).toBe(true);
+    expect((await action(cn, { type: 'manual', key, score: '1000000' })).status).toBe(400);
+    expect((await action(cn, { ...importScore(cnChart.id, 1_000_000), region: 'jp' })).status).toBe(400);
+    expect((await action(cn, { ...importScore(cnChart.id, 1_000_000), region: 'cn' })).ok).toBe(true);
     expect((await action(cn, { type: 'export-nickname', nickname: '国服玩家' })).ok).toBe(true);
 
     phone.operations.length = 0;
@@ -149,6 +156,21 @@ describe('iOS workspace', () => {
     expect((await workspace(local)).state).toEqual(saved.state);
   });
 
+  it('hides historical non-LXNS scores in CN without blocking a new LXNS import', async () => {
+    const phone = createTestPhone();
+    const foreignScore = {
+      id: chart.id, title: chart.title, difficulty: chart.difficulty, constant: chart.constant,
+      score: 1_010_000, rating: null, source: 'manual', updatedAt: '2026-10-04T12:00:00Z',
+    };
+    phone.stored.set('cn:workspace', {
+      state: { ...EMPTY_STATE, scores: { [chartId]: foreignScore } }, revision: 1, legacyMigrated: true, exportNickname: '',
+    });
+    const local = createIosApiFetch(phone.bridge, 'cn');
+    expect((await workspace(local)).state.scores).toEqual({});
+    expect((await action(local, importScore(chart.id, 1_000_000))).ok).toBe(true);
+    expect((await workspace(local)).state.scores[chartId]).toMatchObject({ source: 'lxns', score: 1_000_000 });
+  });
+
   it('merges a delayed sync into the latest local data and keeps tokens out of persisted JSON', async () => {
     const phone = createTestPhone();
     const local = createIosApiFetch(phone.bridge);
@@ -166,11 +188,11 @@ describe('iOS workspace', () => {
     });
     const syncing = client.sync();
     await started;
-    expect((await action(local, { type: 'manual', key: chartId, score: '1000000' })).ok).toBe(true);
+    expect((await action(local, importScore(chart.id, 1_000_000))).ok).toBe(true);
     finishSync();
     const result = await syncing;
     expect(result.connection.identity).toEqual({ id: '123', label: '落雪新昵称' });
-    expect(result.workspace?.state.scores[chartId]).toMatchObject({ score: 1_000_000, combo: 'aj', source: 'manual' });
+    expect(result.workspace?.state.scores[chartId]).toMatchObject({ score: 1_000_000, combo: 'aj', source: 'lxns' });
     expect(phone.requests).toEqual([
       { scores: false, token: 'working-token' }, { scores: false }, { scores: true },
     ]);
@@ -182,7 +204,7 @@ describe('iOS workspace', () => {
 
   it('accepts a first manual entry and rejects concurrent overwrites and individual deletion', async () => {
     const phone = createTestPhone();
-    const local = createIosApiFetch(phone.bridge);
+    const local = createIosApiFetch(phone.bridge, 'jp');
     const [entered, overwrite] = await Promise.all([
       action(local, { type: 'manual', key: chartId, score: '1000000' }),
       action(local, { type: 'manual', key: chartId, score: '1005000' }),
@@ -191,7 +213,7 @@ describe('iOS workspace', () => {
     expect(overwrite.status).toBe(400);
     expect(await overwrite.json()).toMatchObject({ code: 'INVALID_REQUEST', error: '该谱面已有成绩' });
     expect((await action(local, { type: 'delete', key: chartId })).status).toBe(400);
-    expect(await workspace(createIosApiFetch(phone.bridge))).toEqual({
+    expect(await workspace(createIosApiFetch(phone.bridge, 'jp'))).toEqual({
       state: (await entered.json()).state, revision: 1, legacyMigrated: false, exportNickname: '',
     });
   });
@@ -201,7 +223,7 @@ describe('iOS workspace', () => {
     const local = createIosApiFetch(phone.bridge);
     const client = createSyncClient(local);
     await expect(client.bind('expired')).rejects.toMatchObject({ code: 'AUTH_REQUIRED' });
-    expect((await action(local, { type: 'manual', key: chartId, score: '1000000' })).ok).toBe(true);
+    expect((await action(local, importScore(chart.id, 1_000_000))).ok).toBe(true);
     const invalid = await action(local, { type: 'import', source: 'lxns', filename: 'scores.csv', raw: 'broken' });
     expect(invalid.status).toBe(400);
     phone.rejectWrites();

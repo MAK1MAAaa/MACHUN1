@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { catalog } from "../core/catalog";
 import { chartKey } from "../core/b30";
+import type { WorkspaceRegion } from "../core/regions";
 import type { RecordsFilters } from "../core/recordsView";
 import type { SingleRating } from "../types";
 import { RecordsSection } from "./RecordsSection";
@@ -19,8 +20,9 @@ vi.mock("react", async (importOriginal) => {
   };
 });
 
-function renderRecords(records: SingleRating[] = []): string {
+function renderRecords(records: SingleRating[] = [], region: WorkspaceRegion = "jp"): string {
   return renderToStaticMarkup(createElement(RecordsSection, {
+    region,
     scores: Object.fromEntries(records.map((record) => [chartKey(record), record])),
     nicknameOverrides: {}, disabled: false, onEnterScore: vi.fn(), onOpenSong: vi.fn(),
   }));
@@ -176,16 +178,17 @@ describe("records section", () => {
     expect(constants()).toEqual([""]);
   });
 
-  it("offers LXNS and manual sources plus sources in historical records", () => {
-    expect(selectOptions(renderRecords(), "成绩来源")).toEqual(["", "manual", "lxns"]);
+  it("limits national-server source options to LXNS and keeps Japanese-server historical sources", () => {
+    expect(selectOptions(renderRecords([], "cn"), "成绩来源")).toEqual(["", "lxns"]);
+    expect(selectOptions(renderRecords(), "成绩来源")).toEqual(["", "manual"]);
     const chart = catalog[0];
     const legacy: SingleRating = {
       id: chart.id, title: chart.title, difficulty: chart.difficulty, constant: chart.constant,
       score: 1_000_000, rating: 14.5, source: "rin", updatedAt: "2026-10-05T00:00:00Z",
     };
-    expect(selectOptions(renderRecords([legacy]), "成绩来源")).toEqual(["", "manual", "rin", "lxns"]);
+    expect(selectOptions(renderRecords([legacy]), "成绩来源")).toEqual(["", "manual", "rin"]);
     renderState.filters = { source: "rin" };
-    expect(selectOptions(renderRecords(), "成绩来源")).toEqual(["", "manual", "rin", "lxns"]);
+    expect(selectOptions(renderRecords(), "成绩来源")).toEqual(["", "manual", "rin"]);
   });
 
   it("keeps nine catalog columns without a rank column or constant sort", () => {
@@ -223,13 +226,18 @@ describe("records section", () => {
     expect(mobile.match(/aria-pressed="true"/g)).toHaveLength(1);
   });
 
-  it("offers score entry only for unplayed charts in mixed results", () => {
+  it("offers score entry for unplayed charts on the Japanese server only", () => {
     const chart = catalog[0];
     renderState.filters = { includeUnplayed: true };
-    const html = renderRecords([{
+    const record = {
       id: chart.id, title: chart.title, difficulty: chart.difficulty, constant: chart.constant,
       score: 1_009_000, rating: 16.9, source: "lxns", updatedAt: "2026-10-13T00:00:00Z",
-    }]);
+    } satisfies SingleRating;
+    const china = renderRecords([record], "cn");
+    expect(headers(china)).toHaveLength(9);
+    expect(china).not.toContain(">录入分数</button>");
+    expect(china.match(/class="record-title-details"/g)).toHaveLength(10);
+    const html = renderRecords([{ ...record, source: "rin" }]);
     const rows = html.match(/<tbody>([\s\S]*?)<\/tbody>/)?.[1].match(/<tr>[\s\S]*?<\/tr>/g) ?? [];
     const [played, ...unplayed] = rows;
     expect(headers(html).at(-1)).toBe('<th scope="col">操作</th>');
@@ -284,6 +292,7 @@ describe("records section", () => {
     };
     const original = structuredClone(record);
     const html = renderToStaticMarkup(createElement(RecordsSection, {
+      region: "jp",
       scores: { [chartKey(record)]: record }, nicknameOverrides: {},
       disabled: true, onEnterScore: vi.fn(), onOpenSong: vi.fn(),
     }));

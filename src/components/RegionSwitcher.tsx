@@ -2,7 +2,7 @@ import { selectWorkspaceRegion, workspaceRegion, type WorkspaceRegion } from "..
 
 const regions: ReadonlyArray<{ id: WorkspaceRegion; label: string }> = [
   { id: "cn", label: "国服" },
-  { id: "jp", label: "MATE" },
+  { id: "jp", label: "日服" },
 ];
 
 export function RegionSwitcher({ disabled = false }: { disabled?: boolean }) {

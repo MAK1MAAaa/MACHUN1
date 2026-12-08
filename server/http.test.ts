@@ -11,6 +11,7 @@ import type { SourceConnection, SyncResult } from "../src/syncTypes";
 import { CoverCache } from "./coverCache";
 import { chartKey } from "../src/core/b30";
 import { calculateChartRating } from "../src/core/rating";
+import { DIFFICULTIES, type CatalogChart } from "../src/types";
 
 const servers: Server[] = [];
 const directories: string[] = [];
@@ -66,6 +67,11 @@ async function setup(options: Partial<HttpOptions> = {}) {
 
 const writeHeaders = { "Content-Type": "application/json", "X-Machun-Request": "1" };
 
+const importLxnsScore = (chart: CatalogChart) => ({
+  type: "import", source: "lxns", filename: "scores.json",
+  raw: JSON.stringify([{ id: chart.id, level_index: DIFFICULTIES.indexOf(chart.difficulty), score: 1005000 }]),
+});
+
 describe("local HTTP boundary", () => {
   it("loads and writes the local workspace without a session", async () => {
     const { send, catalog } = await setup();
@@ -79,7 +85,7 @@ describe("local HTTP boundary", () => {
     const { id, difficulty } = catalog.charts[0];
     const key = `${id}:${difficulty}`;
     const stored = await send("/api/workspace/actions", {
-      method: "POST", headers: writeHeaders, body: JSON.stringify({ type: "manual", key, score: "1005000" }),
+      method: "POST", headers: writeHeaders, body: JSON.stringify(importLxnsScore(catalog.charts[0])),
     });
     expect(stored.status).toBe(200);
     const workspace = JSON.parse((await send("/api/workspace")).text);
@@ -122,7 +128,9 @@ describe("local HTTP boundary", () => {
 
     expect(JSON.parse((await send("/api/catalog?region=jp")).text).version).toBe(jpCatalog.version);
     expect(jpCatalog.version).not.toBe(catalog.version);
-    expect((await action({ type: "manual", key, score: "1005000" })).status).toBe(200);
+    const lxnsImport = importLxnsScore(cnChart);
+    expect((await action({ ...lxnsImport, region: "cn" })).status).toBe(200);
+    const cnBefore = await read("?region=cn");
     expect(await read("?region=jp")).toMatchObject({ revision: 0, state: { scores: {} } });
     expect((await action({ type: "manual", key, score: "1003000" }, "?region=jp")).status).toBe(200);
     expect((await action({ type: "export-nickname", nickname: "MATE Player" }, "?region=jp")).status).toBe(200);
@@ -131,6 +139,12 @@ describe("local HTTP boundary", () => {
       raw: JSON.stringify({ data: { base_rating_list: [{ song_id: jpChart.id, difficulty: jpChart.difficulty, score: 1006000 }] } }),
     };
     expect((await action(scoreImport, "?region=cn")).status).toBe(400);
+    expect((await action({ ...lxnsImport, region: "jp" }, "?region=cn")).status).toBe(400);
+    expect((await action({ ...lxnsImport, raw: JSON.stringify([{ song_id: jpChart.id, difficulty: jpChart.difficulty, score: 1010000 }]) }, "?region=cn")).status).toBe(400);
+    const raw = JSON.stringify({ schemaVersion: 2, scores: Object.values(cnBefore.state.scores) });
+    expect((await action({ type: "backup", mode: "replace", region: "jp", raw }, "?region=cn")).status).toBe(400);
+    expect(await read("?region=cn")).toEqual(cnBefore);
+    expect((await action({ ...scoreImport, region: "cn" }, "?region=jp")).status).toBe(400);
     expect((await action(scoreImport, "?region=jp")).status).toBe(200);
     expect((await action({ ...scoreImport, raw: "{}" }, "?region=jp")).status).toBe(400);
 

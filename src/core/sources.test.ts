@@ -369,9 +369,18 @@ describe("external score sources", () => {
     for (const payload of [
       { userMusicDetailList: [{ musicId: 100, level: 3, scoreMax: 1_005_000 }] },
       { data: { base_rating_list: [{ song_id: 100, difficulty: 3, score: 1_005_000 }] } },
+      [{ song_id: 100, difficulty: 3, score: 1_005_000 }],
+      { data: [{ id: 100, level_index: 3, score: 1_005_000, source: "otogame" }] },
       { success: false, data: [] },
     ]) {
       expect(() => importSourceJson(JSON.stringify(payload), "lxns", EMPTY_STATE, chartMap)).toThrow("落雪");
     }
+  });
+
+  it("uses only LXNS identifiers and rejects foreign rows in an LXNS CSV", () => {
+    const raw = "id,level_index,score,source,song_id,difficulty\n100,3,1005000,,200,EXP\n200,2,1010000,rin,,";
+    const { state, report } = importSourceFile(raw, "lxns", EMPTY_STATE, chartMap, "scores.csv");
+    expect(state.scores).toEqual({ "100:MAS": expect.objectContaining({ score: 1_005_000, source: "lxns" }) });
+    expect(report).toMatchObject({ importedScores: 1, invalidEntries: 1 });
   });
 });

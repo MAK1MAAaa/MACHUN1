@@ -7,6 +7,7 @@ import {
   type ScoreSource,
   type SingleRating,
 } from "../types";
+import { SYNC_SOURCE } from "../syncTypes";
 import { calculateChartRating } from "./rating";
 import { isWorkspaceRegion, type WorkspaceRegion } from "./regions";
 import { readScoreAchievements } from "./scoreAchievements";
@@ -96,6 +97,9 @@ export function importBackup(
     ) {
       report.skippedScores += 1;
       continue;
+    }
+    if (expectedRegion === "cn" && candidate.source !== SYNC_SOURCE) {
+      throw new Error("国服备份仅支持落雪成绩");
     }
 
     const key = `${candidate.id}:${candidate.difficulty}`;
