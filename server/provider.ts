@@ -6,11 +6,42 @@ export interface BrowserSession {
   page: Page;
 }
 
+export interface ProviderRequestOptions {
+  method?: string;
+  headers?: Record<string, string>;
+  data?: unknown;
+  timeout?: number;
+  maxRedirects?: number;
+  failOnStatusCode?: boolean;
+}
+
+interface ProviderResponse {
+  status(): number;
+  ok(): boolean;
+  headers(): Record<string, string>;
+  json(): Promise<unknown>;
+  dispose(): Promise<void>;
+}
+
+export interface ProviderSession {
+  page: {
+    url(): string;
+    evaluate<Argument, Result>(fn: (argument: Argument) => Result | Promise<Result>, argument: Argument): Promise<Result>;
+  };
+  context: {
+    request: {
+      fetch(url: string, options: ProviderRequestOptions): Promise<ProviderResponse>;
+    };
+    on(event: "close", listener: () => void): void;
+    off(event: "close", listener: () => void): void;
+  };
+}
+
 export interface BrowserProvider {
   source: BrowserSource;
   loginUrl: string;
-  identify(session: BrowserSession): Promise<SourceIdentity>;
-  fetchScores(session: BrowserSession, identity: SourceIdentity, onProgress?: (progress: SyncProgress) => void): Promise<unknown>;
+  identify(session: ProviderSession): Promise<SourceIdentity>;
+  fetchScores(session: ProviderSession, identity: SourceIdentity, onProgress?: (progress: SyncProgress) => void): Promise<unknown>;
 }
 
 export class SyncError extends Error {

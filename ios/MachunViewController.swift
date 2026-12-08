@@ -5,6 +5,7 @@ import WebKit
 final class MachunViewController: UIViewController, WKNavigationDelegate, WKUIDelegate {
     private let webView: WKWebView
     private let exporter = MachunFileExporter()
+    private let portals = MachunPortalSources()
     private static let interfaceBackground = UIColor(red: 245 / 255, green: 247 / 255, blue: 252 / 255, alpha: 1)
     private static let regionPreference = "workspaceRegion"
 
@@ -17,7 +18,9 @@ final class MachunViewController: UIViewController, WKNavigationDelegate, WKUIDe
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init(nibName: nil, bundle: nil)
         bridge.exporter = exporter
+        bridge.portals = portals
         exporter.presenter = self
+        portals.presenter = self
     }
 
     required init?(coder: NSCoder) { nil }
@@ -72,7 +75,7 @@ final class MachunViewController: UIViewController, WKNavigationDelegate, WKUIDe
 
     private func openExternalLink(_ url: URL) {
         guard url.scheme == "https", let host = url.host,
-              ["maimai.lxns.net", "assets2.lxns.net", "portal.naominet.live", "u.otogame.net"].contains(host),
+              ["maimai.lxns.net", "assets2.lxns.net", "portal.mumur.net", "portal.naominet.live", "u.otogame.net"].contains(host),
               url.user == nil, url.password == nil, url.port == nil else { return }
         UIApplication.shared.open(url)
     }
@@ -114,6 +117,7 @@ final class MachunViewController: UIViewController, WKNavigationDelegate, WKUIDe
 private final class MachunBridge: NSObject, WKScriptMessageHandlerWithReply {
     let services: MachunNativeServices
     weak var exporter: MachunFileExporter?
+    weak var portals: MachunPortalSources?
 
     init(services: MachunNativeServices) { self.services = services }
 
@@ -127,6 +131,12 @@ private final class MachunBridge: NSObject, WKScriptMessageHandlerWithReply {
             return (nil, "无效的应用请求。")
         }
         do {
+            if operation.hasPrefix("portal.") {
+                guard region == .jp, url.path == "/", let portals else {
+                    return (nil, "当前工作台不支持日服来源操作。")
+                }
+                return (await portals.perform(operation: operation, params: params), nil)
+            }
             if operation == "file.export" {
                 guard let exporter else { return (nil, "文件导出不可用。") }
                 return (try await exporter.export(params), nil)

@@ -1,5 +1,5 @@
 import type { SourceIdentity } from "../../src/syncTypes";
-import { requireIdentity, SyncError, type BrowserProvider, type BrowserSession } from "../provider";
+import { requireIdentity, SyncError, type BrowserProvider, type ProviderSession } from "../provider";
 import { identifier, isObject, requestJson, safeMusicDetails } from "./browserHttp";
 
 const PORTAL = "https://portal.naominet.live";
@@ -25,7 +25,7 @@ function statusCode(payload: unknown): unknown {
   return isObject(payload) && isObject(payload.status) ? payload.status.code : undefined;
 }
 
-async function createClient(session: BrowserSession) {
+async function createClient(session: ProviderSession) {
   if (new URL(session.page.url()).origin !== PORTAL) throw new SyncError("AUTH_REQUIRED", "请先在 Rin 门户完成登录。", 401);
   const readPortalAccount = async () => readAccount(await session.page.evaluate(
     (origin) => location.origin === origin ? localStorage.getItem("currentAccount") : null, PORTAL,

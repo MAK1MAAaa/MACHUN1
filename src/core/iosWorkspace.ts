@@ -1,9 +1,10 @@
 import { SyncError } from '../../server/provider';
 import { LxnsProvider } from '../../server/providers/lxns';
 import type { WorkspaceSnapshot, WorkspaceResult } from '../accountTypes';
-import { SYNC_SOURCE, type SourceConnection, type SyncResult } from '../syncTypes';
+import { BROWSER_SOURCES, SYNC_SOURCE, type SourceConnection, type SyncResult } from '../syncTypes';
 import type { CatalogChart, LocalState } from '../types';
 import { callIos } from './iosBridge';
+import { createIosBrowserSources } from './iosBrowserSources';
 import { catalogCoverFilename } from './coverUrls';
 import { calculateChartRating } from './rating';
 import { getRegionCatalog } from './regionCatalog';
@@ -177,6 +178,10 @@ export function createIosApiFetch(call: typeof callIos = callIos, region: Worksp
     return { ...result, workspace, report: workspace.report ?? report };
   }
 
+  const browserSources = region === 'jp'
+    ? createIosBrowserSources(call, charts, result => changeWorkspace(state => mergeSyncResult(state, result, charts)))
+    : undefined;
+
   return async (input, init) => {
     init?.signal?.throwIfAborted();
     const method = init?.method ?? 'GET';
@@ -188,10 +193,29 @@ export function createIosApiFetch(call: typeof callIos = callIos, region: Worksp
         throw new SyncError('INVALID_REGION', '工作区区服无效。', 400);
       }
       const path = url.pathname;
-      if (region !== 'cn' && (path.startsWith('/api/sources/') || path === '/api/workspace/migrate')) {
+      if (region !== 'cn' && path === '/api/workspace/migrate') {
         throw new SyncError('NOT_FOUND', '接口不存在。', 404);
       }
       const body: Record<string, unknown> = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
+      if (browserSources && path.startsWith('/api/sources/')) {
+        const match = /^\/api\/sources\/([^/]+)\/(bind|binding|sync)$/.exec(path);
+        const source = BROWSER_SOURCES.find(item => item === match?.[1]);
+        if (!match || !source) throw new SyncError('NOT_FOUND', '接口不存在。', 404);
+        const action = match[2];
+        if ((action === 'binding' ? 'DELETE' : 'POST') !== method) {
+          throw new SyncError('METHOD_NOT_ALLOWED', '不支持该请求方法。', 405);
+        }
+        if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length) {
+          throw new SyncError('INVALID_REQUEST', '网页登录操作无需参数。', 400);
+        }
+        if (action === 'bind') result = { connection: await browserSources.bind(source) };
+        else if (action === 'binding') result = { connection: await browserSources.unbind(source) };
+        else result = await browserSources.sync(source);
+        init?.signal?.throwIfAborted();
+        return new Response(JSON.stringify(result), {
+          status: action === 'bind' ? 202 : 200, headers: { 'Content-Type': 'application/json' },
+        });
+      }
       switch (`${method} ${path}`) {
         case 'GET /api/catalog':
           result = regionalCatalog;
@@ -213,7 +237,7 @@ export function createIosApiFetch(call: typeof callIos = callIos, region: Worksp
           break;
         }
         case 'GET /api/sources':
-          result = { sources: region === 'cn' ? [await getConnection()] : [] };
+          result = { sources: browserSources ? await browserSources.list() : [await getConnection()] };
           break;
         case 'POST /api/sources/lxns/bind':
           result = await sourceOperation(connection => bind(connection, body.token));

@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildIosPortal } from './build-ios-portal.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const mode = process.argv[2];
@@ -21,6 +22,7 @@ try {
   run('pnpm', ['build']);
   cpSync(join(root, 'ios'), projectDirectory, { recursive: true, filter: path => !['www', '.DS_Store', 'xcuserdata'].includes(basename(path)) });
   cpSync(join(root, 'dist'), join(projectDirectory, 'www'), { recursive: true });
+  await buildIosPortal(join(projectDirectory, 'www'));
   mkdirSync(output, { recursive: true });
 
   const simulator = mode === 'simulator';

@@ -31,7 +31,7 @@ pnpm start
 
 在国服的「设置」中，填写落雪的中二节奏个人 API Token，绑定后点击「同步成绩」。也可在同一位置导入落雪成绩 CSV 或个人成绩 JSON，单个文件最大 10 MB。
 
-日服桌面网页版可在「成绩来源」选择 MuNET、Rin服或大饼。点击「绑定账号」，在弹出的来源网页完成登录，回到设置后点击「同步成绩」。网页绑定需要本机 Chrome 或通过 `pnpm browser:install` 安装的 Chromium。日服网页与 iPhone 也可直接导入来源导出的 JSON。
+日服桌面网页版和 iPhone 版均可在「成绩来源」选择 MuNET、Rin服或大饼。点击「绑定账号」，在打开的来源网页完成登录。iPhone 需再轻点「确认绑定」，回到设置后即可同步成绩。桌面网页版需要本机 Chrome 或通过 `pnpm browser:install` 安装的 Chromium。两端也可直接导入来源导出的 JSON。
 
 同步与导入支持 BAS、ADV、EXP、MAS、ULT，保留来源提供的 CLEAR、FC、AJ、AJC 等标记。[使用指南](docs/usage.md#sync) · [落雪个人 API](https://maimai.lxns.net/docs/api/chunithm#个人-api)
 
@@ -54,7 +54,7 @@ SQLite 数据库位于 `.machun.local/`。已有数据库会在启动时自动�
 
 ## iPhone 应用
 
-iPhone 版支持 iOS 17 及以上。页面沿用移动网页版，成绩和封面保存在应用沙箱内，落雪 Token 存在 Keychain。
+iPhone 版支持 iOS 17 及以上。成绩和封面保存在应用沙箱内，落雪 Token 存在 Keychain。日服各来源的网页登录会话各自保存在应用的 WebKit 存储中，解绑会清除对应会话。
 
 GitHub Release 提供未签名 IPA。下载后需要自行签名，再安装到设备。[下载最新版 IPA](https://github.com/MAK1MA27/MACHUN1-CN/releases/latest/download/MACHUN1-CN-unsigned.ipa) · [发布记录](https://github.com/MAK1MA27/MACHUN1-CN/releases) · [IPA 构建与签名](docs/local.md#ios-build)
 

@@ -13,7 +13,6 @@ import { createB30Export, createB30CandidatesExport, createAjB30Export, createB5
 import { createDownloadResource, type DownloadResource } from "./core/fileDelivery";
 import { ImageExportDialog } from "./components/ImageExportDialog";
 import { RegionSwitcher } from "./components/RegionSwitcher";
-import { isIosApp } from "./core/iosBridge";
 import type { WorkspaceSnapshot } from "./accountTypes";
 import { workspaceRegion } from "./core/regions";
 import { useWorkspace } from "./components/useWorkspace";
@@ -80,7 +79,7 @@ function App({ initial, initialNotice }: AppProps) {
     workspace.apply(result.workspace);
     setNotice({ kind: result.report.invalidEntries + result.report.unknownCharts > 0 ? "warning" : "success",
       text: `${SCORE_SOURCE_LABELS[result.source]}同步完成：${sourceReportText(result.report)}` });
-  }, isChina || !isIosApp());
+  });
 
   const imageExportDisabled = exportingImage || sourceSync.loading;
 

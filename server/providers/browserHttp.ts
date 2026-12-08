@@ -1,4 +1,4 @@
-import type { BrowserSession } from "../provider";
+import type { ProviderSession } from "../provider";
 import { SyncError } from "../provider";
 import type { ScoreAchievements } from "../../src/types";
 import { readScoreAchievements } from "../../src/core/scoreAchievements";
@@ -16,7 +16,7 @@ export function identifier(value: unknown): string | null {
 }
 
 export async function requestJson(
-  session: BrowserSession,
+  session: ProviderSession,
   url: string,
   options: { method?: "GET" | "POST"; headers?: Record<string, string>; data?: unknown } = {},
 ): Promise<{ status: number; payload: unknown }> {

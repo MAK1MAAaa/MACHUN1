@@ -69,7 +69,7 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
   const source = isChina ? "lxns" : selectedSource;
   const card = SOURCE_CARDS[source];
   const canImport = isChina || source !== "lxns";
-  const canBindBrowser = !isChina && source !== "lxns" && !isIosApp();
+  const canBindBrowser = !isChina && source !== "lxns";
   const canSync = isChina || canBindBrowser;
   const helpTitle = isChina ? "国服 · 落雪同步方法" : `${card.title} ${canBindBrowser ? "同步与导入帮助" : "导入帮助"}`;
 
@@ -228,6 +228,7 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
       </ol>}
       {canBindBrowser && <ol className="source-help-steps">
         <li>点击「绑定账号」，在打开的网页中完成登录。</li>
+        {isIosApp() && <li>登录后，轻点「确认绑定」。</li>}
         <li>设置中显示已绑定后，点击「同步成绩」。</li>
       </ol>}
       <dl className="source-help-details">

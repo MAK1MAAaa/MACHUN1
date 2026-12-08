@@ -1,7 +1,6 @@
-import { createHash } from "node:crypto";
 import type { SourceIdentity, SyncProgress } from "../../src/syncTypes";
 import { requireIdentity, SyncError } from "../provider";
-import type { BrowserProvider, BrowserSession } from "../provider";
+import type { BrowserProvider, ProviderSession } from "../provider";
 import type { ScoreAchievements } from "../../src/types";
 import { mergeScoreAchievements, readScoreAchievements } from "../../src/core/scoreAchievements";
 
@@ -85,7 +84,7 @@ class OtogameApi {
   private readonly abort = new AbortController();
   private readonly onClose = () => this.abort.abort();
 
-  constructor(private readonly session: BrowserSession, private readonly reportProgress?: ProgressReporter) {
+  constructor(private readonly session: ProviderSession, private readonly reportProgress?: ProgressReporter) {
     session.context.on("close", this.onClose);
   }
 
@@ -356,9 +355,9 @@ function normalizeHistoryEntry(value: unknown): HistoryEntry {
     || typeof score !== "number" || !Number.isInteger(score) || score < 0 || score > 1_010_000
     || track !== undefined && (typeof track !== "number" || !Number.isInteger(track) || track < 0)) throw invalidResponse();
   // Repeated plays can still carry stronger achievement metadata.
-  const key = createHash("sha256").update(JSON.stringify([
+  const key = JSON.stringify([
     timestamp, identifier(music.musicId) ?? null, music.name, difficulty, score, track ?? null,
-  ])).digest("hex");
+  ]);
   return {
     timestamp, key,
     score: difficulty <= 4 ? {

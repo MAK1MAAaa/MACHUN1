@@ -1,5 +1,5 @@
 import type { SourceIdentity } from "../../src/syncTypes";
-import { requireIdentity, SyncError, type BrowserProvider, type BrowserSession } from "../provider";
+import { requireIdentity, SyncError, type BrowserProvider, type ProviderSession } from "../provider";
 import { identifier, isObject, REQUEST_TIMEOUT, safeMusicDetails } from "./browserHttp";
 
 const PORTAL = "https://portal.mumur.net";
@@ -13,7 +13,7 @@ interface MuNetState {
 }
 
 async function requestJson(
-  session: BrowserSession,
+  session: ProviderSession,
   url: string,
   options: { method?: "GET" | "POST"; headers?: Record<string, string>; data?: unknown; v3?: boolean } = {},
   acceptedErrors: readonly number[] = [],
@@ -66,7 +66,9 @@ async function requestJson(
 
 function subject(token: string): string {
   try {
-    const claims: unknown = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
+    const encoded = token.split(".")[1].replaceAll("-", "+").replaceAll("_", "/");
+    const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
+    const claims: unknown = JSON.parse(new TextDecoder().decode(bytes));
     if (isObject(claims)) {
       const id = identifier(claims.sub);
       if (id && /^\d+$/.test(id) && Number.isSafeInteger(Number(id))) return id;
@@ -75,7 +77,7 @@ function subject(token: string): string {
   throw new SyncError("AUTH_REQUIRED", "MuNET 登录状态无效，请重新网页登录。", 401);
 }
 
-async function createClient(session: BrowserSession) {
+async function createClient(session: ProviderSession) {
   if (new URL(session.page.url()).origin !== PORTAL) {
     throw new SyncError("AUTH_REQUIRED", "请先在 MuNET 门户完成登录。", 401);
   }

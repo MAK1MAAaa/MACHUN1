@@ -113,7 +113,7 @@ final class MachunNativeServices {
     private func storageKey(in params: [String: Any], region: MachunWorkspaceRegion) throws -> String {
         guard params["region"] as? String == region.rawValue,
               let key = params["key"] as? String,
-              key == "workspace" || (region == .cn && key == "source") else {
+              key == "workspace" || (region == .cn && key == "source") || (region == .jp && key == "browserSources") else {
             throw MachunServiceError("本地数据请求无效。")
         }
         return key

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { WorkspaceSnapshot } from '../accountTypes';
+import { BROWSER_SOURCES, type BrowserSource, type SourceIdentity } from '../syncTypes';
 import { catalogByKey } from './catalog';
 import type { callIos } from './iosBridge';
 import { createIosApiFetch } from './iosWorkspace';
@@ -12,6 +13,11 @@ function createTestPhone() {
   const requests: Record<string, unknown>[] = [];
   const operations: string[] = [];
   const coverRequests: { operation: string; params: Record<string, unknown> }[] = [];
+  const portalRequests: { operation: string; params: Record<string, unknown> }[] = [];
+  const portalIdentities = new Map<BrowserSource, SourceIdentity>();
+  const portalBindings = new Map<BrowserSource, (identity: SourceIdentity | null) => void>();
+  const portalScores = new Map<BrowserSource, unknown>();
+  const portalErrors = new Map<BrowserSource, { code: string; error: string }>();
   let keychainToken: string | null = null;
   let rejectWrite = false;
   let playerName = '测试玩家';
@@ -19,6 +25,31 @@ function createTestPhone() {
   const bridge = (async (operation, params = {}) => {
     operations.push(operation);
     const storageKey = `${params.region}:${params.key}`;
+    if (operation.startsWith('portal.')) {
+      portalRequests.push({ operation, params });
+      const source = BROWSER_SOURCES.find(source => source === params.source);
+      if (!source || Object.keys(params).length !== 1) throw new Error('unexpected portal request');
+      switch (operation) {
+        case 'portal.identity': return { ok: true, value: portalIdentities.get(source) ?? null };
+        case 'portal.bind': {
+          const value = await new Promise<SourceIdentity | null>(resolve => { portalBindings.set(source, resolve); });
+          portalBindings.delete(source);
+          if (value) portalIdentities.set(source, value);
+          return { ok: true, value };
+        }
+        case 'portal.cancel':
+          portalBindings.get(source)?.(null);
+          return { ok: true, value: true };
+        case 'portal.unbind':
+          portalIdentities.delete(source);
+          return { ok: true, value: true };
+        case 'portal.sync': {
+          const failure = portalErrors.get(source);
+          return failure ? { ok: false, ...failure } : { ok: true, value: portalScores.get(source) };
+        }
+        default: throw new Error('unexpected portal operation');
+      }
+    }
     switch (operation) {
       case 'storage.read': return structuredClone(stored.get(storageKey) ?? null);
       case 'storage.write':
@@ -45,7 +76,11 @@ function createTestPhone() {
   }) as typeof callIos;
 
   return {
-    bridge, stored, requests, operations, coverRequests,
+    bridge, stored, requests, operations, coverRequests, portalRequests, portalIdentities, portalScores, portalErrors,
+    async completePortalBinding(source: BrowserSource, identity: SourceIdentity) {
+      await vi.waitFor(() => expect(portalBindings.has(source)).toBe(true));
+      portalBindings.get(source)!(identity);
+    },
     setPlayerName(name: string) { playerName = name; },
     setScores(loader: typeof getScores) { getScores = loader; },
     rejectWrites() { rejectWrite = true; },
@@ -116,9 +151,11 @@ describe('iOS workspace', () => {
     expect((await jp('/api/workspace/migrate', { method: 'POST', body: '{}' })).status).toBe(404);
     expect((await action(jp, { type: 'import', source: 'lxns', filename: 'scores.csv', raw: '' })).status).toBe(400);
     const jpClient = createSyncClient(jp);
-    await expect(jpClient.list()).resolves.toEqual([]);
+    await expect(jpClient.list()).resolves.toMatchObject(BROWSER_SOURCES.map(source => ({ source, status: 'unbound', bound: false })));
     await expect(jpClient.unbind()).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    expect([...new Set(phone.operations)]).toEqual(['storage.read', 'storage.write']);
+    await expect(cnClient.bind(undefined, 'munet')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(new Set(phone.operations)).toEqual(new Set(['storage.read', 'storage.write', 'portal.identity']));
+    expect(phone.portalRequests).toEqual(BROWSER_SOURCES.map(source => ({ operation: 'portal.identity', params: { source } })));
 
     const reopenedJp = createIosApiFetch(phone.bridge, 'jp');
     expect(await workspace(reopenedJp)).toMatchObject({ revision: 2, exportNickname: '', state: {
@@ -229,5 +266,86 @@ describe('iOS workspace', () => {
     phone.rejectWrites();
     expect((await action(local, { type: 'clear' })).status).toBe(500);
     expect((await workspace(local)).state.scores[chartId].score).toBe(1_000_000);
+  });
+});
+
+describe('iOS JP browser sources', () => {
+  const songId = '2739';
+  const key = `${songId}:MAS`;
+  const identity = { id: 'local-player', label: '日服玩家', cardId: 'local-card' };
+  const score = 1_008_123;
+  const detail = { musicId: songId, level: 3, scoreMax: score, full_combo: 'alljustice' };
+  const payloads = {
+    munet: { gameId: 'SDHD', userMusicDetailList: [detail] },
+    rin: { userMusicDetailList: [detail] },
+    otogame: { data: { old_rating_list: [{ song_id: songId, difficulty: 'MAS', score, full_combo: 'alljustice' }] } },
+  };
+
+  it.each(BROWSER_SOURCES)('binds, syncs, restores and unlinks %s without writing into CN', async source => {
+    const phone = createTestPhone();
+    const jp = createIosApiFetch(phone.bridge, 'jp');
+    const cn = createIosApiFetch(phone.bridge, 'cn');
+    const client = createSyncClient(jp);
+    const jpChart = getRegionCatalog('jp').charts.find(chart => chart.id === songId && chart.difficulty === 'MAS')!;
+    await expect(action(cn, importScore(songId, 1_004_000))).resolves.toMatchObject({ ok: true });
+    const cnBefore = await workspace(cn);
+    const awaitingLogin = await client.bind(undefined, source);
+    expect(awaitingLogin).toMatchObject({ source, status: 'binding', bound: false, identity: null });
+    await phone.completePortalBinding(source, identity);
+    await vi.waitFor(async () => {
+      expect(await client.list()).toContainEqual(expect.objectContaining({ source, status: 'ready', bound: true, identity }));
+    });
+
+    phone.portalScores.set(source, payloads[source]);
+    const synced = await client.sync(source);
+    expect(synced).toMatchObject({
+      source,
+      report: { importedScores: 1, invalidEntries: 0 },
+      connection: { source, status: 'ready', bound: true, identity, lastSuccessAt: expect.any(String) },
+    });
+    expect(synced.workspace?.state.scores[key]).toMatchObject({ source, score, constant: jpChart.constant, combo: 'aj' });
+    expect(await workspace(cn)).toEqual(cnBefore);
+    expect(phone.operations).not.toContain('token.write');
+    expect(phone.requests).toEqual([]);
+
+    const reopened = createSyncClient(createIosApiFetch(phone.bridge, 'jp'));
+    expect(await reopened.list()).toContainEqual(expect.objectContaining({
+      source, status: 'ready', bound: true, identity, lastSuccessAt: synced.connection.lastSuccessAt,
+    }));
+    expect((await reopened.unbind(source))).toMatchObject({ source, status: 'unbound', identity: null });
+    expect(phone.portalIdentities.has(source)).toBe(false);
+    expect((await workspace(jp)).state.scores[key]).toMatchObject({ source, score });
+    expect(await workspace(cn)).toEqual(cnBefore);
+  });
+
+  it('cancels a pending relogin without removing the existing portal account', async () => {
+    const phone = createTestPhone();
+    phone.portalIdentities.set('munet', identity);
+    const client = createSyncClient(createIosApiFetch(phone.bridge, 'jp'));
+
+    expect(await client.bind(undefined, 'munet')).toMatchObject({ status: 'binding', identity });
+    await vi.waitFor(() => expect(phone.portalRequests).toContainEqual({ operation: 'portal.bind', params: { source: 'munet' } }));
+    expect(await client.unbind('munet')).toMatchObject({ status: 'ready', bound: true, identity });
+    expect(phone.portalIdentities.get('munet')).toEqual(identity);
+    expect(phone.portalRequests).toContainEqual({ operation: 'portal.cancel', params: { source: 'munet' } });
+    expect(phone.portalRequests.some(request => request.operation === 'portal.unbind')).toBe(false);
+  });
+
+  it('reports an expired portal session and preserves the synced scores and success time', async () => {
+    const phone = createTestPhone();
+    phone.portalIdentities.set('rin', identity);
+    phone.portalScores.set('rin', payloads.rin);
+    const jp = createIosApiFetch(phone.bridge, 'jp');
+    const client = createSyncClient(jp);
+    const synced = await client.sync('rin');
+    const before = await workspace(jp);
+    const stale = { code: 'AUTH_REQUIRED', error: '请重新登录。' };
+
+    phone.portalErrors.set('rin', stale);
+    await expect(client.sync('rin')).rejects.toMatchObject({ code: stale.code, message: stale.error });
+    expect(await client.list()).toContainEqual(expect.objectContaining({
+      source: 'rin', status: 'auth_required', lastSuccessAt: synced.connection.lastSuccessAt,
+    }));
+    expect(await workspace(jp)).toEqual(before);
   });
 });

@@ -12,6 +12,7 @@
 		000000000000000000000069 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MachunCoverStore.swift; sourceTree = "<group>";};
 		00000000000000000000006A = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>";};
 		00000000000000000000006B = {isa = PBXFileReference; lastKnownFileType = folder; path = www; sourceTree = "<group>";};
+		00000000000000000000006C = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MachunPortalSources.swift; sourceTree = "<group>";};
 		0000000000000000000000C8 = {isa = PBXBuildFile; fileRef = 000000000000000000000064 /* MachunApp.swift */;};
 		0000000000000000000000C9 = {isa = PBXBuildFile; fileRef = 000000000000000000000065 /* MachunViewController.swift */;};
 		0000000000000000000000CA = {isa = PBXBuildFile; fileRef = 000000000000000000000066 /* MachunAssetHandler.swift */;};
@@ -20,6 +21,7 @@
 		0000000000000000000000CD = {isa = PBXBuildFile; fileRef = 000000000000000000000069 /* MachunCoverStore.swift */;};
 		0000000000000000000000CE = {isa = PBXBuildFile; fileRef = 00000000000000000000006A /* Assets.xcassets */;};
 		0000000000000000000000CF = {isa = PBXBuildFile; fileRef = 00000000000000000000006B /* www */;};
+		0000000000000000000000D0 = {isa = PBXBuildFile; fileRef = 00000000000000000000006C /* MachunPortalSources.swift */;};
 		000000000000000000000001 = {
 			isa = PBXProject;
 			attributes = { BuildIndependentTargetsInParallel = 1;
@@ -37,7 +39,7 @@
 			projectRoot = "";
 			targets = (000000000000000000000005,);
 		};
-		000000000000000000000002 = {isa = PBXGroup; children = (000000000000000000000064, 000000000000000000000065, 000000000000000000000066, 000000000000000000000067, 000000000000000000000068, 000000000000000000000069, 00000000000000000000006A, 00000000000000000000006B, 000000000000000000000003,); sourceTree = "<group>";};
+		000000000000000000000002 = {isa = PBXGroup; children = (000000000000000000000064, 000000000000000000000065, 000000000000000000000066, 000000000000000000000067, 000000000000000000000068, 000000000000000000000069, 00000000000000000000006C, 00000000000000000000006A, 00000000000000000000006B, 000000000000000000000003,); sourceTree = "<group>";};
 		000000000000000000000003 = {isa = PBXGroup; children = (000000000000000000000004,); name = Products; sourceTree = "<group>";};
 		000000000000000000000004 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "MACHUN1-CN.app"; sourceTree = BUILT_PRODUCTS_DIR;};
 		000000000000000000000005 = {
@@ -51,7 +53,7 @@
 			productReference = 000000000000000000000004;
 			productType = "com.apple.product-type.application";
 		};
-		000000000000000000000006 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (0000000000000000000000C8, 0000000000000000000000C9, 0000000000000000000000CA, 0000000000000000000000CB, 0000000000000000000000CC, 0000000000000000000000CD,); runOnlyForDeploymentPostprocessing = 0;};
+		000000000000000000000006 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (0000000000000000000000C8, 0000000000000000000000C9, 0000000000000000000000CA, 0000000000000000000000CB, 0000000000000000000000CC, 0000000000000000000000CD, 0000000000000000000000D0,); runOnlyForDeploymentPostprocessing = 0;};
 		000000000000000000000007 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (0000000000000000000000CE, 0000000000000000000000CF,); runOnlyForDeploymentPostprocessing = 0;};
 		000000000000000000000008 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
 		000000000000000000000009 = {isa = XCConfigurationList; buildConfigurations = (00000000000000000000000B, 00000000000000000000000C,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
