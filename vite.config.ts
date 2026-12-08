@@ -18,6 +18,9 @@ const privateFiles = [...privateDirectories].map(directory =>
 
 export default defineConfig({
   plugins: [react()],
+  optimizeDeps: {
+    entries: ["index.html"],
+  },
   server: {
     host: "127.0.0.1",
     port: 4399,
