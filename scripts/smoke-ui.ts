@@ -700,6 +700,64 @@ async function verifyMobileRecordsFilterLayout(page: Page) {
   }
 }
 
+async function verifyRecordsTableWidth(page: Page) {
+  const viewport = page.viewportSize();
+  assert(viewport);
+  const { height } = viewport;
+  const scroller = page.locator('.records-browser .record-table-wrap');
+  async function measure(width: number) {
+    await page.setViewportSize({ width, height });
+    return scroller.evaluate(node => {
+      const element = node as HTMLElement;
+      const style = getComputedStyle(element);
+      return {
+        columns: Array.from(element.querySelectorAll('thead th'), header => header.getBoundingClientRect().width),
+        overflow: element.scrollWidth - element.clientWidth,
+        trackHeight: element.offsetHeight - element.clientHeight - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth),
+      };
+    });
+  }
+
+  try {
+    const wide = await measure(1440);
+    const medium = await measure(1180);
+    const narrow = await measure(1000);
+    assert(wide.columns.length > 1 && wide.overflow === 0);
+    assert(wide.columns[0] > medium.columns[0] && medium.columns[0] >= narrow.columns[0] - 1,
+      'the song column should shrink as the table narrows');
+    for (const size of [medium, narrow]) {
+      assert.equal(size.columns.length, wide.columns.length);
+      assert(size.columns.slice(1).every((value, index) => Math.abs(value - wide.columns[index + 1]) <= 1),
+        'narrowing the table should preserve every column after the song column');
+      assert(size.overflow > 0 && size.trackHeight >= 1, 'an overflowing records table must render a horizontal scrollbar');
+    }
+    const track = await scroller.evaluate((element, trackHeight) => {
+      element.scrollLeft = 0;
+      element.scrollIntoView({ block: 'end', behavior: 'instant' });
+      const box = element.getBoundingClientRect();
+      const visibleRight = box.left + element.clientLeft + element.clientWidth;
+      return {
+        y: box.top + element.clientTop + element.clientHeight + trackHeight / 2,
+        thumb: visibleRight - element.clientWidth / 2,
+        visibleRight,
+      };
+    }, narrow.trackHeight);
+    await page.mouse.move(track.thumb, track.y);
+    await page.mouse.down();
+    try { await page.mouse.move(track.visibleRight - 4, track.y, { steps: 4 }); }
+    finally { await page.mouse.up(); }
+    const scroll = await scroller.evaluate(element => ({
+      offset: element.scrollLeft,
+      lastColumnRight: element.querySelector('th:last-child')!.getBoundingClientRect().right,
+    }));
+    assert(scroll.offset > 0 && scroll.lastColumnRight <= track.visibleRight + 1,
+      'dragging the records scrollbar must reveal the last column');
+  } finally {
+    await scroller.evaluate(element => { element.scrollLeft = 0; });
+    await page.setViewportSize(viewport);
+  }
+}
+
 async function verifyRegionSwitch(page: Page, origin: string) {
   const switcher = page.getByRole('group', { name: '工作台区服' });
   const cn = switcher.getByRole('button', { name: '国服', exact: true });
@@ -1183,6 +1241,7 @@ try {
   browser = await chromium.launch({
     channel: existsSync(chromium.executablePath()) ? 'chromium' : 'chrome',
     args: ['--host-resolver-rules=MAP assets2.lxns.net ~NOTFOUND'],
+    ignoreDefaultArgs: ['--hide-scrollbars'],
   });
   const clean = await browser.newPage({ baseURL: running.origin });
   const cleanStart = await openWorkspace(clean, running.origin);
@@ -1217,6 +1276,7 @@ try {
 
   const row = await chartRow(page);
   await verifyDesktopRecordsFilterLayout(page);
+  await verifyRecordsTableWidth(page);
   await page.getByRole('button', { name: '显示未游玩谱面' }).click();
   await row.getByText('未游玩', { exact: true }).first().waitFor();
   assert.equal(await row.getByRole('button', { name: '录入分数', exact: true }).count(), 0);
@@ -1292,6 +1352,8 @@ try {
   assert.equal(coverFetches, 1);
   const mobileRow = await chartRow(phone);
   await mobileRow.getByText(formatScore(1_006_000), { exact: true }).waitFor();
+  assert(await phone.locator('.records-browser .record-table-wrap').evaluate(element => element.scrollWidth <= element.clientWidth + 1),
+    'mobile record cards must fit without horizontal scrolling');
   assert.equal(await mobileRow.getByRole('button', { name: /^(修改分数|录入分数|删除)$/ }).count(), 0);
   const mobileSettings = await openSettings(phone);
   await mobileSettings.getByText(lxnsNickname, { exact: true }).waitFor();
@@ -1313,6 +1375,7 @@ try {
   console.log('PASS: desktop and floating mobile navigation switch one panel at a time, preserve filters and generated results, and keep downloads and syncing in Settings');
   console.log('PASS: desktop records filters and actions share equal grid columns at 1024px, 1180px, 1440px and 1536px');
   console.log('PASS: expanded records filters align their bottom actions with both columns at 390px and 859px');
+  console.log('PASS: the desktop records table shrinks the song column first and scrolls to its right edge; mobile cards fit without horizontal scrolling');
   console.log('PASS: CN migrates only LXNS scores, hides manual score entry and filters, imports LXNS files, and persists after SQLite restart');
   console.log('PASS: cover download is the only CN local data action; B30 exports only PNG, using the bound LXNS nickname or the unbound fallback');
   console.log('PASS: LXNS token binding, score sync and JSON import of all five chart difficulties, including ULT 15.0 with its release date');

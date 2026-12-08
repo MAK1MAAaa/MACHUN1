@@ -89,17 +89,58 @@
 .records-reset { background: transparent; box-shadow: none; }
 .records-unplayed-toggle:disabled { opacity: 0.45; cursor: not-allowed; }
 
-.records-browser .record-table-wrap { min-width: 0; width: 100%; max-width: 100%; margin-top: 16px; }
-.records-browser .record-table { table-layout: fixed; min-width: 1220px; }
-.records-col-difficulty { width: 96px; }
-.records-col-level { width: 80px; }
-.records-col-constant { width: 92px; }
-.records-col-genre { width: 124px; }
-.records-col-version { width: 112px; }
-.records-col-source { width: 104px; }
-.records-col-score { width: 128px; }
-.records-col-rating { width: 106px; }
-.records-col-actions { width: 120px; }
+.records-browser .record-table-wrap {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  margin-top: 16px;
+  scrollbar-color: var(--muted-light) var(--surface-2);
+}
+@supports selector(::-webkit-scrollbar) {
+  .records-browser .record-table-wrap {
+    /* Non-auto values take precedence over the custom scrollbar styles. */
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  .records-browser .record-table-wrap::-webkit-scrollbar { height: 12px; }
+  .records-browser .record-table-wrap::-webkit-scrollbar-track { background: var(--surface-2); }
+  .records-browser .record-table-wrap::-webkit-scrollbar-thumb {
+    border: 2px solid var(--surface-2);
+    border-radius: 999px;
+    background: var(--muted-light);
+  }
+  .records-browser .record-table-wrap::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+}
+.records-browser .record-table {
+  --records-song-min-width: 260px;
+  --records-difficulty-width: 96px;
+  --records-level-width: 80px;
+  --records-constant-width: 92px;
+  --records-genre-width: 124px;
+  --records-version-width: 112px;
+  --records-source-width: 104px;
+  --records-score-width: 128px;
+  --records-rating-width: 106px;
+  --records-actions-width: 0px;
+  table-layout: fixed;
+  /* The song column takes the remaining width once the other columns are fixed. */
+  min-width: calc(
+    var(--records-song-min-width) + var(--records-difficulty-width) + var(--records-level-width)
+    + var(--records-constant-width) + var(--records-genre-width) + var(--records-version-width)
+    + var(--records-source-width) + var(--records-score-width) + var(--records-rating-width)
+    + var(--records-actions-width)
+  );
+}
+.records-browser .record-table:has(.records-col-actions) { --records-actions-width: 120px; }
+.records-col-difficulty { width: var(--records-difficulty-width); }
+.records-col-level { width: var(--records-level-width); }
+.records-col-constant { width: var(--records-constant-width); }
+.records-col-genre { width: var(--records-genre-width); }
+.records-col-version { width: var(--records-version-width); }
+.records-col-source { width: var(--records-source-width); }
+.records-col-score { width: var(--records-score-width); }
+.records-col-rating { width: var(--records-rating-width); }
+.records-col-actions { width: var(--records-actions-width); }
 
 .records-browser .record-table th,
 .records-browser .record-table td {
