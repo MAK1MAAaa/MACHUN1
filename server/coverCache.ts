@@ -10,19 +10,25 @@ import { SyncError } from "./provider";
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
 const COVER_WORKERS = 4;
 const DOWNLOAD_TIMEOUT_MS = 15_000;
+const PNG_SIGNATURE = Buffer.from("89504e470d0a1a0a", "hex");
+const PNG_END = Buffer.from("0000000049454e44ae426082", "hex");
 
 interface CoverSource {
   url: string;
   filenames: string[];
 }
 
-function isJpeg(bytes: Buffer): boolean {
-  return bytes.length >= 5 && bytes.length <= MAX_COVER_BYTES
-    && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+function isCover(bytes: Buffer, filename: string): boolean {
+  if (bytes.length > MAX_COVER_BYTES) return false;
+  if (filename.endsWith(".png")) {
+    return bytes.length >= 57 && bytes.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)
+      && bytes.subarray(-PNG_END.length).equals(PNG_END);
+  }
+  return bytes.length >= 5 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
     && bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9;
 }
 
-async function downloadJpeg(fetcher: typeof fetch, url: string, signal: AbortSignal): Promise<Buffer> {
+async function downloadCover(fetcher: typeof fetch, url: string, filename: string, signal: AbortSignal): Promise<Buffer> {
   const response = await fetcher(url, {
     redirect: "error",
     signal: AbortSignal.any([signal, AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)]),
@@ -47,7 +53,7 @@ async function downloadJpeg(fetcher: typeof fetch, url: string, signal: AbortSig
     reader.releaseLock();
   }
   const data = Buffer.concat(chunks, size);
-  if (!isJpeg(data)) throw new Error("Cover is not a JPEG");
+  if (!isCover(data, filename)) throw new Error("Invalid cover image");
   return data;
 }
 
@@ -65,7 +71,7 @@ export class CoverCache {
     for (const { id, coverUrl } of charts) {
       const sourceName = catalogCoverFilename(coverUrl);
       if (!sourceName || !/^[0-9]+$/.test(id)) continue;
-      const filename = `${id}.jpg`;
+      const filename = sourceName.endsWith(".png") ? `${id}.png` : `${id}.jpg`;
       if (this.filenames.has(filename)) continue;
       this.filenames.add(filename);
       const source = this.sources.get(sourceName);
@@ -152,7 +158,7 @@ export class CoverCache {
 
   private async read(filename: string): Promise<Buffer | null> {
     const wasCached = this.cached.has(filename);
-    const data = await this.readJpeg(filename);
+    const data = await this.readCover(filename);
     if (data) {
       this.cached.add(filename);
       this.failures.delete(filename);
@@ -162,17 +168,17 @@ export class CoverCache {
 
   private async readLegacy(sourceName: string): Promise<Buffer | null> {
     // A numeric upstream name may already be a different song's ID filename.
-    return this.filenames.has(sourceName) ? null : this.readJpeg(sourceName);
+    return this.filenames.has(sourceName) ? null : this.readCover(sourceName);
   }
 
-  private async readJpeg(filename: string): Promise<Buffer | null> {
+  private async readCover(filename: string): Promise<Buffer | null> {
     try {
       const file = await open(join(this.directory, filename), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
       try {
         const info = await file.stat();
         if (info.isFile() && info.size <= MAX_COVER_BYTES) {
           const data = await file.readFile();
-          if (isJpeg(data)) return data;
+          if (isCover(data, filename)) return data;
         }
       } finally {
         await file.close();
@@ -201,7 +207,7 @@ export class CoverCache {
         if (signal.aborted) return;
         try {
           if (await this.read(filename)) continue;
-          download ??= this.readLegacy(sourceName).then(data => data ?? downloadJpeg(this.fetcher, url, signal));
+          download ??= this.readLegacy(sourceName).then(data => data ?? downloadCover(this.fetcher, url, sourceName, signal));
           const data = await download;
           signal.throwIfAborted();
           const temporary = join(this.directory, `.${filename}.${randomUUID()}.tmp`);
