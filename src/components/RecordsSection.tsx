@@ -104,7 +104,7 @@ export function RecordsSection({ region, scores, nicknameOverrides, onEnterScore
             aria-label="搜索"
             value={filters.query}
             onChange={(event) => changeFilter("query", event.target.value)}
-            placeholder="曲名、别名、ID 或难度"
+            placeholder="曲名/别名/ID/难度"
           />
         </label>
         <button
@@ -138,21 +138,21 @@ export function RecordsSection({ region, scores, nicknameOverrides, onEnterScore
               {constantOptions.map((constant) => <option key={constant} value={constant}>{constant}</option>)}
             </select>
           </label>
-          <label className="records-filter records-genre-filter">
+          <label className="records-filter">
             <span>分类</span>
             <select aria-label="分类" value={filters.genre} onChange={(event) => changeFilter("genre", event.target.value)}>
               <option value="">全部分类</option>
               {options.genres.map((genre) => <option key={genre} value={genre}>{genre}</option>)}
             </select>
           </label>
-          <label className="records-filter records-version-filter">
+          <label className="records-filter">
             <span>版本</span>
             <select aria-label="版本" value={filters.version} onChange={(event) => changeFilter("version", event.target.value)}>
               <option value="">全部版本</option>
               {options.versions.map((version) => <option key={version} value={version}>{version}</option>)}
             </select>
           </label>
-          <label className="records-filter records-source-filter">
+          <label className="records-filter">
             <span>来源</span>
             <select aria-label="成绩来源" value={filters.source} onChange={(event) => changeFilter("source", event.target.value as RecordsFilters["source"])}>
               <option value="">全部来源</option>

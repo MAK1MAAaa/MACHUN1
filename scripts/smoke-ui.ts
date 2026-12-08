@@ -642,7 +642,37 @@ async function verifyMateSourceImports(page: Page) {
   }
 }
 
-async function verifyRecordsFilterLayout(page: Page) {
+async function verifyDesktopRecordsFilterLayout(page: Page) {
+  const viewport = page.viewportSize();
+  assert(viewport);
+  const filterGrid = page.locator('.records-filters');
+  const controls = filterGrid.locator('input, select, .records-filter-actions button');
+  assert.equal(await controls.count(), 9);
+  try {
+    for (const width of [1024, 1180, viewport.width, 1536]) {
+      await page.setViewportSize({ ...viewport, width });
+      const grid = await filterGrid.boundingBox();
+      const boxes = await Promise.all((await controls.all()).map(control => control.boundingBox()));
+      assert(grid && boxes.every(box => box !== null));
+      const columns = boxes.filter(box => Math.abs(box.y - boxes[0].y) <= 1);
+      assert(columns.length > 1);
+      if (width === 1180) assert(columns.length < boxes.length, 'the records filter should wrap at 1180px');
+      if (width === 1536) assert.equal(columns.length, boxes.length, 'all record filters should fit on one row at 1536px');
+      assert(Math.abs(boxes[7].y - boxes[8].y) <= 1, `record filter actions split at ${width}px`);
+      const lastColumn = columns[columns.length - 1];
+      assert(Math.abs(columns[0].x - grid.x) <= 1 && Math.abs(lastColumn.x + lastColumn.width - grid.x - grid.width) <= 1,
+        `record filter columns do not fill their grid at ${width}px`);
+      for (const [index, box] of boxes.entries()) {
+        assert(Math.abs(box.width - columns[0].width) <= 1 && Math.abs(box.x - columns[index % columns.length].x) <= 1,
+          `record filter control ${index + 1} does not fit its grid column at ${width}px`);
+      }
+    }
+  } finally {
+    await page.setViewportSize(viewport);
+  }
+}
+
+async function verifyMobileRecordsFilterLayout(page: Page) {
   const viewport = page.viewportSize();
   assert(viewport);
   const records = page.getByRole('region', { name: '全部成绩', exact: true });
@@ -759,7 +789,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   const row = await chartRow(page, jpChart);
   const showFilters = page.getByRole('button', { name: '展开筛选', exact: true });
   if (await showFilters.isVisible()) await showFilters.click();
-  await verifyRecordsFilterLayout(page);
+  await verifyMobileRecordsFilterLayout(page);
   await page.getByRole('button', { name: '显示未游玩谱面' }).click();
   async function enterScore(target: Locator, score: number) {
     await target.getByRole('button', { name: '录入分数' }).click();
@@ -1186,6 +1216,7 @@ try {
   await closeSettings(initialSettings);
 
   const row = await chartRow(page);
+  await verifyDesktopRecordsFilterLayout(page);
   await page.getByRole('button', { name: '显示未游玩谱面' }).click();
   await row.getByText('未游玩', { exact: true }).first().waitFor();
   assert.equal(await row.getByRole('button', { name: '录入分数', exact: true }).count(), 0);
@@ -1280,6 +1311,7 @@ try {
   console.log('PASS: all 30 B30 preview cards, scores and Ratings fit in the viewport on desktop and phone without scrolling, including landscape');
   console.log('PASS: desktop header keeps navigation and settings aligned, with four columns when space permits and a two-by-two grid when narrow; mobile navigation stays fixed with a two-by-two grid');
   console.log('PASS: desktop and floating mobile navigation switch one panel at a time, preserve filters and generated results, and keep downloads and syncing in Settings');
+  console.log('PASS: desktop records filters and actions share equal grid columns at 1024px, 1180px, 1440px and 1536px');
   console.log('PASS: expanded records filters align their bottom actions with both columns at 390px and 859px');
   console.log('PASS: CN migrates only LXNS scores, hides manual score entry and filters, imports LXNS files, and persists after SQLite restart');
   console.log('PASS: cover download is the only CN local data action; B30 exports only PNG, using the bound LXNS nickname or the unbound fallback');
