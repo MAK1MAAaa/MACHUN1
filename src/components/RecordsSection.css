@@ -330,6 +330,24 @@
   padding-inline: 2px;
 }
 
+@media (width > 900px) {
+  .records-browser .record-table {
+    /* Keep cell borders attached to the pinned column when the table scrolls. */
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .records-browser .record-table :is(thead th:first-child, .records-song-cell) {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+  }
+  .records-browser .record-table .records-song-cell {
+    background-color: var(--surface-solid);
+    transition: background-color 140ms ease;
+  }
+  .records-browser .record-table tr:hover > .records-song-cell { background-color: var(--surface-hover); }
+}
+
 @media (max-width: 900px) {
   .records-browser .records-filters { grid-template-columns: minmax(0, 1fr); }
   .records-browser .records-filter-search { grid-template-rows: 18px 44px; }

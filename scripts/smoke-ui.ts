@@ -770,6 +770,26 @@ async function verifyRecordsTableWidth(page: Page) {
       };
     });
   }
+  async function measureSongColumn() {
+    return scroller.evaluate(element => {
+      const row = element.querySelector('tbody tr')!;
+      const songCell = row.querySelector('.records-song-cell')!;
+      const items = [
+        element.querySelector('thead th:first-child')!, songCell,
+        songCell.querySelector('.record-cover')!, songCell.querySelector('.record-title-details')!,
+      ];
+      const visibleLeft = element.getBoundingClientRect().left + element.clientLeft;
+      const visibleRight = visibleLeft + element.clientWidth;
+      return items.map(item => {
+        const box = item.getBoundingClientRect();
+        return {
+          left: box.left,
+          visible: box.width > 0 && box.left >= visibleLeft - 1 && box.right <= visibleRight + 1
+            && item.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)),
+        };
+      });
+    });
+  }
 
   try {
     const wide = await measure(1440);
@@ -800,16 +820,22 @@ async function verifyRecordsTableWidth(page: Page) {
         visibleRight,
       };
     }, narrow.trackHeight);
+    const beforeScroll = await measureSongColumn();
     await page.mouse.move(track.thumb, track.y);
     await page.mouse.down();
     try { await page.mouse.move(track.visibleRight - 4, track.y, { steps: 4 }); }
     finally { await page.mouse.up(); }
     const scroll = await scroller.evaluate(element => ({
       offset: element.scrollLeft,
-      lastColumnRight: element.querySelector('th:last-child')!.getBoundingClientRect().right,
+      songRight: element.querySelector('td.records-song-cell')!.getBoundingClientRect().right,
+      scoreLeft: element.querySelector('td.records-score-cell')!.getBoundingClientRect().left,
+      ratingRight: element.querySelector('td.records-rating-cell')!.getBoundingClientRect().right,
     }));
-    assert(scroll.offset > 0 && scroll.lastColumnRight <= track.visibleRight + 1,
-      'dragging the records scrollbar must reveal the last column');
+    assert(scroll.offset > 0 && scroll.scoreLeft >= scroll.songRight - 1 && scroll.ratingRight <= track.visibleRight + 1,
+      'dragging the records scrollbar must reveal both score columns beside the pinned song column');
+    const afterScroll = await measureSongColumn();
+    assert(afterScroll.every(({ left, visible }, index) => visible && Math.abs(left - beforeScroll[index].left) <= 1),
+      'the song header, cell, cover and title must stay visible and fixed on the left while scrolling');
   } finally {
     await scroller.evaluate(element => { element.scrollLeft = 0; });
     await page.setViewportSize(viewport);
@@ -896,6 +922,7 @@ async function verifyRecordsCardLayout(page: Page) {
           scores: Math.abs(score.top - rating.top) <= 1 && score.right <= rating.left + 1,
           fits: row.scrollWidth <= row.clientWidth + 1
             && cells.slice(1, 7).every(cell => cell.scrollWidth <= cell.clientWidth + 1),
+          songNotSticky: getComputedStyle(cells[0]).position !== 'sticky',
           borderless: cells.slice(1, 7).every(cell => {
             const style = getComputedStyle(cell);
             return [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth]
@@ -904,7 +931,7 @@ async function verifyRecordsCardLayout(page: Page) {
         };
       }), width > 760);
       assert.equal(layout.length, DIFFICULTIES.length);
-      assert(layout.every(card => card.grid && card.scores && card.fits && card.borderless),
+      assert(layout.every(card => card.grid && card.scores && card.fits && card.songNotSticky && card.borderless),
         `record cards should have ${width > 760 ? 'one row of six' : 'two rows of three'} borderless fields at ${width}px`);
     }
   } finally {
