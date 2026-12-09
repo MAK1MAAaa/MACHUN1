@@ -267,7 +267,7 @@ export async function generateConstantTablePng(groups: readonly ConstantTableGro
   const constants = validateConstantTableSelection(options.filters, getAvailableChartConstants(catalog, options.filters));
   const count = groups.reduce((sum, group) => sum + group.entries.length, 0);
   if (!count) throw new Error("没有可导出的谱面，请调整筛选条件。");
-  if (groups.length > constants.length || count > 5000 || groups.some(group => !constants.includes(group.constant))) throw new Error("定数表内容超出范围，请重新生成。");
+  if (groups.length > constants.length || count > 5000 || groups.some(group => !constants.includes(group.constant))) throw new Error("定数表内容超出范围，请调整筛选条件。");
   const columns = options.showScores ? 5 : 10;
   const cardWidth = (WIDTH - MARGIN * 2 - GAP * (columns - 1)) / columns;
   const cardHeight = options.showScores ? cardWidth / 2 : cardWidth;

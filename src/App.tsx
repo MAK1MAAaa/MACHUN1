@@ -70,6 +70,7 @@ function App({ initial, initialNotice }: AppProps) {
   const [scoreEntryError, setScoreEntryError] = useState<string | null>(null);
   const [scoreToDelete, setScoreToDelete] = useState<SingleRating | null>(null);
   const scoreEntryDialogRef = useRef<HTMLDialogElement>(null);
+  const siteHeaderRef = useRef<HTMLElement>(null);
   const wordmarkRef = useRef<HTMLSpanElement>(null);
   const catalogStampRef = useRef<HTMLDivElement>(null);
   const [exportingImage, setExportingImage] = useState(false);
@@ -87,14 +88,17 @@ function App({ initial, initialNotice }: AppProps) {
   const imageExportDisabled = exportingImage || sourceSync.loading;
 
   useLayoutEffect(() => {
+    const header = siteHeaderRef.current;
     const wordmark = wordmarkRef.current;
     const stamp = catalogStampRef.current;
-    if (!wordmark || !stamp) return;
+    if (!header || !wordmark || !stamp) return;
     const alignWordmark = () => {
       // The computed width excludes the transform, including after a font swap.
       const naturalWidth = Number.parseFloat(getComputedStyle(wordmark).width);
       if (naturalWidth > 0) {
-        wordmark.style.transform = `scaleX(${stamp.getBoundingClientRect().width / naturalWidth})`;
+        const width = stamp.getBoundingClientRect().width;
+        wordmark.style.transform = `scaleX(${width / naturalWidth})`;
+        header.style.setProperty("--wordmark-width", `${width}px`);
       }
     };
     alignWordmark();
@@ -250,7 +254,7 @@ function App({ initial, initialNotice }: AppProps) {
   return (<CoverRevisionContext.Provider value={covers.revision}>
     <div className="app-shell">
       <div className={activePanel === "b30" ? "workspace-b30-view" : undefined}>
-        <header className="site-header">
+        <header ref={siteHeaderRef} className="site-header">
           <div className="brand-block">
             <h1><span ref={wordmarkRef} className="brand-wordmark">MACHUN<span className="brand-suffix">1</span></span></h1>
             <div ref={catalogStampRef} className="catalog-stamp">

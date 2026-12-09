@@ -1,17 +1,20 @@
+.title-section {
+  --title-filter-width: min(9rem, calc((100% - var(--constant-table-filter-gap)) / 2));
+}
+
 .title-section .constant-table-filters {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
   max-width: none;
 }
 
 .title-section :is(.constant-table-filters select, .constant-table-filter-select) {
-  width: auto;
-  max-width: 100%;
-  padding-inline: 8px;
+  width: var(--title-filter-width);
+  text-overflow: ellipsis;
 }
 
-.title-section .constant-table-filter-select { font-size: 1rem; }
+@media (width < 702px) {
+  .title-section .constant-table-filters select { flex: 1 1 0; }
+}
 
 .title-plate {
   display: flex;
@@ -56,16 +59,9 @@
 }
 
 .title-difficulty-progress {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   margin-inline-start: auto;
   white-space: nowrap;
   font-family: var(--font-numeric);
-  font-size: 0.875rem;
-}
-
-.title-difficulty-progress span {
   color: var(--muted);
   font-size: 0.8rem;
   font-weight: 700;

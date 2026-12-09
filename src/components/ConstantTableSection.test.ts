@@ -82,6 +82,7 @@ describe("constant table section", () => {
     const html = renderToStaticMarkup(createElement(ConstantTableSection, { scores: {}, onOpenSong }));
     const selects = [...html.matchAll(/<select\b[^>]*aria-label="([^"]*)"[^>]*>[\s\S]*?<\/select>/g)];
     expect(selects.map(match => match[1])).toEqual(["定数表难度", "定数表等级", "定数表定数", "定数表分类", "定数表版本"]);
+    expect(html).not.toMatch(/<span>(难度|等级|定数|分类|版本)<\/span>/);
     expect([...selects[0][0].matchAll(/<option value="([A-Z]*)"/g)].map(match => match[1])).toEqual(["", "ULT", "MAS", "EXP", "ADV", "BAS"]);
     expect(selects[1][0]).toContain('<option value="15+">15+</option>');
     expect(selects[1][0]).not.toContain('<option value="16">');
@@ -93,6 +94,7 @@ describe("constant table section", () => {
     expect(html).toContain('data-constant="14.0"');
     expect(html.match(/class="constant-table-card /g)).toHaveLength(catalog.filter(chart => chart.constant === 14).length);
     expect(html).toContain('aria-pressed="false">显示成绩</button>');
+    expect(html).not.toContain('>生成定数表</button>');
     expect(html).not.toContain("constant-table-score-panel");
     expect(html.indexOf('value="ULT"')).toBeLessThan(html.indexOf('value="MAS"'));
     expect(html.indexOf('value="MAS"')).toBeLessThan(html.indexOf('value="EXP"'));

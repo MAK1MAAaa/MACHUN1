@@ -170,7 +170,7 @@ footer,
   position: absolute;
   left: 0;
   bottom: -1px;
-  width: clamp(110px, 16vw, 184px);
+  width: var(--wordmark-width, 0px);
   height: 2px;
   border-radius: 999px;
   background: linear-gradient(90deg, var(--cyan), var(--prism-sky), var(--prism-violet));

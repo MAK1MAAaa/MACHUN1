@@ -43,24 +43,23 @@ export function TitleSection({ region, scores, onOpenSong }: {
 
   return <WorkspaceSection id="titles-title" title="称号" className="constant-table-section title-section"
     headingAction={<>
-      <select className="constant-table-filter-select" aria-label="称号档位" value={plate}
+      <select className="constant-table-filter-select" aria-label="称号难度" value={difficulty}
+        onChange={event => setDifficulty(event.target.value as TitleDifficulty)}>
+        {TITLE_DIFFICULTIES.map(value => <option key={value} value={value}>{value} {difficultyLabels[value]}</option>)}
+      </select>
+      {selectedGroup && <span className="title-difficulty-progress" title="已达成 / 谱面总数">
+        {selectedGroup.achieved}/{selectedGroup.entries.length}
+      </span>}
+    </>}>
+    <div className="constant-table-filters" role="group" aria-label="称号筛选">
+      <select aria-label="称号档位" value={plate}
         onChange={event => setPlate(event.target.value as TitlePlate)}>
         {TITLE_PLATES.map(value => <option key={value} value={value}>{value}</option>)}
       </select>
-      {selectedGroup && <div className="title-difficulty-progress">
-        <strong>{difficulty}</strong>
-        <span title="已达成 / 谱面总数">{selectedGroup.achieved}/{selectedGroup.entries.length}</span>
-      </div>}
-    </>}>
-    <div className="constant-table-filters" role="group" aria-label="称号筛选">
-      <label><span>难度</span><select aria-label="称号难度" value={difficulty}
-        onChange={event => setDifficulty(event.target.value as TitleDifficulty)}>
-        {TITLE_DIFFICULTIES.map(value => <option key={value} value={value}>{value} {difficultyLabels[value]}</option>)}
-      </select></label>
-      <label><span>版本</span><select aria-label="称号版本" value={version} disabled={!versions.length}
+      <select aria-label="称号版本" value={version} disabled={!versions.length}
         onChange={event => setSelectedVersion(event.target.value)}>
         {versions.map(value => <option key={value} value={value}>{value}</option>)}
-      </select></label>
+      </select>
     </div>
     <div className="constant-table-results" data-difficulty={selectedGroup?.difficulty} aria-label="称号进度">
       {version && <div className="title-plate" data-earned={earned} role="status">

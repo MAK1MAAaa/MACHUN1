@@ -13,7 +13,6 @@ import {
   constantTableScoreTier,
   DEFAULT_CONSTANT_TABLE_FILTERS,
   resolveConstantTableSelection,
-  validateConstantTableSelection,
   type ConstantTableEntry,
   type ConstantTableFilters,
 } from "../core/constantTable";
@@ -29,10 +28,6 @@ import { CoverRevisionContext } from "./coverRevision";
 import "./ConstantTableSection.css";
 
 const difficultyLabels: Record<Difficulty, string> = { ULT: "黑谱", MAS: "紫谱", EXP: "红谱", ADV: "黄谱", BAS: "绿谱" };
-
-function copyFilters(filters: ConstantTableFilters): ConstantTableFilters {
-  return { ...filters, constants: [...filters.constants] };
-}
 
 export function ConstantTableCard({ entry, showScores, onOpenSong }: {
   entry: ConstantTableEntry;
@@ -78,10 +73,8 @@ export function ConstantTableSection({ scores, onOpenSong, active = true }: {
   onOpenSong: (chart: CatalogChart) => void;
   active?: boolean;
 }) {
-  const [filters, setFilters] = useState<ConstantTableFilters>(() => copyFilters(DEFAULT_CONSTANT_TABLE_FILTERS));
-  const [generatedFilters, setGeneratedFilters] = useState<ConstantTableFilters>(() => copyFilters(DEFAULT_CONSTANT_TABLE_FILTERS));
+  const [filters, setFilters] = useState<ConstantTableFilters>(DEFAULT_CONSTANT_TABLE_FILTERS);
   const [showScores, setShowScores] = useState(false);
-  const [selectionError, setSelectionError] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [imageExport, setImageExport] = useState<{ file: DownloadResource; missingCovers: number; previewAlt: string } | null>(null);
@@ -92,12 +85,7 @@ export function ConstantTableSection({ scores, onOpenSong, active = true }: {
   const levelOptions = useMemo(() => getAvailableChartLevels(confirmedCharts, filters.difficulty), [confirmedCharts, filters.difficulty]);
   const constantOptions = useMemo(() => getAvailableChartConstants(catalog, filters),
     [catalog, filters.difficulty, filters.level, filters.genre, filters.version]);
-  const pendingChanges = JSON.stringify(filters) !== JSON.stringify(generatedFilters);
-  const selectionValid = useMemo(() => {
-    try { validateConstantTableSelection(filters, constantOptions); return true; } catch { return false; }
-  }, [filters, constantOptions]);
-  const groups = useMemo(() => buildConstantTableGroups(catalog, scores, generatedFilters), [scores, generatedFilters]);
-  const chartCount = groups.reduce((total, group) => total + group.entries.length, 0);
+  const groups = useMemo(() => buildConstantTableGroups(catalog, scores, filters), [catalog, scores, filters]);
 
   useEffect(() => () => {
     generation.current.version++;
@@ -121,7 +109,7 @@ export function ConstantTableSection({ scores, onOpenSong, active = true }: {
       next.constants = resolveConstantTableSelection(catalog, next);
       return next;
     });
-    setSelectionError(null); setExportError(null);
+    setExportError(null);
   }
 
   function changeConstant(value: string) {
@@ -134,17 +122,7 @@ export function ConstantTableSection({ scores, onOpenSong, active = true }: {
       next.constants = resolveConstantTableSelection(catalog, next);
       return next;
     });
-    setSelectionError(null); setExportError(null);
-  }
-
-  function generate() {
-    try {
-      const constants = validateConstantTableSelection(filters, constantOptions);
-      setGeneratedFilters({ ...filters, constants });
-      setSelectionError(null); setExportError(null);
-    } catch (error) {
-      setSelectionError(error instanceof Error ? error.message : "请检查定数选择。");
-    }
+    setExportError(null);
   }
 
   function closeImageExport() {
@@ -153,12 +131,12 @@ export function ConstantTableSection({ scores, onOpenSong, active = true }: {
   }
 
   async function exportImage() {
-    if (generation.current.running || pendingChanges || !selectionValid || !chartCount) return;
+    if (generation.current.running || groups.length === 0) return;
     generation.current.running = true;
     const version = ++generation.current.version;
     setExporting(true); setExportError(null);
     try {
-      const result = await generateConstantTablePng(groups, { showScores, filters: generatedFilters });
+      const result = await generateConstantTablePng(groups, { showScores, filters });
       if (version !== generation.current.version) return;
       const file = createDownloadResource(result.blob, result.filename);
       imageExportRef.current?.dispose(); imageExportRef.current = file;
@@ -172,44 +150,43 @@ export function ConstantTableSection({ scores, onOpenSong, active = true }: {
     }
   }
 
-  return <><WorkspaceSection id="constant-table-title" title="定数表" className="constant-table-section">
+  return <><WorkspaceSection id="constant-table-title" title="定数表" className="constant-table-section"
+    headingAction={<button type="button" className="constant-table-export" onClick={() => { void exportImage(); }}
+      disabled={exporting || groups.length === 0}>
+      {exporting ? "正在生成图片" : "导出图片"}
+    </button>}>
     <div className="constant-table-filters" aria-label="定数表筛选">
-      <label><span>难度</span><select aria-label="定数表难度" value={filters.difficulty} disabled={exporting}
+      <select aria-label="定数表难度" value={filters.difficulty} disabled={exporting}
         onChange={event => changeFilter("difficulty", event.target.value as Difficulty | "")}>
         <option value="">全部难度</option>
         {CONSTANT_TABLE_DIFFICULTY_ORDER.map(difficulty => <option key={difficulty} value={difficulty}>{difficulty} {difficultyLabels[difficulty]}</option>)}
-      </select></label>
-      <label><span>等级</span><select aria-label="定数表等级" value={filters.level} disabled={exporting} onChange={event => changeFilter("level", event.target.value)}>
+      </select>
+      <select aria-label="定数表等级" value={filters.level} disabled={exporting} onChange={event => changeFilter("level", event.target.value)}>
         <option value="">全部等级</option>{levelOptions.map(level => <option key={level} value={level}>{level}</option>)}
-      </select></label>
-      <label><span>定数</span><select aria-label="定数表定数" value={filters.selectionMode === "all" ? "all" : filters.constants[0] ?? ""} disabled={exporting}
+      </select>
+      <select aria-label="定数表定数" value={filters.selectionMode === "all" ? "all" : filters.constants[0] ?? ""} disabled={exporting}
         onChange={event => changeConstant(event.target.value)}>
         <option value="">选择定数</option><option value="all" disabled={!filters.level || constantOptions.length === 0}>全部定数</option>
         {constantOptions.map(constant => <option key={constant} value={constant}>{constant}</option>)}
-      </select></label>
-      <label><span>分类</span><select aria-label="定数表分类" value={filters.genre} disabled={exporting} onChange={event => changeFilter("genre", event.target.value)}>
+      </select>
+      <select aria-label="定数表分类" value={filters.genre} disabled={exporting} onChange={event => changeFilter("genre", event.target.value)}>
         <option value="">全部分类</option>{options.genres.map(genre => <option key={genre} value={genre}>{genre}</option>)}
-      </select></label>
-      <label><span>版本</span><select aria-label="定数表版本" value={filters.version} disabled={exporting} onChange={event => changeFilter("version", event.target.value)}>
+      </select>
+      <select aria-label="定数表版本" value={filters.version} disabled={exporting} onChange={event => changeFilter("version", event.target.value)}>
         <option value="">全部版本</option>{options.versions.map(version => <option key={version} value={version}>{version}</option>)}
-      </select></label>
-    </div>
-    {selectionError && <p className="constant-table-error" role="alert">{selectionError}</p>}
-    <div className="constant-table-actions">
-      <button type="button" className="constant-table-generate" onClick={generate} disabled={exporting || !selectionValid}>生成定数表</button>
-      <button type="button" aria-pressed={showScores} disabled={exporting} onClick={() => setShowScores(value => !value)}>显示成绩</button>
-      <button type="button" onClick={() => { void exportImage(); }} disabled={exporting || pendingChanges || !selectionValid || chartCount === 0}>{exporting ? "正在生成定数表图片" : "导出定数表 PNG"}</button>
+      </select>
+      <button type="button" className="constant-table-show-scores" aria-pressed={showScores}
+        disabled={exporting} onClick={() => setShowScores(value => !value)}>显示成绩</button>
     </div>
     {exportError && <p className="constant-table-error" role="alert">{exportError}</p>}
-    <div className={`constant-table-results${showScores ? " show-scores" : ""}`} aria-label="定数表结果" aria-busy={exporting}>
-      {chartCount === 0 && <p className="constant-table-empty">当前生成条件下没有可显示的谱面。</p>}
+    {groups.length > 0 && <div className={`constant-table-results${showScores ? " show-scores" : ""}`} aria-label="定数表结果" aria-busy={exporting}>
       {groups.map(group => <div key={group.constant} className="constant-table-group" data-constant={group.constant}>
         <h3><strong>{group.constant}</strong><span>{group.entries.length} 张</span></h3>
         {group.entries.length > 0 ? <ol className="constant-table-grid" aria-label={`${group.constant} 定数谱面`}>
           {group.entries.map(entry => <ConstantTableCard key={chartKey(entry.chart)} entry={entry} showScores={showScores} onOpenSong={onOpenSong} />)}
         </ol> : <p className="constant-table-empty">此定数下没有符合筛选条件的谱面。</p>}
       </div>)}
-    </div>
+    </div>}
   </WorkspaceSection>
     {active && imageExport && <ImageExportDialog file={imageExport.file} label="定数表" missingCovers={imageExport.missingCovers} previewAlt={imageExport.previewAlt} onClose={closeImageExport} />}
   </>;
