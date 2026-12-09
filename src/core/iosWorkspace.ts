@@ -197,20 +197,19 @@ export function createIosApiFetch(call: typeof callIos = callIos, region: Worksp
         throw new SyncError('NOT_FOUND', '接口不存在。', 404);
       }
       const body: Record<string, unknown> = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
-      if (browserSources && path.startsWith('/api/sources/')) {
-        const match = /^\/api\/sources\/([^/]+)\/(bind|binding|sync)$/.exec(path);
-        const source = BROWSER_SOURCES.find(item => item === match?.[1]);
-        if (!match || !source) throw new SyncError('NOT_FOUND', '接口不存在。', 404);
-        const action = match[2];
+      const browserRoute = browserSources && /^\/api\/sources\/([^/]+)\/(bind|binding|sync)$/.exec(path);
+      const browserSource = browserRoute && BROWSER_SOURCES.find(item => item === browserRoute[1]);
+      if (browserSources && browserRoute && browserSource) {
+        const action = browserRoute[2];
         if ((action === 'binding' ? 'DELETE' : 'POST') !== method) {
           throw new SyncError('METHOD_NOT_ALLOWED', '不支持该请求方法。', 405);
         }
         if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length) {
           throw new SyncError('INVALID_REQUEST', '网页登录操作无需参数。', 400);
         }
-        if (action === 'bind') result = { connection: await browserSources.bind(source) };
-        else if (action === 'binding') result = { connection: await browserSources.unbind(source) };
-        else result = await browserSources.sync(source);
+        if (action === 'bind') result = { connection: await browserSources.bind(browserSource) };
+        else if (action === 'binding') result = { connection: await browserSources.unbind(browserSource) };
+        else result = await browserSources.sync(browserSource);
         init?.signal?.throwIfAborted();
         return new Response(JSON.stringify(result), {
           status: action === 'bind' ? 202 : 200, headers: { 'Content-Type': 'application/json' },
@@ -236,9 +235,11 @@ export function createIosApiFetch(call: typeof callIos = callIos, region: Worksp
           result = await changeWorkspace(state => mergeLegacyWorkspace(state, legacy, charts), { migrate: true });
           break;
         }
-        case 'GET /api/sources':
-          result = { sources: browserSources ? await browserSources.list() : [await getConnection()] };
+        case 'GET /api/sources': {
+          const [connection, portals] = await Promise.all([getConnection(), browserSources?.list()]);
+          result = { sources: [...(portals ?? []), connection] };
           break;
+        }
         case 'POST /api/sources/lxns/bind':
           result = await sourceOperation(connection => bind(connection, body.token));
           break;

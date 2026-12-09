@@ -31,7 +31,6 @@ final class MachunNativeServices {
     private let cnStorage: MachunSQLiteStore
     private let databaseDirectory: URL
     private var jpStorage: MachunSQLiteStore?
-    private let keychain = MachunTokenStore()
     private let lxns = MachunHTTPClient(timeout: 30, limit: 16 * 1024 * 1024, connections: 2)
 
     convenience init() throws {
@@ -51,9 +50,7 @@ final class MachunNativeServices {
     }
 
     func perform(operation: String, params: [String: Any], region: MachunWorkspaceRegion) async throws -> Any {
-        guard region == .cn || ["storage.read", "storage.write", "covers.status", "covers.start"].contains(operation) else {
-            throw MachunServiceError("当前区服不支持该操作。")
-        }
+        let keychain = MachunTokenStore(region: region)
         switch operation {
         case "storage.read":
             let key = try storageKey(in: params, region: region)
@@ -103,7 +100,7 @@ final class MachunNativeServices {
     private func storageKey(in params: [String: Any], region: MachunWorkspaceRegion) throws -> String {
         guard params["region"] as? String == region.rawValue,
               let key = params["key"] as? String,
-              key == "workspace" || (region == .cn && key == "source") || (region == .jp && key == "browserSources") else {
+              key == "workspace" || key == "source" || (region == .jp && key == "browserSources") else {
             throw MachunServiceError("本地数据请求无效。")
         }
         return key
@@ -208,11 +205,15 @@ private final class MachunSQLiteStore {
 }
 
 private struct MachunTokenStore {
-    private let item: [String: Any] = [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: (Bundle.main.bundleIdentifier ?? "com.mak1ma.machun1cn"),
-        kSecAttrAccount as String: "lxns-personal-token",
-    ]
+    private let item: [String: Any]
+
+    init(region: MachunWorkspaceRegion) {
+        item = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Bundle.main.bundleIdentifier ?? "com.mak1ma.machun1cn",
+            kSecAttrAccount as String: region == .cn ? "lxns-personal-token" : "lxns-personal-token-jp",
+        ]
+    }
 
     func read() throws -> String? {
         var query = item

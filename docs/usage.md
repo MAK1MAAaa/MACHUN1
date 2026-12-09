@@ -6,9 +6,9 @@
 
 ## 绑定与同步
 
-打开右上角的「设置」，在「成绩来源」填写落雪个人 API Token，点击「保存 Token」，再点击「同步成绩」。可从落雪「中二节奏 → 成绩管理 → 备份成绩」导出成绩 CSV，也可导入个人成绩 API 的 JSON 响应。[落雪个人 API](https://maimai.lxns.net/docs/api/chunithm#个人-api)
+在国服或日服打开「设置」，在落雪卡片中填写个人 API Token，点击「保存 Token」，再点击「同步成绩」。可从落雪「中二节奏 → 成绩管理 → 备份成绩」导出成绩 CSV，也可导入个人成绩 API 的 JSON 响应。[落雪个人 API](https://maimai.lxns.net/docs/api/chunithm#个人-api)
 
-页面显示绑定身份、同步状态和最近成功时间。Token 保存在本机数据目录，失效时可更换或重新绑定。解绑会清除 Token，已合并的成绩仍可浏览。
+日服合并 MuNET、Rin服、大饼和落雪的成绩，并使用日服定数计算 Rating。国服与日服各自保存落雪 Token、同步记录和成绩。网页服务将 Token 保存在本机数据目录，iPhone 版保存在 Keychain。解绑会清除当前区服保存的 Token，已合并的成绩仍可浏览。
 
 <a id="records"></a>
 
@@ -90,7 +90,8 @@ AJ B30 从定数 13.0 及以上的成绩中筛选 AJ / AJC 标记，再按单曲
 
 | 位置 | 内容 |
 | --- | --- |
-| `.machun.local/machun1.sqlite` | 成绩、个人别名和落雪绑定 |
+| `.machun.local/machun1.sqlite` | 国服成绩、个人别名和落雪绑定 |
+| `.machun.local/jp/machun1.sqlite` | 日服成绩、个人别名和来源绑定 |
 | `cover-cache/jp/` | 两服共用的日服曲绘 |
 | `.env` | 可选的本机端口和数据目录 |
 | `src/data/` | 项目附带的全难度曲库、谱面日期和来源记录 |

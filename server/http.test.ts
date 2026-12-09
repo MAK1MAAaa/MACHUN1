@@ -6,6 +6,9 @@ import { tmpdir } from "node:os";
 import { createAppServer, type HttpBrowserManager, type HttpManager, type HttpOptions } from "./http";
 import { SyncError } from "./provider";
 import { loadLocalCatalog, openLocalDatabase } from "./db/sqlite";
+import { SqliteSourceStore } from "./db/sqliteSourceStore";
+import { SourceManager } from "./manager";
+import { LxnsProvider } from "./providers/lxns";
 import { WorkspaceRepository } from "./workspace";
 import type { SourceConnection, SyncResult } from "../src/syncTypes";
 import { CoverCache } from "./coverCache";
@@ -215,6 +218,55 @@ describe("local HTTP boundary", () => {
       ...post, method: "DELETE", headers: { ...writeHeaders, "Content-Length": "2" },
     })).status).toBe(200);
     expect(browserManager.unbind).toHaveBeenCalledExactlyOnceWith("munet");
+  });
+
+  it("binds and synchronizes LXNS against the JP catalog and keeps CN separate", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "machun-jp-lxns-http-"));
+    directories.push(directory);
+    const database = openLocalDatabase(directory);
+    databases.push(database);
+    const jpCatalog = loadLocalCatalog("jp");
+    const cnKeys = new Set(loadLocalCatalog().charts.map(chartKey));
+    const chart = jpCatalog.charts.find(item => !cnKeys.has(chartKey(item)) && item.constant !== null)!;
+    const key = chartKey(chart);
+    const charts = new Map(jpCatalog.charts.map(item => [chartKey(item), item]));
+    const workspace = new WorkspaceRepository(database.db, charts, "jp");
+    const token = "fixture-jp-lxns-token";
+    const score = 1_006_000;
+    const store = new SqliteSourceStore(database.db, directory);
+    const lxns = new SourceManager({ store, charts, lxns: new LxnsProvider(async (url, init) => {
+      expect(new Headers(init?.headers).get("X-User-Token")).toBe(token);
+      const data = String(url).endsWith("/scores")
+        ? [{ id: chart.id, level_index: DIFFICULTIES.indexOf(chart.difficulty), score }]
+        : { friend_code: 20, name: "日服落雪玩家" };
+      return Response.json({ success: true, data });
+    }) });
+    await lxns.initialize();
+    const { send, manager } = await setup({ regions: { jp: () => ({ catalog: jpCatalog, workspace, manager: async () => lxns }) } });
+    const request = (path: string, method: string, value: object = {}) => {
+      const body = JSON.stringify(value);
+      return send(`/api/sources/lxns/${path}?region=jp`, { method, headers: { ...writeHeaders, "Content-Length": String(body.length) }, body });
+    };
+
+    expect((await request("sync", "POST")).status).toBe(409);
+    const bound = await request("bind", "POST", { token });
+    expect(bound.status).toBe(200);
+    expect(bound.text).not.toContain(token);
+    expect(JSON.parse((await send("/api/sources?region=jp")).text).sources).toMatchObject([
+      { source: "lxns", bound: true, identity: { id: "20", label: "日服落雪玩家" } },
+    ]);
+    const synced = await request("sync", "POST");
+    expect(synced.status).toBe(200);
+    expect(JSON.parse(synced.text).workspace.state.scores[key]).toMatchObject({
+      source: "lxns", score, constant: chart.constant, rating: calculateChartRating(score, chart.constant),
+    });
+    expect(JSON.parse((await send("/api/workspace")).text).state.scores).toEqual({});
+    expect((await request("binding", "DELETE")).status).toBe(200);
+    expect((await store.load("lxns")).binding).toBeNull();
+    expect((await workspace.get()).state.scores[key].score).toBe(score);
+    expect(manager.bind).not.toHaveBeenCalled();
+    expect(manager.sync).not.toHaveBeenCalled();
+    expect(manager.unbind).not.toHaveBeenCalled();
   });
 
   it("limits API access to loopback hosts and preserves the dev proxy host", async () => {

@@ -4,7 +4,7 @@ import { catalogByKey } from './catalog';
 import { DEFAULT_WORKSPACE_REGION, type WorkspaceRegion } from './regions';
 import { importSourceFile, type ExternalScoreSource, type SourceImportReport } from './sources';
 import { correctScore, EMPTY_STATE, enterManualScore, parseLocalState } from './storage';
-import { SYNC_SOURCE } from '../syncTypes';
+import { SYNC_SOURCE, SYNC_SOURCES } from '../syncTypes';
 
 export type WorkspaceMutation = { state: LocalState; notice?: string; report?: SourceImportReport; exportNickname?: string };
 
@@ -15,7 +15,7 @@ function validImportSize(input: unknown): input is string {
 }
 
 function isRegionImportSource(source: unknown, region: WorkspaceRegion): source is ExternalScoreSource {
-  return region === 'jp' ? source === 'munet' || source === 'rin' || source === 'otogame' : source === SYNC_SOURCE;
+  return region === 'jp' ? SYNC_SOURCES.some(option => option === source) : source === SYNC_SOURCE;
 }
 
 export function validateWorkspaceAction(input: Record<string, unknown>, region: WorkspaceRegion = DEFAULT_WORKSPACE_REGION): void {

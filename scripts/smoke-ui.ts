@@ -32,6 +32,9 @@ const chart = requiredChart(catalog.charts.find(item => item.id === '3' && item.
 const key = chartKey(chart);
 const jpChart = requiredChart(jpCatalog.charts.find(item => chartKey(item) === key));
 assert(jpChart.constant !== null);
+const jpLxnsChart = requiredChart(jpCatalog.charts.find(item => item.id === '2739' && item.difficulty === 'MAS'));
+const jpLxnsKey = chartKey(jpLxnsChart);
+assert(jpLxnsChart.constant !== null && jpLxnsChart.constant !== catalog.charts.find(item => chartKey(item) === jpLxnsKey)?.constant);
 const basic = requiredChart(catalog.charts.find(item => item.id === chart.id && item.difficulty === 'BAS'));
 assert(basic.level && basic.constant !== null);
 const basicLevel = basic.level;
@@ -69,6 +72,9 @@ const panelNames = {
 } as const;
 type WorkspacePanel = keyof typeof panelNames;
 const browserSyncScore = 1_002_000;
+const jpLxnsToken = 'smoke-jp-test-token';
+const jpLxnsNickname = '日服落雪测试玩家';
+const jpLxnsScore = 1_005_432;
 let lxnsNickname = '落雪测试玩家';
 let browser: Browser | undefined;
 let running: Awaited<ReturnType<typeof startServer>> | undefined;
@@ -117,10 +123,23 @@ function testBrowserManager(jpWorkspace: WorkspaceRepository) {
   };
 }
 
+function testLxnsProvider(token: string, player: () => { friend_code: number; name: string }, target: CatalogChart, score: number) {
+  return new LxnsProvider(async (request, init) => {
+    assert.equal(new Headers(init?.headers).get('X-User-Token'), token);
+    const path = new URL(String(request)).pathname;
+    const playerPath = '/api/v0/user/chunithm/player';
+    assert(path === playerPath || path === `${playerPath}/scores`);
+    const data = path === playerPath ? player() : [{ id: target.id, level_index: DIFFICULTIES.indexOf(target.difficulty), score }];
+    return Response.json({ success: true, data });
+  });
+}
+
 async function startServer() {
   const connection = openLocalDatabase(dataDirectory);
-  const jpConnection = openLocalDatabase(join(dataDirectory, 'jp'));
-  const jpWorkspace = new WorkspaceRepository(jpConnection.db, new Map(jpCatalog.charts.map(chart => [chartKey(chart), chart])), 'jp');
+  const jpDirectory = join(dataDirectory, 'jp');
+  const jpConnection = openLocalDatabase(jpDirectory);
+  const jpCharts = new Map(jpCatalog.charts.map(chart => [chartKey(chart), chart]));
+  const jpWorkspace = new WorkspaceRepository(jpConnection.db, jpCharts, 'jp');
   const browserFixture = testBrowserManager(jpWorkspace);
   const covers = new CoverCache(coverDirectory, [jpChart], async url => {
     assert.equal(url, jpChart.coverUrl);
@@ -130,30 +149,26 @@ async function startServer() {
   });
   const manager = new SourceManager({
     store: new SqliteSourceStore(connection.db, dataDirectory),
-    lxns: new LxnsProvider(async (request, init) => {
-      assert.equal(new Headers(init?.headers).get('X-User-Token'), 'smoke-test-token');
-      const path = new URL(String(request)).pathname;
-      const playerPath = '/api/v0/user/chunithm/player';
-      assert(path === playerPath || path === `${playerPath}/scores`);
-      const data = path === playerPath ? { friend_code: 54321, name: lxnsNickname }
-        : [{ id: 3, level_index: 3, score: 1_006_000 }];
-      return Response.json({ success: true, data });
-    }),
+    lxns: testLxnsProvider('smoke-test-token', () => ({ friend_code: 54321, name: lxnsNickname }), chart, 1_006_000),
+  });
+  const jpManager = new SourceManager({
+    store: new SqliteSourceStore(jpConnection.db, jpDirectory), charts: jpCharts,
+    lxns: testLxnsProvider(jpLxnsToken, () => ({ friend_code: 12345, name: jpLxnsNickname }), jpLxnsChart, jpLxnsScore),
   });
   const server = createAppServer({
     catalog, distDirectory, covers, workspace: new WorkspaceRepository(connection.db),
     manager: async () => manager,
-    regions: { jp: () => ({ catalog: jpCatalog, workspace: jpWorkspace, browserManager: async () => browserFixture.manager }) },
+    regions: { jp: () => ({ catalog: jpCatalog, workspace: jpWorkspace, manager: async () => jpManager, browserManager: async () => browserFixture.manager }) },
   });
   try {
-    await manager.initialize();
+    await Promise.all([manager.initialize(), jpManager.initialize()]);
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);
       server.listen(0, '127.0.0.1', resolve);
     });
   } catch (error) {
     await covers.close();
-    await manager.close();
+    await Promise.all([manager.close(), jpManager.close()]);
     connection.close();
     jpConnection.close();
     throw error;
@@ -168,7 +183,7 @@ async function startServer() {
         await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
       } finally {
         await covers.close();
-        try { await manager.close(); } finally { connection.close(); jpConnection.close(); }
+        try { await Promise.all([manager.close(), jpManager.close()]); } finally { connection.close(); jpConnection.close(); }
       }
     },
   };
@@ -682,6 +697,14 @@ async function verifyMateLocalData(page: Page, row: Locator) {
 
 async function verifyMateSourceImports(page: Page) {
   const cnBefore = await workspace(page);
+  const sources = async (region: 'cn' | 'jp') => {
+    const response = await page.request.get(`/api/sources?region=${region}`);
+    assert(response.ok());
+    return (await response.json() as { sources: SourceConnection[] }).sources;
+  };
+  const cnSourcesBefore = await sources('cn');
+  assert.equal(cnSourcesBefore[0]?.identity?.label, lxnsNickname);
+  assert.deepEqual((await sources('jp')).map(connection => connection.source), ['munet', 'rin', 'otogame', 'lxns']);
   const viewport = page.viewportSize();
   assert(viewport);
   const settings = await openSettings(page);
@@ -690,12 +713,13 @@ async function verifyMateSourceImports(page: Page) {
   const sourceOptions = section.getByRole('group', { name: '成绩来源选项', exact: true });
   const card = section.locator('.source-card');
   const level = DIFFICULTIES.indexOf(jpChart.difficulty);
+  const rinKey = `${jpChart.id}:EXP`;
   const fixtures = [
-    { source: 'munet', title: 'MuNET', button: '选择 MuNET JSON 文件', score: 1_002_345,
-      payload: { gameId: 'SDHD', userMusicDetailList: [{ musicId: jpChart.id, level, scoreMax: 1_002_345 }] } },
-    { source: 'rin', title: 'Rin服', button: '选择 Rin JSON 文件', score: 1_003_456,
-      payload: { userMusicDetailList: [{ musicId: jpChart.id, level, scoreMax: 1_003_456 }] } },
-    { source: 'otogame', title: '大饼', button: '选择大饼 JSON 文件', score: 1_004_567,
+    { source: 'munet', title: 'MuNET', button: '选择 MuNET JSON 文件', target: basicKey, score: 1_002_345,
+      payload: { gameId: 'SDHD', userMusicDetailList: [{ musicId: jpChart.id, level: 'BAS', scoreMax: 1_002_345 }] } },
+    { source: 'rin', title: 'Rin服', button: '选择 Rin JSON 文件', target: rinKey, score: 1_003_456,
+      payload: { userMusicDetailList: [{ musicId: jpChart.id, level: 'EXP', scoreMax: 1_003_456 }] } },
+    { source: 'otogame', title: '大饼', button: '选择大饼 JSON 文件', target: key, score: 1_004_567,
       payload: { code: 0, data: { old_rating_list: [{
         music: { name: jpChart.title }, difficulty: level, score: 1_004_567, combo: 'aj', clear: 'hard',
       }] } } },
@@ -721,6 +745,21 @@ async function verifyMateSourceImports(page: Page) {
     await sourceOptions.getByRole('button', { name: title, exact: true }).click();
     await sourceOptions.waitFor({ state: 'hidden' });
     await verifyCard(title);
+  };
+  const importFile = async (label: string, file: { name: string; mimeType: string; buffer: Buffer }): Promise<WorkspaceResult> => {
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'), card.getByRole('button', { name: label, exact: true }).click(),
+    ]);
+    const [response] = await Promise.all([
+      page.waitForResponse(res => {
+        const url = new URL(res.url());
+        return url.pathname === '/api/workspace/actions' && url.searchParams.get('region') === 'jp' && res.request().method() === 'POST';
+      }),
+      chooser.setFiles(file),
+    ]);
+    assert(response.ok(), `MATE import failed for ${file.name}`);
+    assert.deepEqual(await workspace(page), cnBefore);
+    return response.json();
   };
 
   try {
@@ -768,36 +807,75 @@ async function verifyMateSourceImports(page: Page) {
     await card.getByRole('button', { name: '解绑', exact: true }).click();
     await card.getByText('未绑定', { exact: true }).waitFor();
 
-    for (const { source, title, button, score, payload } of fixtures) {
+    for (const { source, title, button, target, score, payload } of fixtures) {
       await selectSource(title);
       assert(await bind.isVisible());
       assert(await sync.isDisabled());
-      const [chooser] = await Promise.all([
-        page.waitForEvent('filechooser'), card.getByRole('button', { name: button, exact: true }).click(),
-      ]);
-      const [response] = await Promise.all([
-        page.waitForResponse(res => {
-          const url = new URL(res.url());
-          return url.pathname === '/api/workspace/actions' && url.searchParams.get('region') === 'jp' && res.request().method() === 'POST';
-        }),
-        chooser.setFiles({ name: `${source}.json`, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload)) }),
-      ]);
-      assert(response.ok(), `MATE import failed for ${source}`);
-      const result = await response.json() as WorkspaceResult;
-      assert.equal(result.state.scores[key]?.score, score);
-      assert.equal(result.state.scores[key]?.source, source);
-      assert.equal((await workspace(page, 'jp')).state.scores[key]?.score, score);
-      assert.deepEqual(await workspace(page), cnBefore);
+      const result = await importFile(button, { name: `${source}.json`, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload)) });
+      assert.equal(result.state.scores[target]?.score, score);
+      assert.equal(result.state.scores[target]?.source, source);
+      assert.equal((await workspace(page, 'jp')).state.scores[target]?.score, score);
+    }
+
+    await selectSource('国服 · 落雪');
+    const token = card.getByLabel('个人 API Token', { exact: true });
+    const saveToken = card.getByRole('button', { name: '保存 Token', exact: true });
+    await card.getByText('未绑定', { exact: true }).waitFor();
+    assert(await saveToken.isDisabled() && await sync.isDisabled());
+    await token.fill(jpLxnsToken);
+    await saveToken.click();
+    await card.getByText(jpLxnsNickname, { exact: true }).waitFor();
+    assert(!(await token.isVisible()));
+    const [lxnsSync] = await Promise.all([
+      page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/sources/lxns/sync' && url.searchParams.get('region') === 'jp';
+      }),
+      sync.click(),
+    ]);
+    assert(lxnsSync.ok());
+    await settings.getByText(/国服同步完成/).waitFor();
+    const synced = (await lxnsSync.json() as SyncResult).records.find(record => chartKey(record) === jpLxnsKey);
+    assert.equal(synced?.constant, jpLxnsChart.constant);
+    assert.equal(synced.rating, calculateChartRating(jpLxnsScore, jpLxnsChart.constant));
+    assert.equal((await workspace(page, 'jp')).state.scores[jpLxnsKey]?.score, jpLxnsScore);
+    assert.deepEqual(await workspace(page), cnBefore);
+
+    const lxnsLevel = DIFFICULTIES.indexOf(jpLxnsChart.difficulty);
+    const csvScore = 1_006_543;
+    const csv = await importFile('选择落雪 CSV / JSON', {
+      name: 'chunithm-scores.csv', mimeType: 'text/csv',
+      buffer: Buffer.from(`id,level_index,score\n${jpLxnsChart.id},${lxnsLevel},${csvScore}`),
+    });
+    assert.equal(csv.state.scores[jpLxnsKey]?.score, csvScore);
+    const jsonScore = 1_007_654;
+    const raw = JSON.stringify({ success: true, data: [{ id: jpLxnsChart.id, level_index: lxnsLevel, score: jsonScore }] });
+    const json = await importFile('选择落雪 CSV / JSON', {
+      name: 'chunithm-scores.json', mimeType: 'application/json', buffer: Buffer.from(raw),
+    });
+    assert.equal(json.state.scores[jpLxnsKey]?.score, jsonScore);
+    const wrongLxnsRegion = await page.request.post('/api/workspace/actions?region=cn', {
+      headers: { 'X-Machun-Request': '1' },
+      data: { type: 'import', source: 'lxns', filename: 'chunithm-scores.json', region: 'jp', raw },
+    });
+    assert.equal(wrongLxnsRegion.status(), 400);
+    assert.deepEqual(await workspace(page), cnBefore);
+
+    await card.getByRole('button', { name: '解绑', exact: true }).click();
+    await card.getByText('未绑定', { exact: true }).waitFor();
+    assert.deepEqual(await sources('cn'), cnSourcesBefore);
+    const records = (await workspace(page, 'jp')).state.scores;
+    assert.equal(records[jpLxnsKey]?.source, 'lxns');
+    for (const { source, target, score } of fixtures) {
+      assert.equal(records[target]?.source, source);
+      assert.equal(records[target]?.score, score);
     }
     await closeSettings(settings);
     await selectWorkspacePanel(page, 'records');
     await verifyRecordBadgeWidths(
-      page.locator('.records-source-cell .score-source'), ['大饼', '神秘游客'],
+      page.locator('.records-source-cell .score-source'), ['MuNET', 'Rin服', '大饼', '国服', '神秘游客'],
     );
-    await openSettings(page);
-    await selectSource('国服 · 落雪');
-    assert.equal(await card.getByLabel('个人 API Token', { exact: true }).count(), 0);
-    await card.getByRole('button', { name: '切换到国服', exact: true }).click();
+    await page.getByRole('group', { name: '工作台区服' }).getByRole('button', { name: '国服', exact: true }).click();
     await page.waitForURL(url => url.searchParams.get('region') === 'cn');
   } finally {
     await page.setViewportSize(viewport);
@@ -1795,6 +1873,7 @@ try {
   console.log('PASS: MATE local data buttons align right in one row at 900px and 520px and fill two equal columns at 459px and 320px');
   console.log('PASS: MATE Settings exports a region-marked backup, confirms clearing and replacing local data without affecting CN, and reuses the shared JP cover');
   console.log('PASS: MATE Settings uses a keyboard-accessible source menu at 320px, binds/syncs/unbinds via the browser fixture, and isolates JP imports and sync from CN');
+  console.log('PASS: JP Settings binds, syncs, imports CSV and JSON and unbinds LXNS independently, with scores from all four sources coexisting');
   console.log('PASS: X-VERSE and X-VERSE-X show their three title badges and progress for each available regional catalog');
   console.log('PASS: MATE previews all three completion tiers and loads shared ORIGIN and VERSE trophy images');
 } finally {

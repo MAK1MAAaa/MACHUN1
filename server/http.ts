@@ -134,25 +134,27 @@ export function createAppServer(options: HttpOptions) {
         return;
       }
       if (path === "/api/sources" && method === "GET") {
-        const manager = await (region === "jp" ? services.browserManager?.() : services.manager?.());
-        json(response, 200, { sources: manager?.connections() ?? [] });
+        const [browserManager, lxnsManager] = await Promise.all([
+          region === "jp" ? services.browserManager?.() : undefined, services.manager?.(),
+        ]);
+        json(response, 200, { sources: [...(browserManager?.connections() ?? []), ...(lxnsManager?.connections() ?? [])] });
         return;
       }
       const match = /^\/api\/sources\/([^/]+)\/(bind|binding|sync)$/.exec(path);
       if (!match) throw new SyncError("NOT_FOUND", "接口不存在。", 404);
       const [, source, action] = match;
       const browserSource = region === "jp" ? BROWSER_SOURCES.find(item => item === source) : undefined;
-      const cnManager = region === "cn" && source === SYNC_SOURCE ? services.manager : undefined;
-      const jpManager = browserSource ? services.browserManager : undefined;
-      if (!cnManager && !jpManager) throw new SyncError("NOT_FOUND", "接口不存在。", 404);
+      const lxnsManager = source === SYNC_SOURCE ? services.manager : undefined;
+      const browserManager = browserSource ? services.browserManager : undefined;
+      if (!lxnsManager && !browserManager) throw new SyncError("NOT_FOUND", "接口不存在。", 404);
       if ((action === "binding" && method !== "DELETE") || (action !== "binding" && method !== "POST")) {
         throw new SyncError("METHOD_NOT_ALLOWED", "不支持该请求方法。", 405);
       }
       write();
       const input = await body(request);
-      if (browserSource && jpManager) {
+      if (browserSource && browserManager) {
         if (Object.keys(input).length) throw new SyncError("INVALID_REQUEST", "网页登录操作无需参数。", 400);
-        const manager = await jpManager();
+        const manager = await browserManager();
         if (action === "bind") {
           json(response, 202, { connection: await manager.bind(browserSource) });
         } else if (action === "binding") {
@@ -162,8 +164,8 @@ export function createAppServer(options: HttpOptions) {
         }
         return;
       }
-      if (!cnManager) throw new SyncError("NOT_FOUND", "接口不存在。", 404);
-      const manager = await cnManager();
+      if (!lxnsManager) throw new SyncError("NOT_FOUND", "接口不存在。", 404);
+      const manager = await lxnsManager();
       if (action === "bind") {
         if (input.token !== undefined && typeof input.token !== "string") throw new SyncError("INVALID_REQUEST", "Token 格式无效。", 400);
         const connection = await manager.bind(input.token as string | undefined);
