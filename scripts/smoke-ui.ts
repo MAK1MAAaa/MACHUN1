@@ -328,6 +328,37 @@ async function selectWorkspacePanel(page: Page, panel: WorkspacePanel) {
   }
 }
 
+async function verifyWorkspacePanelSpacing(page: Page) {
+  const viewport = page.viewportSize();
+  assert(viewport);
+  try {
+    for (const [width, height, gap] of [[1440, 900, 12], [702, 736, 12], [501, 736, 8], [320, 480, 4], [568, 320, 4]]) {
+      await page.setViewportSize({ width, height });
+      let reference: { top: number; left: number; right: number } | undefined;
+      for (const panel of Object.keys(panelNames) as WorkspacePanel[]) {
+        await selectWorkspacePanel(page, panel);
+        const section = page.getByRole('region', { name: panelNames[panel], exact: true });
+        const { edges, header } = await section.evaluate(element => {
+          const { top, left, right } = element.getBoundingClientRect();
+          const { bottom, left: headerLeft, right: headerRight } = document.querySelector('.site-header')!.getBoundingClientRect();
+          return { edges: { top, left, right }, header: { bottom, left: headerLeft, right: headerRight } };
+        });
+        const location = `${panelNames[panel]} at ${width}×${height}`;
+        assert(Math.abs(edges.top - header.bottom - gap) <= 1, `${location} uses the shared top gap`);
+        assert(Math.abs(edges.left - header.left) <= 1 && Math.abs(edges.right - header.right) <= 1,
+          `${location} aligns with the header sides`);
+        reference ??= edges;
+        for (const edge of ['top', 'left', 'right'] as const) {
+          assert(Math.abs(edges[edge] - reference[edge]) <= 1, `${location} keeps the ${edge} edge after switching panels`);
+        }
+      }
+    }
+  } finally {
+    await page.setViewportSize(viewport);
+    await selectWorkspacePanel(page, 'b30');
+  }
+}
+
 async function openSettings(page: Page) {
   await page.getByRole('button', { name: '设置', exact: true }).click();
   const settings = page.getByRole('dialog', { name: '设置', exact: true });
@@ -1739,6 +1770,7 @@ try {
   const page = await desktop.newPage();
   const { unexpected } = await openWorkspace(page, running.origin);
   await verifyResponsiveHeaderLayout(page);
+  await verifyWorkspacePanelSpacing(page);
   const migrated = await workspace(page);
   assert(migrated.legacyMigrated);
   assert.deepEqual(migrated.state.nicknameOverrides, legacy.nicknameOverrides);
