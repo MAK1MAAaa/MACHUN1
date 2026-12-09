@@ -7,6 +7,8 @@ private struct PortalFailure: Error {
 
     static let unavailable = Self(code: "SERVICE_ERROR", message: "无法打开来源网页，请稍后重试。")
     static let loginRequired = Self(code: "AUTH_REQUIRED", message: "请在来源网页完成登录后再确认。")
+    static let sessionExpired = Self(code: "AUTH_REQUIRED", message: "来源登录会话已失效，请重新登录。")
+    static let pageLoading = Self(code: "PORTAL_LOADING", message: "来源网页仍在加载，请稍后重试。")
     static let busy = Self(code: "BUSY", message: "该来源正在处理，请等待完成。")
 }
 
@@ -22,10 +24,14 @@ private enum PortalSource: String {
     }
 
     var loginURL: URL {
+        self == .otogame ? sessionURL.appending(path: "auth/login") : sessionURL
+    }
+
+    var sessionURL: URL {
         switch self {
         case .munet: URL(string: "https://portal.mumur.net/user")!
         case .rin: URL(string: "https://portal.naominet.live/")!
-        case .otogame: URL(string: "https://u.otogame.net/auth/login")!
+        case .otogame: URL(string: "https://u.otogame.net/")!
         }
     }
 
@@ -90,6 +96,7 @@ final class MachunPortalSources {
     private static let preferencePrefix = "jpPortalBinding."
     private var login: Login?
     private var busy: Set<PortalSource> = []
+    private var firstSyncSessions: [PortalSource: PortalSession] = [:]
 
     func perform(operation: String, params: [String: Any]) async -> [String: Any] {
         do {
@@ -104,7 +111,7 @@ final class MachunPortalSources {
             case "portal.bind":
                 result = try await bind(source)?.value as Any? ?? NSNull()
             case "portal.cancel":
-                if let login, login.source == source { finish(login, identity: nil) }
+                if let login, login.source == source { finish(login) }
                 result = true
             case "portal.unbind":
                 try await unbind(source)
@@ -141,14 +148,18 @@ final class MachunPortalSources {
             page.navigationItem.prompt = source.loginURL.host
             page.view.backgroundColor = .systemBackground
             page.navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .cancel, primaryAction: UIAction { [weak self, weak attempt] _ in
-                if let attempt { self?.finish(attempt, identity: nil) }
+                guard let attempt, !attempt.session.closePopup() else { return }
+                self?.finish(attempt)
             })
             page.navigationItem.rightBarButtonItem = UIBarButtonItem(title: "确认绑定", primaryAction: UIAction { [weak self, weak attempt, weak page] _ in
                 guard let self, let attempt, let page else { return }
                 page.navigationItem.rightBarButtonItem?.isEnabled = false
                 Task { await self.confirm(attempt, on: page) }
             })
-            session.hostChanged = { [weak page] host in page?.navigationItem.prompt = host }
+            session.hostChanged = { [weak page, weak session] host in
+                page?.navigationItem.prompt = host
+                page?.navigationItem.leftBarButtonItem?.accessibilityLabel = session?.hasPopup == true ? "关闭弹窗" : "关闭登录"
+            }
             session.loginLoadFailed = { [weak page, weak session] in
                 guard let page, page.viewIfLoaded?.window != nil, page.presentedViewController == nil else { return }
                 let alert = UIAlertController(title: "无法打开来源网页", message: nil, preferredStyle: .alert)
@@ -168,17 +179,18 @@ final class MachunPortalSources {
 
     private func confirm(_ attempt: Login, on page: UIViewController) async {
         do {
-            let identity = try await attempt.session.identify()
+            let verified = try await attempt.session.identify()
             guard login === attempt else { return }
             let previous = binding(for: attempt.source)
-            let saved = PortalBinding(profile: attempt.profile, identity: identity)
+            let saved = PortalBinding(profile: attempt.profile, identity: verified.identity)
             let data = try JSONEncoder().encode(saved)
             UserDefaults.standard.set(data, forKey: Self.preferencePrefix + attempt.source.rawValue)
-            finish(attempt, identity: identity)
+            finish(attempt, verified: verified)
             if let previous { discard(previous.profile) }
         } catch {
             guard login === attempt else { return }
             page.navigationItem.rightBarButtonItem?.isEnabled = true
+            guard page.presentedViewController == nil else { return }
             let message = (error as? PortalFailure)?.message ?? PortalFailure.unavailable.message
             let alert = UIAlertController(title: "尚未完成绑定", message: message, preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "确定", style: .default))
@@ -186,25 +198,34 @@ final class MachunPortalSources {
         }
     }
 
-    private func finish(_ attempt: Login, identity: PortalIdentity?) {
+    private func finish(_ attempt: Login, verified: (identity: PortalIdentity, browser: WKWebView)? = nil) {
         guard login === attempt else { return }
         login = nil
-        attempt.session.close()
+        if let verified, let view = presenter?.viewIfLoaded {
+            firstSyncSessions.removeValue(forKey: attempt.source)?.close()
+            attempt.session.prepareForSync(using: verified.browser, in: view)
+            firstSyncSessions[attempt.source] = attempt.session
+        } else {
+            attempt.session.close()
+        }
         attempt.navigation?.dismiss(animated: true)
-        attempt.continuation.resume(returning: identity)
-        if identity == nil { discard(attempt.profile) }
+        attempt.continuation.resume(returning: verified?.identity)
+        if verified == nil { discard(attempt.profile) }
     }
 
     private func discard(_ profile: UUID) {
-        Task {
-            // WebKit can briefly retain the closed web view while finishing a pending callback.
-            for _ in 0..<3 {
-                do {
-                    try await WKWebsiteDataStore.remove(forIdentifier: profile)
-                    return
-                } catch {
-                    try? await Task.sleep(for: .milliseconds(200))
-                }
+        Task { try? await removeProfile(profile) }
+    }
+
+    private func removeProfile(_ profile: UUID) async throws {
+        // WebKit can briefly retain the closed web view while finishing a pending callback.
+        for attempt in 0..<3 {
+            do {
+                try await WKWebsiteDataStore.remove(forIdentifier: profile)
+                return
+            } catch {
+                if attempt == 2 { throw error }
+                try await Task.sleep(for: .milliseconds(200))
             }
         }
     }
@@ -212,9 +233,10 @@ final class MachunPortalSources {
     private func unbind(_ source: PortalSource) async throws {
         guard login?.source != source, busy.insert(source).inserted else { throw PortalFailure.busy }
         defer { busy.remove(source) }
+        firstSyncSessions.removeValue(forKey: source)?.close()
         if let saved = binding(for: source) {
             do {
-                try await WKWebsiteDataStore.remove(forIdentifier: saved.profile)
+                try await removeProfile(saved.profile)
             } catch {
                 throw PortalFailure(code: "STORAGE_ERROR", message: "无法清除来源的网页会话，请重试。")
             }
@@ -223,15 +245,18 @@ final class MachunPortalSources {
     }
 
     private func sync(_ source: PortalSource) async throws -> Any {
-        guard let saved = binding(for: source) else { throw PortalFailure.loginRequired }
+        guard let saved = binding(for: source) else { throw PortalFailure.sessionExpired }
         guard let presenter else { throw PortalFailure.unavailable }
         guard login?.source != source, busy.insert(source).inserted else { throw PortalFailure.busy }
         defer { busy.remove(source) }
-        let session = try PortalSession(source: source, profile: saved.profile, interactive: false)
-        session.mount(in: presenter.view)
+        let verifiedSession = firstSyncSessions.removeValue(forKey: source)
+        let session = try verifiedSession ?? PortalSession(source: source, profile: saved.profile, interactive: false)
         defer { session.close() }
-        try await session.openForSync()
-        return try await session.run(action: "scores", identity: saved.identity)
+        if verifiedSession == nil {
+            session.mount(in: presenter.view)
+            try await session.openForSync()
+        }
+        return try await session.readScores(for: saved.identity)
     }
 }
 
@@ -239,14 +264,15 @@ final class MachunPortalSources {
 private final class PortalSession: NSObject, WKNavigationDelegate, WKUIDelegate {
     private static let contentWorld = WKContentWorld.world(name: "MachunPortalAdapter")
     private let source: PortalSource
-    private let interactive: Bool
+    private var interactive: Bool
     private var webViews: [WKWebView] = []
-    private var viewConstraints: [NSLayoutConstraint] = []
     private weak var host: UIView?
+    private var loginContainer: UIView?
     private var loadContinuation: CheckedContinuation<Void, Error>?
     private var timeout: Task<Void, Never>?
     var hostChanged: ((String?) -> Void)?
     var loginLoadFailed: (() -> Void)?
+    var hasPopup: Bool { webViews.count > 1 }
 
     init(source: PortalSource, profile: UUID, interactive: Bool) throws {
         guard let url = Bundle.main.url(forResource: "portal-adapter", withExtension: "js", subdirectory: "www"),
@@ -258,6 +284,7 @@ private final class PortalSession: NSObject, WKNavigationDelegate, WKUIDelegate 
         super.init()
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: profile)
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = interactive
         let allowedHost = source.loginURL.host!
         // No native message handlers are installed in a portal view.
         configuration.userContentController.addUserScript(WKUserScript(
@@ -268,7 +295,22 @@ private final class PortalSession: NSObject, WKNavigationDelegate, WKUIDelegate 
     }
 
     func mount(in view: UIView) {
-        host = view
+        if interactive {
+            let container = UIView()
+            container.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(container)
+            let safeArea = view.safeAreaLayoutGuide
+            NSLayoutConstraint.activate([
+                container.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor),
+                container.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor),
+                container.topAnchor.constraint(equalTo: safeArea.topAnchor),
+                container.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            ])
+            loginContainer = container
+            host = container
+        } else {
+            host = view
+        }
         showLast()
     }
 
@@ -282,27 +324,39 @@ private final class PortalSession: NSObject, WKNavigationDelegate, WKUIDelegate 
 
     private func showLast() {
         guard let host, let browser = webViews.last else { return }
-        NSLayoutConstraint.deactivate(viewConstraints)
-        for view in webViews where view !== browser { view.removeFromSuperview() }
         if interactive {
-            browser.translatesAutoresizingMaskIntoConstraints = false
-            host.addSubview(browser)
-            let safeArea = host.safeAreaLayoutGuide
-            viewConstraints = [
-                browser.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor),
-                browser.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor),
-                browser.topAnchor.constraint(equalTo: safeArea.topAnchor),
-                browser.bottomAnchor.constraint(equalTo: host.keyboardLayoutGuide.topAnchor),
-            ]
-            NSLayoutConstraint.activate(viewConstraints)
+            for view in webViews {
+                // Keep the opener attached so it can receive the login or verification callback.
+                if view.superview !== host {
+                    view.frame = host.bounds
+                    view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                    host.addSubview(view)
+                }
+                view.isUserInteractionEnabled = view === browser
+                view.accessibilityElementsHidden = view !== browser
+            }
+            host.bringSubviewToFront(browser)
         } else {
+            browser.autoresizingMask = []
             browser.frame = CGRect(x: 0, y: 0, width: 1, height: 1)
             browser.alpha = 0.01
             browser.isUserInteractionEnabled = false
             browser.accessibilityElementsHidden = true
             host.insertSubview(browser, at: 0)
         }
-        hostChanged?(browser.url?.host ?? source.loginURL.host)
+        hostChanged?(browser.url?.host ?? (hasPopup ? nil : source.loginURL.host))
+    }
+
+    func prepareForSync(using browser: WKWebView, in view: UIView) {
+        for other in webViews where other !== browser { detach(other) }
+        webViews = [browser]
+        interactive = false
+        browser.allowsBackForwardNavigationGestures = false
+        hostChanged = nil
+        loginLoadFailed = nil
+        mount(in: view)
+        loginContainer?.removeFromSuperview()
+        loginContainer = nil
     }
 
     func openLogin() {
@@ -310,7 +364,7 @@ private final class PortalSession: NSObject, WKNavigationDelegate, WKUIDelegate 
     }
 
     func retryLogin() {
-        webViews.last?.load(URLRequest(url: source.loginURL))
+        if !closePopup() { openLogin() }
     }
 
     func openForSync() async throws {
@@ -320,20 +374,63 @@ private final class PortalSession: NSObject, WKNavigationDelegate, WKUIDelegate 
                 try? await Task.sleep(for: .seconds(30))
                 if !Task.isCancelled { self?.loadFinished(.failure(PortalFailure.unavailable)) }
             }
-            openLogin()
+            webViews.first?.load(URLRequest(url: source.sessionURL))
         }
     }
 
-    func identify() async throws -> PortalIdentity {
-        let value = try await run(action: "identify", identity: nil)
+    func identify() async throws -> (identity: PortalIdentity, browser: WKWebView) {
+        let (value, browser) = try await run(action: "identify", identity: nil)
         guard let identity = PortalIdentity(value: value) else { throw PortalFailure.unavailable }
-        return identity
+        return (identity, browser)
     }
 
-    func run(action: String, identity: PortalIdentity?) async throws -> Any {
-        guard let browser = webViews.reversed().first(where: { source.contains($0.url) && !$0.isLoading }) else {
-            throw PortalFailure.loginRequired
+    func readScores(for identity: PortalIdentity) async throws -> Any {
+        let (value, _) = try await run(action: "scores", identity: identity)
+        return value
+    }
+
+    private func run(action: String, identity: PortalIdentity?) async throws -> (Any, WKWebView) {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(6))
+        var rejectedPages: [ObjectIdentifier: URL] = [:]
+        var authFailure: PortalFailure?
+        while !webViews.isEmpty {
+            let candidates = webViews.reversed().filter { source.contains($0.url) && !$0.isLoading }
+            var loading = webViews.contains(where: \.isLoading)
+            for browser in candidates where rejectedPages[ObjectIdentifier(browser)] != browser.url {
+                guard webViews.contains(browser), source.contains(browser.url), !browser.isLoading else {
+                    loading = true
+                    continue
+                }
+                do {
+                    let value = try await run(in: browser, action: action, identity: identity)
+                    guard webViews.contains(browser), source.contains(browser.url) else {
+                        loading = true
+                        continue
+                    }
+                    return (value, browser)
+                } catch let failure as PortalFailure {
+                    if failure.code == PortalFailure.pageLoading.code {
+                        loading = true
+                    } else if failure.code == PortalFailure.loginRequired.code && browser.isLoading {
+                        loading = true
+                    } else if interactive && failure.code == PortalFailure.loginRequired.code {
+                        // A same-origin callback window can lack the authenticated state exposed in its opener.
+                        rejectedPages[ObjectIdentifier(browser)] = browser.url
+                        authFailure = failure
+                    } else {
+                        throw failure
+                    }
+                }
+            }
+            if !loading { throw authFailure ?? (interactive ? PortalFailure.loginRequired : PortalFailure.sessionExpired) }
+            if clock.now >= deadline { throw PortalFailure.pageLoading }
+            try await Task.sleep(for: .milliseconds(200))
         }
+        throw PortalFailure.unavailable
+    }
+
+    private func run(in browser: WKWebView, action: String, identity: PortalIdentity?) async throws -> Any {
         let nativeArguments: [String: Any] = [
             "portalOrigin": "https://\(source.loginURL.host!)",
             "source": source.rawValue, "action": action, "identity": identity?.value as Any? ?? NSNull(),
@@ -341,10 +438,13 @@ private final class PortalSession: NSObject, WKNavigationDelegate, WKUIDelegate 
         let value: Any?
         do {
             value = try await browser.callAsyncJavaScript(
-                "if (location.origin !== portalOrigin || !globalThis.machunPortal) return {ok:false,code:'AUTH_REQUIRED'}; return await globalThis.machunPortal.run(source, action, identity);",
+                "if (location.origin !== portalOrigin || !globalThis.machunPortal) return {ok:false,code:'PORTAL_LOADING'}; return await globalThis.machunPortal.run(source, action, identity);",
                 arguments: nativeArguments, in: nil, contentWorld: Self.contentWorld
             )
         } catch {
+            if browser.isLoading || (error as? WKError)?.code == .javaScriptInvalidFrameTarget {
+                throw PortalFailure.pageLoading
+            }
             throw PortalFailure.unavailable
         }
         guard let envelope = value as? [String: Any], let ok = envelope["ok"] as? Bool else {
@@ -352,7 +452,7 @@ private final class PortalSession: NSObject, WKNavigationDelegate, WKUIDelegate 
         }
         guard ok else {
             let code = envelope["code"] as? String ?? "SERVICE_ERROR"
-            if code == "AUTH_REQUIRED" { throw PortalFailure.loginRequired }
+            if code == PortalFailure.pageLoading.code { throw PortalFailure.pageLoading }
             if code == "IDENTITY_CHANGED" {
                 throw PortalFailure(code: code, message: "登录账号或绑定卡已变化，请重新绑定后同步。")
             }
@@ -364,15 +464,17 @@ private final class PortalSession: NSObject, WKNavigationDelegate, WKUIDelegate 
 
     func close() {
         loadFinished(.failure(PortalFailure.unavailable))
-        NSLayoutConstraint.deactivate(viewConstraints)
-        viewConstraints.removeAll()
-        for browser in webViews {
-            browser.stopLoading()
-            browser.navigationDelegate = nil
-            browser.uiDelegate = nil
-            browser.removeFromSuperview()
-        }
+        for browser in webViews { detach(browser) }
         webViews.removeAll()
+        loginContainer?.removeFromSuperview()
+        loginContainer = nil
+    }
+
+    private func detach(_ browser: WKWebView) {
+        browser.navigationDelegate = nil
+        browser.uiDelegate = nil
+        browser.stopLoading()
+        browser.removeFromSuperview()
     }
 
     private func loadFinished(_ result: Result<Void, Error>) {
@@ -386,9 +488,10 @@ private final class PortalSession: NSObject, WKNavigationDelegate, WKUIDelegate 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let url = action.request.url else { return .cancel }
         if url.absoluteString == "about:blank", interactive { return .allow }
+        if url.absoluteString == "about:srcdoc", interactive, action.targetFrame?.isMainFrame == false { return .allow }
         guard PortalSource.isHTTPS(url) else { return .cancel }
         if !interactive && action.targetFrame?.isMainFrame == true && !source.contains(url) {
-            loadFinished(.failure(PortalFailure.loginRequired))
+            loadFinished(.failure(PortalFailure.sessionExpired))
             return .cancel
         }
         return .allow
@@ -400,7 +503,7 @@ private final class PortalSession: NSObject, WKNavigationDelegate, WKUIDelegate 
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if webView === webViews.last { hostChanged?(webView.url?.host) }
-        if !interactive { loadFinished(source.contains(webView.url) ? .success(()) : .failure(PortalFailure.loginRequired)) }
+        if !interactive { loadFinished(source.contains(webView.url) ? .success(()) : .failure(PortalFailure.sessionExpired)) }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -416,27 +519,42 @@ private final class PortalSession: NSObject, WKNavigationDelegate, WKUIDelegate 
     }
 
     private func navigationFailed(in browser: WKWebView, error: Error? = nil) {
+        if let error = error as NSError?, error.domain == NSURLErrorDomain, error.code == NSURLErrorCancelled { return }
         if !interactive {
             loadFinished(.failure(PortalFailure.unavailable))
-        } else if browser === webViews.last, (error as NSError?)?.code != NSURLErrorCancelled {
+        } else if browser === webViews.last {
             loginLoadFailed?()
         }
     }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        guard interactive, action.targetFrame == nil, webViews.count < 4,
+        guard interactive, webView === webViews.last, action.targetFrame == nil, webViews.count < 4,
               let url = action.request.url,
               url.absoluteString == "about:blank" || PortalSource.isHTTPS(url) else { return nil }
+        let origin = action.sourceFrame.securityOrigin
+        let fromPortal = origin.protocol == "https" && origin.host == source.loginURL.host
+            && (origin.port == 0 || origin.port == 443)
+        guard fromPortal || action.navigationType == .linkActivated else { return nil }
         let popup = WKWebView(frame: .zero, configuration: configuration)
         add(popup)
         return popup
     }
 
     func webViewDidClose(_ webView: WKWebView) {
-        guard webView !== webViews.first, let index = webViews.firstIndex(of: webView) else { return }
+        removePopup(webView)
+    }
+
+    func closePopup() -> Bool {
+        guard hasPopup, let popup = webViews.last else { return false }
+        removePopup(popup)
+        return true
+    }
+
+    private func removePopup(_ browser: WKWebView) {
+        guard browser !== webViews.first, let index = webViews.firstIndex(of: browser) else { return }
         webViews.remove(at: index)
-        webView.removeFromSuperview()
+        detach(browser)
         showLast()
     }
 }

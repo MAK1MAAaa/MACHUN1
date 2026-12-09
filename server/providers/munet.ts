@@ -4,7 +4,6 @@ import { identifier, isObject, REQUEST_TIMEOUT, safeMusicDetails } from "./brows
 
 const PORTAL = "https://portal.mumur.net";
 const API_V3 = "https://apidashboard3-cf.mumur.net";
-const API_V2 = "https://apidashboard2-cf.mumur.net";
 
 interface MuNetState {
   token: string;
@@ -15,7 +14,7 @@ interface MuNetState {
 async function requestJson(
   session: ProviderSession,
   url: string,
-  options: { method?: "GET" | "POST"; headers?: Record<string, string>; data?: unknown; v3?: boolean } = {},
+  options: { method?: "GET" | "POST"; headers?: Record<string, string>; data?: unknown } = {},
   acceptedErrors: readonly number[] = [],
 ): Promise<{ status: number; payload: unknown }> {
   try {
@@ -33,7 +32,7 @@ async function requestJson(
           },
           body: options.data === undefined ? null : JSON.stringify(options.data),
           credentials: "same-origin",
-          ...(options.v3 ? { referrerPolicy: "no-referrer" as const } : {}),
+          referrerPolicy: "no-referrer",
           redirect: "error",
           signal: controller.signal,
         });
@@ -59,7 +58,7 @@ async function requestJson(
     return { status: result.status, payload: result.payload };
   } catch (error) {
     if (error instanceof SyncError) throw error;
-    // Browser errors can contain the export URL and token. Keep them local.
+    // Browser errors can contain request details and credentials. Keep them local.
     throw new SyncError("UPSTREAM_UNAVAILABLE", "无法连接 MuNET 成绩服务器，请稍后重试或重新网页登录。");
   }
 }
@@ -100,7 +99,7 @@ async function createClient(session: ProviderSession) {
     if (refreshed || !state.refreshToken) throw new SyncError("AUTH_REQUIRED", "MuNET 登录已过期，请重新网页登录。", 401);
     refreshed = true;
     const result = await requestJson(session, `${API_V3}/api/v3/TokenExchange/RefreshToken`, {
-      method: "POST", headers: headers(), data: { token: state.refreshToken, auId: Number(initialSubject) }, v3: true,
+      method: "POST", headers: headers(), data: { token: state.refreshToken, auId: Number(initialSubject) },
     }, [400]);
     if (result.status === 400 || result.status === 401 || result.status === 403 || typeof result.payload !== "string" || !result.payload) {
       throw new SyncError("AUTH_REQUIRED", "MuNET 登录已过期，请重新网页登录。", 401);
@@ -118,12 +117,8 @@ async function createClient(session: ProviderSession) {
   }
 
   async function request(path: "identity" | "export"): Promise<unknown> {
-    const send = () => path === "identity"
-      ? requestJson(session, `${API_V3}/api/v3/UserHome?locale=zh-Hans`, { headers: headers(), v3: true })
-      : requestJson(session, `${API_V2}/api/v2/game/chu3/export?${new URLSearchParams({ token: state.token })}`, {
-        method: "POST",
-        headers: state.environmentKey ? { "X-Env-Key": state.environmentKey } : {},
-      });
+    const endpoint = path === "identity" ? "/api/v3/UserHome?locale=zh-Hans" : "/api/v3/chu3/FullDataTransfer/ExportJson";
+    const send = () => requestJson(session, `${API_V3}${endpoint}`, { headers: headers() });
     let result = await send();
     if (result.status === 401) {
       await refresh();

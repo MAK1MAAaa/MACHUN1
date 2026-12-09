@@ -65,7 +65,7 @@ export function TitleSection({ region, scores, onOpenSong }: {
       {version && <div className="title-plate" data-earned={earned} role="status">
         {preview && failedPreview !== preview.url
           ? <img className="title-plate-preview" key={preview.url} src={preview.url} alt={preview.name}
-            width={304} height={37} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+            width={304} height={37} decoding="async"
             onError={() => setFailedPreview(preview.url)} />
           : <strong className="title-plate-name" data-plate={useTierBadge ? plate : undefined}>{titleName}</strong>}
         <span className="title-plate-state">{progressPreview ? "完成条件" : "称号"}{earned ? "已达成" : "未达成"}</span>

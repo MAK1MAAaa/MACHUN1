@@ -46,6 +46,12 @@
   --ultima: #18181b;
 
   /* Geometry & Elevation */
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-right: env(safe-area-inset-right, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-area-left: env(safe-area-inset-left, 0px);
+  --safe-viewport-width: calc(100vw - var(--safe-area-left) - var(--safe-area-right));
+  --safe-viewport-height: calc(100dvh - var(--safe-area-top) - var(--safe-area-bottom));
   --shell-gutter: clamp(12px, calc(12px + (100vw - 660px) * 0.12), 24px);
   --radius-sm: 10px;
   --radius-md: 14px;
@@ -130,7 +136,10 @@ button, a {
 }
 
 /* Shell & Container */
-.app-shell { min-height: 100vh; }
+.app-shell {
+  min-height: 100vh;
+  padding: var(--safe-area-top) var(--safe-area-right) 0 var(--safe-area-left);
+}
 
 .site-header,
 main,
@@ -666,7 +675,7 @@ footer {
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  padding: 22px 0 40px;
+  padding: 22px 0 calc(40px + var(--safe-area-bottom));
   border-top: 1px solid var(--line-soft);
   color: var(--muted);
   font-size: 0.74rem;
@@ -684,9 +693,9 @@ footer p { margin: 0; }
   position: fixed;
   z-index: 100;
   pointer-events: none;
-  right: 24px;
-  top: 24px;
-  max-width: min(420px, calc(100vw - 48px));
+  right: calc(24px + var(--safe-area-right));
+  top: calc(24px + var(--safe-area-top));
+  max-width: min(420px, calc(var(--safe-viewport-width) - 48px));
   padding: 14px 18px;
   background: rgba(255, 255, 255, 0.96);
   color: var(--text);
@@ -725,6 +734,10 @@ footer p { margin: 0; }
 }
 
 /* Modals & Dialogs */
+dialog:modal {
+  inset: var(--safe-area-top) var(--safe-area-right) var(--safe-area-bottom) var(--safe-area-left);
+}
+
 .modal {
   width: min(450px, 100%);
   color: var(--text);
@@ -761,8 +774,8 @@ footer p { margin: 0; }
 
 .score-entry-dialog,
 .delete-score-dialog {
-  max-width: calc(100vw - 32px);
-  max-height: calc(100dvh - 32px);
+  max-width: calc(var(--safe-viewport-width) - 32px);
+  max-height: calc(var(--safe-viewport-height) - 32px);
   overflow-y: auto;
 }
 .score-entry-dialog::backdrop,
@@ -795,8 +808,8 @@ footer p { margin: 0; }
 .delete-score-dialog .modal-actions button:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .source-help-modal {
-  width: min(720px, calc(100vw - 24px));
-  max-height: min(820px, calc(100dvh - 24px));
+  width: min(720px, calc(var(--safe-viewport-width) - 24px));
+  max-height: min(820px, calc(var(--safe-viewport-height) - 24px));
   overflow-y: auto;
 }
 .source-help-heading {

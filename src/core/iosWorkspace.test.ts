@@ -425,6 +425,27 @@ describe('iOS JP browser sources', () => {
     expect(phone.portalRequests.some(request => request.operation === 'portal.unbind')).toBe(false);
   });
 
+  it.each(['rin', 'otogame'] as const)('lets %s retry a loading portal without binding again', async source => {
+    const phone = createTestPhone();
+    phone.portalIdentities.set(source, identity);
+    phone.portalScores.set(source, payloads[source]);
+    phone.portalErrors.set(source, { code: 'PORTAL_LOADING', error: '来源网页仍在加载，请稍后重试。' });
+    const jp = createIosApiFetch(phone.bridgeFor('jp'), 'jp');
+    const client = createSyncClient(jp);
+
+    await expect(client.sync(source)).rejects.toMatchObject({ code: 'PORTAL_LOADING' });
+    expect(await client.list()).toContainEqual(expect.objectContaining({
+      source, status: 'error', bound: true, identity, lastSuccessAt: null,
+    }));
+    expect((await workspace(jp)).state.scores).toEqual({});
+
+    phone.portalErrors.delete(source);
+    const synced = await client.sync(source);
+    expect(synced.connection).toMatchObject({ status: 'ready', identity, lastSuccessAt: expect.any(String) });
+    expect(synced.workspace?.state.scores[key]).toMatchObject({ source, score });
+    expect(phone.portalRequests.some(request => request.operation === 'portal.bind')).toBe(false);
+  });
+
   it('reports an expired portal session and preserves the synced scores and success time', async () => {
     const phone = createTestPhone();
     phone.portalIdentities.set('rin', identity);
