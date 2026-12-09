@@ -114,29 +114,25 @@ describe("cover cache", () => {
     expect(await readdir(directory)).toEqual(["301.jpg"]);
   });
 
-  it("reuses existing LXNS PNGs, caches new PNGs by song ID, and rejects JPEG data under a PNG path", async () => {
+  it("skips LXNS jackets and rejects PNG data received for a JPEG", async () => {
     const directory = await setup();
-    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+XzesAAAAASUVORK5CYII=", "base64");
-    const cachedUrl = "https://assets2.lxns.net/chunithm/jacket/3.png";
-    const coverUrl = "https://assets2.lxns.net/chunithm/jacket/4.png";
-    const wrongFormatUrl = "https://assets2.lxns.net/chunithm/jacket/5.png";
+    const png = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+XzesAAAAASUVORK5CYII=", "base64"));
+    const wrongFormatUrl = url("wrong-format.jpg");
     await mkdir(directory);
     await writeFile(join(directory, "3.png"), png);
-    const fetcher = vi.fn<typeof fetch>(async request => new Response(request === coverUrl ? Uint8Array.from(png) : jpeg));
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(png));
     const cache = new CoverCache(directory, [
-      { id: "3", coverUrl: cachedUrl },
-      { id: "104", coverUrl },
+      { id: "3", coverUrl: "https://assets2.lxns.net/chunithm/jacket/3.png" },
       { id: "5", coverUrl: wrongFormatUrl },
     ], fetcher);
     caches.push(cache);
 
-    expect(await cache.lookup("3.png")).toEqual({ url: cachedUrl, data: png });
+    expect(await cache.lookup("3.png")).toBeUndefined();
     await cache.start();
-    await vi.waitFor(async () => expect(await cache.status()).toEqual({ state: "complete", total: 3, cached: 2, failed: 1 }));
-    expect(fetcher.mock.calls.map(([request]) => request).sort()).toEqual([coverUrl, wrongFormatUrl]);
-    expect(await readFile(join(directory, "104.png"))).toEqual(png);
-    expect(await cache.lookup("4.png")).toEqual({ url: coverUrl, data: png });
-    expect(await cache.lookup("5.png")).toEqual({ url: wrongFormatUrl, data: null });
+    await vi.waitFor(async () => expect(await cache.status()).toEqual({ state: "complete", total: 1, cached: 0, failed: 1 }));
+    expect(fetcher.mock.calls.map(([request]) => request)).toEqual([wrongFormatUrl]);
+    expect(await readdir(directory)).toEqual(["3.png"]);
+    expect(await cache.lookup("wrong-format.jpg")).toEqual({ url: wrongFormatUrl, data: null });
   });
 
   it("falls back to the original cover when the cache directory is a symlink", async () => {

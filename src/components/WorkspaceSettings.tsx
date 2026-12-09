@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { isIosApp } from "../core/iosBridge";
-import { selectWorkspaceRegion, type WorkspaceRegion } from "../core/regions";
+import type { WorkspaceRegion } from "../core/regions";
 import { SCORE_SOURCE_LABELS, type ExternalScoreSource } from "../core/sources";
+import { SYNC_SOURCE, SYNC_SOURCES } from "../syncTypes";
 import { SourceSyncControls, type useSourceSync } from "./SourceSyncControls";
 import type { useCoverDownload } from "./useCoverDownload";
 import "./WorkspaceSettings.css";
 
 const LXNS_API_DOCS = "https://maimai.lxns.net/docs/api/chunithm";
-const MATE_SOURCE_OPTIONS = ["munet", "rin", "otogame", "lxns"] as const;
 
 const SOURCE_CARDS: Record<ExternalScoreSource, {
   title: string;
@@ -66,12 +66,10 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
   const [selectedSource, setSelectedSource] = useState<ExternalScoreSource>("munet");
   const [sourceMenuOpen, setSourceMenuOpen] = useState(false);
   const isChina = region === "cn";
-  const source = isChina ? "lxns" : selectedSource;
+  const source = isChina ? SYNC_SOURCE : selectedSource;
   const card = SOURCE_CARDS[source];
-  const canImport = isChina || source !== "lxns";
-  const canBindBrowser = !isChina && source !== "lxns";
-  const canSync = isChina || canBindBrowser;
-  const helpTitle = isChina ? "国服 · 落雪同步方法" : `${card.title} ${canBindBrowser ? "同步与导入帮助" : "导入帮助"}`;
+  const usesToken = source === SYNC_SOURCE;
+  const helpTitle = usesToken ? "国服 · 落雪同步方法" : `${card.title} 同步与导入帮助`;
 
   useEffect(() => {
     if (!sourceMenuOpen) return;
@@ -171,7 +169,7 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
               </button>
               <div id="workspace-source-options" className="workspace-source-options"
                 role="group" aria-label="成绩来源选项" hidden={!sourceMenuOpen}>
-                {MATE_SOURCE_OPTIONS.map(option => <button key={option} type="button" aria-pressed={option === selectedSource}
+                {SYNC_SOURCES.map(option => <button key={option} type="button" aria-pressed={option === selectedSource}
                   aria-controls="workspace-source-card" onClick={() => {
                     setSelectedSource(option);
                     closeSourceMenu();
@@ -179,7 +177,7 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
               </div>
             </div>}
           </div>
-          {canSync && sourceSync.serviceError && <div className="source-service-error" role="alert">
+          {sourceSync.serviceError && <div className="source-service-error" role="alert">
             <p>{sourceSync.serviceError}</p>
             <button type="button" onClick={() => { void sourceSync.refresh(); }}>重新连接</button>
           </div>}
@@ -188,31 +186,29 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
               <h3>{card.title}</h3>
               <div className="source-card-tools">
                 <span className={`score-source ${source}`}>{SCORE_SOURCE_LABELS[source]}</span>
-                {canImport && <button type="button" className="source-help-button" aria-haspopup="dialog" aria-controls="source-help"
-                  aria-label={isChina ? "查看国服落雪同步帮助" : `查看 ${helpTitle}`}
-                  onClick={() => help.current?.showModal()}>?</button>}
+                <button type="button" className="source-help-button" aria-haspopup="dialog" aria-controls="source-help"
+                  aria-label={usesToken ? "查看国服落雪同步帮助" : `查看 ${helpTitle}`}
+                  onClick={() => help.current?.showModal()}>?</button>
               </div>
             </div>
-            {canSync && <SourceSyncControls key={source} source={source} controller={sourceSync} />}
+            <SourceSyncControls key={source} source={source} controller={sourceSync} />
             <div className="source-actions split">
-              {canImport ? <>
-                <button type="button" className="source-import-button" onClick={() => sourceFile.current?.click()}>{card.importLabel}</button>
-                {card.portal && <a href={card.portal.url} target="_blank" rel="noreferrer">{card.portal.label}</a>}
-              </> : <button type="button" className="source-import-button" onClick={() => selectWorkspaceRegion("cn")}>切换到国服</button>}
+              <button type="button" className="source-import-button" onClick={() => sourceFile.current?.click()}>{card.importLabel}</button>
+              {card.portal && <a href={card.portal.url} target="_blank" rel="noreferrer">{card.portal.label}</a>}
             </div>
           </article>
-          {canImport && <input key={source} ref={sourceFile} type="file" aria-label="成绩文件"
-            accept={isChina ? "application/json,text/csv,.json,.csv" : "application/json,.json"} hidden
+          <input key={source} ref={sourceFile} type="file" aria-label="成绩文件"
+            accept={usesToken ? "application/json,text/csv,.json,.csv" : "application/json,.json"} hidden
             onChange={event => {
               const file = event.currentTarget.files?.[0];
               event.currentTarget.value = "";
               if (file) onImportSource(source, file);
-            }} />}
+            }} />
         </section>
       </div>
       {feedback}
     </dialog>
-    {canImport && <dialog ref={help} className="modal source-help-modal" id="source-help" aria-labelledby="source-help-title"
+    <dialog ref={help} className="modal source-help-modal" id="source-help" aria-labelledby="source-help-title"
       onClick={event => {
         if (event.target === event.currentTarget) event.currentTarget.close();
       }}>
@@ -220,13 +216,12 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
         <h2 id="source-help-title">{helpTitle}</h2>
         <button type="button" aria-label="关闭帮助" onClick={() => help.current?.close()}>关闭</button>
       </div>
-      {isChina && <ol className="source-help-steps">
+      {usesToken ? <ol className="source-help-steps">
         <li>在落雪账号详情中生成个人 API 密钥。</li>
         <li>在设置的「成绩来源」中粘贴 Token，点击「保存 Token」。</li>
         <li>绑定成功后点击「同步成绩」，同步会合并更高分和达成标记。</li>
         <li>也可以在落雪「中二节奏 → 成绩管理 → 备份成绩」导出成绩，再通过「选择落雪 CSV / JSON」导入。</li>
-      </ol>}
-      {canBindBrowser && <ol className="source-help-steps">
+      </ol> : <ol className="source-help-steps">
         <li>点击「绑定账号」，在打开的网页中完成登录。</li>
         {isIosApp() && <li>登录后，轻点「确认绑定」。</li>}
         <li>设置中显示已绑定后，点击「同步成绩」。</li>
@@ -236,16 +231,16 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
           <dt>支持格式</dt>
           <dd>{card.format}</dd>
         </div>
-        {isChina && <div className="caution">
+        {usesToken && <div className="caution">
           <dt>安全提示</dt>
           <dd>Token 由本机保存。解绑可清除已保存的 Token。</dd>
         </div>}
       </dl>
       {card.portal && <div className="source-help-actions">
-        <a href={isChina ? `${LXNS_API_DOCS}#个人-api` : card.portal.url} target="_blank" rel="noreferrer">
-          {isChina ? "查看个人 API 文档" : card.portal.label}
+        <a href={usesToken ? `${LXNS_API_DOCS}#个人-api` : card.portal.url} target="_blank" rel="noreferrer">
+          {usesToken ? "查看个人 API 文档" : card.portal.label}
         </a>
       </div>}
-    </dialog>}
+    </dialog>
   </>;
 }

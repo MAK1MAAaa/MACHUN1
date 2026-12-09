@@ -1,6 +1,6 @@
 # MACHUN1-CN
 
-MACHUN1-CN 是中二节奏国服落雪成绩工作台，支持本机网页与 iPhone。可以通过落雪 Token 同步或导入 CSV、JSON，并使用 B30/B50 分析、定数表、版本称号进度和图片导出。
+MACHUN1-CN 是中二节奏国服与日服的成绩工作台，支持本机网页与 iPhone。可以同步或导入成绩，并使用 B30/B50 分析、定数表、版本称号进度和图片导出。
 
 内置曲库来自 **2026-12-06** 获取的《中二节奏 2027》落雪国服快照，包含 **1,414 首曲目、5,738 张常规谱面**。BAS、ADV、EXP、MAS 各 1,414 张，ULT 82 张，所有收录谱面均有定数。[曲库快照与来源](src/data/catalog-sources.json)
 
@@ -29,9 +29,9 @@ pnpm start
 
 ## 绑定与导入
 
-在国服的「设置」中，填写落雪的中二节奏个人 API Token，绑定后点击「同步成绩」。也可在同一位置导入落雪成绩 CSV 或个人成绩 JSON，单个文件最大 10 MB。
+国服和日服均可在「设置」中通过中二节奏个人 API Token 绑定落雪并同步，也可导入落雪成绩 CSV 或个人成绩 JSON。两服各自保存落雪绑定和成绩，单个文件最大 10 MB。
 
-日服桌面网页版和 iPhone 版均可在「成绩来源」选择 MuNET、Rin服或大饼。点击「绑定账号」，在打开的来源网页完成登录。iPhone 需再轻点「确认绑定」，回到设置后即可同步成绩。桌面网页版需要本机 Chrome 或通过 `pnpm browser:install` 安装的 Chromium。两端也可直接导入来源导出的 JSON。
+日服工作台按日服曲库合并落雪、MuNET、Rin服和大饼的成绩。MuNET、Rin服和大饼可在「成绩来源」中点击「绑定账号」，在打开的网页完成登录。iPhone 需再轻点「确认绑定」，桌面网页版需要本机 Chrome 或通过 `pnpm browser:install` 安装的 Chromium。两端也可导入来源导出的 JSON。
 
 同步与导入支持 BAS、ADV、EXP、MAS、ULT，保留来源提供的 CLEAR、FC、AJ、AJC 等标记。[使用指南](docs/usage.md#sync) · [落雪个人 API](https://maimai.lxns.net/docs/api/chunithm#个人-api)
 
@@ -50,7 +50,7 @@ pnpm start
 
 SQLite 数据库位于 `.machun.local/`。已有数据库会在启动时自动升级，国服曲库收录的历史成绩会按国服定数重新计算 Rating。未收录谱面的旧成绩仍留在原数据库。
 
-在「设置」的「本地数据」中点击「下载封面」，可将曲绘按乐曲 ID 缓存到 `cover-cache/`。浏览和图片导出优先读取本地曲绘，再次点击可补下载缺失项。[封面说明](docs/usage.md#cover-cache) · [本机配置与恢复](docs/local.md)
+在任一区服的「设置」中点击「下载封面」，都会下载 OTOGE DB 的日服曲绘。网页端的两服共用 `cover-cache/jp/`，iPhone 版在应用缓存中共用一份。浏览和图片导出优先读取本地曲绘，再次点击可补下载缺失项。[封面说明](docs/usage.md#cover-cache) · [本机配置与恢复](docs/local.md)
 
 ## iPhone 应用
 

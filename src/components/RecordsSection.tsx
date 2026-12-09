@@ -120,48 +120,32 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
           onClick={() => setFiltersExpanded((current) => !current)}
         >{filtersExpanded ? "收起筛选" : "展开筛选"}{activeFilterCount > 0 && <span className="records-filter-count">{activeFilterCount}</span>}</button>
         <div id="records-advanced-filters" className={`records-advanced-filters${filtersExpanded ? " is-expanded" : ""}`}>
-          <label className="records-filter">
-            <span>难度</span>
-            <select aria-label="难度" value={filters.difficulty} onChange={(event) => changeFilter("difficulty", event.target.value as RecordsFilters["difficulty"])}>
-              <option value="">全部难度</option>
-              {DIFFICULTIES.map((difficulty) => <option key={difficulty} value={difficulty}>{difficulty}</option>)}
-            </select>
-          </label>
-          <label className="records-filter">
-            <span>等级</span>
-            <select aria-label="等级" value={filters.level} onChange={(event) => changeFilter("level", event.target.value)}>
-              <option value="">全部等级</option>
-              {levelOptions.map((level) => <option key={level} value={level}>{level}</option>)}
-            </select>
-          </label>
-          <label className="records-filter">
-            <span>定数</span>
-            <select aria-label="定数" value={filters.constant} onChange={(event) => changeFilter("constant", event.target.value)}>
-              <option value="">全部定数</option>
-              {constantOptions.map((constant) => <option key={constant} value={constant}>{constant}</option>)}
-            </select>
-          </label>
-          <label className="records-filter">
-            <span>分类</span>
-            <select aria-label="分类" value={filters.genre} onChange={(event) => changeFilter("genre", event.target.value)}>
-              <option value="">全部分类</option>
-              {options.genres.map((genre) => <option key={genre} value={genre}>{genre}</option>)}
-            </select>
-          </label>
-          <label className="records-filter">
-            <span>版本</span>
-            <select aria-label="版本" value={filters.version} onChange={(event) => changeFilter("version", event.target.value)}>
-              <option value="">全部版本</option>
-              {options.versions.map((version) => <option key={version} value={version}>{version}</option>)}
-            </select>
-          </label>
-          <label className="records-filter">
-            <span>来源</span>
-            <select aria-label="成绩来源" value={filters.source} onChange={(event) => changeFilter("source", event.target.value as RecordsFilters["source"])}>
-              <option value="">全部来源</option>
-              {sourceOptions.map((source) => <option key={source} value={source}>{SCORE_SOURCE_LABELS[source]}</option>)}
-            </select>
-          </label>
+          <select className="records-filter" aria-label="难度" value={filters.difficulty}
+            onChange={(event) => changeFilter("difficulty", event.target.value as RecordsFilters["difficulty"])}>
+            <option value="">全部难度</option>
+            {DIFFICULTIES.map((difficulty) => <option key={difficulty} value={difficulty}>{difficulty}</option>)}
+          </select>
+          <select className="records-filter" aria-label="等级" value={filters.level} onChange={(event) => changeFilter("level", event.target.value)}>
+            <option value="">全部等级</option>
+            {levelOptions.map((level) => <option key={level} value={level}>{level}</option>)}
+          </select>
+          <select className="records-filter" aria-label="定数" value={filters.constant} onChange={(event) => changeFilter("constant", event.target.value)}>
+            <option value="">全部定数</option>
+            {constantOptions.map((constant) => <option key={constant} value={constant}>{constant}</option>)}
+          </select>
+          <select className="records-filter" aria-label="分类" value={filters.genre} onChange={(event) => changeFilter("genre", event.target.value)}>
+            <option value="">全部分类</option>
+            {options.genres.map((genre) => <option key={genre} value={genre}>{genre}</option>)}
+          </select>
+          <select className="records-filter" aria-label="版本" value={filters.version} onChange={(event) => changeFilter("version", event.target.value)}>
+            <option value="">全部版本</option>
+            {options.versions.map((version) => <option key={version} value={version}>{version}</option>)}
+          </select>
+          <select className="records-filter" aria-label="成绩来源" value={filters.source}
+            onChange={(event) => changeFilter("source", event.target.value as RecordsFilters["source"])}>
+            <option value="">全部来源</option>
+            {sourceOptions.map((source) => <option key={source} value={source}>{SCORE_SOURCE_LABELS[source]}</option>)}
+          </select>
           <div className="records-filter-actions">
             <button
               type="button"
@@ -214,7 +198,7 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
                 <td className="records-song-cell">
                   <div className="record-song-cell">
                     <span className="cover-image record-cover" aria-hidden="true">
-                      <img key={coverRevision} src={coverImageUrl(chart.coverUrl, coverRevision)} alt="" crossOrigin="anonymous" loading="lazy" onError={(event) => { event.currentTarget.style.opacity = "0"; }} />
+                      {chart.coverUrl && <img key={coverRevision} src={coverImageUrl(chart.coverUrl, coverRevision)} alt="" crossOrigin="anonymous" loading="lazy" onError={(event) => { event.currentTarget.style.opacity = "0"; }} />}
                     </span>
                     <span className="record-song-info">
                       <button

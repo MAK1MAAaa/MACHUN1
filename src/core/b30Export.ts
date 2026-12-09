@@ -323,7 +323,8 @@ async function loadCoverImages(urls: string[]): Promise<Map<string, HTMLImageEle
     while (cursor < uniqueUrls.length) {
       const url = uniqueUrls[cursor];
       cursor += 1;
-      images.set(url, await loadImage(coverImageUrl(url)));
+      const localUrl = coverImageUrl(url);
+      images.set(url, localUrl ? await loadImage(localUrl) : null);
     }
   };
 

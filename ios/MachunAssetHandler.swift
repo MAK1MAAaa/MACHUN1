@@ -30,11 +30,11 @@ final class MachunAssetHandler: NSObject, WKURLSchemeHandler {
         }
         if components.count == 3, components[0] == "api", components[1] == "covers" {
             let filename = String(components[2])
-            guard let region = MachunWorkspaceRegion(url: url) else {
+            guard MachunWorkspaceRegion(url: url) != nil else {
                 task.didFailWithError(URLError(.badURL))
                 return
             }
-            let store = services.covers(for: region)
+            let store = services.covers
             guard store.supports(filename) else {
                 task.didFailWithError(URLError(.badURL))
                 return

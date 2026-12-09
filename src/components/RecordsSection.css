@@ -9,7 +9,6 @@
   align-items: end;
   gap: var(--records-filter-gap);
 }
-.records-filter,
 .records-browser .records-filter-search {
   display: grid;
   grid-template-rows: 18px 38px;
@@ -20,23 +19,23 @@
   font-size: 0.72rem;
   font-weight: 700;
 }
-.records-filter > span,
 .records-filter-search > span { line-height: 18px; }
 
-.records-filter select {
+.records-filter {
   color: var(--text);
   border: 1px solid var(--line);
   border-radius: 9px;
   background: #ffffff;
   padding: 6px 9px;
   font-size: 0.8rem;
+  font-weight: 700;
   min-height: 38px;
   height: 38px;
   width: 100%;
   min-width: 0;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.records-filter select:focus {
+.records-filter:focus {
   outline: none;
   border-color: var(--cyan);
   box-shadow: 0 0 0 3px var(--cyan-soft);
@@ -361,7 +360,7 @@
   .records-browser .records-filters { grid-template-columns: minmax(0, 1fr); }
   .records-browser .records-filter-search { grid-template-rows: 18px 44px; }
   .records-browser .record-search input,
-  .records-browser .records-filter select { min-height: 44px; height: 44px; font-size: 16px; }
+  .records-browser .records-filter { min-height: 44px; height: 44px; font-size: 16px; }
   .records-browser .records-filter-toggle {
     display: flex;
     align-items: center;
@@ -403,7 +402,6 @@
     border-radius: 12px;
     background: var(--surface-2);
   }
-  .records-browser .records-filter { grid-template-rows: 18px 44px; font-size: 0.75rem; }
   .records-browser .records-filter-actions { display: contents; }
   .records-browser .records-filter-actions button { min-height: 44px; }
 

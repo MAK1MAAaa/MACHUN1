@@ -163,18 +163,19 @@ describe("constant table PNG", () => {
   });
 
   it("loads duplicate catalog covers through the local route and counts missing images once", async () => {
-    const url = "https://assets2.lxns.net/chunithm/jacket/456.png";
+    const url = "https://otoge-db.net/chunithm/jacket/456.jpg";
     const entries = [entry("a", "MAS", undefined, true, url), entry("b", "EXP", undefined, true, url)];
     imageMode = "error";
     const result = await generateConstantTablePng(group(entries), options());
-    expect(imageUrls).toEqual(["/api/covers/456.png"]);
+    expect(imageUrls).toEqual(["/api/covers/456.jpg"]);
     expect(result.missingCovers).toBe(1);
     expect(texts.filter(text => text.text === "NO COVER")).toHaveLength(2);
   });
 
   it.each(["zero", "decode-error"] as const)("uses a placeholder for %s images", async mode => {
     imageMode = mode;
-    const result = await generateConstantTablePng(group([entry("a", "MAS", undefined, true, "https://example.com/cover.png")]), options());
+    const result = await generateConstantTablePng(group([entry("a", "MAS", undefined, true, "https://otoge-db.net/chunithm/jacket/cover.jpg")]), options());
+    expect(imageUrls).toEqual(["/api/covers/cover.jpg"]);
     expect(result.missingCovers).toBe(1);
     expect(texts.map(text => text.text)).toContain("NO COVER");
   });
@@ -183,11 +184,12 @@ describe("constant table PNG", () => {
     vi.useFakeTimers(); imageMode = "pending";
     // Stubbed window timers must use the fake clock installed above.
     vi.stubGlobal("window", { setTimeout, clearTimeout });
-    const entries = Array.from({ length: 60 }, (_, index) => entry(String(index), "MAS", undefined, true, `https://example.com/${index}.png`));
+    const entries = Array.from({ length: 60 }, (_, index) => entry(String(index), "MAS", undefined, true, `https://otoge-db.net/chunithm/jacket/${index}.jpg`));
     const pending = generateConstantTablePng(group(entries), options());
     await vi.advanceTimersByTimeAsync(21_000);
     const result = await pending;
     expect(result.missingCovers).toBe(60);
+    expect(imageUrls.length).toBeGreaterThan(0);
     expect(imageUrls.length).toBeLessThan(60);
     expect(covers()).toHaveLength(60);
   });

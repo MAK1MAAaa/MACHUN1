@@ -6,6 +6,9 @@ import { tmpdir } from "node:os";
 import { createAppServer, type HttpBrowserManager, type HttpManager, type HttpOptions } from "./http";
 import { SyncError } from "./provider";
 import { loadLocalCatalog, openLocalDatabase } from "./db/sqlite";
+import { SqliteSourceStore } from "./db/sqliteSourceStore";
+import { SourceManager } from "./manager";
+import { LxnsProvider } from "./providers/lxns";
 import { WorkspaceRepository } from "./workspace";
 import type { SourceConnection, SyncResult } from "../src/syncTypes";
 import { CoverCache } from "./coverCache";
@@ -217,6 +220,55 @@ describe("local HTTP boundary", () => {
     expect(browserManager.unbind).toHaveBeenCalledExactlyOnceWith("munet");
   });
 
+  it("binds and synchronizes LXNS against the JP catalog and keeps CN separate", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "machun-jp-lxns-http-"));
+    directories.push(directory);
+    const database = openLocalDatabase(directory);
+    databases.push(database);
+    const jpCatalog = loadLocalCatalog("jp");
+    const cnKeys = new Set(loadLocalCatalog().charts.map(chartKey));
+    const chart = jpCatalog.charts.find(item => !cnKeys.has(chartKey(item)) && item.constant !== null)!;
+    const key = chartKey(chart);
+    const charts = new Map(jpCatalog.charts.map(item => [chartKey(item), item]));
+    const workspace = new WorkspaceRepository(database.db, charts, "jp");
+    const token = "fixture-jp-lxns-token";
+    const score = 1_006_000;
+    const store = new SqliteSourceStore(database.db, directory);
+    const lxns = new SourceManager({ store, charts, lxns: new LxnsProvider(async (url, init) => {
+      expect(new Headers(init?.headers).get("X-User-Token")).toBe(token);
+      const data = String(url).endsWith("/scores")
+        ? [{ id: chart.id, level_index: DIFFICULTIES.indexOf(chart.difficulty), score }]
+        : { friend_code: 20, name: "日服落雪玩家" };
+      return Response.json({ success: true, data });
+    }) });
+    await lxns.initialize();
+    const { send, manager } = await setup({ regions: { jp: () => ({ catalog: jpCatalog, workspace, manager: async () => lxns }) } });
+    const request = (path: string, method: string, value: object = {}) => {
+      const body = JSON.stringify(value);
+      return send(`/api/sources/lxns/${path}?region=jp`, { method, headers: { ...writeHeaders, "Content-Length": String(body.length) }, body });
+    };
+
+    expect((await request("sync", "POST")).status).toBe(409);
+    const bound = await request("bind", "POST", { token });
+    expect(bound.status).toBe(200);
+    expect(bound.text).not.toContain(token);
+    expect(JSON.parse((await send("/api/sources?region=jp")).text).sources).toMatchObject([
+      { source: "lxns", bound: true, identity: { id: "20", label: "日服落雪玩家" } },
+    ]);
+    const synced = await request("sync", "POST");
+    expect(synced.status).toBe(200);
+    expect(JSON.parse(synced.text).workspace.state.scores[key]).toMatchObject({
+      source: "lxns", score, constant: chart.constant, rating: calculateChartRating(score, chart.constant),
+    });
+    expect(JSON.parse((await send("/api/workspace")).text).state.scores).toEqual({});
+    expect((await request("binding", "DELETE")).status).toBe(200);
+    expect((await store.load("lxns")).binding).toBeNull();
+    expect((await workspace.get()).state.scores[key].score).toBe(score);
+    expect(manager.bind).not.toHaveBeenCalled();
+    expect(manager.sync).not.toHaveBeenCalled();
+    expect(manager.unbind).not.toHaveBeenCalled();
+  });
+
   it("limits API access to loopback hosts and preserves the dev proxy host", async () => {
     const { send, port } = await setup();
     for (const host of [`203.0.113.12:${port}`, `0.0.0.0:${port}`, "fake.localhost:4399"]) {
@@ -238,7 +290,7 @@ describe("local HTTP boundary", () => {
     expect(logo.headers["content-type"]).toBe("image/webp");
   });
 
-  it("serves approved local covers and offers the original URL until downloaded", async () => {
+  it("shares JP jacket URLs, downloads and cached images across regions", async () => {
     const directory = await mkdtemp(join(tmpdir(), "machun-http-covers-"));
     directories.push(directory);
     const coverDirectory = join(directory, "cover-cache");
@@ -250,10 +302,12 @@ describe("local HTTP boundary", () => {
       expect(await send("/api/covers/jacket.jpg")).toMatchObject({
         status: 302, headers: { location: coverUrl, "cache-control": "no-store" },
       });
+      expect((await send("/api/covers/jacket.jpg?region=jp")).headers.location).toBe(coverUrl);
       expect((await send("/api/covers/other.jpg")).status).toBe(404);
+      expect((await send("/api/covers/2746.png")).status).toBe(404);
       expect((await send("/api/covers/download", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status).toBe(403);
       expect((await send("/api/covers/download", { method: "POST", headers: writeHeaders, body: '{"extra":true}' })).status).toBe(400);
-      expect((await send("/api/covers/download", { method: "POST", headers: writeHeaders, body: "{}" })).status).toBe(202);
+      expect((await send("/api/covers/download?region=jp", { method: "POST", headers: writeHeaders, body: "{}" })).status).toBe(202);
       await vi.waitFor(async () => {
         const status = await send("/api/covers/status");
         expect(JSON.parse(status.text)).toEqual({ state: "complete", total: 1, cached: 1, failed: 0 });

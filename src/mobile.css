@@ -16,8 +16,7 @@
   .source-sync-history { flex-wrap: wrap; }
   .row-actions button, .records-filter-actions button { min-height: 44px; }
   .records-filters { min-width: 0; }
-  .records-filter select, .records-browser .record-search input { font-size: 16px; min-height: 44px; }
-  .records-filter input, .records-filter select { min-width: 0; max-width: 100%; }
+  .records-browser .record-search input { font-size: 16px; min-height: 44px; }
   .record-table-wrap { overscroll-behavior-x: contain; }
   .song-details-dialog { max-height: calc(100dvh - 20px); width: calc(100vw - 20px); }
   .song-details-close { width: 44px; height: 44px; top: 8px; right: 8px; }

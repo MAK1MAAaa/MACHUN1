@@ -27,12 +27,10 @@ enum MachunWorkspaceRegion: String {
 
 @MainActor
 final class MachunNativeServices {
-    private let cnCovers: MachunCoverStore
-    private let jpCovers: MachunCoverStore
+    let covers: MachunCoverStore
     private let cnStorage: MachunSQLiteStore
     private let databaseDirectory: URL
     private var jpStorage: MachunSQLiteStore?
-    private let keychain = MachunTokenStore()
     private let lxns = MachunHTTPClient(timeout: 30, limit: 16 * 1024 * 1024, connections: 2)
 
     convenience init() throws {
@@ -48,16 +46,11 @@ final class MachunNativeServices {
     init(databaseDirectory: URL, coverDirectory: URL) throws {
         self.databaseDirectory = databaseDirectory
         cnStorage = try MachunSQLiteStore(directory: databaseDirectory)
-        cnCovers = MachunCoverStore(directory: coverDirectory, region: .cn)
-        jpCovers = MachunCoverStore(directory: coverDirectory.appendingPathComponent("jp", isDirectory: true), region: .jp)
+        covers = MachunCoverStore(directory: coverDirectory.appendingPathComponent("jp", isDirectory: true))
     }
 
-    func covers(for region: MachunWorkspaceRegion) -> MachunCoverStore { region == .cn ? cnCovers : jpCovers }
-
     func perform(operation: String, params: [String: Any], region: MachunWorkspaceRegion) async throws -> Any {
-        guard region == .cn || ["storage.read", "storage.write", "covers.status", "covers.start"].contains(operation) else {
-            throw MachunServiceError("当前区服不支持该操作。")
-        }
+        let keychain = MachunTokenStore(region: region)
         switch operation {
         case "storage.read":
             let key = try storageKey(in: params, region: region)
@@ -85,18 +78,12 @@ final class MachunNativeServices {
             let token = try params["token"].map(verifiedToken) ?? keychain.read()
             return try await requestLxns(scores: scores, token: token)
         case "covers.status", "covers.start":
-            let store = covers(for: region)
-            let filenames: [String]
-            if region == .cn, let songIds = params["songIds"] as? [String], songIds.count <= 10_000 {
-                filenames = songIds.map { "\($0).png" }
-            } else if region == .jp, let names = params["filenames"] as? [String], names.count <= 10_000 {
-                filenames = names
-            } else {
+            guard let filenames = params["filenames"] as? [String], filenames.count <= 10_000,
+                  filenames.allSatisfy(covers.supports) else {
                 throw MachunServiceError("曲绘下载请求无效。")
             }
-            guard filenames.allSatisfy(store.supports) else { throw MachunServiceError("曲绘下载请求无效。") }
             let requested = Set(filenames)
-            return operation == "covers.status" ? store.status(filenames: requested) : store.start(filenames: requested)
+            return operation == "covers.status" ? covers.status(filenames: requested) : covers.start(filenames: requested)
         default:
             throw MachunServiceError("该操作在当前版本不可用。")
         }
@@ -113,7 +100,7 @@ final class MachunNativeServices {
     private func storageKey(in params: [String: Any], region: MachunWorkspaceRegion) throws -> String {
         guard params["region"] as? String == region.rawValue,
               let key = params["key"] as? String,
-              key == "workspace" || (region == .cn && key == "source") || (region == .jp && key == "browserSources") else {
+              key == "workspace" || key == "source" || (region == .jp && key == "browserSources") else {
             throw MachunServiceError("本地数据请求无效。")
         }
         return key
@@ -218,11 +205,15 @@ private final class MachunSQLiteStore {
 }
 
 private struct MachunTokenStore {
-    private let item: [String: Any] = [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: (Bundle.main.bundleIdentifier ?? "com.mak1ma.machun1cn"),
-        kSecAttrAccount as String: "lxns-personal-token",
-    ]
+    private let item: [String: Any]
+
+    init(region: MachunWorkspaceRegion) {
+        item = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Bundle.main.bundleIdentifier ?? "com.mak1ma.machun1cn",
+            kSecAttrAccount as String: region == .cn ? "lxns-personal-token" : "lxns-personal-token-jp",
+        ]
+    }
 
     func read() throws -> String? {
         var query = item

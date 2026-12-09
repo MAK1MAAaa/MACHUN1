@@ -133,6 +133,7 @@ describe("records section", () => {
     for (const label of ["搜索", "难度", "等级", "定数", "分类", "版本", "成绩来源"]) {
       expect(aboveTable).toContain(`aria-label="${label}"`);
     }
+    expect(aboveTable).not.toMatch(/<span>(难度|等级|定数|分类|版本|来源)<\/span>/);
     expect(selectOptions(aboveTable, "难度")).toEqual(["", "BAS", "ADV", "EXP", "MAS", "ULT"]);
     expect(aboveTable).toContain('<option value="13">13</option>');
     expect(aboveTable).toContain('<option value="13+">13+</option>');

@@ -74,6 +74,7 @@ describe('workspace score file imports', () => {
     ['rin', { userMusicDetailList: [musicDetail] }],
     ['rin', { data: { new_rating_list: [ratingDetail] } }],
     ['otogame', { data: { base_rating_list: [ratingDetail] } }],
+    ['lxns', { success: true, data: [{ id: chart.id, level_index: 3, score }] }],
   ] as const)('imports an original %s JSON into the MATE catalog', (source, payload) => {
     const input = { type: 'import', source, raw: JSON.stringify(payload), filename: 'scores.json' };
     validateWorkspaceAction(input, 'jp');
@@ -84,7 +85,7 @@ describe('workspace score file imports', () => {
   });
 
   it.each([
-    ['cn', 'munet'], ['cn', 'rin'], ['cn', 'otogame'], ['jp', 'lxns'], ['jp', 'unknown'],
+    ['cn', 'munet'], ['cn', 'rin'], ['cn', 'otogame'], ['jp', 'unknown'],
   ] as const)('rejects the %s / %s source combination', (region, source) => {
     const input = { type: 'import', source, raw: '[]', filename: 'scores.json' };
     expect(() => validateWorkspaceAction(input, region)).toThrow();

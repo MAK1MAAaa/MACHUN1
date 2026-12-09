@@ -2,6 +2,7 @@ import { importSourcePayload } from "../src/core/sources";
 import { catalogByKey } from "../src/core/catalog";
 import { EMPTY_STATE } from "../src/core/storage";
 import { SYNC_SOURCE, type SourceConnection, type SyncResult } from "../src/syncTypes";
+import type { CatalogChart } from "../src/types";
 import { SyncError } from "./provider";
 import type { SourceStore, SavedSource } from "./store";
 import { LxnsProvider } from "./providers/lxns";
@@ -9,6 +10,7 @@ import { LxnsProvider } from "./providers/lxns";
 interface ManagerOptions {
   store: SourceStore;
   lxns?: LxnsProvider;
+  charts?: Map<string, CatalogChart>;
 }
 
 export function safeError(error: unknown): SyncError {
@@ -103,7 +105,7 @@ export class SourceManager {
       await this.options.store.save(SYNC_SOURCE, started);
       this.saved = started;
       const { identity, scores } = await this.lxns.fetchScores(binding.token, binding.identity);
-      const { state, report } = importSourcePayload(scores, SYNC_SOURCE, EMPTY_STATE, catalogByKey);
+      const { state, report } = importSourcePayload(scores, SYNC_SOURCE, EMPTY_STATE, this.options.charts ?? catalogByKey);
       if (report.parsedScores > 0 && report.invalidEntries === report.parsedScores) {
         throw new SyncError("INVALID_RESPONSE", "来源返回的成绩字段无法识别，本次未更新成绩。");
       }
