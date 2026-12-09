@@ -34,6 +34,9 @@ final class MachunViewController: UIViewController, WKNavigationDelegate, WKUIDe
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.scrollView.contentInsetAdjustmentBehavior = .never
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            webView.scrollView.showsVerticalScrollIndicator = false
+        }
         webView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(webView)
         let area = view.safeAreaLayoutGuide
