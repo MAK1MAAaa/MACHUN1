@@ -29,7 +29,7 @@ function portal(origin, storageEntries, routes) {
     const endpoint = new URL(input);
     const reply = routes[endpoint.pathname];
     if (reply === undefined) throw new Error('Unexpected portal request');
-    return Response.json(reply);
+    return typeof reply === 'function' ? reply(endpoint, options) : Response.json(reply);
   });
   const context = {
     location: new URL(origin),
@@ -53,13 +53,24 @@ it('exposes the adapter only on approved portal origins and validates the select
   expect(fetch).not.toHaveBeenCalled();
 });
 
-it('identifies MuNET and returns game scores from the bundled portal script', async () => {
+it('identifies MuNET and uses the current V3 export from the bundled portal script', async () => {
   const subject = Buffer.from(JSON.stringify({ sub: '42' })).toString('base64url');
+  const token = `header.${subject}.signature`;
+  const badRequest = () => new Response(null, { status: 400 });
   const { adapter, fetch } = portal(munet, {
-    token: `header.${subject}.signature`, refreshToken: 'private-refresh', environmentKey: 'test-env',
+    token, refreshToken: 'private-refresh', environmentKey: 'test-env',
   }, {
     '/api/v3/UserHome': { user: { username: 'Player' } },
-    '/api/v2/game/chu3/export': { gameId: 'SDHD', userMusicDetailList: [score] },
+    '/api/v2/game/chu3/export': badRequest,
+    '/api/v3/chu3/FullDataTransfer/ExportJson': (url, request) => {
+      const headers = new Headers(request.headers);
+      if (url.href !== 'https://apidashboard3-cf.mumur.net/api/v3/chu3/FullDataTransfer/ExportJson'
+        || request.method !== 'GET' || request.body != null || request.referrerPolicy !== 'no-referrer'
+        || headers.get('Authorization') !== `Bearer ${token}` || headers.get('X-Env-Key') !== 'test-env') {
+        return badRequest();
+      }
+      return Response.json({ gameId: 'SDHD', userMusicDetailList: [score] });
+    },
   });
   const bound = await adapter.run('munet', 'identify', null);
   expect(bound).toEqual({ ok: true, value: { id: '42', label: 'Player' } });

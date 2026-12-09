@@ -84,15 +84,16 @@ describe("MuNET browser provider", () => {
     expect(mock.fetch).toHaveBeenCalledTimes(3);
   });
 
-  it("exports via v2 POST and retains only CHUNITHM score fields", async () => {
+  it("exports via the v3 GET endpoint and retains only CHUNITHM score fields", async () => {
     const mock = session([response(userHome), response({ gameId: "SDHD", userData: { name: "private" }, userMusicDetailList: [{ ...score, privateField: "secret" }], userPlaylogList: [score] })]);
     await expect(munetProvider.fetchScores(mock.value, identity)).resolves.toEqual({ gameId: "SDHD", userMusicDetailList: [score] });
-    const [url, options] = mock.fetch.mock.calls[1] as unknown as [string, Record<string, unknown>];
-    expect(new URL(url).pathname).toBe("/api/v2/game/chu3/export");
-    expect(new URL(url).searchParams.get("token")).toBe(token());
-    expect(options).toMatchObject({ method: "POST", redirect: "error", body: null, headers: { "X-Env-Key": "test-environment" } });
-    expect(options.headers).not.toHaveProperty("Accept");
-    expect(options.headers).not.toHaveProperty("Content-Type");
+    expect(mock.fetch.mock.calls[1]).toEqual([
+      "https://apidashboard3-cf.mumur.net/api/v3/chu3/FullDataTransfer/ExportJson",
+      expect.objectContaining({
+        method: "GET", redirect: "error", referrerPolicy: "no-referrer", body: null,
+        headers: { Accept: "application/json", Authorization: `Bearer ${token()}`, "X-Env-Key": "test-environment" },
+      }),
+    ]);
     expect(mock.apiFetch).not.toHaveBeenCalled();
   });
 
@@ -101,7 +102,7 @@ describe("MuNET browser provider", () => {
     const mock = session([response(userHome), response(null, 401), response(renewed),
       response({ gameId: "SDHD", userMusicDetailList: [score] })]);
     await expect(munetProvider.fetchScores(mock.value, identity)).resolves.toEqual({ gameId: "SDHD", userMusicDetailList: [score] });
-    expect(new URL(mock.fetch.mock.calls[3][0]).searchParams.get("token")).toBe(renewed);
+    expect(mock.fetch.mock.calls[3][1]?.headers).toMatchObject({ Authorization: `Bearer ${renewed}` });
     expect(mock.fetch).toHaveBeenCalledTimes(4);
   });
 
