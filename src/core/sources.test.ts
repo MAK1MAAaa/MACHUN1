@@ -281,7 +281,7 @@ describe("external score sources", () => {
     expect(state.scores["200:EXP"].score).toBe(1_005_000);
   });
 
-  it("matches Otogame rating records by nested music name", () => {
+  it("imports Otogame ratings and candidates with their achievement metadata", () => {
     const payload = {
       code: 0,
       data: {
@@ -294,7 +294,11 @@ describe("external score sources", () => {
           },
           score: 1_006_782,
           rating: 1665,
+          full_combo: "alljustice",
+          full_chain: "fullchain2",
+          clear: "catastrophy",
         }],
+        next_rating_list: [{ song_id: "200", difficulty: 2, score: 1_005_000 }],
       },
     };
     const { state, report } = importSourcePayload(
@@ -303,8 +307,11 @@ describe("external score sources", () => {
       structuredClone(EMPTY_STATE),
       chartMap,
     );
-    expect(report.importedScores).toBe(1);
-    expect(state.scores["100:MAS"]).toMatchObject({ score: 1_006_782, source: "otogame" });
+    expect(report.importedScores).toBe(2);
+    expect(state.scores["100:MAS"]).toMatchObject({
+      score: 1_006_782, source: "otogame", combo: "aj", fullChain: "gold", clear: "catastrophy",
+    });
+    expect(state.scores["200:EXP"]).toMatchObject({ score: 1_005_000, source: "otogame" });
   });
 
   it("imports LXNS CSV including quoted fields", () => {

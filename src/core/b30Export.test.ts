@@ -2,11 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CatalogChart, SingleRating } from "../types";
 import type { RankedScore } from "./b30";
 import { CATALOG_GAME_VERSION } from "./catalog";
-import { createAjB30Export, createB30Export, createOtoB30Export, createB30CandidatesExport, createB50Export } from "./b30Export";
-
-import { importSourceJson } from "./sources";
-import { EMPTY_STATE } from "./storage";
-import { calculateRating } from "./rating";
+import { createAjB30Export, createB30Export, createB30CandidatesExport, createB50Export } from "./b30Export";
 
 function makeRecord(index: number): RankedScore {
   return {
@@ -38,7 +34,6 @@ describe("B30-only export", () => {
     expect(createAjB30Export(scores, charts, "test").summary.filled).toBe(1);
     expect(createB30CandidatesExport(scores, charts, "test").summary.filled).toBe(1);
     expect(createB50Export(scores, charts, "test").summary).toMatchObject({ filled: 1, average: master.rating / 50 });
-    expect(createOtoB30Export(scores, true).data.base_rating_list.map((row) => row.song_id)).toEqual([master.id]);
   });
 
   it("exports exactly 30 ranked slots without local aliases or non-B30 scores", () => {
@@ -172,61 +167,6 @@ describe("AJ B30 export", () => {
     }
   });
 });
-
-describe("OTO-compatible B30 JSON", () => {
-  it("exports only the top 30 and round-trips through the Otogame importer", () => {
-    const records = Array.from({ length: 35 }, (_, index): SingleRating => {
-      const difficulty = (["EXP", "MAS", "ULT"] as const)[index % 3];
-      const record = { ...makeRecord(index + 1), difficulty };
-      return { ...record, rating: calculateRating(record.score, record.constant) };
-    });
-    const charts = new Map<string, CatalogChart>(records.map((record) => [
-      `${record.id}:${record.difficulty}`,
-      { ...record, genre: "ORIGINAL", version: "AIR PLUS", nickname: [], coverUrl: "https://example.com/a.jpg", bpm: 180,
-        notes: { total: 100, tap: 100, hold: 0, slide: 0, air: 0, flick: 0 } },
-    ]));
-    const data = createOtoB30Export([...records].reverse());
-    expect(data.data.base_rating_list).toHaveLength(30);
-    expect(data.data.base_rating_list[0]).toEqual({ song_id: "1", difficulty: 2, music: { name: "Song 1" }, score: 999999 });
-    expect(data.data.base_rating_list[29].song_id).toBe("30");
-    expect(data.data.new_rating_list).toEqual([]);
-    expect(data.data.next_rating_list).toEqual([]);
-    expect(data.data.new_next_rating_list).toEqual([]);
-    const result = importSourceJson(JSON.stringify(data), "otogame", EMPTY_STATE, charts);
-    expect(result.report.importedScores).toBe(30);
-    expect(Object.values(result.state.scores).map(({ id, difficulty, score, rating }) => ({ id, difficulty, score, rating })))
-      .toEqual(records.slice(0, 30).map(({ id, difficulty, score, rating }) => ({ id, difficulty, score, rating })));
-  });
-
-  it("omits empty slots for partial or empty B30 lists", () => {
-    expect(createOtoB30Export([]).data.base_rating_list).toEqual([]);
-    expect(createOtoB30Export([makeRecord(1)]).data.base_rating_list).toHaveLength(1);
-  });
-
-  it("exports ranks 31–50 as OTO candidates and imports all 50 scores", () => {
-    const records = Array.from({ length: 55 }, (_, index) => makeRecord(index + 1));
-    const exported = createOtoB30Export([...records].reverse(), true);
-    expect(exported.data.base_rating_list).toEqual(createOtoB30Export(records).data.base_rating_list);
-    expect(exported.data.next_rating_list.map((record) => record.song_id))
-      .toEqual(records.slice(30, 50).map((record) => record.id));
-    expect(exported.data.new_rating_list).toEqual([]);
-    expect(exported.data.new_next_rating_list).toEqual([]);
-    const charts = new Map<string, CatalogChart>(records.map((record) => [
-      `${record.id}:${record.difficulty}`,
-      { ...record, genre: "ORIGINAL", version: "AIR PLUS", nickname: [], coverUrl: "", bpm: null,
-        notes: { total: 100, tap: 100, hold: 0, slide: 0, air: 0, flick: 0 } },
-    ]));
-    const result = importSourceJson(JSON.stringify(exported), "otogame", EMPTY_STATE, charts);
-    expect(result.report.importedScores).toBe(50);
-    expect(Object.values(result.state.scores).map(({ id, score }) => ({ id, score })))
-      .toEqual(records.slice(0, 50).map(({ id, score }) => ({ id, score })));
-    expect(createOtoB30Export(records.slice(0, 32), true).data.next_rating_list).toHaveLength(2);
-    expect(createOtoB30Export(records.slice(0, 1), true).data.next_rating_list).toEqual([]);
-    expect(createOtoB30Export([], true).data.base_rating_list).toEqual([]);
-    expect(createOtoB30Export([], true).data.next_rating_list).toEqual([]);
-  });
-});
-
 
 describe("B30 plus 20 candidates", () => {
   it("selects ranks 31–50 and excludes candidates from the header average", () => {
