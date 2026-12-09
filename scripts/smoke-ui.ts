@@ -53,7 +53,6 @@ const coverFilename = catalogCoverFilename(jpChart.coverUrl);
 assert(coverFilename && chart.coverUrl === jpChart.coverUrl);
 const coverFile = join(coverDirectory, `${jpChart.id}.jpg`);
 const coverPath = `/api/covers/${coverFilename}`;
-const coverPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGPoavpEEmIY1TCqYfhqAAC4xP4QEdZ8xAAAAABJRU5ErkJggg==', 'base64');
 const coverJpeg = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AP//Z', 'base64');
 const allowCoverDownload = Promise.withResolvers<void>();
 let coverFetches = 0;
@@ -380,6 +379,41 @@ async function closeSettings(settings: Locator) {
   await settings.waitFor({ state: 'hidden' });
 }
 
+async function verifyIphoneSafeArea(page: Page) {
+  const viewport = page.viewportSize()!;
+  const height = 874;
+  const top = 62;
+  const bottom = 34;
+  const session = await page.context().newCDPSession(page);
+  try {
+    await page.setViewportSize({ width: 402, height });
+    await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, right: 0, bottom, left: 0 } });
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+
+    assert.match((await page.locator('meta[name="viewport"]').getAttribute('content'))!, /viewport-fit=cover/);
+    const header = await page.locator('.site-header').boundingBox();
+    const nav = await page.getByRole('button', { name: '导航', exact: true }).boundingBox();
+    const b30 = await page.getByRole('region', { name: 'BEST 30', exact: true }).boundingBox();
+    assert(header && Math.abs(header.y - top) <= 1, 'the header starts below the iPhone status area');
+    assert(nav && Math.abs(height - nav.y - nav.height - bottom - 12) <= 1, 'navigation sits above the home indicator');
+    assert(b30 && b30.y + b30.height <= nav.y + 1, 'the full B30 panel fits above navigation');
+
+    const settings = await openSettings(page);
+    const dialog = await settings.boundingBox();
+    assert(dialog && dialog.y >= top && dialog.y + dialog.height <= height - bottom, 'settings fits between the safe areas');
+    await closeSettings(settings);
+
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+    const footer = await page.locator('footer p').boundingBox();
+    assert(footer && footer.y >= top && footer.y + footer.height <= height - bottom, 'the footer can scroll above the home indicator');
+  } finally {
+    await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 0, bottom: 0, left: 0 } });
+    await session.detach();
+    await page.setViewportSize(viewport);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  }
+}
+
 async function openB30Exports(page: Page) {
   const b30 = page.getByRole('region', { name: 'BEST 30', exact: true });
   const actions = b30.locator('#b30-export-actions');
@@ -393,9 +427,6 @@ async function openWorkspace(page: Page, origin: string) {
   page.on('pageerror', error => unexpected.push(error.message));
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    if (url.origin === 'https://assets2.lxns.net' && /^\/chunithm\/trophy\/(?:875[456]|970[567])\.png$/.test(url.pathname)) {
-      return route.fulfill({ contentType: 'image/png', body: coverPng });
-    }
     if (url.origin !== origin) return route.abort();
     if (url.pathname.startsWith('/api/auth/')) unexpected.push(url.pathname);
     return route.continue();
@@ -1177,6 +1208,18 @@ async function assertNoTitlePlateCaption(trophy: Locator) {
   assert.equal(await captions.count(), 0, 'the title plate has no visible requirement or progress caption');
 }
 
+async function assertBundledTitleImage(image: Locator, id: number) {
+  await image.waitFor();
+  const { sameOrigin, path, width, height } = await image.evaluate(async (element: HTMLImageElement) => {
+    await element.decode();
+    const url = new URL(element.currentSrc);
+    return { sameOrigin: url.origin === location.origin, path: url.pathname, width: element.naturalWidth, height: element.naturalHeight };
+  });
+  assert(sameOrigin, `title image ${id} is served by this app`);
+  assert.match(path, new RegExp(`^/assets/trophy-${id}-[\\w-]+\\.png$`));
+  assert.deepEqual([width, height], [608, 74]);
+}
+
 async function verifyMateRecordActions(page: Page) {
   const viewport = page.viewportSize();
   assert(viewport);
@@ -1340,14 +1383,8 @@ async function verifyRegionSwitch(page: Page, origin: string) {
     for (const [offset, selection, name] of [[0, 'SPIRIT', 'Spirit'], [1, 'TRIBUTE', 'Tribute'], [2, 'LEGEND', 'Legend']] as const) {
       await plate.selectOption(selection);
       const image = trophy.getByRole('img', { name: `${name} of ${title}`, exact: true });
-      await image.waitFor();
+      await assertBundledTitleImage(image, id + offset);
       await assertNoTitlePlateCaption(trophy);
-      assert.equal(await image.getAttribute('src'), `https://assets2.lxns.net/chunithm/trophy/${id + offset}.png`);
-      assert.equal(await image.evaluate(async element => {
-        const preview = element as HTMLImageElement;
-        await preview.decode();
-        return preview.naturalWidth;
-      }), 16);
     }
   }
 
@@ -1808,13 +1845,7 @@ async function verifyTitleProgress(page: Page) {
   ] as const) {
     await plate.selectOption(selection);
     const image = titles.getByRole('img', { name, exact: true });
-    await image.waitFor();
-    assert.equal(await image.getAttribute('src'), `https://assets2.lxns.net/chunithm/trophy/${id}.png`);
-    assert(await image.evaluate(async image => {
-      const preview = image as HTMLImageElement;
-      await preview.decode();
-      return preview.naturalWidth > 0;
-    }));
+    await assertBundledTitleImage(image, id);
   }
 
   await version.selectOption('PLUS');
@@ -1823,8 +1854,7 @@ async function verifyTitleProgress(page: Page) {
   assert.equal(await difficulty.inputValue(), 'EXP');
   assert.equal(await version.inputValue(), 'PLUS');
   assert.equal(await plate.inputValue(), 'TRIBUTE');
-  await titles.locator('.title-plate').getByText('Tribute of ORIGIN PLUS', { exact: true }).waitFor();
-  assert.equal(await titles.locator('.title-plate-preview').count(), 0);
+  await assertBundledTitleImage(titles.getByRole('img', { name: 'Tribute of ORIGIN PLUS', exact: true }), 8758);
 }
 
 try {
@@ -1937,6 +1967,7 @@ try {
   running = await startServer();
   const phone = await browser.newPage({ baseURL: running.origin, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const mobile = await openWorkspace(phone, running.origin);
+  await verifyIphoneSafeArea(phone);
   const cachedCover = await phone.request.get(coverPath, { maxRedirects: 0 });
   assert.equal(cachedCover.status(), 200);
   assert.equal(cachedCover.headers()['content-type'], 'image/jpeg');
@@ -1964,6 +1995,7 @@ try {
   await verifyRegionSwitch(phone, running.origin);
   assert.deepEqual(mobile.unexpected, []);
   console.log('PASS: all 30 B30 preview cards, scores and Ratings fit in the viewport on desktop and phone without scrolling, including landscape');
+  console.log('PASS: the iPhone safe area keeps the header, B30 panel, navigation, settings, and footer accessible');
   console.log('PASS: the wordmark and header accent align with the region and date row; navigation works on desktop and mobile');
   console.log('PASS: the catalog stamp shows only the region switcher and the current region’s catalog date side by side');
   console.log('PASS: desktop and floating mobile navigation switch one panel at a time, preserve filters and generated results, and keep downloads and syncing in Settings');
@@ -1987,7 +2019,7 @@ try {
   console.log('PASS: MATE Settings uses a keyboard-accessible source menu at 320px, binds/syncs/unbinds via the browser fixture, and isolates JP imports and sync from CN');
   console.log('PASS: JP Settings binds, syncs, imports CSV and JSON and unbinds LXNS independently, with scores from all four sources coexisting');
   console.log('PASS: X-VERSE and X-VERSE-X show their three title badges and progress for each available regional catalog');
-  console.log('PASS: MATE previews all three completion tiers and loads shared ORIGIN and VERSE trophy images');
+  console.log('PASS: CN and JP display bundled trophy images with external requests blocked');
 } finally {
   allowCoverDownload.resolve();
   try {

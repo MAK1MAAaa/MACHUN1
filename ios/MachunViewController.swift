@@ -39,12 +39,13 @@ final class MachunViewController: UIViewController, WKNavigationDelegate, WKUIDe
         }
         webView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(webView)
-        let area = view.safeAreaLayoutGuide
+        let keyboardGuide = view.keyboardLayoutGuide
+        keyboardGuide.usesBottomSafeArea = false
         NSLayoutConstraint.activate([
-            webView.leadingAnchor.constraint(equalTo: area.leadingAnchor),
-            webView.trailingAnchor.constraint(equalTo: area.trailingAnchor),
-            webView.topAnchor.constraint(equalTo: area.topAnchor),
-            webView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            webView.topAnchor.constraint(equalTo: view.topAnchor),
+            webView.bottomAnchor.constraint(equalTo: keyboardGuide.topAnchor),
         ])
         loadWorkspace()
     }

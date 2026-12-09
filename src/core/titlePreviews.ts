@@ -1,5 +1,9 @@
 import { TITLE_PLATES, type TitlePlate } from "./titleProgress";
 
+const previewUrls = import.meta.glob<string>("../assets/chunithm-trophies/trophy-*.png", {
+  eager: true, query: "?url", import: "default",
+});
+
 // Image titles in the LXNS trophy list for version 24000, in TITLE_PLATES order.
 // https://maimai.lxns.net/api/v0/chunithm/trophy/list?version=24000
 const previewIds = new Map<string, readonly [number, number, number]>([
@@ -36,8 +40,6 @@ export function getOfficialTitlePreview(version: string, plate: TitlePlate): { n
   const id = previewIds.get(titleVersionName(version))?.[TITLE_PLATES.indexOf(plate)];
   if (id === undefined) return undefined;
 
-  return {
-    name: formatVersionTitleName(version, plate),
-    url: `https://assets2.lxns.net/chunithm/trophy/${id}.png`,
-  };
+  const url = previewUrls[`../assets/chunithm-trophies/trophy-${id}.png`];
+  return url ? { name: formatVersionTitleName(version, plate), url } : undefined;
 }

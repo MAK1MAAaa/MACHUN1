@@ -1,6 +1,6 @@
 .image-export-dialog {
-  width: min(1040px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
+  width: min(1040px, calc(var(--safe-viewport-width) - 32px));
+  max-height: calc(var(--safe-viewport-height) - 32px);
   padding: 0;
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-xl);
@@ -106,7 +106,7 @@
 .image-export-error { color: var(--danger); }
 
 @media (max-width: 660px) {
-  .image-export-dialog { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); border-radius: 16px; }
+  .image-export-dialog { width: calc(var(--safe-viewport-width) - 16px); max-height: calc(var(--safe-viewport-height) - 16px); border-radius: 16px; }
   .image-export-content { padding: 16px; }
   .image-export-heading h2 { font-size: 1.15rem; }
   .image-export-footer { bottom: -16px; }

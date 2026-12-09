@@ -37,9 +37,9 @@
 }
 
 .workspace-settings-dialog {
-  width: min(560px, calc(100vw - 24px));
+  width: min(560px, calc(var(--safe-viewport-width) - 24px));
   max-width: none;
-  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-height: calc(var(--safe-viewport-height) - 24px);
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--line);

@@ -78,7 +78,7 @@ AJ B30 从定数 13.0 及以上的成绩中筛选 AJ / AJC 标记，再按单曲
 | `TRIBUTE OF [版本名]` | SSS 及以上 |
 | `LEGEND OF [版本名]` | AJ 或 AJC |
 
-称号按曲库中的歌曲初出版本计算。该版本从 BAS 到 MAS 的全部谱面达标即完成称号。预览使用落雪公开资源中的游戏原图。缺少匹配图片或加载失败时显示称号名称和条件。[落雪游戏资源](https://maimai.lxns.net/docs/api/chunithm#游戏资源)
+称号按曲库中的歌曲初出版本计算。该版本从 BAS 到 MAS 的全部谱面达标即完成称号。称号牌面使用落雪公开资源中的游戏原图，随网页和 iPhone 应用打包。缺少匹配图片或加载失败时显示文字牌面。[落雪游戏资源](https://maimai.lxns.net/docs/api/chunithm#游戏资源)
 
 <a id="cover-cache"></a>
 
