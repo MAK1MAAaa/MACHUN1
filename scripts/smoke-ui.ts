@@ -45,16 +45,12 @@ const newSong = {
 } as const;
 const newUltKey = `${newSong.id}:ULT`;
 const dataDirectory = await mkdtemp(join(tmpdir(), 'machun-smoke-ui-'));
-const coverDirectory = join(dataDirectory, 'cover-cache');
-const coverFilename = catalogCoverFilename(chart.coverUrl);
-assert(coverFilename);
-const coverFile = join(coverDirectory, `${chart.id}.png`);
+const coverDirectory = join(dataDirectory, 'cover-cache', 'jp');
+const coverFilename = catalogCoverFilename(jpChart.coverUrl);
+assert(coverFilename && chart.coverUrl === jpChart.coverUrl);
+const coverFile = join(coverDirectory, `${jpChart.id}.jpg`);
 const coverPath = `/api/covers/${coverFilename}`;
 const coverPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGPoavpEEmIY1TCqYfhqAAC4xP4QEdZ8xAAAAABJRU5ErkJggg==', 'base64');
-const jpCoverDirectory = join(coverDirectory, 'jp');
-const jpCoverFilename = catalogCoverFilename(jpChart.coverUrl);
-assert(jpCoverFilename?.endsWith('.jpg'));
-const jpCoverPath = `/api/covers/${jpCoverFilename}?region=jp`;
 const coverJpeg = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AP//Z', 'base64');
 const allowCoverDownload = Promise.withResolvers<void>();
 let coverFetches = 0;
@@ -126,14 +122,10 @@ async function startServer() {
   const jpConnection = openLocalDatabase(join(dataDirectory, 'jp'));
   const jpWorkspace = new WorkspaceRepository(jpConnection.db, new Map(jpCatalog.charts.map(chart => [chartKey(chart), chart])), 'jp');
   const browserFixture = testBrowserManager(jpWorkspace);
-  const covers = new CoverCache(coverDirectory, [chart, basic], async url => {
-    assert.equal(url, chart.coverUrl);
+  const covers = new CoverCache(coverDirectory, [jpChart], async url => {
+    assert.equal(url, jpChart.coverUrl);
     coverFetches++;
     await allowCoverDownload.promise;
-    return new Response(new Uint8Array(coverPng), { headers: { 'Content-Type': 'image/png' } });
-  });
-  const jpCovers = new CoverCache(jpCoverDirectory, [jpChart], async url => {
-    assert.equal(url, jpChart.coverUrl);
     return new Response(new Uint8Array(coverJpeg), { headers: { 'Content-Type': 'image/jpeg' } });
   });
   const manager = new SourceManager({
@@ -151,7 +143,7 @@ async function startServer() {
   const server = createAppServer({
     catalog, distDirectory, covers, workspace: new WorkspaceRepository(connection.db),
     manager: async () => manager,
-    regions: { jp: () => ({ catalog: jpCatalog, workspace: jpWorkspace, covers: jpCovers, browserManager: async () => browserFixture.manager }) },
+    regions: { jp: () => ({ catalog: jpCatalog, workspace: jpWorkspace, browserManager: async () => browserFixture.manager }) },
   });
   try {
     await manager.initialize();
@@ -160,7 +152,7 @@ async function startServer() {
       server.listen(0, '127.0.0.1', resolve);
     });
   } catch (error) {
-    await Promise.all([covers.close(), jpCovers.close()]);
+    await covers.close();
     await manager.close();
     connection.close();
     jpConnection.close();
@@ -175,7 +167,7 @@ async function startServer() {
       try {
         await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
       } finally {
-        await Promise.all([covers.close(), jpCovers.close()]);
+        await covers.close();
         try { await manager.close(); } finally { connection.close(); jpConnection.close(); }
       }
     },
@@ -417,7 +409,7 @@ async function verifyB30Preview(page: Page, origin: string, viewports: ReadonlyA
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
     if (url.pathname === '/api/workspace') return route.fulfill({ json: sample });
-    if (url.pathname.startsWith('/api/covers/')) return route.fulfill({ contentType: 'image/png', body: coverPng });
+    if (url.pathname.startsWith('/api/covers/')) return route.fulfill({ contentType: 'image/jpeg', body: coverJpeg });
     return route.continue();
   });
   await page.goto(origin);
@@ -523,7 +515,7 @@ async function verifyImageNickname(page: Page, nickname: string) {
 async function verifyCoverDownload(page: Page, image: Locator) {
   const fallback = await page.request.get(coverPath, { maxRedirects: 0 });
   assert.equal(fallback.status(), 302);
-  assert.equal(fallback.headers().location, chart.coverUrl);
+  assert.equal(fallback.headers().location, jpChart.coverUrl);
   await image.scrollIntoViewIfNeeded();
   assert.equal(await image.evaluate(element => (element as HTMLImageElement).decode().then(() => true, () => false)), false);
 
@@ -533,7 +525,9 @@ async function verifyCoverDownload(page: Page, image: Locator) {
   await progress.waitFor();
   assert(await progress.isDisabled());
   const resumed = await page.context().newPage();
-  await resumed.goto(page.url());
+  const jpUrl = new URL(page.url());
+  jpUrl.searchParams.set('region', 'jp');
+  await resumed.goto(jpUrl.toString());
   const resumedSettings = await openSettings(resumed);
   const resumedProgress = resumedSettings.getByRole('button', { name: '下载中 0/1' });
   await resumedProgress.waitFor();
@@ -545,14 +539,14 @@ async function verifyCoverDownload(page: Page, image: Locator) {
   await resumedSettings.getByText('封面下载完成，已保存 1/1 张。').waitFor();
   await resumed.close();
   await closeSettings(settings);
-  assert.deepEqual(await readFile(coverFile), coverPng);
+  assert.deepEqual(await readFile(coverFile), coverJpeg);
   const downloaded = await localResponse;
-  assert.equal(downloaded.headers()['content-type'], 'image/png');
-  assert.deepEqual(await downloaded.body(), coverPng);
+  assert.equal(downloaded.headers()['content-type'], 'image/jpeg');
+  assert.deepEqual(await downloaded.body(), coverJpeg);
   assert(await image.evaluate(async element => {
     const cover = element as HTMLImageElement;
     await cover.decode();
-    return cover.naturalWidth === 16;
+    return cover.naturalWidth === 1;
   }));
   assert.equal(coverFetches, 1);
 }
@@ -669,24 +663,21 @@ async function verifyMateLocalData(page: Page, row: Locator) {
   assert.deepEqual((await workspace(page, 'jp')).state, jpBefore.state);
   assert.deepEqual(await workspace(page), cnBefore);
 
-  const fallback = await page.request.get(jpCoverPath, { maxRedirects: 0 });
-  assert.equal(fallback.status(), 302);
-  assert.equal(fallback.headers().location, jpChart.coverUrl);
   await toolbar.getByRole('button', { name: '下载封面', exact: true }).click();
   await settings.getByText('封面下载完成，已保存 1/1 张。', { exact: true }).waitFor();
   await closeSettings(settings);
-  const cover = await page.request.get(jpCoverPath, { maxRedirects: 0 });
+  const cover = await page.request.get(coverPath, { maxRedirects: 0 });
   assert.equal(cover.status(), 200);
   assert.equal(cover.headers()['content-type'], 'image/jpeg');
   assert.deepEqual(await cover.body(), coverJpeg);
-  assert.deepEqual(await readFile(join(jpCoverDirectory, `${jpChart.id}.jpg`)), coverJpeg);
+  assert.equal(coverFetches, 1);
   const image = row.locator('.record-cover img');
   await image.scrollIntoViewIfNeeded();
-  assert.equal(await image.evaluate(async element => {
+  assert.deepEqual(await image.evaluate(async element => {
     const coverElement = element as HTMLImageElement;
     await coverElement.decode();
-    return coverElement.naturalWidth;
-  }), 1);
+    return { width: coverElement.naturalWidth, path: new URL(coverElement.currentSrc).pathname };
+  }), { width: 1, path: coverPath });
 }
 
 async function verifyMateSourceImports(page: Page) {
@@ -1651,7 +1642,7 @@ try {
   running = await startServer();
   browser = await chromium.launch({
     channel: existsSync(chromium.executablePath()) ? 'chromium' : 'chrome',
-    args: ['--host-resolver-rules=MAP assets2.lxns.net ~NOTFOUND'],
+    args: ['--host-resolver-rules=MAP assets2.lxns.net ~NOTFOUND, MAP otoge-db.net ~NOTFOUND'],
     ignoreDefaultArgs: ['--hide-scrollbars'],
   });
   const clean = await browser.newPage({ baseURL: running.origin });
@@ -1758,8 +1749,8 @@ try {
   const mobile = await openWorkspace(phone, running.origin);
   const cachedCover = await phone.request.get(coverPath, { maxRedirects: 0 });
   assert.equal(cachedCover.status(), 200);
-  assert.equal(cachedCover.headers()['content-type'], 'image/png');
-  assert.deepEqual(await cachedCover.body(), coverPng);
+  assert.equal(cachedCover.headers()['content-type'], 'image/jpeg');
+  assert.deepEqual(await cachedCover.body(), coverJpeg);
   assert.equal(coverFetches, 1);
   const mobileRow = await chartRow(phone);
   await mobileRow.getByText(formatScore(1_006_000), { exact: true }).waitFor();
@@ -1797,12 +1788,12 @@ try {
   console.log('PASS: difficulty-specific level options, stale filter reset and current 15+ constants on desktop and mobile');
   console.log('PASS: constant-table cover and score modes use the expected columns, open song details, and preserve filters and focus on desktop and mobile');
   console.log('PASS: title defaults, level groups sorted by constant, per-difficulty progress, official previews and cover overlay on desktop and mobile');
-  console.log('PASS: cover download progress resumes on an open page, the PNG is stored by song ID, and the browser reloads it after a service restart');
+  console.log('PASS: cover download progress is shared across regions and the JP JPEG is stored once by song ID and reused after restart');
   console.log('PASS: 国服 / 日服 switches the catalog and preserves separate scores for the same chart, including after reload and JP manual entry');
   console.log('PASS: JP records can be edited from the desktop table and deleted from mobile cards without changing CN scores');
   console.log('PASS: song details show the selected workspace region, its score, and its release date after switching');
   console.log('PASS: MATE local data buttons align right in one row at 900px and 520px and fill two equal columns at 459px and 320px');
-  console.log('PASS: MATE Settings exports a region-marked backup, confirms clearing and replacing local data without affecting CN, and downloads a usable local JPEG');
+  console.log('PASS: MATE Settings exports a region-marked backup, confirms clearing and replacing local data without affecting CN, and reuses the shared JP cover');
   console.log('PASS: MATE Settings uses a keyboard-accessible source menu at 320px, binds/syncs/unbinds via the browser fixture, and isolates JP imports and sync from CN');
   console.log('PASS: X-VERSE and X-VERSE-X show their three title badges and progress for each available regional catalog');
   console.log('PASS: MATE previews all three completion tiers and loads shared ORIGIN and VERSE trophy images');

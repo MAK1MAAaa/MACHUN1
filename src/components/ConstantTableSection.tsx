@@ -59,7 +59,7 @@ export function ConstantTableCard({ entry, showScores, onOpenSong }: {
     <button type="button" className="constant-table-cover" aria-label={`查看歌曲详情：${chart.title}`}
       aria-haspopup="dialog" onClick={() => onOpenSong(chart)}>
       <span className="constant-table-cover-placeholder" aria-hidden="true">NO COVER</span>
-      <img key={coverUrl} src={coverUrl} alt="" crossOrigin="anonymous" loading="lazy" onError={(event) => { event.currentTarget.style.opacity = "0"; }} />
+      {coverUrl && <img key={coverUrl} src={coverUrl} alt="" crossOrigin="anonymous" loading="lazy" onError={(event) => { event.currentTarget.style.opacity = "0"; }} />}
     </button>
     {showScores && <span className="constant-table-score-panel">
       <span className="constant-table-score-tier">

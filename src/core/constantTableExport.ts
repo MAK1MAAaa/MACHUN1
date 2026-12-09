@@ -59,6 +59,8 @@ async function waitForFonts(): Promise<void> {
 }
 
 function loadCover(url: string, timeoutMs: number): Promise<HTMLImageElement | null> {
+  const localUrl = coverImageUrl(url);
+  if (!localUrl) return Promise.resolve(null);
   return new Promise(resolve => {
     const image = new Image();
     let settled = false;
@@ -79,7 +81,7 @@ function loadCover(url: string, timeoutMs: number): Promise<HTMLImageElement | n
       else finish(image);
     };
     image.onerror = () => finish(null);
-    image.src = coverImageUrl(url);
+    image.src = localUrl;
   });
 }
 

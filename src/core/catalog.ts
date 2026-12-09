@@ -1,5 +1,6 @@
 import catalogData from "../data/catalog.json";
 import sources from "../data/catalog-sources.json";
+import jpCatalogData from "../data/jp/catalog.json";
 import type { CatalogSnapshot } from "../accountTypes";
 import { isDifficulty, type CatalogChart } from "../types";
 import { installChartReleaseDates } from "./chartReleaseDates";
@@ -33,7 +34,7 @@ export function isCatalogChart(value: unknown): value is CatalogChart {
     Array.isArray(chart.nickname) &&
     chart.nickname.every((nickname) => typeof nickname === "string") &&
     typeof chart.coverUrl === "string" &&
-    /^https:\/\//.test(chart.coverUrl) &&
+    (chart.coverUrl === "" || /^https:\/\//.test(chart.coverUrl)) &&
     (chart.bpm === null || (typeof chart.bpm === "number" && Number.isFinite(chart.bpm) && chart.bpm > 0)) &&
     typeof chart.notes === "object" &&
     chart.notes !== null &&
@@ -65,7 +66,12 @@ export function validateCatalog(value: unknown): CatalogChart[] {
   });
 }
 
-export const bundledCnCatalog = validateCatalog(catalogData);
+export const bundledJpCatalog = validateCatalog(jpCatalogData);
+const coverBySongId = new Map(bundledJpCatalog.map(chart => [chart.id, chart.coverUrl]));
+export const bundledCnCatalog = validateCatalog(catalogData).map(chart => ({
+  ...chart,
+  coverUrl: coverBySongId.get(chart.id) ?? "",
+}));
 export let catalog = bundledCnCatalog;
 
 export let catalogByKey: Map<string, CatalogChart> = new Map(

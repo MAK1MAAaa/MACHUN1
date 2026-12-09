@@ -104,26 +104,27 @@ async function workspace(local: typeof fetch): Promise<WorkspaceSnapshot> {
 }
 
 describe('iOS workspace', () => {
-  it('downloads MATE artwork by approved JPEG filename and keeps CN song IDs separate', async () => {
+  it('uses the same approved JP JPEG filenames for cover download and status in both regions', async () => {
     const phone = createTestPhone();
     const cn = createIosApiFetch(phone.bridge, 'cn');
     const jp = createIosApiFetch(phone.bridge, 'jp');
 
     expect((await cn('/api/covers/status')).ok).toBe(true);
     expect((await jp('/api/covers/status?region=jp')).ok).toBe(true);
+    expect((await cn('/api/covers/download', { method: 'POST' })).ok).toBe(true);
     expect((await jp('/api/covers/download?region=jp', { method: 'POST' })).ok).toBe(true);
     expect((await jp('/api/covers/status?region=cn')).status).toBe(400);
 
-    const [cnStatus, jpStatus, jpStart] = phone.coverRequests;
-    expect(cnStatus).toMatchObject({ operation: 'covers.status', params: { songIds: expect.arrayContaining(['3']) } });
-    expect(cnStatus.params).not.toHaveProperty('filenames');
+    const [cnStatus, jpStatus, cnStart, jpStart] = phone.coverRequests;
     expect(jpStatus).toMatchObject({ operation: 'covers.status', params: { filenames: expect.arrayContaining(['9ed72f77163e7346.jpg']) } });
-    expect(jpStatus.params).not.toHaveProperty('songIds');
+    expect(Object.keys(jpStatus.params)).toEqual(['filenames']);
+    expect(cnStatus).toEqual(jpStatus);
     const names = jpStatus.params.filenames as string[];
     expect(names.every(name => /^[A-Za-z0-9_-]+\.jpg$/.test(name))).toBe(true);
     expect(new Set(names).size).toBe(names.length);
     expect(jpStart).toEqual({ operation: 'covers.start', params: jpStatus.params });
-    expect(phone.coverRequests).toHaveLength(3);
+    expect(cnStart).toEqual(jpStart);
+    expect(phone.coverRequests).toHaveLength(4);
   });
 
   it('uses a separate workspace and chart index for MATE and keeps LXNS confined to CN', async () => {

@@ -19,10 +19,10 @@ interface RegionServices {
   browserManager?(): Promise<HttpBrowserManager>;
   workspace: Pick<WorkspaceRepository, "get" | "action" | "migrate" | "mergeSync">;
   catalog: CatalogSnapshot;
-  covers?: Pick<CoverCache, "status" | "start" | "lookup">;
 }
 
 export interface HttpOptions extends RegionServices {
+  covers?: Pick<CoverCache, "status" | "start" | "lookup">;
   regions?: Partial<Record<WorkspaceRegion, () => RegionServices>>;
   distDirectory?: string;
   additionalOrigins?: string[];
@@ -84,33 +84,31 @@ export function createAppServer(options: HttpOptions) {
       if (request.headers["sec-fetch-site"] === "cross-site") throw new SyncError("FORBIDDEN", "不允许跨站访问本地服务。", 403);
       const [region = DEFAULT_WORKSPACE_REGION, duplicate] = url.searchParams.getAll("region");
       if (!isWorkspaceRegion(region) || duplicate !== undefined) throw new SyncError("INVALID_REQUEST", "区服参数无效。", 400);
-      const services = region === DEFAULT_WORKSPACE_REGION ? options : options.regions?.[region]?.();
-      if (!services) throw new SyncError("NOT_FOUND", "区服不可用。", 404);
       const write = () => {
         if (request.headers["x-machun-request"] !== "1") throw new SyncError("FORBIDDEN", "缺少本地请求标记。", 403);
       };
-      if (path.startsWith("/api/covers/") && services.covers) {
+      if (path.startsWith("/api/covers/") && options.covers) {
         if (path === "/api/covers/status") {
           if (method !== "GET") throw new SyncError("METHOD_NOT_ALLOWED", "不支持该请求方法。", 405);
-          json(response, 200, await services.covers.status());
+          json(response, 200, await options.covers.status());
           return;
         }
         if (path === "/api/covers/download") {
           if (method !== "POST") throw new SyncError("METHOD_NOT_ALLOWED", "不支持该请求方法。", 405);
           write();
           if (Object.keys(await body(request)).length) throw new SyncError("INVALID_REQUEST", "封面下载无需参数。", 400);
-          const status = await services.covers.start();
+          const status = await options.covers.start();
           json(response, status.state === "downloading" ? 202 : 200, status);
           return;
         }
-        const filename = /^\/api\/covers\/([A-Za-z0-9_-]+\.jpg|\d+\.png)$/.exec(path)?.[1];
+        const filename = /^\/api\/covers\/([A-Za-z0-9_-]+\.jpg)$/.exec(path)?.[1];
         if (!filename) throw new SyncError("NOT_FOUND", "封面不存在。", 404);
         if (method !== "GET" && method !== "HEAD") throw new SyncError("METHOD_NOT_ALLOWED", "不支持该请求方法。", 405);
-        const cover = await services.covers.lookup(filename);
+        const cover = await options.covers.lookup(filename);
         if (!cover) throw new SyncError("NOT_FOUND", "封面不存在。", 404);
         const headers = { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
         if (cover.data) {
-          response.writeHead(200, { ...headers, "Content-Type": filename.endsWith(".png") ? "image/png" : "image/jpeg", "Content-Length": cover.data.length, "Cache-Control": "private, max-age=86400" });
+          response.writeHead(200, { ...headers, "Content-Type": "image/jpeg", "Content-Length": cover.data.length, "Cache-Control": "private, max-age=86400" });
           response.end(method === "HEAD" ? undefined : cover.data);
         } else {
           response.writeHead(302, { ...headers, Location: cover.url, "Cache-Control": "no-store" });
@@ -118,6 +116,8 @@ export function createAppServer(options: HttpOptions) {
         }
         return;
       }
+      const services = region === DEFAULT_WORKSPACE_REGION ? options : options.regions?.[region]?.();
+      if (!services) throw new SyncError("NOT_FOUND", "区服不可用。", 404);
       if (path === "/api/catalog" && method === "GET") {
         json(response, 200, services.catalog);
         return;

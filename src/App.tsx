@@ -319,7 +319,7 @@ function App({ initial, initialNotice }: AppProps) {
 
       <footer>
         <span>UNOFFICIAL FAN TOOL</span>
-        <p>{isChina ? "曲库、定数和曲绘来自落雪公开数据。" : "曲库数据来自 CHUNITHM 官方与 otoge-db。"}</p>
+        <p>{isChina ? "曲库和定数来自落雪，曲绘来自 OTOGE DB。" : "曲库数据来自 CHUNITHM 官方与 OTOGE DB。"}</p>
       </footer>
 
       {selectedSong && <SongDetailsDialog

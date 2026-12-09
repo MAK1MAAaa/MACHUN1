@@ -286,10 +286,7 @@ describe("B30 PNG generation", () => {
     expect(drawnText).not.toContain("CLEAR");
   });
 
-  it.each([
-    ["https://assets2.lxns.net/chunithm/jacket/123.png", "/api/covers/123.png"],
-    ["https://otoge-db.net/chunithm/jacket/missing.jpg", "/api/covers/missing.jpg"],
-  ])("loads %s through the local route and falls back to readable labels for failed badges", async (coverUrl, localUrl) => {
+  it("loads JP artwork through the shared cache and falls back to readable labels for failed images", async () => {
     const imageRequests: string[] = [];
     vi.stubGlobal("Image", class {
       onerror?: () => void;
@@ -300,9 +297,9 @@ describe("B30 PNG generation", () => {
       }
     });
     const data = createB30Export([makeRecord("1", "fc")], new Map(), "test");
-    data.b30[0]!.coverUrl = coverUrl;
+    data.b30[0]!.coverUrl = "https://otoge-db.net/chunithm/jacket/missing.jpg";
     const result = await generateB30Png(data);
-    expect(imageRequests).toEqual(expect.arrayContaining([localUrl, fcBadge, sssPlusBadge]));
+    expect(imageRequests).toEqual(expect.arrayContaining(["/api/covers/missing.jpg", fcBadge, sssPlusBadge]));
     expect(result.missingCovers).toBe(1);
     expect(drawnText).toContain("NO COVER");
     expect(drawnText).toContain("CHUNITHM");

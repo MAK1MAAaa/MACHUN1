@@ -71,7 +71,7 @@ export function SongDetailsDialog({ region, chart, charts, scores, aliases, pers
 
       <header className="song-details-heading">
         <span className="cover-image song-details-cover" aria-hidden="true">
-          <img key={coverUrl} src={coverUrl} alt="" onError={(event) => { event.currentTarget.style.opacity = "0"; }} />
+          {coverUrl && <img key={coverUrl} src={coverUrl} alt="" onError={(event) => { event.currentTarget.style.opacity = "0"; }} />}
         </span>
         <div className="song-details-title-group">
           <div className="song-details-tags">

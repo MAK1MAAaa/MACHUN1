@@ -41,12 +41,12 @@ function visibleWorkspace(snapshot: WorkspaceSnapshot, charts: Map<string, Catal
 export function createIosApiFetch(call: typeof callIos = callIos, region: WorkspaceRegion = workspaceRegion): typeof fetch {
   const regionalCatalog = getRegionCatalog(region);
   const charts = new Map(regionalCatalog.charts.map(chart => [`${chart.id}:${chart.difficulty}`, chart]));
-  const coverParams: Record<string, unknown> = region === 'cn'
-    ? { songIds: [...new Set(regionalCatalog.charts.map(chart => chart.id))] }
-    : { filenames: [...new Set(regionalCatalog.charts.flatMap(chart => {
+  const coverParams = {
+    filenames: [...new Set(getRegionCatalog('jp').charts.flatMap(chart => {
       const name = catalogCoverFilename(chart.coverUrl);
-      return name?.endsWith('.jpg') ? [name] : [];
-    }))] };
+      return name ? [name] : [];
+    }))],
+  };
   let workspaceWrites: Promise<unknown> = Promise.resolve();
   let sourceLoad: Promise<SourceConnection> | undefined;
   let sourceBusy = false;

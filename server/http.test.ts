@@ -238,7 +238,7 @@ describe("local HTTP boundary", () => {
     expect(logo.headers["content-type"]).toBe("image/webp");
   });
 
-  it("serves approved local covers and offers the original URL until downloaded", async () => {
+  it("shares JP jacket URLs, downloads and cached images across regions", async () => {
     const directory = await mkdtemp(join(tmpdir(), "machun-http-covers-"));
     directories.push(directory);
     const coverDirectory = join(directory, "cover-cache");
@@ -250,10 +250,12 @@ describe("local HTTP boundary", () => {
       expect(await send("/api/covers/jacket.jpg")).toMatchObject({
         status: 302, headers: { location: coverUrl, "cache-control": "no-store" },
       });
+      expect((await send("/api/covers/jacket.jpg?region=jp")).headers.location).toBe(coverUrl);
       expect((await send("/api/covers/other.jpg")).status).toBe(404);
+      expect((await send("/api/covers/2746.png")).status).toBe(404);
       expect((await send("/api/covers/download", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status).toBe(403);
       expect((await send("/api/covers/download", { method: "POST", headers: writeHeaders, body: '{"extra":true}' })).status).toBe(400);
-      expect((await send("/api/covers/download", { method: "POST", headers: writeHeaders, body: "{}" })).status).toBe(202);
+      expect((await send("/api/covers/download?region=jp", { method: "POST", headers: writeHeaders, body: "{}" })).status).toBe(202);
       await vi.waitFor(async () => {
         const status = await send("/api/covers/status");
         expect(JSON.parse(status.text)).toEqual({ state: "complete", total: 1, cached: 1, failed: 0 });

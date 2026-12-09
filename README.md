@@ -50,7 +50,7 @@ pnpm start
 
 SQLite 数据库位于 `.machun.local/`。已有数据库会在启动时自动升级，国服曲库收录的历史成绩会按国服定数重新计算 Rating。未收录谱面的旧成绩仍留在原数据库。
 
-在「设置」的「本地数据」中点击「下载封面」，可将曲绘按乐曲 ID 缓存到 `cover-cache/`。浏览和图片导出优先读取本地曲绘，再次点击可补下载缺失项。[封面说明](docs/usage.md#cover-cache) · [本机配置与恢复](docs/local.md)
+在任一区服的「设置」中点击「下载封面」，都会下载 OTOGE DB 的日服曲绘。网页端的两服共用 `cover-cache/jp/`，iPhone 版在应用缓存中共用一份。浏览和图片导出优先读取本地曲绘，再次点击可补下载缺失项。[封面说明](docs/usage.md#cover-cache) · [本机配置与恢复](docs/local.md)
 
 ## iPhone 应用
 

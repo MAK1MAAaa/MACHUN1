@@ -27,8 +27,7 @@ enum MachunWorkspaceRegion: String {
 
 @MainActor
 final class MachunNativeServices {
-    private let cnCovers: MachunCoverStore
-    private let jpCovers: MachunCoverStore
+    let covers: MachunCoverStore
     private let cnStorage: MachunSQLiteStore
     private let databaseDirectory: URL
     private var jpStorage: MachunSQLiteStore?
@@ -48,11 +47,8 @@ final class MachunNativeServices {
     init(databaseDirectory: URL, coverDirectory: URL) throws {
         self.databaseDirectory = databaseDirectory
         cnStorage = try MachunSQLiteStore(directory: databaseDirectory)
-        cnCovers = MachunCoverStore(directory: coverDirectory, region: .cn)
-        jpCovers = MachunCoverStore(directory: coverDirectory.appendingPathComponent("jp", isDirectory: true), region: .jp)
+        covers = MachunCoverStore(directory: coverDirectory.appendingPathComponent("jp", isDirectory: true))
     }
-
-    func covers(for region: MachunWorkspaceRegion) -> MachunCoverStore { region == .cn ? cnCovers : jpCovers }
 
     func perform(operation: String, params: [String: Any], region: MachunWorkspaceRegion) async throws -> Any {
         guard region == .cn || ["storage.read", "storage.write", "covers.status", "covers.start"].contains(operation) else {
@@ -85,18 +81,12 @@ final class MachunNativeServices {
             let token = try params["token"].map(verifiedToken) ?? keychain.read()
             return try await requestLxns(scores: scores, token: token)
         case "covers.status", "covers.start":
-            let store = covers(for: region)
-            let filenames: [String]
-            if region == .cn, let songIds = params["songIds"] as? [String], songIds.count <= 10_000 {
-                filenames = songIds.map { "\($0).png" }
-            } else if region == .jp, let names = params["filenames"] as? [String], names.count <= 10_000 {
-                filenames = names
-            } else {
+            guard let filenames = params["filenames"] as? [String], filenames.count <= 10_000,
+                  filenames.allSatisfy(covers.supports) else {
                 throw MachunServiceError("曲绘下载请求无效。")
             }
-            guard filenames.allSatisfy(store.supports) else { throw MachunServiceError("曲绘下载请求无效。") }
             let requested = Set(filenames)
-            return operation == "covers.status" ? store.status(filenames: requested) : store.start(filenames: requested)
+            return operation == "covers.status" ? covers.status(filenames: requested) : covers.start(filenames: requested)
         default:
             throw MachunServiceError("该操作在当前版本不可用。")
         }

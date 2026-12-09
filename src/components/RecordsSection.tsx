@@ -214,7 +214,7 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
                 <td className="records-song-cell">
                   <div className="record-song-cell">
                     <span className="cover-image record-cover" aria-hidden="true">
-                      <img key={coverRevision} src={coverImageUrl(chart.coverUrl, coverRevision)} alt="" crossOrigin="anonymous" loading="lazy" onError={(event) => { event.currentTarget.style.opacity = "0"; }} />
+                      {chart.coverUrl && <img key={coverRevision} src={coverImageUrl(chart.coverUrl, coverRevision)} alt="" crossOrigin="anonymous" loading="lazy" onError={(event) => { event.currentTarget.style.opacity = "0"; }} />}
                     </span>
                     <span className="record-song-info">
                       <button
