@@ -1,9 +1,8 @@
-import type { CatalogChart, ClearStatus, ComboStatus, FullChainStatus, ScoreAchievements, ScoreSource, SingleRating } from "../types";
+import type { CatalogChart, ScoreAchievements, ScoreSource, SingleRating } from "../types";
 import { B30_SIZE, chartKey, compareRatings, getB30, isRankedScore, rankScores, type RankedScore } from "./b30";
 import { SCORE_SOURCE_LABELS } from "./sources";
 import { scoreGrade } from "./rating";
 import { CHAIN_LABELS, CLEAR_LABELS, COMBO_DESCRIPTIONS, mergeScoreAchievements } from "./scoreAchievements";
-import { downloadBlob } from "./fileDelivery";
 import { drawExportBrand } from "./exportBrand";
 import { coverImageUrl } from "./coverUrls";
 import { GAME_VERSION_ORDER } from "./recordsView";
@@ -174,61 +173,6 @@ export function createB30CandidatesExport(
     };
   });
   return { ...data, candidates };
-}
-
-interface OtoB30Record {
-  song_id: string;
-  difficulty: number;
-  music: { name: string };
-  score: number;
-  full_combo?: "fullcombo" | "alljustice" | "alljusticecritical";
-  full_chain?: "fchain" | "fullchain2" | "fullchain";
-  clear?: ClearStatus;
-}
-
-const EXPORTED_COMBO: Record<ComboStatus, NonNullable<OtoB30Record["full_combo"]>> = {
-  fc: "fullcombo", aj: "alljustice", ajc: "alljusticecritical",
-};
-const EXPORTED_CHAIN: Record<FullChainStatus, NonNullable<OtoB30Record["full_chain"]>> = {
-  fchain: "fchain", gold: "fullchain2", platinum: "fullchain",
-};
-
-export interface OtoB30Export {
-  code: 0;
-  data: {
-    base_rating_list: OtoB30Record[];
-    new_rating_list: OtoB30Record[];
-    next_rating_list: OtoB30Record[];
-    new_next_rating_list: OtoB30Record[];
-  };
-}
-
-export function createOtoB30Export(scores: Iterable<SingleRating>, withCandidates = false): OtoB30Export {
-  const levels: Record<RankedScore["difficulty"], number> = { EXP: 2, MAS: 3, ULT: 4 };
-  const ranked = rankScores(scores);
-  const toOtoRecord = (record: RankedScore): OtoB30Record => ({
-    song_id: record.id,
-    difficulty: levels[record.difficulty],
-    music: { name: record.title },
-    score: record.score,
-    ...(record.combo ? { full_combo: EXPORTED_COMBO[record.combo] } : {}),
-    ...(record.fullChain ? { full_chain: EXPORTED_CHAIN[record.fullChain] } : {}),
-    ...(record.clear ? { clear: record.clear } : {}),
-  });
-  return {
-    code: 0,
-    data: {
-      base_rating_list: ranked.slice(0, B30_SIZE).map(toOtoRecord),
-      new_rating_list: [],
-      next_rating_list: withCandidates ? ranked.slice(B30_SIZE, B30_SIZE + 20).map(toOtoRecord) : [],
-      new_next_rating_list: [],
-    },
-  };
-}
-
-export function downloadB30Json(scores: Iterable<SingleRating>, withCandidates = false) {
-  const blob = new Blob([JSON.stringify(createOtoB30Export(scores, withCandidates), null, 2)], { type: "application/json" });
-  return downloadBlob(blob, withCandidates ? "b30-candidates20.json" : "b30.json");
 }
 
 const DIFFICULTY_GRADIENTS: Record<RankedScore["difficulty"], readonly [string, string]> = {

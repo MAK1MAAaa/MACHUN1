@@ -1,76 +1,88 @@
-# MACHUN1-CN
+# MACHUN1
 
-MACHUN1-CN 是中二节奏国服与日服的成绩工作台，支持本机网页与 iPhone。可以同步或导入成绩，并使用 B30/B50 分析、定数表、版本称号进度和图片导出。
-
-内置曲库来自 **2026-12-06** 获取的《中二节奏 2027》落雪国服快照，包含 **1,414 首曲目、5,738 张常规谱面**。BAS、ADV、EXP、MAS 各 1,414 张，ULT 82 张，所有收录谱面均有定数。[曲库快照与来源](src/data/catalog-sources.json)
-
-## 界面预览
-
-### 网页 · BEST 30
-
-![网页端的页眉导航与完整 BEST 30 分表预览](docs/previews/redesign-desktop.png)
-
-### 手机 · 称号
-
-<img src="docs/previews/redesign-mobile.png" width="390" alt="手机端的版本称号进度、达成曲绘和悬浮导航">
-
-截图使用演示成绩。
+MACHUN1 是中二节奏国服与日服的本地成绩工作台，提供成绩同步、导入、Rating 分析和图片导出，支持本机网页与 iPhone 应用 `machun1`。
 
 ## 快速开始
 
-使用 **Node.js 24.x** 和 **pnpm 10.15.0**。在项目根目录安装并启动工作台。
+### 本机网页
+
+使用 Node.js 24.x 和 pnpm 10.15.0。在项目根目录执行以下命令。
 
 ```bash
 pnpm install --frozen-lockfile
 pnpm start
 ```
 
-服务仅监听本机回环地址。在启动终端按 **Ctrl+C** 停止。[打开本机工作台](http://127.0.0.1:4399/)
+工作台仅监听本机，按 `Ctrl+C` 停止服务。[打开工作台](http://127.0.0.1:4399/) · [本机配置与数据恢复](docs/local.md)
 
-## 绑定与导入
+### iPhone
 
-国服和日服均可在「设置」中通过中二节奏个人 API Token 绑定落雪并同步，也可导入落雪成绩 CSV 或个人成绩 JSON。两服各自保存落雪绑定和成绩，单个文件最大 10 MB。
+应用支持 iOS 17 及以上。可从 GitHub Releases 下载未签名 IPA，也可在安装了 Xcode 的 Mac 上运行 `pnpm ios:ipa` 自行构建。IPA 需要签名后安装。[下载发布版](https://github.com/MAK1MAAaa/MACHUN1/releases) · [本地构建](docs/local.md#ios-build)
 
-日服工作台按日服曲库合并落雪、MuNET、Rin服和大饼的成绩。MuNET、Rin服和大饼可在「成绩来源」中点击「绑定账号」，在打开的网页完成登录。iPhone 需再轻点「确认绑定」，桌面网页版需要本机 Chrome 或通过 `pnpm browser:install` 安装的 Chromium。两端也可导入来源导出的 JSON。
+## 工作台
 
-同步与导入支持 BAS、ADV、EXP、MAS、ULT，保留来源提供的 CLEAR、FC、AJ、AJC 等标记。[使用指南](docs/usage.md#sync) · [落雪个人 API](https://maimai.lxns.net/docs/api/chunithm#个人-api)
+页眉可切换国服和日服，窄屏用右下角的「导航」切换板块。两服各自保存成绩、个人别名和来源绑定，共用日服曲绘缓存。
 
-## 浏览与导出
+| 板块 | 用途 |
+| --- | --- |
+| BEST 30 | 预览 30 个分表位置，导出 B30、AJ B30、B30 + 候选 20 或 B50 PNG。B50 按所选区服的当前版本划分新旧曲 |
+| 全部成绩 | 按曲名、别名或 ID 搜索和筛选，查看各难度定数、上线日期、成绩及达成标记 |
+| 定数表 | 筛选后即时查看谱面，可叠加成绩并导出当前结果 |
+| 称号 | 按初出版本查看 SPIRIT、TRIBUTE、LEGEND 进度，已收录的官方牌面随应用打包 |
 
-网页通过页眉切换板块并打开右侧的「设置」。导航空间充足时横排四项，较窄时变成两行两列。手机点击右下角的「导航」展开选项。
+内置曲库日期显示在页眉。收录范围见[国服快照](src/data/catalog-sources.json)和[日服快照](src/data/jp/catalog-sources.json)。
 
-- **BEST 30** 在首屏预览完整分表，点击卡片查看歌曲详情。空位按零计入平均值。B30、AJ B30、候选 20 和 B50 均统计定数 13.0 及以上的 EXP、MAS、ULT。
-- **全部成绩** 支持按曲名、别名或 ID 搜索。点击曲名可查看各难度的定数、上线日期和成绩，也可编辑个人别名。
-- **定数表** 可查看指定定数或当前等级下的全部定数，支持封面和成绩模式。点击曲绘可打开歌曲详情。
-- **称号** 按歌曲初出版本查看 SPIRIT、TRIBUTE、LEGEND 的各难度进度。曲绘按等级分组，组内按定数降序，达成目标后显示绿色覆盖。[称号规则](docs/usage.md#titles)
+## 界面预览
 
-可导出 B30、AJ B30、B30 + 候选 20、B50 和定数表图片。B30 和 B50 系列图片使用已绑定的落雪昵称。B50 将国服当前版本曲目和旧曲分区统计。[Rating 与导出规则](docs/usage.md#records)
+截图使用演示成绩。
 
-## 本地数据
+![桌面网页的国服 BEST 30 分表](docs/previews/desktop-b30.png)
 
-SQLite 数据库位于 `.machun.local/`。已有数据库会在启动时自动升级，国服曲库收录的历史成绩会按国服定数重新计算 Rating。未收录谱面的旧成绩仍留在原数据库。
+<img src="docs/previews/mobile-titles.png" width="390" alt="窄屏网页的日服称号页，显示 STAR PLUS 牌面、达成进度和悬浮导航">
 
-在任一区服的「设置」中点击「下载封面」，都会下载 OTOGE DB 的日服曲绘。网页端的两服共用 `cover-cache/jp/`，iPhone 版在应用缓存中共用一份。浏览和图片导出优先读取本地曲绘，再次点击可补下载缺失项。[封面说明](docs/usage.md#cover-cache) · [本机配置与恢复](docs/local.md)
+## 成绩来源与本地数据
 
-## iPhone 应用
+| 区服 | 同步与导入 | 本地操作 |
+| --- | --- | --- |
+| 国服 | 用个人 API Token 绑定落雪，或导入落雪 CSV / JSON | 下载封面、编辑个人别名 |
+| 日服 | 支持落雪、MuNET、Rin服和大饼。后三个来源可网页登录绑定或导入 JSON | 下载封面、编辑个人别名、录入、修改或删除成绩，以及备份或清除成绩和个人别名 |
 
-iPhone 版支持 iOS 17 及以上。成绩和封面保存在应用沙箱内，落雪 Token 存在 Keychain。日服各来源的网页登录会话各自保存在应用的 WebKit 存储中，解绑会清除对应会话。
+日服网页登录在 iPhone 上需要在登录后轻点「确认绑定」。网页版使用本机 Chrome 或 `pnpm browser:install` 安装的 Chromium。[绑定及导入步骤](docs/usage.md#sync)
 
-GitHub Release 提供未签名 IPA。下载后需要自行签名，再安装到设备。[下载最新版 IPA](https://github.com/MAK1MA27/MACHUN1-CN/releases/latest/download/MACHUN1-CN-unsigned.ipa) · [发布记录](https://github.com/MAK1MA27/MACHUN1-CN/releases) · [IPA 构建与签名](docs/local.md#ios-build)
+网页版默认将国服与日服数据分别保存到 `.machun.local/` 和 `.machun.local/jp/` 下的 SQLite 数据库。iPhone 独立保存应用数据，落雪 Token 由 Keychain 保存。[备份与恢复](docs/local.md#restore-data)
 
-## 开发
+## 开发与文档
 
 | 命令 | 用途 |
 | --- | --- |
 | `pnpm dev` | 启动开发环境，网页端口 4399，API 端口 4398 |
 | `pnpm test` | 运行逻辑和 SQLite 集成测试 |
-| `pnpm build` | 运行 TypeScript 检查并构建前端 |
-| `pnpm browser:install` | 安装日服网页绑定和浏览器测试所需的 Chromium |
-| `pnpm test:browser` | 在 Chromium 中验证工作台 |
-| `pnpm catalog:refresh 24000 2026-12-06` | 从落雪公开 API 刷新指定国服版本的曲库快照 |
+| `pnpm build` | 运行 TypeScript 检查并构建网页 |
+| `pnpm browser:install` | 安装 Chromium |
+| `pnpm test:browser` | 运行工作台浏览器回归测试 |
 
-前端使用 React、TypeScript 和 Vite，服务端使用 Node.js 内置 SQLite。[曲库维护](docs/usage.md#development)
+- [使用指南](docs/usage.md) 包含 Rating、导出、称号规则与曲库维护。
+- [本机运行](docs/local.md) 包含端口、数据目录、备份和 iPhone 构建。
+- [设计规范](DESIGN.md) 定义当前界面、组件、响应式布局与交互状态。
 
-## 许可证与素材
+## 免责声明
 
-项目代码采用 [Apache License 2.0](LICENSE)。MACHUN1-CN 与 SEGA CORPORATION、华立科技及落雪无隶属关系。CHUNITHM 商标、曲绘、歌曲及外部数据归各自权利人所有。
+- **项目性质**　MACHUN1 是玩家独立维护的非官方成绩工具，与 SEGA CORPORATION、华立科技及下列第三方成绩服务无隶属关系。
+- **成绩与计算**　Rating、分表和称号进度根据当前内置曲库及已导入的成绩计算，仅供参考。曲库版本、缺失数据和计算口径可能造成差异，实际成绩及称号以对应游戏服务为准。[计算与称号规则](docs/usage.md#records)
+- **第三方同步**　绑定与同步受来源服务的登录验证、接口变更及服务状态影响。请使用有权访问的账号和数据，并遵守对应服务的使用规则。[成绩来源说明](docs/usage.md#sync)
+- **凭据与备份**　绑定、同步和资源加载会联系相应的第三方服务。请妥善保管个人 API Token、网页登录会话和本机数据目录。分享成绩图或备份前，请确认其中的昵称及成绩适合公开。[数据存放与备份](docs/local.md#restore-data)
+- **第三方素材**　CHUNITHM／中二节奏的商标、曲绘、称号牌面、评级图标及外部数据归各自权利人所有，使用时请遵循相应来源的条件。[应用素材来源](src/assets/README.md)
+
+## 致谢
+
+感谢这些项目的维护者和贡献者。
+
+- **落雪查分器（LXNS）** 提供国服曲表、定数和公共别名，个人 API 支持两区服的成绩同步，公开资源也提供了称号牌面。[中二节奏 API 文档](https://maimai.lxns.net/docs/api/chunithm) · [游戏资源](https://maimai.lxns.net/docs/api/chunithm#游戏资源)
+- **OTOGE DB** 提供日服曲库数据和两区服共用的曲绘。[CHUNITHM 曲库](https://otoge-db.net/chunithm/) · [项目仓库](https://github.com/zvuc/otoge-db)
+- **CHUNITHM 官方和 CHUNITHM-NET** 提供用于核对日服曲库的官方曲目清单与配信公告，以及分表图片采用的评级和达成标记素材。[CHUNITHM 官网](https://chunithm.sega.jp/) · [素材记录](src/assets/README.md)
+- **MuNET、Rin服和大饼（OtoGame）** 提供日服玩家的成绩记录，工作台可读取绑定账号的成绩或导入对应来源的文件。[MuNET](https://portal.mumur.net/) · [Rin服](https://portal.naominet.live/) · [大饼](https://u.otogame.net/)
+- **React、TypeScript、Vite、Fuse.js、Playwright 和 Vitest** 支撑界面、搜索、构建与自动化测试。[项目依赖](package.json)
+
+## 许可证
+
+本仓库自有代码采用 Apache License 2.0。[许可证全文](LICENSE)

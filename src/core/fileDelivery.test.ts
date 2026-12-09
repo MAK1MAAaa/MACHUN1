@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { canSharePreparedFile, createDownloadResource, downloadBlob, downloadPreparedFile, sharePreparedFile } from "./fileDelivery";
-import { downloadB30Json } from "./b30Export";
 import { createFullBackup, downloadFullBackup } from "./backup";
 import { EMPTY_STATE } from "./storage";
 
@@ -72,21 +71,18 @@ describe("generated file delivery", () => {
     expect(revokeObjectURL).toHaveBeenCalledOnce();
   });
 
-  it("keeps synchronous JSON downloads and full backup files compatible", async () => {
-    await downloadB30Json([], true);
+  it("downloads the full backup JSON and releases the object URL after the save can start", async () => {
+    const backup = createFullBackup(EMPTY_STATE, "test");
+    const pending = downloadFullBackup(backup);
     expect(click).toHaveBeenCalledOnce();
+    await pending;
+    expect(createElement.mock.results[0].value.download).toBe("machun1-backup.json");
     const jsonBlob = createObjectURL.mock.calls[0][0] as Blob;
     expect(jsonBlob.type).toBe("application/json");
-    expect(JSON.parse(await jsonBlob.text()).data.next_rating_list).toEqual([]);
-    expect(createElement.mock.results[0].value.download).toBe("b30-candidates20.json");
-
-    const backup = createFullBackup(EMPTY_STATE, "test");
-    await downloadFullBackup(backup);
-    expect(createElement.mock.results[1].value.download).toBe("machun1-backup.json");
-    expect(JSON.parse(await (createObjectURL.mock.calls[1][0] as Blob).text())).toEqual(backup);
+    expect(JSON.parse(await jsonBlob.text())).toEqual(backup);
     expect(revokeObjectURL).not.toHaveBeenCalled();
     vi.advanceTimersByTime(60_000);
-    expect(revokeObjectURL).toHaveBeenCalledTimes(2);
+    expect(revokeObjectURL).toHaveBeenCalledOnce();
   });
 
   it("releases a one-shot download even when the browser throws", async () => {

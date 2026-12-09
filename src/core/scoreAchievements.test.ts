@@ -5,7 +5,7 @@ import { calculateChartRating, scoreGrade } from "./rating";
 import { CLEAR_LABELS, mergeScoreAchievements, readScoreAchievements } from "./scoreAchievements";
 import { importSourcePayload } from "./sources";
 import { EMPTY_STATE, enterManualScore, parseLocalState, upsertHighScore } from "./storage";
-import { createB30Export, createB30CandidatesExport, createOtoB30Export } from "./b30Export";
+import { createB30Export, createB30CandidatesExport } from "./b30Export";
 import { createFullBackup, importBackup } from "./backup";
 import { mergeSyncResult } from "./sync";
 import { DIFFICULTIES, type LocalState, type SingleRating } from "../types";
@@ -95,9 +95,6 @@ describe("score achievements", () => {
     expect(parseLocalState(JSON.stringify(state))).toEqual(state);
     const backup = createFullBackup(state, "test");
     expect(importBackup(JSON.stringify(backup), EMPTY_STATE, catalogByKey, "replace").state).toEqual(state);
-    const exported = createOtoB30Export([state.scores[key]]);
-    expect(exported.data.base_rating_list[0]).toMatchObject({ clear: "catastrophy" });
-    expect(importSourcePayload(exported, "otogame", EMPTY_STATE, catalogByKey).state.scores[key]).toMatchObject({ clear: "catastrophy" });
   });
 
   it("keeps unknown legacy clear data unknown and preserves the best score across country sources", () => {
@@ -145,14 +142,11 @@ describe("score achievements", () => {
     expect(higher.state.scores[key]).toMatchObject({ score: 1_009_500, source: "lxns", combo: "ajc" });
   });
 
-  it("retains achievements in both image datasets and through OTO JSON round trips", () => {
-    const record = { ...makeRecord(1_009_000), combo: "aj" as const, fullChain: "gold" as const };
-    expect(createB30Export([record], catalogByKey, "test").b30[0]).toMatchObject({ combo: "aj", fullChain: "gold", score: record.score });
-    expect(createB30CandidatesExport([record], catalogByKey, "test").b30[0]).toMatchObject({ combo: "aj", fullChain: "gold", score: record.score });
-    const json = createOtoB30Export([record]);
-    expect(json.data.base_rating_list[0]).toMatchObject({ full_combo: "alljustice", full_chain: "fullchain2" });
-    expect(importSourcePayload(json, "otogame", EMPTY_STATE, catalogByKey).state.scores[key])
-      .toMatchObject({ combo: "aj", fullChain: "gold" });
+  it("retains achievements in both image datasets", () => {
+    const achievements = { combo: "aj", fullChain: "gold", clear: "catastrophy" } as const;
+    const record = { ...makeRecord(1_009_000), ...achievements };
+    expect(createB30Export([record], catalogByKey, "test").b30[0]).toMatchObject({ ...achievements, score: record.score });
+    expect(createB30CandidatesExport([record], catalogByKey, "test").b30[0]).toMatchObject({ ...achievements, score: record.score });
   });
 
   it("merges a delayed sync into the latest manual entry while retaining lamps", () => {
