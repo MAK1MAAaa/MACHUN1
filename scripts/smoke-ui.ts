@@ -1808,8 +1808,11 @@ async function verifyTitleProgress(page: Page) {
   assert.deepEqual(await levelGroups.locator('h3 strong').allTextContents(), ['15+', '15', '14+', '14', '13+', '13', '12+']);
   const level15Keys = await titles.getByRole('list', { name: 'MAS 15 称号谱面', exact: true }).locator('[data-chart-key]')
     .evaluateAll(cards => cards.map(card => card.getAttribute('data-chart-key')));
+  const level15Charts = catalog.charts.filter(chart => chart.difficulty === 'MAS'
+    && chart.level === '15' && chart.version === CATALOG_GAME_VERSION);
+  assert.deepEqual([...level15Keys].sort(), level15Charts.map(chartKey).sort());
   assert.deepEqual(level15Keys.map(key => catalog.charts.find(chart => chartKey(chart) === key)?.constant),
-    [15.4, 15.1, 15, 15, 15]);
+    level15Charts.map(chart => chart.constant).sort((left, right) => (right ?? 0) - (left ?? 0)));
   const master = titles.locator(`[data-level="13+"] [data-chart-key="${newSong.id}:MAS"]`);
   assert.equal(await master.getAttribute('data-achieved'), 'true');
   const overlay = master.locator('.title-cover-achieved');

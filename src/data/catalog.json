@@ -2095,6 +2095,26 @@
     }
   },
   {
+    "id": "53",
+    "title": "Teriqma",
+    "difficulty": "ULT",
+    "level": "14+",
+    "constant": 14.9,
+    "genre": "原创",
+    "version": "CHUNITHM",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/53.png",
+    "bpm": 128,
+    "notes": {
+      "total": 2046,
+      "tap": 1039,
+      "hold": 445,
+      "slide": 243,
+      "air": 253,
+      "flick": 66
+    }
+  },
+  {
     "id": "59",
     "title": "Invitation",
     "difficulty": "BAS",
@@ -2180,6 +2200,28 @@
       "slide": 173,
       "air": 70,
       "flick": 9
+    }
+  },
+  {
+    "id": "59",
+    "title": "Invitation",
+    "difficulty": "ULT",
+    "level": "13+",
+    "constant": 13.5,
+    "genre": "原创",
+    "version": "CHUNITHM",
+    "nickname": [
+      "无印主题曲"
+    ],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/59.png",
+    "bpm": 147,
+    "notes": {
+      "total": 1517,
+      "tap": 792,
+      "hold": 68,
+      "slide": 259,
+      "air": 359,
+      "flick": 39
     }
   },
   {
@@ -3374,6 +3416,28 @@
       "slide": 286,
       "air": 105,
       "flick": 57
+    }
+  },
+  {
+    "id": "73",
+    "title": "MUSIC PЯAYER",
+    "difficulty": "ULT",
+    "level": "14+",
+    "constant": 14.8,
+    "genre": "原创",
+    "version": "PLUS",
+    "nickname": [
+      "音乐祈祷者"
+    ],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/73.png",
+    "bpm": 168,
+    "notes": {
+      "total": 2585,
+      "tap": 1140,
+      "hold": 71,
+      "slide": 330,
+      "air": 870,
+      "flick": 174
     }
   },
   {
@@ -8279,6 +8343,28 @@
     }
   },
   {
+    "id": "145",
+    "title": "Change Our MIRAI！",
+    "difficulty": "ULT",
+    "level": "14+",
+    "constant": 14.6,
+    "genre": "彩绿",
+    "version": "CHUNITHM",
+    "nickname": [
+      "不含月铃姐妹"
+    ],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/145.png",
+    "bpm": 256,
+    "notes": {
+      "total": 2250,
+      "tap": 1054,
+      "hold": 38,
+      "slide": 278,
+      "air": 713,
+      "flick": 167
+    }
+  },
+  {
     "id": "146",
     "title": "夕暮れワンルーム",
     "difficulty": "BAS",
@@ -9120,7 +9206,9 @@
     "version": "CHUNITHM",
     "nickname": [
       "圣诞歌",
-      "鸡公煲"
+      "鸡公煲",
+      "铃儿响叮当",
+      "🎄"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/159.png",
     "bpm": 90,
@@ -9143,7 +9231,9 @@
     "version": "CHUNITHM",
     "nickname": [
       "圣诞歌",
-      "鸡公煲"
+      "鸡公煲",
+      "铃儿响叮当",
+      "🎄"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/159.png",
     "bpm": 90,
@@ -9166,7 +9256,9 @@
     "version": "CHUNITHM",
     "nickname": [
       "圣诞歌",
-      "鸡公煲"
+      "鸡公煲",
+      "铃儿响叮当",
+      "🎄"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/159.png",
     "bpm": 90,
@@ -9189,7 +9281,9 @@
     "version": "CHUNITHM",
     "nickname": [
       "圣诞歌",
-      "鸡公煲"
+      "鸡公煲",
+      "铃儿响叮当",
+      "🎄"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/159.png",
     "bpm": 90,
@@ -9212,7 +9306,9 @@
     "version": "CHUNITHM",
     "nickname": [
       "圣诞歌",
-      "鸡公煲"
+      "鸡公煲",
+      "铃儿响叮当",
+      "🎄"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/159.png",
     "bpm": 90,
@@ -9321,7 +9417,9 @@
     "constant": 3,
     "genre": "彩绿",
     "version": "CHUNITHM",
-    "nickname": [],
+    "nickname": [
+      "一考察"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/161.png",
     "bpm": 175,
     "notes": {
@@ -9341,7 +9439,9 @@
     "constant": 6,
     "genre": "彩绿",
     "version": "CHUNITHM",
-    "nickname": [],
+    "nickname": [
+      "一考察"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/161.png",
     "bpm": 175,
     "notes": {
@@ -9361,7 +9461,9 @@
     "constant": 9,
     "genre": "彩绿",
     "version": "CHUNITHM",
-    "nickname": [],
+    "nickname": [
+      "一考察"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/161.png",
     "bpm": 175,
     "notes": {
@@ -9381,7 +9483,9 @@
     "constant": 13.6,
     "genre": "彩绿",
     "version": "CHUNITHM",
-    "nickname": [],
+    "nickname": [
+      "一考察"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/161.png",
     "bpm": 175,
     "notes": {
@@ -11038,7 +11142,9 @@
     "constant": 3,
     "genre": "东方Project",
     "version": "AIR",
-    "nickname": [],
+    "nickname": [
+      "永恒游戏"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/190.png",
     "bpm": 178,
     "notes": {
@@ -11058,7 +11164,9 @@
     "constant": 7,
     "genre": "东方Project",
     "version": "AIR",
-    "nickname": [],
+    "nickname": [
+      "永恒游戏"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/190.png",
     "bpm": 178,
     "notes": {
@@ -11078,7 +11186,9 @@
     "constant": 10.1,
     "genre": "东方Project",
     "version": "AIR",
-    "nickname": [],
+    "nickname": [
+      "永恒游戏"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/190.png",
     "bpm": 178,
     "notes": {
@@ -11098,7 +11208,9 @@
     "constant": 13.8,
     "genre": "东方Project",
     "version": "AIR",
-    "nickname": [],
+    "nickname": [
+      "永恒游戏"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/190.png",
     "bpm": 178,
     "notes": {
@@ -12810,7 +12922,9 @@
     "constant": 3,
     "genre": "原创",
     "version": "AIR",
-    "nickname": [],
+    "nickname": [
+      "sound player"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/218.png",
     "bpm": 143,
     "notes": {
@@ -12830,7 +12944,9 @@
     "constant": 5,
     "genre": "原创",
     "version": "AIR",
-    "nickname": [],
+    "nickname": [
+      "sound player"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/218.png",
     "bpm": 143,
     "notes": {
@@ -12850,7 +12966,9 @@
     "constant": 9,
     "genre": "原创",
     "version": "AIR",
-    "nickname": [],
+    "nickname": [
+      "sound player"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/218.png",
     "bpm": 143,
     "notes": {
@@ -12870,7 +12988,9 @@
     "constant": 13,
     "genre": "原创",
     "version": "AIR",
-    "nickname": [],
+    "nickname": [
+      "sound player"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/218.png",
     "bpm": 143,
     "notes": {
@@ -13828,6 +13948,26 @@
       "slide": 349,
       "air": 165,
       "flick": 65
+    }
+  },
+  {
+    "id": "230",
+    "title": "Hyperion",
+    "difficulty": "ULT",
+    "level": "14+",
+    "constant": 14.7,
+    "genre": "原创",
+    "version": "AIR",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/230.png",
+    "bpm": 135,
+    "notes": {
+      "total": 2035,
+      "tap": 1024,
+      "hold": 137,
+      "slide": 511,
+      "air": 238,
+      "flick": 125
     }
   },
   {
@@ -15765,7 +15905,8 @@
     "genre": "彩绿",
     "version": "AIR PLUS",
     "nickname": [
-      "踩奶猫"
+      "踩奶猫",
+      "猫祭"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/265.png",
     "bpm": 160,
@@ -15787,7 +15928,8 @@
     "genre": "彩绿",
     "version": "AIR PLUS",
     "nickname": [
-      "踩奶猫"
+      "踩奶猫",
+      "猫祭"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/265.png",
     "bpm": 160,
@@ -15809,7 +15951,8 @@
     "genre": "彩绿",
     "version": "AIR PLUS",
     "nickname": [
-      "踩奶猫"
+      "踩奶猫",
+      "猫祭"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/265.png",
     "bpm": 160,
@@ -15831,7 +15974,8 @@
     "genre": "彩绿",
     "version": "AIR PLUS",
     "nickname": [
-      "踩奶猫"
+      "踩奶猫",
+      "猫祭"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/265.png",
     "bpm": 160,
@@ -17434,6 +17578,26 @@
       "slide": 386,
       "air": 240,
       "flick": 100
+    }
+  },
+  {
+    "id": "288",
+    "title": "First Twinkle",
+    "difficulty": "ULT",
+    "level": "13+",
+    "constant": 13.7,
+    "genre": "原创",
+    "version": "AIR",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/288.png",
+    "bpm": 154,
+    "notes": {
+      "total": 2050,
+      "tap": 940,
+      "hold": 58,
+      "slide": 477,
+      "air": 416,
+      "flick": 159
     }
   },
   {
@@ -19877,7 +20041,9 @@
     "constant": 3,
     "genre": "其他游戏",
     "version": "AIR",
-    "nickname": [],
+    "nickname": [
+      "樱吹雪"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/326.png",
     "bpm": 175,
     "notes": {
@@ -19897,7 +20063,9 @@
     "constant": 7,
     "genre": "其他游戏",
     "version": "AIR",
-    "nickname": [],
+    "nickname": [
+      "樱吹雪"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/326.png",
     "bpm": 175,
     "notes": {
@@ -19917,7 +20085,9 @@
     "constant": 9,
     "genre": "其他游戏",
     "version": "AIR",
-    "nickname": [],
+    "nickname": [
+      "樱吹雪"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/326.png",
     "bpm": 175,
     "notes": {
@@ -19937,7 +20107,9 @@
     "constant": 13.3,
     "genre": "其他游戏",
     "version": "AIR",
-    "nickname": [],
+    "nickname": [
+      "樱吹雪"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/326.png",
     "bpm": 175,
     "notes": {
@@ -23406,7 +23578,8 @@
     "version": "AIR PLUS",
     "nickname": [
       "电管",
-      "电棍"
+      "电棍",
+      "天地人间完全放电"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/393.png",
     "bpm": 155,
@@ -23429,7 +23602,8 @@
     "version": "AIR PLUS",
     "nickname": [
       "电管",
-      "电棍"
+      "电棍",
+      "天地人间完全放电"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/393.png",
     "bpm": 155,
@@ -23452,7 +23626,8 @@
     "version": "AIR PLUS",
     "nickname": [
       "电管",
-      "电棍"
+      "电棍",
+      "天地人间完全放电"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/393.png",
     "bpm": 155,
@@ -23475,7 +23650,8 @@
     "version": "AIR PLUS",
     "nickname": [
       "电管",
-      "电棍"
+      "电棍",
+      "天地人间完全放电"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/393.png",
     "bpm": 155,
@@ -23982,6 +24158,26 @@
       "slide": 224,
       "air": 400,
       "flick": 54
+    }
+  },
+  {
+    "id": "399",
+    "title": "最愛テトラグラマトン",
+    "difficulty": "ULT",
+    "level": "14",
+    "constant": 14.2,
+    "genre": "原创",
+    "version": "AIR PLUS",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/399.png",
+    "bpm": 176,
+    "notes": {
+      "total": 2070,
+      "tap": 1012,
+      "hold": 220,
+      "slide": 402,
+      "air": 358,
+      "flick": 78
     }
   },
   {
@@ -24600,7 +24796,9 @@
     "constant": 3,
     "genre": "niconico",
     "version": "AIR PLUS",
-    "nickname": [],
+    "nickname": [
+      "地球最后的告白"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/411.png",
     "bpm": 140,
     "notes": {
@@ -24620,7 +24818,9 @@
     "constant": 6,
     "genre": "niconico",
     "version": "AIR PLUS",
-    "nickname": [],
+    "nickname": [
+      "地球最后的告白"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/411.png",
     "bpm": 140,
     "notes": {
@@ -24640,7 +24840,9 @@
     "constant": 9,
     "genre": "niconico",
     "version": "AIR PLUS",
-    "nickname": [],
+    "nickname": [
+      "地球最后的告白"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/411.png",
     "bpm": 140,
     "notes": {
@@ -24660,7 +24862,9 @@
     "constant": 13,
     "genre": "niconico",
     "version": "AIR PLUS",
-    "nickname": [],
+    "nickname": [
+      "地球最后的告白"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/411.png",
     "bpm": 140,
     "notes": {
@@ -25284,7 +25488,8 @@
     "genre": "其他游戏",
     "version": "CRYSTAL",
     "nickname": [
-      "黑莲"
+      "黑莲",
+      "黑莲花"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/429.png",
     "bpm": 200,
@@ -25306,7 +25511,8 @@
     "genre": "其他游戏",
     "version": "CRYSTAL",
     "nickname": [
-      "黑莲"
+      "黑莲",
+      "黑莲花"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/429.png",
     "bpm": 200,
@@ -25328,7 +25534,8 @@
     "genre": "其他游戏",
     "version": "CRYSTAL",
     "nickname": [
-      "黑莲"
+      "黑莲",
+      "黑莲花"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/429.png",
     "bpm": 200,
@@ -25350,7 +25557,8 @@
     "genre": "其他游戏",
     "version": "CRYSTAL",
     "nickname": [
-      "黑莲"
+      "黑莲",
+      "黑莲花"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/429.png",
     "bpm": 200,
@@ -26150,6 +26358,26 @@
     }
   },
   {
+    "id": "438",
+    "title": "WE GOTTA SOUL",
+    "difficulty": "ULT",
+    "level": "13+",
+    "constant": 13.6,
+    "genre": "原创",
+    "version": "STAR",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/438.png",
+    "bpm": 170,
+    "notes": {
+      "total": 1804,
+      "tap": 698,
+      "hold": 25,
+      "slide": 432,
+      "air": 580,
+      "flick": 69
+    }
+  },
+  {
     "id": "439",
     "title": "哀しみ集め",
     "difficulty": "BAS",
@@ -26665,7 +26893,9 @@
     "constant": 3,
     "genre": "niconico",
     "version": "STAR",
-    "nickname": [],
+    "nickname": [
+      "天狐"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/446.png",
     "bpm": 190,
     "notes": {
@@ -26685,7 +26915,9 @@
     "constant": 6,
     "genre": "niconico",
     "version": "STAR",
-    "nickname": [],
+    "nickname": [
+      "天狐"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/446.png",
     "bpm": 190,
     "notes": {
@@ -26705,7 +26937,9 @@
     "constant": 9,
     "genre": "niconico",
     "version": "STAR",
-    "nickname": [],
+    "nickname": [
+      "天狐"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/446.png",
     "bpm": 190,
     "notes": {
@@ -26725,7 +26959,9 @@
     "constant": 11.8,
     "genre": "niconico",
     "version": "STAR",
-    "nickname": [],
+    "nickname": [
+      "天狐"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/446.png",
     "bpm": 190,
     "notes": {
@@ -29275,7 +29511,9 @@
     "constant": 3,
     "genre": "彩绿",
     "version": "STAR",
-    "nickname": [],
+    "nickname": [
+      "箱部吃面"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/487.png",
     "bpm": 181,
     "notes": {
@@ -29295,7 +29533,9 @@
     "constant": 6,
     "genre": "彩绿",
     "version": "STAR",
-    "nickname": [],
+    "nickname": [
+      "箱部吃面"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/487.png",
     "bpm": 181,
     "notes": {
@@ -29315,7 +29555,9 @@
     "constant": 10.9,
     "genre": "彩绿",
     "version": "STAR",
-    "nickname": [],
+    "nickname": [
+      "箱部吃面"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/487.png",
     "bpm": 181,
     "notes": {
@@ -29335,7 +29577,9 @@
     "constant": 13.7,
     "genre": "彩绿",
     "version": "STAR",
-    "nickname": [],
+    "nickname": [
+      "箱部吃面"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/487.png",
     "bpm": 181,
     "notes": {
@@ -31111,7 +31355,9 @@
     "constant": 3,
     "genre": "音击舞萌",
     "version": "AMAZON",
-    "nickname": [],
+    "nickname": [
+      "高气压"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/517.png",
     "bpm": 260,
     "notes": {
@@ -31131,7 +31377,9 @@
     "constant": 6,
     "genre": "音击舞萌",
     "version": "AMAZON",
-    "nickname": [],
+    "nickname": [
+      "高气压"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/517.png",
     "bpm": 260,
     "notes": {
@@ -31151,7 +31399,9 @@
     "constant": 10.1,
     "genre": "音击舞萌",
     "version": "AMAZON",
-    "nickname": [],
+    "nickname": [
+      "高气压"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/517.png",
     "bpm": 260,
     "notes": {
@@ -31171,7 +31421,9 @@
     "constant": 13.3,
     "genre": "音击舞萌",
     "version": "AMAZON",
-    "nickname": [],
+    "nickname": [
+      "高气压"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/517.png",
     "bpm": 260,
     "notes": {
@@ -33890,7 +34142,9 @@
     "constant": 3,
     "genre": "niconico",
     "version": "STAR PLUS",
-    "nickname": [],
+    "nickname": [
+      "俄罗斯套娃"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/575.png",
     "bpm": 205,
     "notes": {
@@ -33910,7 +34164,9 @@
     "constant": 6,
     "genre": "niconico",
     "version": "STAR PLUS",
-    "nickname": [],
+    "nickname": [
+      "俄罗斯套娃"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/575.png",
     "bpm": 205,
     "notes": {
@@ -33930,7 +34186,9 @@
     "constant": 9.5,
     "genre": "niconico",
     "version": "STAR PLUS",
-    "nickname": [],
+    "nickname": [
+      "俄罗斯套娃"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/575.png",
     "bpm": 205,
     "notes": {
@@ -33950,7 +34208,9 @@
     "constant": 12.5,
     "genre": "niconico",
     "version": "STAR PLUS",
-    "nickname": [],
+    "nickname": [
+      "俄罗斯套娃"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/575.png",
     "bpm": 205,
     "notes": {
@@ -48336,7 +48596,8 @@
     "genre": "原创",
     "version": "CRYSTAL",
     "nickname": [
-      "立秋鬼叫"
+      "立秋鬼叫",
+      "溜溜笛"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/834.png",
     "bpm": 195,
@@ -48358,7 +48619,8 @@
     "genre": "原创",
     "version": "CRYSTAL",
     "nickname": [
-      "立秋鬼叫"
+      "立秋鬼叫",
+      "溜溜笛"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/834.png",
     "bpm": 195,
@@ -48380,7 +48642,8 @@
     "genre": "原创",
     "version": "CRYSTAL",
     "nickname": [
-      "立秋鬼叫"
+      "立秋鬼叫",
+      "溜溜笛"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/834.png",
     "bpm": 195,
@@ -48402,7 +48665,8 @@
     "genre": "原创",
     "version": "CRYSTAL",
     "nickname": [
-      "立秋鬼叫"
+      "立秋鬼叫",
+      "溜溜笛"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/834.png",
     "bpm": 195,
@@ -63423,7 +63687,9 @@
     "constant": 3,
     "genre": "niconico",
     "version": "PARADISE LOST",
-    "nickname": [],
+    "nickname": [
+      "行星环"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/1069.png",
     "bpm": 170,
     "notes": {
@@ -63443,7 +63709,9 @@
     "constant": 5,
     "genre": "niconico",
     "version": "PARADISE LOST",
-    "nickname": [],
+    "nickname": [
+      "行星环"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/1069.png",
     "bpm": 170,
     "notes": {
@@ -63463,7 +63731,9 @@
     "constant": 8.5,
     "genre": "niconico",
     "version": "PARADISE LOST",
-    "nickname": [],
+    "nickname": [
+      "行星环"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/1069.png",
     "bpm": 170,
     "notes": {
@@ -63483,7 +63753,9 @@
     "constant": 11.7,
     "genre": "niconico",
     "version": "PARADISE LOST",
-    "nickname": [],
+    "nickname": [
+      "行星环"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/1069.png",
     "bpm": 170,
     "notes": {
@@ -65940,6 +66212,28 @@
     }
   },
   {
+    "id": "1101",
+    "title": "ハルシナイト",
+    "difficulty": "ULT",
+    "level": "13+",
+    "constant": 13.7,
+    "genre": "原创",
+    "version": "PARADISE LOST",
+    "nickname": [
+      "幻觉"
+    ],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/1101.png",
+    "bpm": 128,
+    "notes": {
+      "total": 1549,
+      "tap": 773,
+      "hold": 78,
+      "slide": 140,
+      "air": 321,
+      "flick": 237
+    }
+  },
+  {
     "id": "1102",
     "title": "Dark Diver",
     "difficulty": "BAS",
@@ -67650,7 +67944,8 @@
       "狗叫歌",
       "汪汪汪",
       "大狗叫",
-      "🐶"
+      "🐶",
+      "ho↑ho↑ho↑ho↑"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2034.png",
     "bpm": 186,
@@ -67676,7 +67971,8 @@
       "狗叫歌",
       "汪汪汪",
       "大狗叫",
-      "🐶"
+      "🐶",
+      "ho↑ho↑ho↑ho↑"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2034.png",
     "bpm": 186,
@@ -67702,7 +67998,8 @@
       "狗叫歌",
       "汪汪汪",
       "大狗叫",
-      "🐶"
+      "🐶",
+      "ho↑ho↑ho↑ho↑"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2034.png",
     "bpm": 186,
@@ -67728,7 +68025,8 @@
       "狗叫歌",
       "汪汪汪",
       "大狗叫",
-      "🐶"
+      "🐶",
+      "ho↑ho↑ho↑ho↑"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2034.png",
     "bpm": 186,
@@ -67949,7 +68247,9 @@
     "constant": 4,
     "genre": "niconico",
     "version": "NEW",
-    "nickname": [],
+    "nickname": [
+      "二次元dreamfever"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2037.png",
     "bpm": 180,
     "notes": {
@@ -67969,7 +68269,9 @@
     "constant": 6,
     "genre": "niconico",
     "version": "NEW",
-    "nickname": [],
+    "nickname": [
+      "二次元dreamfever"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2037.png",
     "bpm": 180,
     "notes": {
@@ -67989,7 +68291,9 @@
     "constant": 10.5,
     "genre": "niconico",
     "version": "NEW",
-    "nickname": [],
+    "nickname": [
+      "二次元dreamfever"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2037.png",
     "bpm": 180,
     "notes": {
@@ -68009,7 +68313,9 @@
     "constant": 14,
     "genre": "niconico",
     "version": "NEW",
-    "nickname": [],
+    "nickname": [
+      "二次元dreamfever"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2037.png",
     "bpm": 180,
     "notes": {
@@ -69866,7 +70172,8 @@
     "genre": "原创",
     "version": "NEW",
     "nickname": [
-      "cosmo fun popclub"
+      "cosmo fun popclub",
+      "cpfc"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2061.png",
     "bpm": 129,
@@ -69888,7 +70195,8 @@
     "genre": "原创",
     "version": "NEW",
     "nickname": [
-      "cosmo fun popclub"
+      "cosmo fun popclub",
+      "cpfc"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2061.png",
     "bpm": 129,
@@ -69910,7 +70218,8 @@
     "genre": "原创",
     "version": "NEW",
     "nickname": [
-      "cosmo fun popclub"
+      "cosmo fun popclub",
+      "cpfc"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2061.png",
     "bpm": 129,
@@ -69932,7 +70241,8 @@
     "genre": "原创",
     "version": "NEW",
     "nickname": [
-      "cosmo fun popclub"
+      "cosmo fun popclub",
+      "cpfc"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2061.png",
     "bpm": 129,
@@ -77263,7 +77573,8 @@
     "version": "NEW PLUS",
     "nickname": [
       "打卡啦摩托",
-      "more!jump!more!"
+      "more!jump!more!",
+      "mjm"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2178.png",
     "bpm": 202,
@@ -77286,7 +77597,8 @@
     "version": "NEW PLUS",
     "nickname": [
       "打卡啦摩托",
-      "more!jump!more!"
+      "more!jump!more!",
+      "mjm"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2178.png",
     "bpm": 202,
@@ -77309,7 +77621,8 @@
     "version": "NEW PLUS",
     "nickname": [
       "打卡啦摩托",
-      "more!jump!more!"
+      "more!jump!more!",
+      "mjm"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2178.png",
     "bpm": 202,
@@ -77332,7 +77645,8 @@
     "version": "NEW PLUS",
     "nickname": [
       "打卡啦摩托",
-      "more!jump!more!"
+      "more!jump!more!",
+      "mjm"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2178.png",
     "bpm": 202,
@@ -78300,7 +78614,8 @@
     "nickname": [
       "el",
       "永远自由",
-      "米卡"
+      "米卡",
+      "永恒自由"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2190.png",
     "bpm": 242,
@@ -78324,7 +78639,8 @@
     "nickname": [
       "el",
       "永远自由",
-      "米卡"
+      "米卡",
+      "永恒自由"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2190.png",
     "bpm": 242,
@@ -78348,7 +78664,8 @@
     "nickname": [
       "el",
       "永远自由",
-      "米卡"
+      "米卡",
+      "永恒自由"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2190.png",
     "bpm": 242,
@@ -78372,7 +78689,8 @@
     "nickname": [
       "el",
       "永远自由",
-      "米卡"
+      "米卡",
+      "永恒自由"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2190.png",
     "bpm": 242,
@@ -81498,7 +81816,8 @@
     "genre": "流行 & 动漫",
     "version": "NEW PLUS",
     "nickname": [
-      "我的战争"
+      "我的战争",
+      "进击的巨人"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2234.png",
     "bpm": 144,
@@ -81520,7 +81839,8 @@
     "genre": "流行 & 动漫",
     "version": "NEW PLUS",
     "nickname": [
-      "我的战争"
+      "我的战争",
+      "进击的巨人"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2234.png",
     "bpm": 144,
@@ -81542,7 +81862,8 @@
     "genre": "流行 & 动漫",
     "version": "NEW PLUS",
     "nickname": [
-      "我的战争"
+      "我的战争",
+      "进击的巨人"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2234.png",
     "bpm": 144,
@@ -81564,7 +81885,8 @@
     "genre": "流行 & 动漫",
     "version": "NEW PLUS",
     "nickname": [
-      "我的战争"
+      "我的战争",
+      "进击的巨人"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2234.png",
     "bpm": 144,
@@ -91735,7 +92057,8 @@
     "version": "SUN PLUS",
     "nickname": [
       "地雷女",
-      "主播女孩重度依赖"
+      "主播女孩重度依赖",
+      "超天酱1"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2388.png",
     "bpm": 163,
@@ -91758,7 +92081,8 @@
     "version": "SUN PLUS",
     "nickname": [
       "地雷女",
-      "主播女孩重度依赖"
+      "主播女孩重度依赖",
+      "超天酱1"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2388.png",
     "bpm": 163,
@@ -91781,7 +92105,8 @@
     "version": "SUN PLUS",
     "nickname": [
       "地雷女",
-      "主播女孩重度依赖"
+      "主播女孩重度依赖",
+      "超天酱1"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2388.png",
     "bpm": 163,
@@ -91804,7 +92129,8 @@
     "version": "SUN PLUS",
     "nickname": [
       "地雷女",
-      "主播女孩重度依赖"
+      "主播女孩重度依赖",
+      "超天酱1"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2388.png",
     "bpm": 163,
@@ -98497,7 +98823,8 @@
     "version": "LUMINOUS",
     "nickname": [
       "快远离互联网",
-      "退网"
+      "退网",
+      "超天酱2"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2503.png",
     "bpm": 185,
@@ -98520,7 +98847,8 @@
     "version": "LUMINOUS",
     "nickname": [
       "快远离互联网",
-      "退网"
+      "退网",
+      "超天酱2"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2503.png",
     "bpm": 185,
@@ -98543,7 +98871,8 @@
     "version": "LUMINOUS",
     "nickname": [
       "快远离互联网",
-      "退网"
+      "退网",
+      "超天酱2"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2503.png",
     "bpm": 185,
@@ -98566,7 +98895,8 @@
     "version": "LUMINOUS",
     "nickname": [
       "快远离互联网",
-      "退网"
+      "退网",
+      "超天酱2"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2503.png",
     "bpm": 185,
@@ -100693,7 +101023,8 @@
     "version": "LUMINOUS",
     "nickname": [
       "痉挛",
-      "成主角了"
+      "成主角了",
+      "久住"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2532.png",
     "bpm": 200,
@@ -100716,7 +101047,8 @@
     "version": "LUMINOUS",
     "nickname": [
       "痉挛",
-      "成主角了"
+      "成主角了",
+      "久住"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2532.png",
     "bpm": 200,
@@ -100739,7 +101071,8 @@
     "version": "LUMINOUS",
     "nickname": [
       "痉挛",
-      "成主角了"
+      "成主角了",
+      "久住"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2532.png",
     "bpm": 200,
@@ -100762,7 +101095,8 @@
     "version": "LUMINOUS",
     "nickname": [
       "痉挛",
-      "成主角了"
+      "成主角了",
+      "久住"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2532.png",
     "bpm": 200,
@@ -102448,7 +102782,8 @@
     "genre": "音击舞萌",
     "version": "LUMINOUS",
     "nickname": [
-      "妈宝蓝"
+      "妈宝蓝",
+      "马宝蓝"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2554.png",
     "bpm": 198,
@@ -102470,7 +102805,8 @@
     "genre": "音击舞萌",
     "version": "LUMINOUS",
     "nickname": [
-      "妈宝蓝"
+      "妈宝蓝",
+      "马宝蓝"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2554.png",
     "bpm": 198,
@@ -102492,7 +102828,8 @@
     "genre": "音击舞萌",
     "version": "LUMINOUS",
     "nickname": [
-      "妈宝蓝"
+      "妈宝蓝",
+      "马宝蓝"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2554.png",
     "bpm": 198,
@@ -102514,7 +102851,8 @@
     "genre": "音击舞萌",
     "version": "LUMINOUS",
     "nickname": [
-      "妈宝蓝"
+      "妈宝蓝",
+      "马宝蓝"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2554.png",
     "bpm": 198,
@@ -113036,7 +113374,8 @@
     "genre": "音击舞萌",
     "version": "VERSE",
     "nickname": [
-      "艾草"
+      "艾草",
+      "aic"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2703.png",
     "bpm": 191,
@@ -113058,7 +113397,8 @@
     "genre": "音击舞萌",
     "version": "VERSE",
     "nickname": [
-      "艾草"
+      "艾草",
+      "aic"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2703.png",
     "bpm": 191,
@@ -113080,7 +113420,8 @@
     "genre": "音击舞萌",
     "version": "VERSE",
     "nickname": [
-      "艾草"
+      "艾草",
+      "aic"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2703.png",
     "bpm": 191,
@@ -113102,7 +113443,8 @@
     "genre": "音击舞萌",
     "version": "VERSE",
     "nickname": [
-      "艾草"
+      "艾草",
+      "aic"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2703.png",
     "bpm": 191,
@@ -116393,7 +116735,9 @@
     "constant": 3,
     "genre": "niconico",
     "version": "VERSE",
-    "nickname": [],
+    "nickname": [
+      "致涂黑世界的书信"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2748.png",
     "bpm": 185,
     "notes": {
@@ -116413,7 +116757,9 @@
     "constant": 6,
     "genre": "niconico",
     "version": "VERSE",
-    "nickname": [],
+    "nickname": [
+      "致涂黑世界的书信"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2748.png",
     "bpm": 185,
     "notes": {
@@ -116433,7 +116779,9 @@
     "constant": 10.5,
     "genre": "niconico",
     "version": "VERSE",
-    "nickname": [],
+    "nickname": [
+      "致涂黑世界的书信"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2748.png",
     "bpm": 185,
     "notes": {
@@ -116453,7 +116801,9 @@
     "constant": 13.6,
     "genre": "niconico",
     "version": "VERSE",
-    "nickname": [],
+    "nickname": [
+      "致涂黑世界的书信"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2748.png",
     "bpm": 185,
     "notes": {
@@ -118405,7 +118755,9 @@
     "constant": 3,
     "genre": "东方Project",
     "version": "VERSE",
-    "nickname": [],
+    "nickname": [
+      "帮帮我永琳"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2792.png",
     "bpm": 185,
     "notes": {
@@ -118425,7 +118777,9 @@
     "constant": 6,
     "genre": "东方Project",
     "version": "VERSE",
-    "nickname": [],
+    "nickname": [
+      "帮帮我永琳"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2792.png",
     "bpm": 185,
     "notes": {
@@ -118445,7 +118799,9 @@
     "constant": 10.8,
     "genre": "东方Project",
     "version": "VERSE",
-    "nickname": [],
+    "nickname": [
+      "帮帮我永琳"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2792.png",
     "bpm": 185,
     "notes": {
@@ -118465,7 +118821,9 @@
     "constant": 14.1,
     "genre": "东方Project",
     "version": "VERSE",
-    "nickname": [],
+    "nickname": [
+      "帮帮我永琳"
+    ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2792.png",
     "bpm": 185,
     "notes": {
@@ -119526,7 +119884,8 @@
     "genre": "niconico",
     "version": "VERSE",
     "nickname": [
-      "司空见惯的世界征服"
+      "司空见惯的世界征服",
+      "miku世征"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2810.png",
     "bpm": 150,
@@ -119548,7 +119907,8 @@
     "genre": "niconico",
     "version": "VERSE",
     "nickname": [
-      "司空见惯的世界征服"
+      "司空见惯的世界征服",
+      "miku世征"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2810.png",
     "bpm": 150,
@@ -119570,7 +119930,8 @@
     "genre": "niconico",
     "version": "VERSE",
     "nickname": [
-      "司空见惯的世界征服"
+      "司空见惯的世界征服",
+      "miku世征"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2810.png",
     "bpm": 150,
@@ -119592,7 +119953,8 @@
     "genre": "niconico",
     "version": "VERSE",
     "nickname": [
-      "司空见惯的世界征服"
+      "司空见惯的世界征服",
+      "miku世征"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2810.png",
     "bpm": 150,
@@ -120063,7 +120425,8 @@
     "version": "X-VERSE",
     "nickname": [
       "银行不妙曲",
-      "不欢迎学校"
+      "不欢迎学校",
+      "银行:什么b动静"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2817.png",
     "bpm": 180,
@@ -120086,7 +120449,8 @@
     "version": "X-VERSE",
     "nickname": [
       "银行不妙曲",
-      "不欢迎学校"
+      "不欢迎学校",
+      "银行:什么b动静"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2817.png",
     "bpm": 180,
@@ -120109,7 +120473,8 @@
     "version": "X-VERSE",
     "nickname": [
       "银行不妙曲",
-      "不欢迎学校"
+      "不欢迎学校",
+      "银行:什么b动静"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2817.png",
     "bpm": 180,
@@ -120132,7 +120497,8 @@
     "version": "X-VERSE",
     "nickname": [
       "银行不妙曲",
-      "不欢迎学校"
+      "不欢迎学校",
+      "银行:什么b动静"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2817.png",
     "bpm": 180,
@@ -120155,7 +120521,8 @@
     "version": "X-VERSE",
     "nickname": [
       "银行不妙曲",
-      "不欢迎学校"
+      "不欢迎学校",
+      "银行:什么b动静"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2817.png",
     "bpm": 180,
@@ -120673,98 +121040,6 @@
       "slide": 334,
       "air": 333,
       "flick": 136
-    }
-  },
-  {
-    "id": "2823",
-    "title": "テトリス",
-    "difficulty": "BAS",
-    "level": "3",
-    "constant": 3,
-    "genre": "niconico",
-    "version": "X-VERSE",
-    "nickname": [
-      "俄罗斯方块",
-      "tetoris"
-    ],
-    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2823.png",
-    "bpm": 170,
-    "notes": {
-      "total": 481,
-      "tap": 245,
-      "hold": 55,
-      "slide": 136,
-      "air": 45,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2823",
-    "title": "テトリス",
-    "difficulty": "ADV",
-    "level": "5",
-    "constant": 5,
-    "genre": "niconico",
-    "version": "X-VERSE",
-    "nickname": [
-      "俄罗斯方块",
-      "tetoris"
-    ],
-    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2823.png",
-    "bpm": 170,
-    "notes": {
-      "total": 932,
-      "tap": 376,
-      "hold": 290,
-      "slide": 234,
-      "air": 32,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2823",
-    "title": "テトリス",
-    "difficulty": "EXP",
-    "level": "10",
-    "constant": 10.1,
-    "genre": "niconico",
-    "version": "X-VERSE",
-    "nickname": [
-      "俄罗斯方块",
-      "tetoris"
-    ],
-    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2823.png",
-    "bpm": 170,
-    "notes": {
-      "total": 1206,
-      "tap": 581,
-      "hold": 160,
-      "slide": 331,
-      "air": 134,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2823",
-    "title": "テトリス",
-    "difficulty": "MAS",
-    "level": "14",
-    "constant": 14.2,
-    "genre": "niconico",
-    "version": "X-VERSE",
-    "nickname": [
-      "俄罗斯方块",
-      "tetoris"
-    ],
-    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2823.png",
-    "bpm": 170,
-    "notes": {
-      "total": 2343,
-      "tap": 1051,
-      "hold": 354,
-      "slide": 335,
-      "air": 452,
-      "flick": 151
     }
   },
   {
@@ -122708,7 +122983,8 @@
     "genre": "彩绿",
     "version": "X-VERSE",
     "nickname": [
-      "单位"
+      "单位",
+      "学分不够了!"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2847.png",
     "bpm": 190,
@@ -122730,7 +123006,8 @@
     "genre": "彩绿",
     "version": "X-VERSE",
     "nickname": [
-      "单位"
+      "单位",
+      "学分不够了!"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2847.png",
     "bpm": 190,
@@ -122752,7 +123029,8 @@
     "genre": "彩绿",
     "version": "X-VERSE",
     "nickname": [
-      "单位"
+      "单位",
+      "学分不够了!"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2847.png",
     "bpm": 190,
@@ -122774,7 +123052,8 @@
     "genre": "彩绿",
     "version": "X-VERSE",
     "nickname": [
-      "单位"
+      "单位",
+      "学分不够了!"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2847.png",
     "bpm": 190,
@@ -122961,6 +123240,166 @@
       "slide": 451,
       "air": 757,
       "flick": 129
+    }
+  },
+  {
+    "id": "2852",
+    "title": "オブソミート",
+    "difficulty": "BAS",
+    "level": "3",
+    "constant": 3,
+    "genre": "niconico",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2852.png",
+    "bpm": 158,
+    "notes": {
+      "total": 434,
+      "tap": 147,
+      "hold": 87,
+      "slide": 128,
+      "air": 72,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2852",
+    "title": "オブソミート",
+    "difficulty": "ADV",
+    "level": "6",
+    "constant": 6,
+    "genre": "niconico",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2852.png",
+    "bpm": 158,
+    "notes": {
+      "total": 594,
+      "tap": 287,
+      "hold": 89,
+      "slide": 148,
+      "air": 70,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2852",
+    "title": "オブソミート",
+    "difficulty": "EXP",
+    "level": "9+",
+    "constant": 9.5,
+    "genre": "niconico",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2852.png",
+    "bpm": 158,
+    "notes": {
+      "total": 884,
+      "tap": 424,
+      "hold": 82,
+      "slide": 242,
+      "air": 136,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2852",
+    "title": "オブソミート",
+    "difficulty": "MAS",
+    "level": "13+",
+    "constant": 13.8,
+    "genre": "niconico",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2852.png",
+    "bpm": 158,
+    "notes": {
+      "total": 1516,
+      "tap": 716,
+      "hold": 221,
+      "slide": 299,
+      "air": 214,
+      "flick": 66
+    }
+  },
+  {
+    "id": "2853",
+    "title": "スーパーヒーロー",
+    "difficulty": "BAS",
+    "level": "2",
+    "constant": 2,
+    "genre": "niconico",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2853.png",
+    "bpm": 132,
+    "notes": {
+      "total": 311,
+      "tap": 161,
+      "hold": 47,
+      "slide": 66,
+      "air": 37,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2853",
+    "title": "スーパーヒーロー",
+    "difficulty": "ADV",
+    "level": "5",
+    "constant": 5,
+    "genre": "niconico",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2853.png",
+    "bpm": 132,
+    "notes": {
+      "total": 469,
+      "tap": 231,
+      "hold": 106,
+      "slide": 86,
+      "air": 46,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2853",
+    "title": "スーパーヒーロー",
+    "difficulty": "EXP",
+    "level": "8",
+    "constant": 8,
+    "genre": "niconico",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2853.png",
+    "bpm": 132,
+    "notes": {
+      "total": 806,
+      "tap": 422,
+      "hold": 100,
+      "slide": 209,
+      "air": 75,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2853",
+    "title": "スーパーヒーロー",
+    "difficulty": "MAS",
+    "level": "12+",
+    "constant": 12.5,
+    "genre": "niconico",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2853.png",
+    "bpm": 132,
+    "notes": {
+      "total": 1400,
+      "tap": 799,
+      "hold": 106,
+      "slide": 198,
+      "air": 233,
+      "flick": 64
     }
   },
   {
@@ -123404,6 +123843,86 @@
     }
   },
   {
+    "id": "2862",
+    "title": "スパイダーダンス",
+    "difficulty": "BAS",
+    "level": "2",
+    "constant": 2,
+    "genre": "其他游戏",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2862.png",
+    "bpm": 115,
+    "notes": {
+      "total": 412,
+      "tap": 120,
+      "hold": 156,
+      "slide": 72,
+      "air": 64,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2862",
+    "title": "スパイダーダンス",
+    "difficulty": "ADV",
+    "level": "6",
+    "constant": 6,
+    "genre": "其他游戏",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2862.png",
+    "bpm": 115,
+    "notes": {
+      "total": 651,
+      "tap": 199,
+      "hold": 176,
+      "slide": 231,
+      "air": 45,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2862",
+    "title": "スパイダーダンス",
+    "difficulty": "EXP",
+    "level": "10+",
+    "constant": 10.7,
+    "genre": "其他游戏",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2862.png",
+    "bpm": 115,
+    "notes": {
+      "total": 1088,
+      "tap": 443,
+      "hold": 150,
+      "slide": 404,
+      "air": 91,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2862",
+    "title": "スパイダーダンス",
+    "difficulty": "MAS",
+    "level": "14+",
+    "constant": 14.5,
+    "genre": "其他游戏",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2862.png",
+    "bpm": 115,
+    "notes": {
+      "total": 1276,
+      "tap": 628,
+      "hold": 240,
+      "slide": 214,
+      "air": 109,
+      "flick": 85
+    }
+  },
+  {
     "id": "2864",
     "title": "きゅびずむ",
     "difficulty": "BAS",
@@ -123414,7 +123933,8 @@
     "nickname": [
       "立体主义",
       "超天酱",
-      "cubism"
+      "cubism",
+      "超天酱4"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2864.png",
     "bpm": 185,
@@ -123438,7 +123958,8 @@
     "nickname": [
       "立体主义",
       "超天酱",
-      "cubism"
+      "cubism",
+      "超天酱4"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2864.png",
     "bpm": 185,
@@ -123462,7 +123983,8 @@
     "nickname": [
       "立体主义",
       "超天酱",
-      "cubism"
+      "cubism",
+      "超天酱4"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2864.png",
     "bpm": 185,
@@ -123486,7 +124008,8 @@
     "nickname": [
       "立体主义",
       "超天酱",
-      "cubism"
+      "cubism",
+      "超天酱4"
     ],
     "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2864.png",
     "bpm": 185,
@@ -123601,6 +124124,966 @@
       "slide": 480,
       "air": 753,
       "flick": 123
+    }
+  },
+  {
+    "id": "2866",
+    "title": "ナラク・オン・エア",
+    "difficulty": "BAS",
+    "level": "4",
+    "constant": 4,
+    "genre": "原创",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2866.png",
+    "bpm": 220,
+    "notes": {
+      "total": 597,
+      "tap": 329,
+      "hold": 89,
+      "slide": 128,
+      "air": 51,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2866",
+    "title": "ナラク・オン・エア",
+    "difficulty": "ADV",
+    "level": "6",
+    "constant": 6,
+    "genre": "原创",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2866.png",
+    "bpm": 220,
+    "notes": {
+      "total": 1086,
+      "tap": 472,
+      "hold": 309,
+      "slide": 253,
+      "air": 52,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2866",
+    "title": "ナラク・オン・エア",
+    "difficulty": "EXP",
+    "level": "12",
+    "constant": 12,
+    "genre": "原创",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2866.png",
+    "bpm": 220,
+    "notes": {
+      "total": 1505,
+      "tap": 800,
+      "hold": 155,
+      "slide": 396,
+      "air": 154,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2866",
+    "title": "ナラク・オン・エア",
+    "difficulty": "MAS",
+    "level": "14",
+    "constant": 14.2,
+    "genre": "原创",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2866.png",
+    "bpm": 220,
+    "notes": {
+      "total": 2078,
+      "tap": 1214,
+      "hold": 222,
+      "slide": 308,
+      "air": 308,
+      "flick": 26
+    }
+  },
+  {
+    "id": "2867",
+    "title": "システム",
+    "difficulty": "BAS",
+    "level": "3",
+    "constant": 3,
+    "genre": "原创",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2867.png",
+    "bpm": 141,
+    "notes": {
+      "total": 393,
+      "tap": 185,
+      "hold": 74,
+      "slide": 84,
+      "air": 50,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2867",
+    "title": "システム",
+    "difficulty": "ADV",
+    "level": "5",
+    "constant": 5,
+    "genre": "原创",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2867.png",
+    "bpm": 141,
+    "notes": {
+      "total": 611,
+      "tap": 219,
+      "hold": 71,
+      "slide": 269,
+      "air": 52,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2867",
+    "title": "システム",
+    "difficulty": "EXP",
+    "level": "11",
+    "constant": 11.4,
+    "genre": "原创",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2867.png",
+    "bpm": 141,
+    "notes": {
+      "total": 1149,
+      "tap": 514,
+      "hold": 181,
+      "slide": 299,
+      "air": 155,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2867",
+    "title": "システム",
+    "difficulty": "MAS",
+    "level": "13+",
+    "constant": 13.6,
+    "genre": "原创",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2867.png",
+    "bpm": 141,
+    "notes": {
+      "total": 1400,
+      "tap": 731,
+      "hold": 39,
+      "slide": 204,
+      "air": 313,
+      "flick": 113
+    }
+  },
+  {
+    "id": "2868",
+    "title": "恋伯色",
+    "difficulty": "BAS",
+    "level": "4",
+    "constant": 4,
+    "genre": "原创",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2868.png",
+    "bpm": 186,
+    "notes": {
+      "total": 572,
+      "tap": 154,
+      "hold": 218,
+      "slide": 114,
+      "air": 86,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2868",
+    "title": "恋伯色",
+    "difficulty": "ADV",
+    "level": "6",
+    "constant": 6,
+    "genre": "原创",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2868.png",
+    "bpm": 186,
+    "notes": {
+      "total": 845,
+      "tap": 259,
+      "hold": 132,
+      "slide": 245,
+      "air": 209,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2868",
+    "title": "恋伯色",
+    "difficulty": "EXP",
+    "level": "9+",
+    "constant": 9.5,
+    "genre": "原创",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2868.png",
+    "bpm": 186,
+    "notes": {
+      "total": 1408,
+      "tap": 459,
+      "hold": 279,
+      "slide": 492,
+      "air": 178,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2868",
+    "title": "恋伯色",
+    "difficulty": "MAS",
+    "level": "13+",
+    "constant": 13.8,
+    "genre": "原创",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2868.png",
+    "bpm": 186,
+    "notes": {
+      "total": 1787,
+      "tap": 818,
+      "hold": 296,
+      "slide": 344,
+      "air": 249,
+      "flick": 80
+    }
+  },
+  {
+    "id": "2869",
+    "title": "OUTRAGE",
+    "difficulty": "BAS",
+    "level": "6",
+    "constant": 6,
+    "genre": "原创",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2869.png",
+    "bpm": 215,
+    "notes": {
+      "total": 879,
+      "tap": 505,
+      "hold": 150,
+      "slide": 124,
+      "air": 100,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2869",
+    "title": "OUTRAGE",
+    "difficulty": "ADV",
+    "level": "10",
+    "constant": 10.4,
+    "genre": "原创",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2869.png",
+    "bpm": 215,
+    "notes": {
+      "total": 1387,
+      "tap": 866,
+      "hold": 165,
+      "slide": 282,
+      "air": 74,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2869",
+    "title": "OUTRAGE",
+    "difficulty": "EXP",
+    "level": "14",
+    "constant": 14,
+    "genre": "原创",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2869.png",
+    "bpm": 215,
+    "notes": {
+      "total": 2099,
+      "tap": 1149,
+      "hold": 141,
+      "slide": 283,
+      "air": 526,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2869",
+    "title": "OUTRAGE",
+    "difficulty": "MAS",
+    "level": "15",
+    "constant": 15.4,
+    "genre": "原创",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2869.png",
+    "bpm": 215,
+    "notes": {
+      "total": 3262,
+      "tap": 1681,
+      "hold": 193,
+      "slide": 359,
+      "air": 680,
+      "flick": 349
+    }
+  },
+  {
+    "id": "2870",
+    "title": "ソウルのピース",
+    "difficulty": "BAS",
+    "level": "3",
+    "constant": 3,
+    "genre": "彩绿",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2870.png",
+    "bpm": 146,
+    "notes": {
+      "total": 350,
+      "tap": 139,
+      "hold": 69,
+      "slide": 92,
+      "air": 50,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2870",
+    "title": "ソウルのピース",
+    "difficulty": "ADV",
+    "level": "5",
+    "constant": 5,
+    "genre": "彩绿",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2870.png",
+    "bpm": 146,
+    "notes": {
+      "total": 525,
+      "tap": 247,
+      "hold": 102,
+      "slide": 119,
+      "air": 57,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2870",
+    "title": "ソウルのピース",
+    "difficulty": "EXP",
+    "level": "10+",
+    "constant": 10.6,
+    "genre": "彩绿",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2870.png",
+    "bpm": 146,
+    "notes": {
+      "total": 836,
+      "tap": 442,
+      "hold": 42,
+      "slide": 187,
+      "air": 165,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2870",
+    "title": "ソウルのピース",
+    "difficulty": "MAS",
+    "level": "13+",
+    "constant": 13.7,
+    "genre": "彩绿",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2870.png",
+    "bpm": 146,
+    "notes": {
+      "total": 1338,
+      "tap": 752,
+      "hold": 88,
+      "slide": 154,
+      "air": 271,
+      "flick": 73
+    }
+  },
+  {
+    "id": "2871",
+    "title": "Idoratrize World",
+    "difficulty": "BAS",
+    "level": "3",
+    "constant": 3,
+    "genre": "东方Project",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2871.png",
+    "bpm": 170,
+    "notes": {
+      "total": 445,
+      "tap": 197,
+      "hold": 76,
+      "slide": 124,
+      "air": 48,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2871",
+    "title": "Idoratrize World",
+    "difficulty": "ADV",
+    "level": "6",
+    "constant": 6,
+    "genre": "东方Project",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2871.png",
+    "bpm": 170,
+    "notes": {
+      "total": 783,
+      "tap": 370,
+      "hold": 115,
+      "slide": 205,
+      "air": 93,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2871",
+    "title": "Idoratrize World",
+    "difficulty": "EXP",
+    "level": "10",
+    "constant": 10.4,
+    "genre": "东方Project",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2871.png",
+    "bpm": 170,
+    "notes": {
+      "total": 1063,
+      "tap": 576,
+      "hold": 91,
+      "slide": 241,
+      "air": 155,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2871",
+    "title": "Idoratrize World",
+    "difficulty": "MAS",
+    "level": "14",
+    "constant": 14.1,
+    "genre": "东方Project",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2871.png",
+    "bpm": 170,
+    "notes": {
+      "total": 1749,
+      "tap": 966,
+      "hold": 97,
+      "slide": 225,
+      "air": 281,
+      "flick": 180
+    }
+  },
+  {
+    "id": "2872",
+    "title": "Necromantic",
+    "difficulty": "BAS",
+    "level": "3",
+    "constant": 3,
+    "genre": "东方Project",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2872.png",
+    "bpm": 144,
+    "notes": {
+      "total": 447,
+      "tap": 167,
+      "hold": 68,
+      "slide": 152,
+      "air": 60,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2872",
+    "title": "Necromantic",
+    "difficulty": "ADV",
+    "level": "5",
+    "constant": 5,
+    "genre": "东方Project",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2872.png",
+    "bpm": 144,
+    "notes": {
+      "total": 760,
+      "tap": 336,
+      "hold": 212,
+      "slide": 156,
+      "air": 56,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2872",
+    "title": "Necromantic",
+    "difficulty": "EXP",
+    "level": "9+",
+    "constant": 9.5,
+    "genre": "东方Project",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2872.png",
+    "bpm": 144,
+    "notes": {
+      "total": 1100,
+      "tap": 580,
+      "hold": 82,
+      "slide": 303,
+      "air": 135,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2872",
+    "title": "Necromantic",
+    "difficulty": "MAS",
+    "level": "13",
+    "constant": 13,
+    "genre": "东方Project",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2872.png",
+    "bpm": 144,
+    "notes": {
+      "total": 1703,
+      "tap": 802,
+      "hold": 161,
+      "slide": 361,
+      "air": 305,
+      "flick": 74
+    }
+  },
+  {
+    "id": "2873",
+    "title": "Galaxy Collapse",
+    "difficulty": "BAS",
+    "level": "4",
+    "constant": 4,
+    "genre": "东方Project",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2873.png",
+    "bpm": 135,
+    "notes": {
+      "total": 577,
+      "tap": 255,
+      "hold": 72,
+      "slide": 146,
+      "air": 104,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2873",
+    "title": "Galaxy Collapse",
+    "difficulty": "ADV",
+    "level": "9+",
+    "constant": 9.5,
+    "genre": "东方Project",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2873.png",
+    "bpm": 135,
+    "notes": {
+      "total": 1024,
+      "tap": 563,
+      "hold": 168,
+      "slide": 277,
+      "air": 16,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2873",
+    "title": "Galaxy Collapse",
+    "difficulty": "EXP",
+    "level": "13+",
+    "constant": 13.8,
+    "genre": "东方Project",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2873.png",
+    "bpm": 135,
+    "notes": {
+      "total": 1563,
+      "tap": 1047,
+      "hold": 222,
+      "slide": 227,
+      "air": 67,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2873",
+    "title": "Galaxy Collapse",
+    "difficulty": "MAS",
+    "level": "15",
+    "constant": 15.3,
+    "genre": "东方Project",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2873.png",
+    "bpm": 135,
+    "notes": {
+      "total": 2414,
+      "tap": 1456,
+      "hold": 214,
+      "slide": 319,
+      "air": 299,
+      "flick": 126
+    }
+  },
+  {
+    "id": "2874",
+    "title": "はじまりの未来",
+    "difficulty": "BAS",
+    "level": "2",
+    "constant": 2,
+    "genre": "niconico",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2874.png",
+    "bpm": 156,
+    "notes": {
+      "total": 431,
+      "tap": 145,
+      "hold": 120,
+      "slide": 94,
+      "air": 72,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2874",
+    "title": "はじまりの未来",
+    "difficulty": "ADV",
+    "level": "5",
+    "constant": 5,
+    "genre": "niconico",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2874.png",
+    "bpm": 156,
+    "notes": {
+      "total": 625,
+      "tap": 233,
+      "hold": 119,
+      "slide": 231,
+      "air": 42,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2874",
+    "title": "はじまりの未来",
+    "difficulty": "EXP",
+    "level": "9",
+    "constant": 9,
+    "genre": "niconico",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2874.png",
+    "bpm": 156,
+    "notes": {
+      "total": 1004,
+      "tap": 524,
+      "hold": 127,
+      "slide": 261,
+      "air": 92,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2874",
+    "title": "はじまりの未来",
+    "difficulty": "MAS",
+    "level": "12+",
+    "constant": 12.9,
+    "genre": "niconico",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2874.png",
+    "bpm": 156,
+    "notes": {
+      "total": 1377,
+      "tap": 654,
+      "hold": 83,
+      "slide": 355,
+      "air": 247,
+      "flick": 38
+    }
+  },
+  {
+    "id": "2875",
+    "title": "Worlders",
+    "difficulty": "BAS",
+    "level": "2",
+    "constant": 2,
+    "genre": "niconico",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2875.png",
+    "bpm": 137,
+    "notes": {
+      "total": 399,
+      "tap": 147,
+      "hold": 69,
+      "slide": 136,
+      "air": 47,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2875",
+    "title": "Worlders",
+    "difficulty": "ADV",
+    "level": "5",
+    "constant": 5,
+    "genre": "niconico",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2875.png",
+    "bpm": 137,
+    "notes": {
+      "total": 641,
+      "tap": 197,
+      "hold": 124,
+      "slide": 191,
+      "air": 129,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2875",
+    "title": "Worlders",
+    "difficulty": "EXP",
+    "level": "9",
+    "constant": 9,
+    "genre": "niconico",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2875.png",
+    "bpm": 137,
+    "notes": {
+      "total": 1021,
+      "tap": 384,
+      "hold": 37,
+      "slide": 356,
+      "air": 244,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2875",
+    "title": "Worlders",
+    "difficulty": "MAS",
+    "level": "12+",
+    "constant": 12.8,
+    "genre": "niconico",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2875.png",
+    "bpm": 137,
+    "notes": {
+      "total": 1241,
+      "tap": 573,
+      "hold": 67,
+      "slide": 282,
+      "air": 242,
+      "flick": 77
+    }
+  },
+  {
+    "id": "2894",
+    "title": "ずんだシェイキング",
+    "difficulty": "BAS",
+    "level": "3",
+    "constant": 3,
+    "genre": "niconico",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2894.png",
+    "bpm": 140,
+    "notes": {
+      "total": 357,
+      "tap": 157,
+      "hold": 70,
+      "slide": 80,
+      "air": 50,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2894",
+    "title": "ずんだシェイキング",
+    "difficulty": "ADV",
+    "level": "6",
+    "constant": 6,
+    "genre": "niconico",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2894.png",
+    "bpm": 140,
+    "notes": {
+      "total": 601,
+      "tap": 253,
+      "hold": 82,
+      "slide": 224,
+      "air": 42,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2894",
+    "title": "ずんだシェイキング",
+    "difficulty": "EXP",
+    "level": "11",
+    "constant": 11.1,
+    "genre": "niconico",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2894.png",
+    "bpm": 140,
+    "notes": {
+      "total": 960,
+      "tap": 438,
+      "hold": 70,
+      "slide": 278,
+      "air": 174,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2894",
+    "title": "ずんだシェイキング",
+    "difficulty": "MAS",
+    "level": "13+",
+    "constant": 13.6,
+    "genre": "niconico",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2894.png",
+    "bpm": 140,
+    "notes": {
+      "total": 1394,
+      "tap": 675,
+      "hold": 104,
+      "slide": 210,
+      "air": 360,
+      "flick": 45
+    }
+  },
+  {
+    "id": "2895",
+    "title": "夢と希望",
+    "difficulty": "BAS",
+    "level": "3",
+    "constant": 3,
+    "genre": "其他游戏",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2895.png",
+    "bpm": 170,
+    "notes": {
+      "total": 500,
+      "tap": 188,
+      "hold": 116,
+      "slide": 128,
+      "air": 68,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2895",
+    "title": "夢と希望",
+    "difficulty": "ADV",
+    "level": "7",
+    "constant": 7,
+    "genre": "其他游戏",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2895.png",
+    "bpm": 170,
+    "notes": {
+      "total": 896,
+      "tap": 402,
+      "hold": 140,
+      "slide": 256,
+      "air": 98,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2895",
+    "title": "夢と希望",
+    "difficulty": "EXP",
+    "level": "10",
+    "constant": 10.3,
+    "genre": "其他游戏",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2895.png",
+    "bpm": 170,
+    "notes": {
+      "total": 1489,
+      "tap": 555,
+      "hold": 66,
+      "slide": 600,
+      "air": 268,
+      "flick": 0
+    }
+  },
+  {
+    "id": "2895",
+    "title": "夢と希望",
+    "difficulty": "MAS",
+    "level": "13+",
+    "constant": 13.5,
+    "genre": "其他游戏",
+    "version": "X-VERSE",
+    "nickname": [],
+    "coverUrl": "https://assets2.lxns.net/chunithm/jacket/2895.png",
+    "bpm": 170,
+    "notes": {
+      "total": 2420,
+      "tap": 770,
+      "hold": 313,
+      "slide": 703,
+      "air": 545,
+      "flick": 89
     }
   }
 ]
