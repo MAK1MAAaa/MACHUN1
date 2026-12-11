@@ -5,7 +5,7 @@ import { BROWSER_SOURCES, SYNC_SOURCE, type SourceConnection, type SyncResult } 
 import type { CatalogChart, LocalState } from '../types';
 import { callIos } from './iosBridge';
 import { createIosBrowserSources } from './iosBrowserSources';
-import { catalogCoverFilename } from './coverUrls';
+import { catalogCoverFilename } from './catalogCoverFilename';
 import { calculateChartRating } from './rating';
 import { getRegionCatalog } from './regionCatalog';
 import { workspaceRegion, type WorkspaceRegion } from './regions';
@@ -41,8 +41,9 @@ function visibleWorkspace(snapshot: WorkspaceSnapshot, charts: Map<string, Catal
 export function createIosApiFetch(call: typeof callIos = callIos, region: WorkspaceRegion = workspaceRegion): typeof fetch {
   const regionalCatalog = getRegionCatalog(region);
   const charts = new Map(regionalCatalog.charts.map(chart => [`${chart.id}:${chart.difficulty}`, chart]));
+  const coverCharts = [...getRegionCatalog('jp').charts, ...getRegionCatalog('cn').charts];
   const coverParams = {
-    filenames: [...new Set(getRegionCatalog('jp').charts.flatMap(chart => {
+    filenames: [...new Set(coverCharts.flatMap(chart => {
       const name = catalogCoverFilename(chart.coverUrl);
       return name ? [name] : [];
     }))],

@@ -1,6 +1,7 @@
 import catalogData from "../data/catalog.json";
 import sources from "../data/catalog-sources.json";
 import jpCatalogData from "../data/jp/catalog.json";
+import archivedJpCovers from "../data/jp/archived-covers.json";
 import type { CatalogSnapshot } from "../accountTypes";
 import { isDifficulty, type CatalogChart } from "../types";
 import { installChartReleaseDates } from "./chartReleaseDates";
@@ -67,7 +68,8 @@ export function validateCatalog(value: unknown): CatalogChart[] {
 }
 
 export const bundledJpCatalog = validateCatalog(jpCatalogData);
-const coverBySongId = new Map(bundledJpCatalog.map(chart => [chart.id, chart.coverUrl]));
+const coverBySongId = new Map<string, string>(Object.entries(archivedJpCovers));
+for (const { id, coverUrl } of bundledJpCatalog) coverBySongId.set(id, coverUrl);
 export const bundledCnCatalog = validateCatalog(catalogData).map(chart => ({
   ...chart,
   coverUrl: coverBySongId.get(chart.id) ?? "",

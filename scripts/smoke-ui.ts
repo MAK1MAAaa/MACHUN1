@@ -15,7 +15,7 @@ import { WorkspaceRepository } from '../server/workspace';
 import type { WorkspaceResult, WorkspaceSnapshot } from '../src/accountTypes';
 import { B30_SIZE, chartKey } from '../src/core/b30';
 import { CATALOG_GAME_VERSION } from '../src/core/catalog';
-import { catalogCoverFilename } from '../src/core/coverUrls';
+import { catalogCoverFilename } from '../src/core/catalogCoverFilename';
 import { calculateChartRating, calculateRating, formatScore } from '../src/core/rating';
 import { STORAGE_KEY } from '../src/core/storage';
 import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SyncResult } from '../src/syncTypes';
@@ -649,7 +649,7 @@ async function confirmMateAction(page: Page, action: () => Promise<unknown>, acc
     page.waitForEvent('dialog').then(async dialog => {
       if (accept) await dialog.accept(); else await dialog.dismiss();
       assert.equal(dialog.type(), 'confirm');
-      assert.match(dialog.message(), /MATE/);
+      assert.match(dialog.message(), /日服/);
     }),
     action(),
   ]);
@@ -1352,17 +1352,17 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   const masterCharts = titles.locator('.constant-table-results[data-difficulty="MAS"]');
   const titleChart = masterCharts.locator(`[data-chart-key="${key}"]`);
   const countCharts = (gameVersion: string) => jpCatalog.charts.filter(item => item.version === gameVersion && item.difficulty === 'MAS').length;
-  const latestCompletedVersion = 'X-VERSE-X';
+  const latestCompletedVersion = 'MATE';
   const mateChart = requiredChart(jpCatalog.charts.find(item => item.version === 'MATE' && item.difficulty === 'MAS'));
   const mateTitleChart = masterCharts.locator(`[data-chart-key="${chartKey(mateChart)}"]`);
 
   assert.equal(await difficulty.inputValue(), 'MAS');
   assert.equal(await difficulty.locator('option[value="ULT"]').count(), 0);
   assert.equal(await version.inputValue(), latestCompletedVersion);
-  assert.equal(await version.locator('option[value="MATE"]').count(), 1);
+  assert.equal(await version.locator('option[value="MATE PLUS"]').count(), 1);
   assert.equal(await plate.inputValue(), 'SPIRIT');
   const trophy = titles.locator('.title-plate');
-  for (const gameVersion of [latestCompletedVersion, 'X-VERSE', 'MATE']) {
+  for (const gameVersion of [latestCompletedVersion, 'X-VERSE', 'X-VERSE-X', 'MATE PLUS']) {
     await version.selectOption(gameVersion);
     const chartTotal = countCharts(gameVersion);
     assert(chartTotal > 0);

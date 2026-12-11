@@ -10,7 +10,7 @@ export const GAME_VERSION_ORDER = [
   "CHUNITHM", "PLUS", "AIR", "AIR PLUS", "STAR", "STAR PLUS",
   "AMAZON", "AMAZON PLUS", "CRYSTAL", "CRYSTAL PLUS", "PARADISE", "PARADISE LOST",
   "NEW", "NEW PLUS", "SUN", "SUN PLUS", "LUMINOUS", "LUMINOUS PLUS",
-  "VERSE", "X-VERSE", "X-VERSE-X", "MATE",
+  "VERSE", "X-VERSE", "X-VERSE-X", "MATE", "MATE PLUS",
 ] as const;
 const gameVersionRanks = new Map<string, number>(GAME_VERSION_ORDER.map((version, index) => [version, index]));
 
