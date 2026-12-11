@@ -1,19 +1,19 @@
 {
-  "date": "2026-12-06",
-  "version": "LXNS-CN-24000-2026-12-06",
+  "date": "2026-12-10",
+  "version": "LXNS-CN-24000-2026-12-10",
   "gameVersion": 24000,
   "versionName": "X-VERSE",
   "gameTitle": "中二节奏 2027",
   "cutoffTimeZone": "Asia/Shanghai",
   "coverage": {
-    "songs": 1414,
-    "expectedCharts": 5738,
+    "songs": 1428,
+    "expectedCharts": 5803,
     "chartsByDifficulty": {
-      "BAS": 1414,
-      "ADV": 1414,
-      "EXP": 1414,
-      "MAS": 1414,
-      "ULT": 82
+      "BAS": 1428,
+      "ADV": 1428,
+      "EXP": 1428,
+      "MAS": 1428,
+      "ULT": 91
     },
     "unknownConstantsByDifficulty": {
       "BAS": 0,
@@ -23,16 +23,16 @@
       "ULT": 0
     },
     "futureCharts": 0,
-    "worldsEndCharts": 52,
-    "disabledCharts": 0
+    "worldsEndCharts": 55,
+    "disabledCharts": 4
   },
   "releaseDateMetadata": {
-    "charts": 5738,
-    "dated": 5738,
+    "charts": 5803,
+    "dated": 5803,
     "unknownDates": 0
   },
   "songsUrl": "https://maimai.lxns.net/api/v0/chunithm/song/list?version=24000&notes=true",
-  "songsSha256": "e4a9be39357ed166d4cecf18b1333dd3ccb29524551c24463d8c16c5dd1afefa",
+  "songsSha256": "944e968c005cc6018a8425097eeca9ea0ab6e366d9fc767bc1edd0dab1fa0b56",
   "aliasesUrl": "https://maimai.lxns.net/api/v0/chunithm/alias/list",
-  "aliasesSha256": "a6e01c4cbea1edf97c0d528607a190808ee863b31dee99782adf0df49e0f2327"
+  "aliasesSha256": "53212027a2bfa20f2da81cad41cdc957f09c0ebfc798728588ce8570543f5333"
 }

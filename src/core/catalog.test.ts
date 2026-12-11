@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { bundledJpCatalog, catalog, catalogByKey, CATALOG_DATE, CATALOG_GAME_VERSION, CATALOG_VERSION, validateCatalog } from "./catalog";
 import detailData from "../data/song-chart-details.json";
 import sources from "../data/catalog-sources.json";
+import archivedJpCovers from "../data/jp/archived-covers.json";
 import { DIFFICULTIES } from "../types";
-import { catalogCoverFilename } from "./coverUrls";
+import { catalogCoverFilename } from "./catalogCoverFilename";
 
 describe("落雪国服曲库", () => {
   it("覆盖五种常规难度，保留唯一谱面键并按歌曲 ID 复用日服曲绘", () => {
@@ -15,9 +16,11 @@ describe("落雪国服曲库", () => {
       expect(charts).toHaveLength(sources.coverage.chartsByDifficulty[difficulty]);
       expect(charts.filter(chart => chart.constant === null)).toHaveLength(sources.coverage.unknownConstantsByDifficulty[difficulty]);
     }
-    const jpCovers = new Map(bundledJpCatalog.map(({ id, coverUrl }) => [id, coverUrl]));
+    const jpCovers = new Map<string, string>(Object.entries(archivedJpCovers));
+    for (const { id, coverUrl } of bundledJpCatalog) jpCovers.set(id, coverUrl);
     expect(catalog.every(({ id, level, coverUrl }) => level && coverUrl === (jpCovers.get(id) ?? ""))).toBe(true);
     expect(catalogCoverFilename(catalogByKey.get("3:MAS")!.coverUrl)).toBe("d739ba44da6798a0.jpg");
+    expect(catalogCoverFilename(catalogByKey.get("2586:MAS")!.coverUrl)).toBe("2274030518738fc8.jpg");
     expect(detailData).toEqual([]);
   });
 

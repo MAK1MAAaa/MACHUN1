@@ -1,6 +1,9 @@
 {
-  "date": "2026-12-05",
-  "upstreamCommit": "257be6bc631b09e2d89cd51a1445af95ccd756d8",
+  "date": "2026-12-10",
+  "version": "Mate-Plus-2026-12-10-all-difficulties",
+  "gameVersion": "MATE PLUS",
+  "gameTitle": "CHUNITHM MATE PLUS",
+  "cutoffTimeZone": "Asia/Tokyo",
   "official": "https://chunithm.sega.jp/storage/json/music.json",
   "officialAnnouncements": [
     "https://info-chunithm.sega.jp/12719/",
@@ -12,17 +15,83 @@
     "https://info-chunithm.sega.jp/13043/",
     "https://info-chunithm.sega.jp/13050/",
     "https://info-chunithm.sega.jp/13060/",
-    "https://x.com/chunithm/status/2125774053009129565"
+    "https://x.com/chunithm/status/2125774053009129565",
+    "https://info-chunithm.sega.jp/13218/",
+    "https://info-chunithm.sega.jp/12901/"
   ],
+  "officialLiveCheckedAt": "2026-12-10",
+  "officialLiveSha256": "bce32fd60c2c3eb6784f772af6bd78cd5ee148ff107cfa29251aeb3369282664",
   "upstream": "https://github.com/zvuc/otoge-db",
-  "upstreamSnapshot": "https://raw.githubusercontent.com/zvuc/otoge-db/257be6bc631b09e2d89cd51a1445af95ccd756d8/chunithm/data/music-ex.json",
-  "constantSupplement": "用户提供的 10/8 Mate ep. IV 定数表",
-  "supplementSha256": "119293dd3e361778bf94f2c90dd1f792714a17f7a703bd1b9bfa5ca8a5acddcb",
-  "upstreamCommittedAt": "2026-11-26T15:01:25Z",
-  "upstreamSha256": "5f84a25a838ee19ffc1b5f70915f6982e5591048cf4afbf32953a7ff22e423ce",
-  "officialSnapshot": "https://raw.githubusercontent.com/zvuc/otoge-db/257be6bc631b09e2d89cd51a1445af95ccd756d8/chunithm/data/music.json",
-  "officialSnapshotSha256": "4d65c4b8d3b16c02991938fbe8461b86982a7675cd3f10f5df51f67f9255c14c",
-  "officialLiveCheckedAt": "2026-12-06",
+  "upstreamCommit": "f2f2f72e8a634ccc6bbb8a369abcc769e1f8165f",
+  "upstreamCommittedAt": "2026-12-10T02:29:45Z",
+  "upstreamSnapshot": "https://raw.githubusercontent.com/zvuc/otoge-db/f2f2f72e8a634ccc6bbb8a369abcc769e1f8165f/chunithm/data/music-ex.json",
+  "upstreamSha256": "2676df5974cea41b830d8d65eba0eb15da7647f40c128ff3b34766d2af34ac36",
+  "upstreamRole": "保留已知谱面与曲绘信息，补齐有来源的物量拆分。该快照的定数仍属 MATE。",
+  "constantSource": "https://api.chunisupport.net/internal/songs",
+  "constantSourceGuide": "https://docs.chunisupport.net/api/songs/",
+  "constantSourceRevision": {
+    "updated_at": "2026-12-10T19:07:23+09:00",
+    "revision": 1117
+  },
+  "constantSourceSha256": "89bb066c42035d9de160cf87ac5b9f1bef9156adfcc53d95e2357c0316604074",
+  "constantSupplementPolicy": "优先采用 ChuniSupport 已确认且符合世嘉标级的定数。截图仅补录曲目、难度、改动前定数和当前标级均可核对的精确数值。其余谱面在标级匹配时沿用旧定数，未确认的新增或改级谱面记为 null。",
+  "constantSupplement": {
+    "source": "用户提供的 MATE PLUS 升降格截图",
+    "sha256": "5fab1b00e30ca74a2dc857cb1b9d6425d48943166053fbd4c8cd7f3ff8264433",
+    "corroboration": {
+      "122:MAS": "https://docs.google.com/spreadsheets/d/1xiRmrbR_IJ_RfqcLmAW3Q0m75lL6W7xtkMC5OOtp844/edit?gid=1700582700"
+    },
+    "confirmedByChuniSupport": [
+      "2987:MAS",
+      "2356:MAS",
+      "982:EXP",
+      "1013:MAS",
+      "177:MAS",
+      "2295:EXP"
+    ],
+    "values": {
+      "2296:MAS": 14.7,
+      "2356:MAS": 14.5,
+      "2987:MAS": 14.5,
+      "99:ULT": 14.5,
+      "618:EXP": 14.4,
+      "982:EXP": 14.3,
+      "2515:MAS": 14.3,
+      "2750:MAS": 14.3,
+      "1013:MAS": 14.1,
+      "122:MAS": 14,
+      "2233:EXP": 13.9,
+      "2913:MAS": 13.9,
+      "2203:MAS": 13.9,
+      "177:MAS": 13.8,
+      "989:MAS": 13.8,
+      "2295:EXP": 13.7,
+      "321:MAS": 13.7,
+      "2661:MAS": 13.6,
+      "2813:MAS": 13.6,
+      "47:MAS": 13.5,
+      "1058:EXP": 13.5,
+      "578:MAS": 13.5,
+      "698:MAS": 13.5,
+      "710:MAS": 13.4
+    }
+  },
+  "constantAudit": {
+    "verifiedOn": "2026-12-10",
+    "support": 5097,
+    "supplement": 18,
+    "previous": 1847,
+    "unknown": 4,
+    "changedConfirmed": 52,
+    "changedFromPrevious": 70,
+    "unresolvedKeys": [
+      "3003:MAS",
+      "2990:MAS",
+      "278:MAS",
+      "160:MAS"
+    ],
+    "carriedForwardFrom": "2026-12-05"
+  },
   "chartReleaseDates": {
     "2175:ULT": {
       "date": "2026-10-22",
@@ -35,109 +104,6 @@
     "3078:ULT": {
       "date": "2026-11-26",
       "source": "https://x.com/chunithm/status/2125774053009129565"
-    }
-  },
-  "constantSupplementPolicy": "优先使用已确认的上游定数、用户补充和有效旧定数。对应快照的核实定数及低等级规则见定数补充记录。仍未知的定数和 BPM 记为 null，未知物量记为 0。",
-  "versionAudit": {
-    "checkedAt": "2026-11-01",
-    "policy": "按歌曲首次登场版本关联全部难度；官方曲库核对编号与曲名，固定 OTOGE DB 快照核对版本，官方 Mate 升级公告核实 Linked VERSE 三曲早于 Mate。",
-    "comparedCharts": 1522,
-    "comparedSongs": 1255,
-    "upstreamSnapshot": "https://raw.githubusercontent.com/zvuc/otoge-db/a5b5b3be40659adb16f9aae7079a483946cbfc99/chunithm/data/music-ex.json",
-    "upstreamSha256": "414dac0f55a82ac97198a1075ab2a381dd773bdb6f9ac232a71c8dca68c6ccde",
-    "officialSource": "https://info-chunithm.sega.jp/12026/",
-    "correctedCharts": 7,
-    "corrections": [
-      {
-        "id": "2967",
-        "title": "YOUNITHM",
-        "version": "X-VERSE-X",
-        "previousVersion": "MATE"
-      },
-      {
-        "id": "2999",
-        "title": "Melodiniq",
-        "version": "X-VERSE-X",
-        "previousVersion": "MATE"
-      },
-      {
-        "id": "3000",
-        "title": "Linked Tune",
-        "version": "X-VERSE-X",
-        "previousVersion": "MATE"
-      }
-    ],
-    "remainingDifferences": 0
-  },
-  "releaseDateMetadata": {
-    "charts": 6958,
-    "dated": 6958,
-    "chartDates": 3,
-    "songDates": 6955,
-    "preservedDates": 0,
-    "unknownDates": 0,
-    "upstreamSha256": "5f84a25a838ee19ffc1b5f70915f6982e5591048cf4afbf32953a7ff22e423ce",
-    "policy": "明确的谱面上线日期优先，其次采用核实的歌曲首发日和上游首发日。通常开放和 date_updated 不作为首次上线。缺失来源时保留有效旧日期，其余记为 null。"
-  },
-  "coverage": {
-    "expectedCharts": 6958,
-    "chartsByDifficulty": {
-      "BAS": 1711,
-      "ADV": 1711,
-      "EXP": 1711,
-      "MAS": 1711,
-      "ULT": 114
-    },
-    "unknownConstantsByDifficulty": {
-      "BAS": 0,
-      "ADV": 0,
-      "EXP": 0,
-      "MAS": 0,
-      "ULT": 0
-    },
-    "missingOfficialKeys": [],
-    "additionalPublishedKeys": [
-      "3078:ULT"
-    ],
-    "retainedKeys": [],
-    "missingUpstreamSongIds": [],
-    "unknownVersionSongIds": []
-  },
-  "constantAudit": {
-    "supplement": "catalog-constant-supplements.json",
-    "verifiedOn": "2026-12-06",
-    "officialLevelRule": 4130,
-    "mateTable": 450
-  },
-  "officialLiveSha256": "1f683580c2ecb033e7a65c0e60f876a1b44f0c21f81155f3e6b8929e7f05b972",
-  "officialLiveSemanticMatch": true,
-  "cutoffTimeZone": "Asia/Tokyo",
-  "snapshotUpdate": {
-    "previousDate": "2026-11-01",
-    "firstPlayableDate": "2026-11-26",
-    "addedSongIds": [
-      "3018",
-      "3076",
-      "3077",
-      "3078",
-      "3080",
-      "3081",
-      "3082",
-      "3083",
-      "3084"
-    ],
-    "addedChartsByDifficulty": {
-      "BAS": 9,
-      "ADV": 9,
-      "EXP": 9,
-      "MAS": 9,
-      "ULT": 1
-    },
-    "olderSongNewCharts": [],
-    "constantCrossCheck": {
-      "fixedLowLevelRule": 19,
-      "cn10Mate": 18,
-      "confirmedInChuniSupport": 37
     }
   },
   "songReleaseDates": {
@@ -189,5 +155,157 @@
       "date": "2026-11-26",
       "source": "https://info-chunithm.sega.jp/13060/"
     }
+  },
+  "versionAudit": {
+    "checkedAt": "2026-11-01",
+    "policy": "按歌曲首次登场版本关联全部难度；官方曲库核对编号与曲名，固定 OTOGE DB 快照核对版本，官方 Mate 升级公告核实 Linked VERSE 三曲早于 Mate。",
+    "comparedCharts": 1522,
+    "comparedSongs": 1255,
+    "upstreamSnapshot": "https://raw.githubusercontent.com/zvuc/otoge-db/a5b5b3be40659adb16f9aae7079a483946cbfc99/chunithm/data/music-ex.json",
+    "upstreamSha256": "414dac0f55a82ac97198a1075ab2a381dd773bdb6f9ac232a71c8dca68c6ccde",
+    "officialSource": "https://info-chunithm.sega.jp/12026/",
+    "correctedCharts": 7,
+    "corrections": [
+      {
+        "id": "2967",
+        "title": "YOUNITHM",
+        "version": "X-VERSE-X",
+        "previousVersion": "MATE"
+      },
+      {
+        "id": "2999",
+        "title": "Melodiniq",
+        "version": "X-VERSE-X",
+        "previousVersion": "MATE"
+      },
+      {
+        "id": "3000",
+        "title": "Linked Tune",
+        "version": "X-VERSE-X",
+        "previousVersion": "MATE"
+      }
+    ],
+    "remainingDifferences": 0
+  },
+  "releaseDateMetadata": {
+    "charts": 6966,
+    "dated": 6966,
+    "chartDates": 3,
+    "songDates": 6963,
+    "unknownDates": 0,
+    "policy": "沿用已核实的既有谱面首发日期。新曲以官方新增标记及 ChuniSupport 首发日核对。"
+  },
+  "coverage": {
+    "expectedCharts": 6966,
+    "songs": 1713,
+    "chartsByDifficulty": {
+      "BAS": 1713,
+      "ADV": 1713,
+      "EXP": 1713,
+      "MAS": 1713,
+      "ULT": 114
+    },
+    "unknownConstantsByDifficulty": {
+      "BAS": 0,
+      "ADV": 0,
+      "EXP": 0,
+      "MAS": 4,
+      "ULT": 0
+    },
+    "additionalPublishedKeys": [
+      "3078:ULT"
+    ]
+  },
+  "snapshotUpdate": {
+    "previousDate": "2026-12-05",
+    "firstPlayableDate": "2026-12-10",
+    "addedSongIds": [
+      "3115",
+      "3116",
+      "3099",
+      "3100",
+      "3101",
+      "3187",
+      "3102",
+      "3103",
+      "3104",
+      "3105",
+      "3188",
+      "3106",
+      "3107",
+      "3119",
+      "3120",
+      "3121",
+      "3122",
+      "3096",
+      "3108",
+      "3131",
+      "3097",
+      "3109",
+      "3110",
+      "3111",
+      "3112",
+      "3195",
+      "3114"
+    ],
+    "removedSongIds": [
+      "515",
+      "560",
+      "561",
+      "595",
+      "1007",
+      "2490",
+      "2491",
+      "2492",
+      "2494",
+      "2495",
+      "2496",
+      "2497",
+      "2498",
+      "2499",
+      "2504",
+      "2508",
+      "2542",
+      "2543",
+      "2584",
+      "2585",
+      "2586",
+      "2587",
+      "2611",
+      "2618",
+      "2675"
+    ],
+    "addedCharts": 109,
+    "removedCharts": 101,
+    "pendingCoverSongIds": [],
+    "bundledCoverSongIds": [
+      "3115",
+      "3116",
+      "3099",
+      "3100",
+      "3101",
+      "3187",
+      "3102",
+      "3103",
+      "3104",
+      "3105",
+      "3188",
+      "3106",
+      "3107",
+      "3119",
+      "3120",
+      "3121",
+      "3122",
+      "3096",
+      "3108",
+      "3131",
+      "3097",
+      "3109",
+      "3110",
+      "3111",
+      "3112",
+      "3195",
+      "3114"
+    ]
   }
 }

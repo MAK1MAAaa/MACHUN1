@@ -10,9 +10,9 @@ import type { SongChartDetail } from './songDetails';
 
 const jpCatalog: CatalogSnapshot = {
   date: jpSources.date,
-  version: `Mate-${jpSources.date}-all-difficulties`,
-  gameVersion: 'MATE',
-  displayName: 'CHUNITHM MATE',
+  version: jpSources.version,
+  gameVersion: jpSources.gameVersion,
+  displayName: jpSources.gameTitle,
   charts: bundledJpCatalog,
   details: [],
   releaseDates: jpReleaseDates,

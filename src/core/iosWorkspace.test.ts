@@ -121,7 +121,9 @@ describe('iOS workspace', () => {
     expect((await jp('/api/covers/status?region=cn')).status).toBe(400);
 
     const [cnStatus, jpStatus, cnStart, jpStart] = phone.coverRequests;
-    expect(jpStatus).toMatchObject({ operation: 'covers.status', params: { filenames: expect.arrayContaining(['9ed72f77163e7346.jpg']) } });
+    expect(jpStatus).toMatchObject({
+      operation: 'covers.status', params: { filenames: expect.arrayContaining(['9ed72f77163e7346.jpg', '2274030518738fc8.jpg']) },
+    });
     expect(Object.keys(jpStatus.params)).toEqual(['filenames']);
     expect(cnStatus).toEqual(jpStatus);
     const names = jpStatus.params.filenames as string[];

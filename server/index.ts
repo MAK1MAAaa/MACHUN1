@@ -29,9 +29,9 @@ function openRegion(region: WorkspaceRegion, dataDirectory: string) {
 function start() {
   const environment = localEnvironment(projectRoot);
   const { development, port, host, dataDirectory } = runtimeConfig(environment, projectRoot, process.argv);
-  const covers = new CoverCache(resolve(projectRoot, "cover-cache", "jp"), loadLocalCatalog("jp").charts);
   // Keep the original database and credential location for existing CN installations.
   const cn = openRegion(DEFAULT_WORKSPACE_REGION, dataDirectory);
+  const covers = new CoverCache(resolve(projectRoot, "cover-cache", "jp"), [...loadLocalCatalog("jp").charts, ...cn.catalog.charts]);
   let jp: (ReturnType<typeof openRegion> & { sources: JpSourceManager }) | undefined;
   let jpInitialization: Promise<JpSourceManager> | undefined;
   const lxnsInitialization: Partial<Record<WorkspaceRegion, Promise<SourceManager>>> = {};

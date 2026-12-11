@@ -260,7 +260,7 @@ describe("record browsing", () => {
       "CHUNITHM", "PLUS", "AIR", "AIR PLUS", "STAR", "STAR PLUS",
       "AMAZON", "AMAZON PLUS", "CRYSTAL", "CRYSTAL PLUS", "PARADISE", "PARADISE LOST",
       "NEW", "NEW PLUS", "SUN", "SUN PLUS", "LUMINOUS", "LUMINOUS PLUS",
-      "VERSE", "X-VERSE", "X-VERSE-X", "MATE",
+      "VERSE", "X-VERSE", "X-VERSE-X", "MATE", "MATE PLUS",
     ];
     const charts = [...versions].reverse().map((version, index) => chart(String(index), { version }));
     expect(getRecordsFilterOptions(charts).versions).toEqual(versions);

@@ -3,7 +3,7 @@ import { constants } from "node:fs";
 import { link, lstat, mkdir, open, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { CoverDownloadStatus } from "../src/coverTypes";
-import { catalogCoverFilename } from "../src/core/coverUrls";
+import { catalogCoverFilename } from "../src/core/catalogCoverFilename";
 import type { CatalogChart } from "../src/types";
 import { SyncError } from "./provider";
 

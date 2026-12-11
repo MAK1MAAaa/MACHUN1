@@ -204,7 +204,7 @@ function App({ initial, initialNotice }: AppProps) {
       setNotice({ kind: "error", text: "备份不能超过 10 MB。" });
       return;
     }
-    if (!window.confirm("用此备份替换 MATE 的成绩和个人别名？")) return;
+    if (!window.confirm("用此备份替换日服成绩和个人别名？")) return;
     setBackupPending(true);
     try {
       const result = await workspace.action({ type: "backup", raw: await file.text(), mode: "replace", region: workspaceRegion });
@@ -231,10 +231,10 @@ function App({ initial, initialNotice }: AppProps) {
   };
 
   const clearMateData = async () => {
-    if (dataActionsBusy || !window.confirm("清空 MATE 的全部成绩和个人别名？此操作无法撤销。")) return;
+    if (dataActionsBusy || !window.confirm("清空日服的全部成绩和个人别名？此操作无法撤销。")) return;
     try {
       const result = await workspace.action({ type: "clear" });
-      setNotice({ kind: "success", text: result.notice ?? "MATE 数据已清空。" });
+      setNotice({ kind: "success", text: result.notice ?? "日服数据已清空。" });
     } catch (error) {
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "清除数据失败。" });
     }

@@ -1675,7 +1675,7 @@
     "id": "3025",
     "title": "Tachy∅n",
     "difficulty": "MAS",
-    "constant": 15.3,
+    "constant": 15.2,
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/21c088191cda00ec.jpg",
     "bpm": 206,
@@ -1723,7 +1723,7 @@
     "id": "2712",
     "title": "Theatore Creatore",
     "difficulty": "ULT",
-    "constant": 15.3,
+    "constant": 15.4,
     "nickname": [
       "tc",
       "剧场",
@@ -2334,7 +2334,7 @@
     "id": "2974",
     "title": "Marigold",
     "difficulty": "MAS",
-    "constant": 15.2,
+    "constant": 15.1,
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/7a19b31e47f91fb5.jpg",
     "bpm": 160,
@@ -3151,7 +3151,7 @@
     "id": "2973",
     "title": "Lips XTC -Sorist Remix-",
     "difficulty": "MAS",
-    "constant": 15.1,
+    "constant": 15.2,
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/873ad3e03caedb0d.jpg",
     "bpm": 144,
@@ -3220,7 +3220,7 @@
     "id": "678",
     "title": "Parousia",
     "difficulty": "ULT",
-    "constant": 15.1,
+    "constant": 15,
     "nickname": [
       "拍肉丝",
       "帕罗西亚"
@@ -3243,7 +3243,7 @@
     "id": "250",
     "title": "Philosopher",
     "difficulty": "ULT",
-    "constant": 15.1,
+    "constant": 15,
     "nickname": [
       "哲学家"
     ],
@@ -4572,7 +4572,7 @@
     "id": "2977",
     "title": "Ré：Ré",
     "difficulty": "MAS",
-    "constant": 15,
+    "constant": 15.1,
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/117154b0ebadf063.jpg",
     "bpm": 222,
@@ -5567,7 +5567,7 @@
     "id": "2384",
     "title": "Exitium",
     "difficulty": "MAS",
-    "constant": 14.9,
+    "constant": 15,
     "nickname": [
       "破坏王",
       "未鸟AJ"
@@ -5584,7 +5584,7 @@
     },
     "genre": "VARIETY",
     "version": "SUN",
-    "level": "14+"
+    "level": "15"
   },
   {
     "id": "552",
@@ -5856,7 +5856,7 @@
     "id": "2780",
     "title": "Southern Cross",
     "difficulty": "MAS",
-    "constant": 14.9,
+    "constant": 14.8,
     "nickname": [
       "南十字",
       "原神2.0",
@@ -6007,7 +6007,7 @@
     "id": "1058",
     "title": "the EmpErroR",
     "difficulty": "MAS",
-    "constant": 14.9,
+    "constant": 15,
     "nickname": [
       "皇帝",
       "emperor",
@@ -6026,7 +6026,7 @@
     },
     "genre": "ゲキマイ",
     "version": "NEW",
-    "level": "14+"
+    "level": "15"
   },
   {
     "id": "2948",
@@ -6514,7 +6514,7 @@
     "id": "2972",
     "title": "超MANJIラッシュ",
     "difficulty": "MAS",
-    "constant": 14.9,
+    "constant": 15,
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/f9a6b164418d922e.jpg",
     "bpm": 205,
@@ -6528,7 +6528,7 @@
     },
     "genre": "VARIETY",
     "version": "X-VERSE-X",
-    "level": "14+"
+    "level": "15"
   },
   {
     "id": "297",
@@ -6777,7 +6777,7 @@
     "id": "2984",
     "title": "All Over Again",
     "difficulty": "MAS",
-    "constant": 14.8,
+    "constant": 14.5,
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/aafad30a3392956e.jpg",
     "bpm": 210,
@@ -6903,34 +6903,6 @@
     },
     "genre": "VARIETY",
     "version": "PARADISE",
-    "level": "14+"
-  },
-  {
-    "id": "2542",
-    "title": "Burn it All",
-    "difficulty": "MAS",
-    "constant": 14.8,
-    "nickname": [
-      "燃尽了",
-      "全烧了",
-      "烧完",
-      "nikke",
-      "妮姬",
-      "拔大蒜plus",
-      "拔大蒜2"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/b98972fbfd78a11d.jpg",
-    "bpm": 219,
-    "notes": {
-      "total": 2138,
-      "tap": 1009,
-      "hold": 78,
-      "slide": 173,
-      "air": 525,
-      "flick": 353
-    },
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
     "level": "14+"
   },
   {
@@ -7107,7 +7079,7 @@
     "id": "2975",
     "title": "glory MAX -to the MAXimum-",
     "difficulty": "MAS",
-    "constant": 14.8,
+    "constant": 14.7,
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/8bd58bb075d55449.jpg",
     "bpm": 190,
@@ -7452,7 +7424,7 @@
     "id": "2967",
     "title": "YOUNITHM",
     "difficulty": "EXP",
-    "constant": 14.8,
+    "constant": 14.9,
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/a83a089481cb3703.jpg",
     "bpm": 260,
@@ -7499,7 +7471,7 @@
     "id": "2320",
     "title": "エータ・ベータ・イータ",
     "difficulty": "MAS",
-    "constant": 14.8,
+    "constant": 14.9,
     "nickname": [
       "hera2",
       "咱家那超级大串",
@@ -7937,7 +7909,7 @@
     "id": "2346",
     "title": "FLUFFY FLASH",
     "difficulty": "MAS",
-    "constant": 14.7,
+    "constant": 14.8,
     "nickname": [
       "ff",
       "福利闪光"
@@ -8512,7 +8484,7 @@
     "id": "2891",
     "title": "創 -汝ら新世界へ歩む者なり-",
     "difficulty": "EXP",
-    "constant": 14.7,
+    "constant": 14.8,
     "nickname": [
       "祈2",
       "创",
@@ -8628,7 +8600,7 @@
     "id": "1033",
     "title": "《本能》 ～ ReCoda",
     "difficulty": "MAS",
-    "constant": 14.6,
+    "constant": 14.7,
     "nickname": [
       "本能"
     ],
@@ -8672,7 +8644,7 @@
     "id": "2565",
     "title": "Alcyone",
     "difficulty": "MAS",
-    "constant": 14.6,
+    "constant": 14.7,
     "nickname": [
       "昂宿六"
     ],
@@ -8743,7 +8715,7 @@
     "id": "2802",
     "title": "Crossmythos Rhapsodia",
     "difficulty": "EXP",
-    "constant": 14.6,
+    "constant": 14.7,
     "nickname": [
       "交错神话狂想曲",
       "交错神话",
@@ -8795,7 +8767,7 @@
     "id": "2296",
     "title": "Desperado Waltz",
     "difficulty": "MAS",
-    "constant": 14.6,
+    "constant": 14.7,
     "nickname": [
       "华尔兹",
       "地雷"
@@ -8999,7 +8971,7 @@
     "id": "2532",
     "title": "Spasmodic",
     "difficulty": "MAS",
-    "constant": 14.6,
+    "constant": 14.7,
     "nickname": [
       "痉挛",
       "成主角了",
@@ -9126,7 +9098,7 @@
     "id": "2571",
     "title": "ウニの歌",
     "difficulty": "MAS",
-    "constant": 14.6,
+    "constant": 14.7,
     "nickname": [
       "中二之歌",
       "污泥之歌",
@@ -9684,7 +9656,7 @@
     "id": "832",
     "title": "Destr0yer",
     "difficulty": "MAS",
-    "constant": 14.5,
+    "constant": 14.7,
     "nickname": [
       "d0",
       "削除射线",
@@ -9915,7 +9887,7 @@
     "id": "2240",
     "title": "MALKUTH -The Last Ruler of Terrestrials-",
     "difficulty": "EXP",
-    "constant": 14.5,
+    "constant": 14.6,
     "nickname": [
       "马尔库斯",
       "王国",
@@ -10451,7 +10423,7 @@
     "id": "2638",
     "title": "おしゃまなプリンセス",
     "difficulty": "MAS",
-    "constant": 14.5,
+    "constant": 14.6,
     "nickname": [
       "早熟公主",
       "雌小鬼"
@@ -10514,7 +10486,7 @@
     "id": "2882",
     "title": "しとしとと",
     "difficulty": "MAS",
-    "constant": 14.5,
+    "constant": 14.6,
     "nickname": [
       "洗头"
     ],
@@ -10846,7 +10818,7 @@
     "id": "2971",
     "title": "聖者の息吹",
     "difficulty": "MAS",
-    "constant": 14.5,
+    "constant": 14.4,
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/fa67a8f24675ec38.jpg",
     "bpm": 180,
@@ -10860,7 +10832,7 @@
     },
     "genre": "VARIETY",
     "version": "X-VERSE-X",
-    "level": "14+"
+    "level": "14"
   },
   {
     "id": "1030",
@@ -11048,7 +11020,7 @@
     "id": "2339",
     "title": "Daphnis",
     "difficulty": "EXP",
-    "constant": 14.4,
+    "constant": 14.2,
     "nickname": [
       "大奔周",
       "大扣西",
@@ -11238,7 +11210,7 @@
     "id": "2987",
     "title": "Imprinting",
     "difficulty": "MAS",
-    "constant": 14.4,
+    "constant": 14.5,
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/7e446b403499e42c.jpg",
     "bpm": 175,
@@ -11252,7 +11224,7 @@
     },
     "genre": "VARIETY",
     "version": "X-VERSE-X",
-    "level": "14"
+    "level": "14+"
   },
   {
     "id": "1015",
@@ -11394,7 +11366,7 @@
     "id": "2356",
     "title": "Moon of Noon",
     "difficulty": "MAS",
-    "constant": 14.4,
+    "constant": 14.5,
     "nickname": [
       "月儿子",
       "科比坐禅",
@@ -11413,7 +11385,7 @@
     },
     "genre": "ゲキマイ",
     "version": "SUN",
-    "level": "14"
+    "level": "14+"
   },
   {
     "id": "831",
@@ -12729,7 +12701,7 @@
     "id": "2241",
     "title": "DA'AT -The First Seeker of Souls-",
     "difficulty": "EXP",
-    "constant": 14.3,
+    "constant": 14.2,
     "nickname": [
       "daat",
       "大特",
@@ -12937,7 +12909,7 @@
     "id": "777",
     "title": "Killing Rhythm",
     "difficulty": "EXP",
-    "constant": 14.3,
+    "constant": 14.4,
     "nickname": [
       "杀节奏",
       "杀戮节奏",
@@ -13343,7 +13315,7 @@
     "id": "2846",
     "title": "Tru'nembra",
     "difficulty": "EXP",
-    "constant": 14.3,
+    "constant": 14.2,
     "nickname": [
       "🦟🎻",
       "提2",
@@ -13926,7 +13898,7 @@
     "id": "99",
     "title": "言ノ葉カルマ",
     "difficulty": "ULT",
-    "constant": 14.3,
+    "constant": 14.5,
     "nickname": [
       "言叶"
     ],
@@ -13942,7 +13914,7 @@
     },
     "genre": "ゲキマイ",
     "version": "CHUNITHM",
-    "level": "14"
+    "level": "14+"
   },
   {
     "id": "2507",
@@ -14521,7 +14493,7 @@
     "id": "2750",
     "title": "INFiNiTE ENERZY -Overdoze-",
     "difficulty": "MAS",
-    "constant": 14.2,
+    "constant": 14.3,
     "nickname": [
       "ieo",
       "鸡丝拉面",
@@ -14817,7 +14789,7 @@
     "id": "982",
     "title": "The Metaverse -First story of the SeelischTact-",
     "difficulty": "EXP",
-    "constant": 14.2,
+    "constant": 14.3,
     "nickname": [
       "元宇宙",
       "the",
@@ -14980,7 +14952,7 @@
     "id": "2515",
     "title": "イナイイナイ依存症",
     "difficulty": "MAS",
-    "constant": 14.2,
+    "constant": 14.3,
     "nickname": [
       "捉迷藏依赖症"
     ],
@@ -15135,7 +15107,7 @@
     "id": "2140",
     "title": "ピアノ協奏曲第１番”蠍火”",
     "difficulty": "EXP",
-    "constant": 14.2,
+    "constant": 14.3,
     "nickname": [
       "蝎火",
       "邓超砸琴",
@@ -15410,7 +15382,7 @@
     "id": "618",
     "title": "業 -善なる神とこの世の悪について-",
     "difficulty": "EXP",
-    "constant": 14.2,
+    "constant": 14.4,
     "nickname": [
       "业",
       "业善",
@@ -15474,26 +15446,6 @@
     },
     "genre": "ORIGINAL",
     "version": "AIR PLUS",
-    "level": "14"
-  },
-  {
-    "id": "2586",
-    "title": "唱",
-    "difficulty": "ULT",
-    "constant": 14.2,
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/2274030518738fc8.jpg",
-    "bpm": 132,
-    "notes": {
-      "total": 1540,
-      "tap": 873,
-      "hold": 165,
-      "slide": 110,
-      "air": 283,
-      "flick": 109
-    },
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
     "level": "14"
   },
   {
@@ -16117,7 +16069,7 @@
     "id": "2400",
     "title": "LAMIA",
     "difficulty": "EXP",
-    "constant": 14.1,
+    "constant": 14,
     "nickname": [
       "拉面",
       "拉米亚",
@@ -16974,28 +16926,6 @@
     "level": "14"
   },
   {
-    "id": "595",
-    "title": "頓珍漢の宴",
-    "difficulty": "MAS",
-    "constant": 14.1,
-    "nickname": [
-      "顿珍汉之宴"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/ead0c860ee74d442.jpg",
-    "bpm": 145,
-    "notes": {
-      "total": 1558,
-      "tap": 1042,
-      "hold": 58,
-      "slide": 97,
-      "air": 253,
-      "flick": 108
-    },
-    "genre": "niconico",
-    "version": "STAR PLUS",
-    "level": "14"
-  },
-  {
     "id": "547",
     "title": "拝啓ドッペルゲンガー",
     "difficulty": "MAS",
@@ -17091,7 +17021,7 @@
     "id": "47",
     "title": "六兆年と一夜物語",
     "difficulty": "ULT",
-    "constant": 14.1,
+    "constant": 14.3,
     "nickname": [
       "六兆年",
       "希腊奶",
@@ -18454,7 +18384,7 @@
     "id": "2620",
     "title": "チューリングの跡",
     "difficulty": "EXP",
-    "constant": 14,
+    "constant": 14.2,
     "nickname": [
       "图灵之迹",
       "图灵",
@@ -19032,7 +18962,7 @@
     "id": "1013",
     "title": "宙の隣",
     "difficulty": "MAS",
-    "constant": 14,
+    "constant": 14.1,
     "nickname": [
       "宙之隣",
       "宙之邻"
@@ -19078,7 +19008,7 @@
     "id": "180",
     "title": "怒槌",
     "difficulty": "EXP",
-    "constant": 14,
+    "constant": 14.1,
     "nickname": [
       "怒锤",
       "让我砸一下",
@@ -19240,7 +19170,7 @@
     "id": "3040",
     "title": "E.V.E",
     "difficulty": "MAS",
-    "constant": 15,
+    "constant": 14.9,
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/01d050269e5adaeb.jpg",
     "bpm": 158,
@@ -19254,7 +19184,7 @@
     },
     "genre": "VARIETY",
     "version": "MATE",
-    "level": "15"
+    "level": "14+"
   },
   {
     "id": "3049",
@@ -19280,7 +19210,7 @@
     "id": "3038",
     "title": "On And On!!",
     "difficulty": "MAS",
-    "constant": 14.8,
+    "constant": 14.7,
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/6d836ce785ed4dbd.jpg",
     "bpm": 170,
@@ -19520,7 +19450,7 @@
     "id": "3061",
     "title": "Fox Hunt",
     "difficulty": "MAS",
-    "constant": 14,
+    "constant": 14.2,
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/62f64027ead02a9e.jpg",
     "bpm": 190,
@@ -20076,26 +20006,6 @@
       "slide": 283,
       "air": 179,
       "flick": 42
-    },
-    "level": "13+"
-  },
-  {
-    "id": "2499",
-    "title": "Stellar Stellar",
-    "difficulty": "MAS",
-    "constant": 13.9,
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/b1b2a6153daf67e7.jpg",
-    "bpm": 178,
-    "notes": {
-      "total": 2316,
-      "tap": 706,
-      "hold": 172,
-      "slide": 634,
-      "air": 613,
-      "flick": 191
     },
     "level": "13+"
   },
@@ -21357,7 +21267,7 @@
     "id": "2977",
     "title": "Ré：Ré",
     "difficulty": "EXP",
-    "constant": 13.8,
+    "constant": 13.7,
     "genre": "VARIETY",
     "version": "X-VERSE-X",
     "nickname": [],
@@ -21440,26 +21350,6 @@
       "slide": 153,
       "air": 115,
       "flick": 0
-    },
-    "level": "13+"
-  },
-  {
-    "id": "2543",
-    "title": "Stronghold LandEater",
-    "difficulty": "MAS",
-    "constant": 13.8,
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/b5af61d989302ad5.jpg",
-    "bpm": 170,
-    "notes": {
-      "total": 1716,
-      "tap": 506,
-      "hold": 322,
-      "slide": 403,
-      "air": 406,
-      "flick": 79
     },
     "level": "13+"
   },
@@ -21922,7 +21812,7 @@
     "id": "2913",
     "title": "ジナ",
     "difficulty": "MAS",
-    "constant": 13.8,
+    "constant": 13.9,
     "genre": "ORIGINAL",
     "version": "X-VERSE-X",
     "nickname": [],
@@ -22340,7 +22230,7 @@
     "id": "122",
     "title": "少女幻葬戦慄曲　～　Necro Fantasia",
     "difficulty": "MAS",
-    "constant": 13.8,
+    "constant": 14,
     "genre": "東方Project",
     "version": "PLUS",
     "nickname": [
@@ -22356,7 +22246,7 @@
       "air": 285,
       "flick": 18
     },
-    "level": "13+"
+    "level": "14"
   },
   {
     "id": "386",
@@ -22628,7 +22518,7 @@
     "id": "2233",
     "title": "Λzure Vixen",
     "difficulty": "EXP",
-    "constant": 13.8,
+    "constant": 13.9,
     "genre": "ORIGINAL",
     "version": "NEW PLUS",
     "nickname": [
@@ -23449,7 +23339,7 @@
     "id": "177",
     "title": "Jimang Shot",
     "difficulty": "MAS",
-    "constant": 13.7,
+    "constant": 13.8,
     "genre": "東方Project",
     "version": "PLUS",
     "nickname": [
@@ -23849,7 +23739,7 @@
     "id": "989",
     "title": "ROAD TO DREAM",
     "difficulty": "MAS",
-    "constant": 13.7,
+    "constant": 13.8,
     "genre": "ORIGINAL",
     "version": "PARADISE",
     "nickname": [
@@ -24498,7 +24388,7 @@
     "id": "2203",
     "title": "エバ",
     "difficulty": "MAS",
-    "constant": 13.7,
+    "constant": 13.9,
     "genre": "niconico",
     "version": "NEW PLUS",
     "nickname": [
@@ -24950,28 +24840,6 @@
       "slide": 379,
       "air": 526,
       "flick": 118
-    },
-    "level": "13+"
-  },
-  {
-    "id": "2508",
-    "title": "リレイアウター",
-    "difficulty": "MAS",
-    "constant": 13.7,
-    "genre": "niconico",
-    "version": "LUMINOUS",
-    "nickname": [
-      "中继输出者"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/e6ff48a21f6f9dea.jpg",
-    "bpm": 151,
-    "notes": {
-      "total": 1618,
-      "tap": 1002,
-      "hold": 221,
-      "slide": 105,
-      "air": 243,
-      "flick": 47
     },
     "level": "13+"
   },
@@ -25902,7 +25770,7 @@
     "id": "2295",
     "title": "Viyella's Scream",
     "difficulty": "EXP",
-    "constant": 13.6,
+    "constant": 13.7,
     "genre": "ゲキマイ",
     "version": "SUN",
     "nickname": [
@@ -26700,7 +26568,7 @@
     "id": "321",
     "title": "ERIS -Legend of Gaidelia-",
     "difficulty": "MAS",
-    "constant": 13.5,
+    "constant": 13.7,
     "genre": "VARIETY",
     "version": "AIR",
     "nickname": [
@@ -27428,26 +27296,6 @@
     "level": "13+"
   },
   {
-    "id": "2585",
-    "title": "カオスが極まる",
-    "difficulty": "MAS",
-    "constant": 13.5,
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/b77408768afa58d4.jpg",
-    "bpm": 195,
-    "notes": {
-      "total": 1152,
-      "tap": 599,
-      "hold": 68,
-      "slide": 230,
-      "air": 187,
-      "flick": 68
-    },
-    "level": "13+"
-  },
-  {
     "id": "2979",
     "title": "キスキツネ",
     "difficulty": "MAS",
@@ -27579,7 +27427,7 @@
     "id": "2661",
     "title": "まにまに",
     "difficulty": "MAS",
-    "constant": 13.5,
+    "constant": 13.6,
     "genre": "niconico",
     "version": "LUMINOUS PLUS",
     "nickname": [
@@ -27701,26 +27549,6 @@
     "level": "13+"
   },
   {
-    "id": "561",
-    "title": "純情-SAKURA-",
-    "difficulty": "MAS",
-    "constant": 13.5,
-    "genre": "POPS & ANIME",
-    "version": "STAR PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/eff4f213a2328a1f.jpg",
-    "bpm": 174,
-    "notes": {
-      "total": 1682,
-      "tap": 779,
-      "hold": 28,
-      "slide": 346,
-      "air": 440,
-      "flick": 89
-    },
-    "level": "13+"
-  },
-  {
     "id": "981",
     "title": "小悪魔の遊園地",
     "difficulty": "EXP",
@@ -27752,7 +27580,7 @@
     "id": "2813",
     "title": "新人類",
     "difficulty": "MAS",
-    "constant": 13.5,
+    "constant": 13.6,
     "genre": "niconico",
     "version": "VERSE",
     "nickname": [
@@ -28576,7 +28404,7 @@
     "id": "1058",
     "title": "the EmpErroR",
     "difficulty": "EXP",
-    "constant": 13.4,
+    "constant": 13.5,
     "genre": "ゲキマイ",
     "version": "NEW",
     "nickname": [
@@ -28595,7 +28423,7 @@
       "air": 94,
       "flick": 0
     },
-    "level": "13"
+    "level": "13+"
   },
   {
     "id": "2927",
@@ -29127,26 +28955,6 @@
     "level": "13"
   },
   {
-    "id": "2611",
-    "title": "匿名M",
-    "difficulty": "MAS",
-    "constant": 13.4,
-    "genre": "niconico",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/64720792e35377e7.jpg",
-    "bpm": 140,
-    "notes": {
-      "total": 1498,
-      "tap": 641,
-      "hold": 102,
-      "slide": 419,
-      "air": 272,
-      "flick": 64
-    },
-    "level": "13"
-  },
-  {
     "id": "2205",
     "title": "舞高最強ドリームセッション!!!!! ～180秒一曲勝負～",
     "difficulty": "MAS",
@@ -29238,7 +29046,7 @@
     "id": "47",
     "title": "六兆年と一夜物語",
     "difficulty": "MAS",
-    "constant": 13.4,
+    "constant": 13.5,
     "genre": "niconico",
     "version": "CHUNITHM",
     "nickname": [
@@ -29256,13 +29064,13 @@
       "air": 69,
       "flick": 111
     },
-    "level": "13"
+    "level": "13+"
   },
   {
     "id": "698",
     "title": "2DVenture",
     "difficulty": "MAS",
-    "constant": 13.3,
+    "constant": 13.5,
     "genre": "ORIGINAL",
     "version": "AMAZON",
     "nickname": [],
@@ -29276,7 +29084,7 @@
       "air": 255,
       "flick": 91
     },
-    "level": "13"
+    "level": "13+"
   },
   {
     "id": "2804",
@@ -29632,7 +29440,7 @@
     "id": "578",
     "title": "La Flesvelka",
     "difficulty": "MAS",
-    "constant": 13.3,
+    "constant": 13.5,
     "genre": "VARIETY",
     "version": "STAR PLUS",
     "nickname": [],
@@ -29646,7 +29454,7 @@
       "air": 357,
       "flick": 116
     },
-    "level": "13"
+    "level": "13+"
   },
   {
     "id": "76",
@@ -30163,26 +29971,6 @@
     "level": "13"
   },
   {
-    "id": "2492",
-    "title": "トウキョウ・シャンディ・ランデヴ feat. 花譜, ツミキ",
-    "difficulty": "MAS",
-    "constant": 13.3,
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/9159db0de6b0c305.jpg",
-    "bpm": 137,
-    "notes": {
-      "total": 1348,
-      "tap": 698,
-      "hold": 106,
-      "slide": 214,
-      "air": 241,
-      "flick": 89
-    },
-    "level": "13"
-  },
-  {
     "id": "1056",
     "title": "なんかノイズにきこえる",
     "difficulty": "MAS",
@@ -30243,29 +30031,6 @@
       "slide": 316,
       "air": 342,
       "flick": 66
-    },
-    "level": "13"
-  },
-  {
-    "id": "515",
-    "title": "ヒビカセ",
-    "difficulty": "MAS",
-    "constant": 13.3,
-    "genre": "niconico",
-    "version": "STAR PLUS",
-    "nickname": [
-      "让其响彻",
-      "匕匕力也"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/a64212b7df88bddd.jpg",
-    "bpm": 140,
-    "notes": {
-      "total": 1839,
-      "tap": 875,
-      "hold": 29,
-      "slide": 387,
-      "air": 441,
-      "flick": 107
     },
     "level": "13"
   },
@@ -32144,7 +31909,7 @@
     "id": "710",
     "title": "Solstånd",
     "difficulty": "MAS",
-    "constant": 13.1,
+    "constant": 13.4,
     "genre": "ORIGINAL",
     "version": "AMAZON",
     "nickname": [],
@@ -32359,7 +32124,7 @@
     "id": "3010",
     "title": "お返事まだカナ？おじさん構文！",
     "difficulty": "MAS",
-    "constant": 13.1,
+    "constant": 13.3,
     "genre": "niconico",
     "version": "MATE",
     "nickname": [],
@@ -32808,28 +32573,6 @@
       "slide": 185,
       "air": 404,
       "flick": 123
-    },
-    "level": "13"
-  },
-  {
-    "id": "2584",
-    "title": "勇者",
-    "difficulty": "MAS",
-    "constant": 13.1,
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [
-      "芙莉莲"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/a1b3309dc43d04d5.jpg",
-    "bpm": 104,
-    "notes": {
-      "total": 1831,
-      "tap": 677,
-      "hold": 182,
-      "slide": 545,
-      "air": 360,
-      "flick": 67
     },
     "level": "13"
   },
@@ -34021,28 +33764,6 @@
     "level": "13"
   },
   {
-    "id": "2498",
-    "title": "ひめごと＊クライシスターズ",
-    "difficulty": "MAS",
-    "constant": 13,
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [
-      "别当欧尼酱了ed"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/95cceb2d69e05cd0.jpg",
-    "bpm": 183,
-    "notes": {
-      "total": 1712,
-      "tap": 770,
-      "hold": 109,
-      "slide": 407,
-      "air": 284,
-      "flick": 142
-    },
-    "level": "13"
-  },
-  {
     "id": "2251",
     "title": "みずいろレインドロップ",
     "difficulty": "MAS",
@@ -34509,7 +34230,7 @@
     "id": "3020",
     "title": "勦滅",
     "difficulty": "EXP",
-    "constant": 13,
+    "constant": 13.5,
     "genre": "ゲキマイ",
     "version": "MATE",
     "nickname": [],
@@ -34523,7 +34244,7 @@
       "air": 159,
       "flick": 0
     },
-    "level": "13"
+    "level": "13+"
   },
   {
     "id": "2714",
@@ -36068,152 +35789,6 @@
     }
   },
   {
-    "id": "2584",
-    "title": "勇者",
-    "difficulty": "BAS",
-    "constant": 3,
-    "level": "3",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [
-      "芙莉莲"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/a1b3309dc43d04d5.jpg",
-    "bpm": 104,
-    "notes": {
-      "total": 631,
-      "tap": 226,
-      "hold": 124,
-      "slide": 103,
-      "air": 178,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2584",
-    "title": "勇者",
-    "difficulty": "ADV",
-    "constant": 6,
-    "level": "6",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [
-      "芙莉莲"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/a1b3309dc43d04d5.jpg",
-    "bpm": 104,
-    "notes": {
-      "total": 955,
-      "tap": 272,
-      "hold": 255,
-      "slide": 247,
-      "air": 181,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2584",
-    "title": "勇者",
-    "difficulty": "EXP",
-    "constant": 8.5,
-    "level": "8+",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [
-      "芙莉莲"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/a1b3309dc43d04d5.jpg",
-    "bpm": 104,
-    "notes": {
-      "total": 1234,
-      "tap": 513,
-      "hold": 132,
-      "slide": 319,
-      "air": 270,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2494",
-    "title": "アイドル",
-    "difficulty": "BAS",
-    "constant": 3,
-    "level": "3",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/8a7411e0baae4915.jpg",
-    "bpm": 166,
-    "notes": {
-      "total": 479,
-      "tap": 224,
-      "hold": 101,
-      "slide": 98,
-      "air": 56,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2494",
-    "title": "アイドル",
-    "difficulty": "ADV",
-    "constant": 5,
-    "level": "5",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/8a7411e0baae4915.jpg",
-    "bpm": 166,
-    "notes": {
-      "total": 805,
-      "tap": 351,
-      "hold": 79,
-      "slide": 292,
-      "air": 83,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2494",
-    "title": "アイドル",
-    "difficulty": "EXP",
-    "constant": 9.5,
-    "level": "9+",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/8a7411e0baae4915.jpg",
-    "bpm": 166,
-    "notes": {
-      "total": 980,
-      "tap": 476,
-      "hold": 78,
-      "slide": 260,
-      "air": 166,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2494",
-    "title": "アイドル",
-    "difficulty": "MAS",
-    "constant": 12.7,
-    "level": "12+",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/8a7411e0baae4915.jpg",
-    "bpm": 166,
-    "notes": {
-      "total": 1466,
-      "tap": 757,
-      "hold": 155,
-      "slide": 222,
-      "air": 296,
-      "flick": 36
-    }
-  },
-  {
     "id": "2010",
     "title": "夜に駆ける",
     "difficulty": "BAS",
@@ -36619,166 +36194,6 @@
       "slide": 308,
       "air": 253,
       "flick": 132
-    }
-  },
-  {
-    "id": "2586",
-    "title": "唱",
-    "difficulty": "BAS",
-    "constant": 2,
-    "level": "2",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/2274030518738fc8.jpg",
-    "bpm": 132,
-    "notes": {
-      "total": 390,
-      "tap": 174,
-      "hold": 103,
-      "slide": 64,
-      "air": 49,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2586",
-    "title": "唱",
-    "difficulty": "ADV",
-    "constant": 5,
-    "level": "5",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/2274030518738fc8.jpg",
-    "bpm": 132,
-    "notes": {
-      "total": 644,
-      "tap": 296,
-      "hold": 152,
-      "slide": 134,
-      "air": 62,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2586",
-    "title": "唱",
-    "difficulty": "EXP",
-    "constant": 8,
-    "level": "8",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/2274030518738fc8.jpg",
-    "bpm": 132,
-    "notes": {
-      "total": 935,
-      "tap": 396,
-      "hold": 147,
-      "slide": 121,
-      "air": 271,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2586",
-    "title": "唱",
-    "difficulty": "MAS",
-    "constant": 12.7,
-    "level": "12+",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/2274030518738fc8.jpg",
-    "bpm": 132,
-    "notes": {
-      "total": 1452,
-      "tap": 603,
-      "hold": 74,
-      "slide": 279,
-      "air": 377,
-      "flick": 119
-    }
-  },
-  {
-    "id": "2491",
-    "title": "可愛くてごめん",
-    "difficulty": "BAS",
-    "constant": 3,
-    "level": "3",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/175628cd37c4ac4e.jpg",
-    "bpm": 160,
-    "notes": {
-      "total": 494,
-      "tap": 226,
-      "hold": 65,
-      "slide": 156,
-      "air": 47,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2491",
-    "title": "可愛くてごめん",
-    "difficulty": "ADV",
-    "constant": 5,
-    "level": "5",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/175628cd37c4ac4e.jpg",
-    "bpm": 160,
-    "notes": {
-      "total": 824,
-      "tap": 344,
-      "hold": 163,
-      "slide": 234,
-      "air": 83,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2491",
-    "title": "可愛くてごめん",
-    "difficulty": "EXP",
-    "constant": 9,
-    "level": "9",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/175628cd37c4ac4e.jpg",
-    "bpm": 160,
-    "notes": {
-      "total": 1027,
-      "tap": 473,
-      "hold": 102,
-      "slide": 248,
-      "air": 204,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2491",
-    "title": "可愛くてごめん",
-    "difficulty": "MAS",
-    "constant": 11.5,
-    "level": "11+",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/175628cd37c4ac4e.jpg",
-    "bpm": 160,
-    "notes": {
-      "total": 1361,
-      "tap": 617,
-      "hold": 177,
-      "slide": 354,
-      "air": 172,
-      "flick": 41
     }
   },
   {
@@ -37325,8 +36740,8 @@
     "id": "3003",
     "title": "Choose!!!",
     "difficulty": "MAS",
-    "constant": 12,
-    "level": "12",
+    "constant": null,
+    "level": "11+",
     "genre": "POPS & ANIME",
     "version": "X-VERSE-X",
     "nickname": [],
@@ -37780,166 +37195,6 @@
     }
   },
   {
-    "id": "2618",
-    "title": "ReCoda",
-    "difficulty": "BAS",
-    "constant": 2,
-    "level": "2",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/5b6356563af4005e.jpg",
-    "bpm": 142,
-    "notes": {
-      "total": 348,
-      "tap": 127,
-      "hold": 66,
-      "slide": 72,
-      "air": 83,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2618",
-    "title": "ReCoda",
-    "difficulty": "ADV",
-    "constant": 6,
-    "level": "6",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/5b6356563af4005e.jpg",
-    "bpm": 142,
-    "notes": {
-      "total": 526,
-      "tap": 232,
-      "hold": 65,
-      "slide": 158,
-      "air": 71,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2618",
-    "title": "ReCoda",
-    "difficulty": "EXP",
-    "constant": 8.5,
-    "level": "8+",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/5b6356563af4005e.jpg",
-    "bpm": 142,
-    "notes": {
-      "total": 800,
-      "tap": 378,
-      "hold": 47,
-      "slide": 157,
-      "air": 218,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2618",
-    "title": "ReCoda",
-    "difficulty": "MAS",
-    "constant": 12.3,
-    "level": "12",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/5b6356563af4005e.jpg",
-    "bpm": 142,
-    "notes": {
-      "total": 1101,
-      "tap": 553,
-      "hold": 38,
-      "slide": 275,
-      "air": 205,
-      "flick": 30
-    }
-  },
-  {
-    "id": "2675",
-    "title": "トゥッティ！",
-    "difficulty": "BAS",
-    "constant": 3,
-    "level": "3",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/2d4fcdec9e2ee004.jpg",
-    "bpm": 194,
-    "notes": {
-      "total": 671,
-      "tap": 223,
-      "hold": 158,
-      "slide": 198,
-      "air": 92,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2675",
-    "title": "トゥッティ！",
-    "difficulty": "ADV",
-    "constant": 6,
-    "level": "6",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/2d4fcdec9e2ee004.jpg",
-    "bpm": 194,
-    "notes": {
-      "total": 1099,
-      "tap": 372,
-      "hold": 239,
-      "slide": 305,
-      "air": 183,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2675",
-    "title": "トゥッティ！",
-    "difficulty": "EXP",
-    "constant": 9.5,
-    "level": "9+",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/2d4fcdec9e2ee004.jpg",
-    "bpm": 194,
-    "notes": {
-      "total": 1378,
-      "tap": 740,
-      "hold": 176,
-      "slide": 289,
-      "air": 173,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2675",
-    "title": "トゥッティ！",
-    "difficulty": "MAS",
-    "constant": 12.8,
-    "level": "12+",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/2d4fcdec9e2ee004.jpg",
-    "bpm": 194,
-    "notes": {
-      "total": 2046,
-      "tap": 782,
-      "hold": 228,
-      "slide": 541,
-      "air": 422,
-      "flick": 73
-    }
-  },
-  {
     "id": "2653",
     "title": "Sleep Walking Orchestra",
     "difficulty": "BAS",
@@ -38017,352 +37272,6 @@
       "slide": 180,
       "air": 121,
       "flick": 13
-    }
-  },
-  {
-    "id": "2497",
-    "title": "アイデン貞貞メルトダウン",
-    "difficulty": "BAS",
-    "constant": 3,
-    "level": "3",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/9db02942734bd7a7.jpg",
-    "bpm": 155,
-    "notes": {
-      "total": 303,
-      "tap": 115,
-      "hold": 56,
-      "slide": 96,
-      "air": 36,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2497",
-    "title": "アイデン貞貞メルトダウン",
-    "difficulty": "ADV",
-    "constant": 5,
-    "level": "5",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/9db02942734bd7a7.jpg",
-    "bpm": 155,
-    "notes": {
-      "total": 592,
-      "tap": 232,
-      "hold": 106,
-      "slide": 178,
-      "air": 76,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2497",
-    "title": "アイデン貞貞メルトダウン",
-    "difficulty": "EXP",
-    "constant": 9.5,
-    "level": "9+",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/9db02942734bd7a7.jpg",
-    "bpm": 155,
-    "notes": {
-      "total": 748,
-      "tap": 405,
-      "hold": 76,
-      "slide": 176,
-      "air": 91,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2497",
-    "title": "アイデン貞貞メルトダウン",
-    "difficulty": "MAS",
-    "constant": 11.9,
-    "level": "11+",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/9db02942734bd7a7.jpg",
-    "bpm": 155,
-    "notes": {
-      "total": 1169,
-      "tap": 563,
-      "hold": 36,
-      "slide": 187,
-      "air": 351,
-      "flick": 32
-    }
-  },
-  {
-    "id": "2498",
-    "title": "ひめごと＊クライシスターズ",
-    "difficulty": "BAS",
-    "constant": 3,
-    "level": "3",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [
-      "别当欧尼酱了ed"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/95cceb2d69e05cd0.jpg",
-    "bpm": 183,
-    "notes": {
-      "total": 557,
-      "tap": 234,
-      "hold": 113,
-      "slide": 134,
-      "air": 76,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2498",
-    "title": "ひめごと＊クライシスターズ",
-    "difficulty": "ADV",
-    "constant": 6,
-    "level": "6",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [
-      "别当欧尼酱了ed"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/95cceb2d69e05cd0.jpg",
-    "bpm": 183,
-    "notes": {
-      "total": 1040,
-      "tap": 394,
-      "hold": 219,
-      "slide": 286,
-      "air": 141,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2498",
-    "title": "ひめごと＊クライシスターズ",
-    "difficulty": "EXP",
-    "constant": 9.5,
-    "level": "9+",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [
-      "别当欧尼酱了ed"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/95cceb2d69e05cd0.jpg",
-    "bpm": 183,
-    "notes": {
-      "total": 1291,
-      "tap": 724,
-      "hold": 91,
-      "slide": 274,
-      "air": 202,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2585",
-    "title": "カオスが極まる",
-    "difficulty": "BAS",
-    "constant": 3,
-    "level": "3",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/b77408768afa58d4.jpg",
-    "bpm": 195,
-    "notes": {
-      "total": 354,
-      "tap": 117,
-      "hold": 86,
-      "slide": 77,
-      "air": 74,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2585",
-    "title": "カオスが極まる",
-    "difficulty": "ADV",
-    "constant": 6,
-    "level": "6",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/b77408768afa58d4.jpg",
-    "bpm": 195,
-    "notes": {
-      "total": 615,
-      "tap": 206,
-      "hold": 100,
-      "slide": 221,
-      "air": 88,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2585",
-    "title": "カオスが極まる",
-    "difficulty": "EXP",
-    "constant": 10,
-    "level": "10",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/b77408768afa58d4.jpg",
-    "bpm": 195,
-    "notes": {
-      "total": 923,
-      "tap": 411,
-      "hold": 115,
-      "slide": 238,
-      "air": 159,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2492",
-    "title": "トウキョウ・シャンディ・ランデヴ feat. 花譜, ツミキ",
-    "difficulty": "BAS",
-    "constant": 2,
-    "level": "2",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/9159db0de6b0c305.jpg",
-    "bpm": 137,
-    "notes": {
-      "total": 327,
-      "tap": 154,
-      "hold": 78,
-      "slide": 52,
-      "air": 43,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2492",
-    "title": "トウキョウ・シャンディ・ランデヴ feat. 花譜, ツミキ",
-    "difficulty": "ADV",
-    "constant": 6,
-    "level": "6",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/9159db0de6b0c305.jpg",
-    "bpm": 137,
-    "notes": {
-      "total": 565,
-      "tap": 290,
-      "hold": 113,
-      "slide": 121,
-      "air": 41,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2492",
-    "title": "トウキョウ・シャンディ・ランデヴ feat. 花譜, ツミキ",
-    "difficulty": "EXP",
-    "constant": 10,
-    "level": "10",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/9159db0de6b0c305.jpg",
-    "bpm": 137,
-    "notes": {
-      "total": 812,
-      "tap": 415,
-      "hold": 30,
-      "slide": 233,
-      "air": 134,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2490",
-    "title": "ALIVE",
-    "difficulty": "BAS",
-    "constant": 3,
-    "level": "3",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/b7ec25d973052f3c.jpg",
-    "bpm": 180,
-    "notes": {
-      "total": 618,
-      "tap": 187,
-      "hold": 148,
-      "slide": 178,
-      "air": 105,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2490",
-    "title": "ALIVE",
-    "difficulty": "ADV",
-    "constant": 6,
-    "level": "6",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/b7ec25d973052f3c.jpg",
-    "bpm": 180,
-    "notes": {
-      "total": 946,
-      "tap": 334,
-      "hold": 156,
-      "slide": 304,
-      "air": 152,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2490",
-    "title": "ALIVE",
-    "difficulty": "EXP",
-    "constant": 9,
-    "level": "9",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/b7ec25d973052f3c.jpg",
-    "bpm": 180,
-    "notes": {
-      "total": 1369,
-      "tap": 532,
-      "hold": 128,
-      "slide": 467,
-      "air": 242,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2490",
-    "title": "ALIVE",
-    "difficulty": "MAS",
-    "constant": 12.6,
-    "level": "12+",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/b7ec25d973052f3c.jpg",
-    "bpm": 180,
-    "notes": {
-      "total": 1425,
-      "tap": 625,
-      "hold": 174,
-      "slide": 206,
-      "air": 331,
-      "flick": 89
     }
   },
   {
@@ -39212,86 +38121,6 @@
     }
   },
   {
-    "id": "2504",
-    "title": "とまどい→レシピ",
-    "difficulty": "BAS",
-    "constant": 3,
-    "level": "3",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/38f77941c4eb6fc7.jpg",
-    "bpm": 170,
-    "notes": {
-      "total": 497,
-      "tap": 215,
-      "hold": 93,
-      "slide": 106,
-      "air": 83,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2504",
-    "title": "とまどい→レシピ",
-    "difficulty": "ADV",
-    "constant": 6,
-    "level": "6",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/38f77941c4eb6fc7.jpg",
-    "bpm": 170,
-    "notes": {
-      "total": 880,
-      "tap": 336,
-      "hold": 198,
-      "slide": 219,
-      "air": 127,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2504",
-    "title": "とまどい→レシピ",
-    "difficulty": "EXP",
-    "constant": 8,
-    "level": "8",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/38f77941c4eb6fc7.jpg",
-    "bpm": 170,
-    "notes": {
-      "total": 1077,
-      "tap": 516,
-      "hold": 119,
-      "slide": 269,
-      "air": 173,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2504",
-    "title": "とまどい→レシピ",
-    "difficulty": "MAS",
-    "constant": 11.9,
-    "level": "11+",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/38f77941c4eb6fc7.jpg",
-    "bpm": 170,
-    "notes": {
-      "total": 1613,
-      "tap": 750,
-      "hold": 123,
-      "slide": 293,
-      "air": 379,
-      "flick": 68
-    }
-  },
-  {
     "id": "244",
     "title": "回レ！雪月花",
     "difficulty": "BAS",
@@ -39437,86 +38266,6 @@
       "slide": 207,
       "air": 873,
       "flick": 0
-    }
-  },
-  {
-    "id": "2495",
-    "title": "STORM",
-    "difficulty": "BAS",
-    "constant": 2,
-    "level": "2",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/9d4b0ac6f5244d48.jpg",
-    "bpm": 137,
-    "notes": {
-      "total": 241,
-      "tap": 97,
-      "hold": 52,
-      "slide": 44,
-      "air": 48,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2495",
-    "title": "STORM",
-    "difficulty": "ADV",
-    "constant": 5,
-    "level": "5",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/9d4b0ac6f5244d48.jpg",
-    "bpm": 137,
-    "notes": {
-      "total": 473,
-      "tap": 170,
-      "hold": 56,
-      "slide": 192,
-      "air": 55,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2495",
-    "title": "STORM",
-    "difficulty": "EXP",
-    "constant": 9,
-    "level": "9",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/9d4b0ac6f5244d48.jpg",
-    "bpm": 137,
-    "notes": {
-      "total": 595,
-      "tap": 291,
-      "hold": 67,
-      "slide": 122,
-      "air": 115,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2495",
-    "title": "STORM",
-    "difficulty": "MAS",
-    "constant": 12.3,
-    "level": "12",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/9d4b0ac6f5244d48.jpg",
-    "bpm": 137,
-    "notes": {
-      "total": 1050,
-      "tap": 554,
-      "hold": 37,
-      "slide": 173,
-      "air": 274,
-      "flick": 12
     }
   },
   {
@@ -41154,146 +39903,6 @@
     }
   },
   {
-    "id": "560",
-    "title": "未来イマジネーション！",
-    "difficulty": "BAS",
-    "constant": 3,
-    "level": "3",
-    "genre": "POPS & ANIME",
-    "version": "STAR PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/9018fbf8969ec5c1.jpg",
-    "bpm": 175,
-    "notes": {
-      "total": 572,
-      "tap": 199,
-      "hold": 157,
-      "slide": 129,
-      "air": 87,
-      "flick": 0
-    }
-  },
-  {
-    "id": "560",
-    "title": "未来イマジネーション！",
-    "difficulty": "ADV",
-    "constant": 5,
-    "level": "5",
-    "genre": "POPS & ANIME",
-    "version": "STAR PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/9018fbf8969ec5c1.jpg",
-    "bpm": 175,
-    "notes": {
-      "total": 797,
-      "tap": 376,
-      "hold": 82,
-      "slide": 224,
-      "air": 115,
-      "flick": 0
-    }
-  },
-  {
-    "id": "560",
-    "title": "未来イマジネーション！",
-    "difficulty": "EXP",
-    "constant": 9,
-    "level": "9",
-    "genre": "POPS & ANIME",
-    "version": "STAR PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/9018fbf8969ec5c1.jpg",
-    "bpm": 175,
-    "notes": {
-      "total": 1282,
-      "tap": 607,
-      "hold": 139,
-      "slide": 251,
-      "air": 285,
-      "flick": 0
-    }
-  },
-  {
-    "id": "560",
-    "title": "未来イマジネーション！",
-    "difficulty": "MAS",
-    "constant": 11.8,
-    "level": "11+",
-    "genre": "POPS & ANIME",
-    "version": "STAR PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/9018fbf8969ec5c1.jpg",
-    "bpm": 175,
-    "notes": {
-      "total": 1876,
-      "tap": 819,
-      "hold": 48,
-      "slide": 340,
-      "air": 562,
-      "flick": 107
-    }
-  },
-  {
-    "id": "561",
-    "title": "純情-SAKURA-",
-    "difficulty": "BAS",
-    "constant": 3,
-    "level": "3",
-    "genre": "POPS & ANIME",
-    "version": "STAR PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/eff4f213a2328a1f.jpg",
-    "bpm": 174,
-    "notes": {
-      "total": 541,
-      "tap": 148,
-      "hold": 201,
-      "slide": 64,
-      "air": 128,
-      "flick": 0
-    }
-  },
-  {
-    "id": "561",
-    "title": "純情-SAKURA-",
-    "difficulty": "ADV",
-    "constant": 6,
-    "level": "6",
-    "genre": "POPS & ANIME",
-    "version": "STAR PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/eff4f213a2328a1f.jpg",
-    "bpm": 174,
-    "notes": {
-      "total": 814,
-      "tap": 368,
-      "hold": 48,
-      "slide": 214,
-      "air": 184,
-      "flick": 0
-    }
-  },
-  {
-    "id": "561",
-    "title": "純情-SAKURA-",
-    "difficulty": "EXP",
-    "constant": 9.5,
-    "level": "9+",
-    "genre": "POPS & ANIME",
-    "version": "STAR PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/eff4f213a2328a1f.jpg",
-    "bpm": 174,
-    "notes": {
-      "total": 1380,
-      "tap": 585,
-      "hold": 48,
-      "slide": 364,
-      "air": 383,
-      "flick": 0
-    }
-  },
-  {
     "id": "562",
     "title": "青春サイダー",
     "difficulty": "BAS",
@@ -42057,8 +40666,8 @@
     "id": "2990",
     "title": "sweet treasure",
     "difficulty": "MAS",
-    "constant": 12,
-    "level": "12",
+    "constant": null,
+    "level": "12+",
     "genre": "POPS & ANIME",
     "version": "X-VERSE-X",
     "nickname": [],
@@ -43419,150 +42028,6 @@
       "slide": 513,
       "air": 212,
       "flick": 72
-    }
-  },
-  {
-    "id": "2542",
-    "title": "Burn it All",
-    "difficulty": "BAS",
-    "constant": 3,
-    "level": "3",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [
-      "燃尽了",
-      "全烧了",
-      "烧完",
-      "nikke",
-      "妮姬",
-      "拔大蒜plus",
-      "拔大蒜2"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/b98972fbfd78a11d.jpg",
-    "bpm": 219,
-    "notes": {
-      "total": 451,
-      "tap": 187,
-      "hold": 69,
-      "slide": 148,
-      "air": 47,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2542",
-    "title": "Burn it All",
-    "difficulty": "ADV",
-    "constant": 7,
-    "level": "7",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [
-      "燃尽了",
-      "全烧了",
-      "烧完",
-      "nikke",
-      "妮姬",
-      "拔大蒜plus",
-      "拔大蒜2"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/b98972fbfd78a11d.jpg",
-    "bpm": 219,
-    "notes": {
-      "total": 808,
-      "tap": 253,
-      "hold": 79,
-      "slide": 364,
-      "air": 112,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2542",
-    "title": "Burn it All",
-    "difficulty": "EXP",
-    "constant": 12,
-    "level": "12",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [
-      "燃尽了",
-      "全烧了",
-      "烧完",
-      "nikke",
-      "妮姬",
-      "拔大蒜plus",
-      "拔大蒜2"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/b98972fbfd78a11d.jpg",
-    "bpm": 219,
-    "notes": {
-      "total": 1481,
-      "tap": 606,
-      "hold": 78,
-      "slide": 200,
-      "air": 597,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2543",
-    "title": "Stronghold LandEater",
-    "difficulty": "BAS",
-    "constant": 3,
-    "level": "3",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/b5af61d989302ad5.jpg",
-    "bpm": 170,
-    "notes": {
-      "total": 399,
-      "tap": 142,
-      "hold": 122,
-      "slide": 84,
-      "air": 51,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2543",
-    "title": "Stronghold LandEater",
-    "difficulty": "ADV",
-    "constant": 6,
-    "level": "6",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/b5af61d989302ad5.jpg",
-    "bpm": 170,
-    "notes": {
-      "total": 825,
-      "tap": 215,
-      "hold": 153,
-      "slide": 359,
-      "air": 98,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2543",
-    "title": "Stronghold LandEater",
-    "difficulty": "EXP",
-    "constant": 11.1,
-    "level": "11",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/b5af61d989302ad5.jpg",
-    "bpm": 170,
-    "notes": {
-      "total": 1554,
-      "tap": 395,
-      "hold": 59,
-      "slide": 716,
-      "air": 384,
-      "flick": 0
     }
   },
   {
@@ -45745,146 +44210,6 @@
     }
   },
   {
-    "id": "2587",
-    "title": "美少女無罪♡パイレーツ",
-    "difficulty": "BAS",
-    "constant": 3,
-    "level": "3",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/6d85a62c5e9dcae8.jpg",
-    "bpm": 170,
-    "notes": {
-      "total": 528,
-      "tap": 230,
-      "hold": 118,
-      "slide": 110,
-      "air": 70,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2587",
-    "title": "美少女無罪♡パイレーツ",
-    "difficulty": "ADV",
-    "constant": 6,
-    "level": "6",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/6d85a62c5e9dcae8.jpg",
-    "bpm": 170,
-    "notes": {
-      "total": 961,
-      "tap": 303,
-      "hold": 142,
-      "slide": 413,
-      "air": 103,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2587",
-    "title": "美少女無罪♡パイレーツ",
-    "difficulty": "EXP",
-    "constant": 9.5,
-    "level": "9+",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/6d85a62c5e9dcae8.jpg",
-    "bpm": 170,
-    "notes": {
-      "total": 1307,
-      "tap": 545,
-      "hold": 150,
-      "slide": 285,
-      "air": 327,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2587",
-    "title": "美少女無罪♡パイレーツ",
-    "difficulty": "MAS",
-    "constant": 12.5,
-    "level": "12+",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/6d85a62c5e9dcae8.jpg",
-    "bpm": 170,
-    "notes": {
-      "total": 1933,
-      "tap": 872,
-      "hold": 202,
-      "slide": 314,
-      "air": 478,
-      "flick": 67
-    }
-  },
-  {
-    "id": "2499",
-    "title": "Stellar Stellar",
-    "difficulty": "BAS",
-    "constant": 3,
-    "level": "3",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/b1b2a6153daf67e7.jpg",
-    "bpm": 178,
-    "notes": {
-      "total": 651,
-      "tap": 160,
-      "hold": 135,
-      "slide": 184,
-      "air": 172,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2499",
-    "title": "Stellar Stellar",
-    "difficulty": "ADV",
-    "constant": 6,
-    "level": "6",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/b1b2a6153daf67e7.jpg",
-    "bpm": 178,
-    "notes": {
-      "total": 966,
-      "tap": 233,
-      "hold": 208,
-      "slide": 317,
-      "air": 208,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2499",
-    "title": "Stellar Stellar",
-    "difficulty": "EXP",
-    "constant": 10.2,
-    "level": "10",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/b1b2a6153daf67e7.jpg",
-    "bpm": 178,
-    "notes": {
-      "total": 1730,
-      "tap": 373,
-      "hold": 218,
-      "slide": 464,
-      "air": 675,
-      "flick": 0
-    }
-  },
-  {
     "id": "2446",
     "title": "#あくあ色ぱれっと",
     "difficulty": "BAS",
@@ -46317,86 +44642,6 @@
       "slide": 349,
       "air": 99,
       "flick": 0
-    }
-  },
-  {
-    "id": "2496",
-    "title": "さくゆいたいそう",
-    "difficulty": "BAS",
-    "constant": 3,
-    "level": "3",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/da2cdaccbcc16009.jpg",
-    "bpm": 160,
-    "notes": {
-      "total": 482,
-      "tap": 186,
-      "hold": 106,
-      "slide": 132,
-      "air": 58,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2496",
-    "title": "さくゆいたいそう",
-    "difficulty": "ADV",
-    "constant": 6,
-    "level": "6",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/da2cdaccbcc16009.jpg",
-    "bpm": 160,
-    "notes": {
-      "total": 924,
-      "tap": 377,
-      "hold": 135,
-      "slide": 370,
-      "air": 42,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2496",
-    "title": "さくゆいたいそう",
-    "difficulty": "EXP",
-    "constant": 9.5,
-    "level": "9+",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/da2cdaccbcc16009.jpg",
-    "bpm": 160,
-    "notes": {
-      "total": 1216,
-      "tap": 520,
-      "hold": 77,
-      "slide": 356,
-      "air": 263,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2496",
-    "title": "さくゆいたいそう",
-    "difficulty": "MAS",
-    "constant": 11.7,
-    "level": "11+",
-    "genre": "POPS & ANIME",
-    "version": "LUMINOUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/da2cdaccbcc16009.jpg",
-    "bpm": 160,
-    "notes": {
-      "total": 1370,
-      "tap": 781,
-      "hold": 72,
-      "slide": 171,
-      "air": 297,
-      "flick": 49
     }
   },
   {
@@ -47438,8 +45683,8 @@
     "id": "3011",
     "title": "テレパシ",
     "difficulty": "MAS",
-    "constant": 12.9,
-    "level": "12+",
+    "constant": 13,
+    "level": "13",
     "genre": "niconico",
     "version": "MATE",
     "nickname": [],
@@ -51596,66 +49841,6 @@
     }
   },
   {
-    "id": "2611",
-    "title": "匿名M",
-    "difficulty": "BAS",
-    "constant": 3,
-    "level": "3",
-    "genre": "niconico",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/64720792e35377e7.jpg",
-    "bpm": 140,
-    "notes": {
-      "total": 439,
-      "tap": 195,
-      "hold": 72,
-      "slide": 124,
-      "air": 48,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2611",
-    "title": "匿名M",
-    "difficulty": "ADV",
-    "constant": 6,
-    "level": "6",
-    "genre": "niconico",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/64720792e35377e7.jpg",
-    "bpm": 140,
-    "notes": {
-      "total": 739,
-      "tap": 297,
-      "hold": 74,
-      "slide": 275,
-      "air": 93,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2611",
-    "title": "匿名M",
-    "difficulty": "EXP",
-    "constant": 8.5,
-    "level": "8+",
-    "genre": "niconico",
-    "version": "LUMINOUS PLUS",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/64720792e35377e7.jpg",
-    "bpm": 140,
-    "notes": {
-      "total": 1363,
-      "tap": 560,
-      "hold": 234,
-      "slide": 430,
-      "air": 139,
-      "flick": 0
-    }
-  },
-  {
     "id": "2589",
     "title": "ÅMARA (大未来電脳)",
     "difficulty": "BAS",
@@ -52668,72 +50853,6 @@
       "hold": 60,
       "slide": 167,
       "air": 68,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2508",
-    "title": "リレイアウター",
-    "difficulty": "BAS",
-    "constant": 3,
-    "level": "3",
-    "genre": "niconico",
-    "version": "LUMINOUS",
-    "nickname": [
-      "中继输出者"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/e6ff48a21f6f9dea.jpg",
-    "bpm": 151,
-    "notes": {
-      "total": 529,
-      "tap": 225,
-      "hold": 103,
-      "slide": 114,
-      "air": 87,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2508",
-    "title": "リレイアウター",
-    "difficulty": "ADV",
-    "constant": 6,
-    "level": "6",
-    "genre": "niconico",
-    "version": "LUMINOUS",
-    "nickname": [
-      "中继输出者"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/e6ff48a21f6f9dea.jpg",
-    "bpm": 151,
-    "notes": {
-      "total": 945,
-      "tap": 454,
-      "hold": 150,
-      "slide": 270,
-      "air": 71,
-      "flick": 0
-    }
-  },
-  {
-    "id": "2508",
-    "title": "リレイアウター",
-    "difficulty": "EXP",
-    "constant": 9,
-    "level": "9",
-    "genre": "niconico",
-    "version": "LUMINOUS",
-    "nickname": [
-      "中继输出者"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/e6ff48a21f6f9dea.jpg",
-    "bpm": 151,
-    "notes": {
-      "total": 1154,
-      "tap": 745,
-      "hold": 63,
-      "slide": 213,
-      "air": 133,
       "flick": 0
     }
   },
@@ -59084,86 +57203,6 @@
     }
   },
   {
-    "id": "1007",
-    "title": "ベノム",
-    "difficulty": "BAS",
-    "constant": 3,
-    "level": "3",
-    "genre": "niconico",
-    "version": "PARADISE",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/04e93a25ca5b2e8f.jpg",
-    "bpm": 152,
-    "notes": {
-      "total": 459,
-      "tap": 185,
-      "hold": 128,
-      "slide": 78,
-      "air": 68,
-      "flick": 0
-    }
-  },
-  {
-    "id": "1007",
-    "title": "ベノム",
-    "difficulty": "ADV",
-    "constant": 6,
-    "level": "6",
-    "genre": "niconico",
-    "version": "PARADISE",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/04e93a25ca5b2e8f.jpg",
-    "bpm": 152,
-    "notes": {
-      "total": 691,
-      "tap": 343,
-      "hold": 109,
-      "slide": 152,
-      "air": 87,
-      "flick": 0
-    }
-  },
-  {
-    "id": "1007",
-    "title": "ベノム",
-    "difficulty": "EXP",
-    "constant": 9,
-    "level": "9",
-    "genre": "niconico",
-    "version": "PARADISE",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/04e93a25ca5b2e8f.jpg",
-    "bpm": 152,
-    "notes": {
-      "total": 1059,
-      "tap": 625,
-      "hold": 55,
-      "slide": 202,
-      "air": 177,
-      "flick": 0
-    }
-  },
-  {
-    "id": "1007",
-    "title": "ベノム",
-    "difficulty": "MAS",
-    "constant": 12.9,
-    "level": "12+",
-    "genre": "niconico",
-    "version": "PARADISE",
-    "nickname": [],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/04e93a25ca5b2e8f.jpg",
-    "bpm": 152,
-    "notes": {
-      "total": 1701,
-      "tap": 823,
-      "hold": 125,
-      "slide": 339,
-      "air": 311,
-      "flick": 103
-    }
-  },
-  {
     "id": "983",
     "title": "命に嫌われている",
     "difficulty": "BAS",
@@ -62632,75 +60671,6 @@
     }
   },
   {
-    "id": "515",
-    "title": "ヒビカセ",
-    "difficulty": "BAS",
-    "constant": 3,
-    "level": "3",
-    "genre": "niconico",
-    "version": "STAR PLUS",
-    "nickname": [
-      "让其响彻",
-      "匕匕力也"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/a64212b7df88bddd.jpg",
-    "bpm": 140,
-    "notes": {
-      "total": 430,
-      "tap": 193,
-      "hold": 56,
-      "slide": 138,
-      "air": 43,
-      "flick": 0
-    }
-  },
-  {
-    "id": "515",
-    "title": "ヒビカセ",
-    "difficulty": "ADV",
-    "constant": 5,
-    "level": "5",
-    "genre": "niconico",
-    "version": "STAR PLUS",
-    "nickname": [
-      "让其响彻",
-      "匕匕力也"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/a64212b7df88bddd.jpg",
-    "bpm": 140,
-    "notes": {
-      "total": 715,
-      "tap": 328,
-      "hold": 47,
-      "slide": 264,
-      "air": 76,
-      "flick": 0
-    }
-  },
-  {
-    "id": "515",
-    "title": "ヒビカセ",
-    "difficulty": "EXP",
-    "constant": 9,
-    "level": "9",
-    "genre": "niconico",
-    "version": "STAR PLUS",
-    "nickname": [
-      "让其响彻",
-      "匕匕力也"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/a64212b7df88bddd.jpg",
-    "bpm": 140,
-    "notes": {
-      "total": 1238,
-      "tap": 578,
-      "hold": 187,
-      "slide": 381,
-      "air": 92,
-      "flick": 0
-    }
-  },
-  {
     "id": "594",
     "title": "ゴーストルール",
     "difficulty": "BAS",
@@ -62993,72 +60963,6 @@
       "slide": 592,
       "air": 439,
       "flick": 117
-    }
-  },
-  {
-    "id": "595",
-    "title": "頓珍漢の宴",
-    "difficulty": "BAS",
-    "constant": 3,
-    "level": "3",
-    "genre": "niconico",
-    "version": "STAR PLUS",
-    "nickname": [
-      "顿珍汉之宴"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/ead0c860ee74d442.jpg",
-    "bpm": 145,
-    "notes": {
-      "total": 391,
-      "tap": 169,
-      "hold": 60,
-      "slide": 122,
-      "air": 40,
-      "flick": 0
-    }
-  },
-  {
-    "id": "595",
-    "title": "頓珍漢の宴",
-    "difficulty": "ADV",
-    "constant": 6,
-    "level": "6",
-    "genre": "niconico",
-    "version": "STAR PLUS",
-    "nickname": [
-      "顿珍汉之宴"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/ead0c860ee74d442.jpg",
-    "bpm": 145,
-    "notes": {
-      "total": 706,
-      "tap": 480,
-      "hold": 98,
-      "slide": 74,
-      "air": 54,
-      "flick": 0
-    }
-  },
-  {
-    "id": "595",
-    "title": "頓珍漢の宴",
-    "difficulty": "EXP",
-    "constant": 10,
-    "level": "10",
-    "genre": "niconico",
-    "version": "STAR PLUS",
-    "nickname": [
-      "顿珍汉之宴"
-    ],
-    "coverUrl": "https://otoge-db.net/chunithm/jacket/ead0c860ee74d442.jpg",
-    "bpm": 145,
-    "notes": {
-      "total": 1196,
-      "tap": 634,
-      "hold": 154,
-      "slide": 291,
-      "air": 117,
-      "flick": 0
     }
   },
   {
@@ -66909,8 +64813,8 @@
     "id": "278",
     "title": "からくりピエロ",
     "difficulty": "MAS",
-    "constant": 11.7,
-    "level": "11+",
+    "constant": null,
+    "level": "12",
     "genre": "niconico",
     "version": "AIR",
     "nickname": [],
@@ -94240,8 +92144,8 @@
     "id": "134",
     "title": "HAELEQUIN (Original Remaster)",
     "difficulty": "EXP",
-    "constant": 12.9,
-    "level": "12+",
+    "constant": 13,
+    "level": "13",
     "genre": "VARIETY",
     "version": "CHUNITHM",
     "nickname": [
@@ -94308,8 +92212,8 @@
     "id": "136",
     "title": "Äventyr",
     "difficulty": "EXP",
-    "constant": 9.5,
-    "level": "9+",
+    "constant": 11.1,
+    "level": "11",
     "genre": "VARIETY",
     "version": "CHUNITHM",
     "nickname": [
@@ -111119,8 +109023,8 @@
     "id": "2364",
     "title": "MAXRAGE",
     "difficulty": "EXP",
-    "constant": 12,
-    "level": "12",
+    "constant": 12.5,
+    "level": "12+",
     "genre": "ゲキマイ",
     "version": "SUN",
     "nickname": [
@@ -113204,8 +111108,8 @@
     "id": "160",
     "title": "言ノ葉遊戯",
     "difficulty": "MAS",
-    "constant": 11.6,
-    "level": "11+",
+    "constant": null,
+    "level": "12",
     "genre": "ゲキマイ",
     "version": "CHUNITHM",
     "nickname": [],
@@ -151787,13 +149691,13 @@
     "version": "MATE",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/035326ba20bfe6e3.jpg",
-    "bpm": null,
+    "bpm": 160,
     "notes": {
-      "total": 0,
-      "tap": 0,
-      "hold": 0,
-      "slide": 0,
-      "air": 0,
+      "total": 408,
+      "tap": 204,
+      "hold": 79,
+      "slide": 76,
+      "air": 49,
       "flick": 0
     }
   },
@@ -151807,13 +149711,13 @@
     "version": "MATE",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/035326ba20bfe6e3.jpg",
-    "bpm": null,
+    "bpm": 160,
     "notes": {
-      "total": 0,
-      "tap": 0,
-      "hold": 0,
-      "slide": 0,
-      "air": 0,
+      "total": 686,
+      "tap": 436,
+      "hold": 63,
+      "slide": 177,
+      "air": 10,
       "flick": 0
     }
   },
@@ -151827,13 +149731,13 @@
     "version": "MATE",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/035326ba20bfe6e3.jpg",
-    "bpm": null,
+    "bpm": 160,
     "notes": {
-      "total": 0,
-      "tap": 0,
-      "hold": 0,
-      "slide": 0,
-      "air": 0,
+      "total": 1447,
+      "tap": 872,
+      "hold": 63,
+      "slide": 370,
+      "air": 142,
       "flick": 0
     }
   },
@@ -151847,14 +149751,14 @@
     "version": "MATE",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/035326ba20bfe6e3.jpg",
-    "bpm": null,
+    "bpm": 160,
     "notes": {
-      "total": 0,
-      "tap": 0,
-      "hold": 0,
-      "slide": 0,
-      "air": 0,
-      "flick": 0
+      "total": 2367,
+      "tap": 1511,
+      "hold": 142,
+      "slide": 287,
+      "air": 294,
+      "flick": 133
     }
   },
   {
@@ -151889,7 +149793,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/a7d27a036b837457.jpg",
     "bpm": 131,
     "notes": {
-      "total": 0,
+      "total": 635,
       "tap": 0,
       "hold": 0,
       "slide": 0,
@@ -151909,11 +149813,11 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/a7d27a036b837457.jpg",
     "bpm": 131,
     "notes": {
-      "total": 0,
-      "tap": 0,
-      "hold": 0,
-      "slide": 0,
-      "air": 0,
+      "total": 895,
+      "tap": 476,
+      "hold": 95,
+      "slide": 227,
+      "air": 97,
       "flick": 0
     }
   },
@@ -151929,12 +149833,12 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/a7d27a036b837457.jpg",
     "bpm": 131,
     "notes": {
-      "total": 0,
-      "tap": 0,
-      "hold": 0,
-      "slide": 0,
-      "air": 0,
-      "flick": 0
+      "total": 1355,
+      "tap": 798,
+      "hold": 132,
+      "slide": 172,
+      "air": 192,
+      "flick": 61
     }
   },
   {
@@ -152029,11 +149933,11 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/48a7e89c165d2724.jpg",
     "bpm": 192,
     "notes": {
-      "total": 0,
-      "tap": 0,
-      "hold": 0,
-      "slide": 0,
-      "air": 0,
+      "total": 755,
+      "tap": 226,
+      "hold": 181,
+      "slide": 102,
+      "air": 246,
       "flick": 0
     }
   },
@@ -152069,11 +149973,11 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/48a7e89c165d2724.jpg",
     "bpm": 192,
     "notes": {
-      "total": 0,
-      "tap": 0,
-      "hold": 0,
-      "slide": 0,
-      "air": 0,
+      "total": 1714,
+      "tap": 603,
+      "hold": 173,
+      "slide": 428,
+      "air": 510,
       "flick": 0
     }
   },
@@ -152089,12 +149993,12 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/48a7e89c165d2724.jpg",
     "bpm": 192,
     "notes": {
-      "total": 0,
-      "tap": 0,
-      "hold": 0,
-      "slide": 0,
-      "air": 0,
-      "flick": 0
+      "total": 2306,
+      "tap": 1347,
+      "hold": 118,
+      "slide": 365,
+      "air": 360,
+      "flick": 116
     }
   },
   {
@@ -152149,11 +150053,11 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/2650b46574977bcf.jpg",
     "bpm": 138,
     "notes": {
-      "total": 0,
-      "tap": 0,
-      "hold": 0,
-      "slide": 0,
-      "air": 0,
+      "total": 1031,
+      "tap": 551,
+      "hold": 121,
+      "slide": 208,
+      "air": 151,
       "flick": 0
     }
   },
@@ -152169,12 +150073,12 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/2650b46574977bcf.jpg",
     "bpm": 138,
     "notes": {
-      "total": 0,
-      "tap": 0,
-      "hold": 0,
-      "slide": 0,
-      "air": 0,
-      "flick": 0
+      "total": 1571,
+      "tap": 674,
+      "hold": 55,
+      "slide": 314,
+      "air": 465,
+      "flick": 63
     }
   },
   {
@@ -152229,11 +150133,11 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/902ba3ccf0771d31.jpg",
     "bpm": 222,
     "notes": {
-      "total": 0,
-      "tap": 0,
-      "hold": 0,
-      "slide": 0,
-      "air": 0,
+      "total": 1206,
+      "tap": 620,
+      "hold": 118,
+      "slide": 278,
+      "air": 190,
       "flick": 0
     }
   },
@@ -152267,7 +150171,7 @@
     "version": "MATE",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/416912765dcd78f7.jpg",
-    "bpm": null,
+    "bpm": 184,
     "notes": {
       "total": 490,
       "tap": 214,
@@ -152287,7 +150191,7 @@
     "version": "MATE",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/416912765dcd78f7.jpg",
-    "bpm": null,
+    "bpm": 184,
     "notes": {
       "total": 924,
       "tap": 333,
@@ -152307,13 +150211,13 @@
     "version": "MATE",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/416912765dcd78f7.jpg",
-    "bpm": null,
+    "bpm": 184,
     "notes": {
-      "total": 0,
-      "tap": 0,
-      "hold": 0,
-      "slide": 0,
-      "air": 0,
+      "total": 1913,
+      "tap": 764,
+      "hold": 132,
+      "slide": 847,
+      "air": 170,
       "flick": 0
     }
   },
@@ -152327,14 +150231,14 @@
     "version": "MATE",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/416912765dcd78f7.jpg",
-    "bpm": null,
+    "bpm": 184,
     "notes": {
-      "total": 0,
-      "tap": 0,
-      "hold": 0,
-      "slide": 0,
-      "air": 0,
-      "flick": 0
+      "total": 2105,
+      "tap": 1152,
+      "hold": 211,
+      "slide": 222,
+      "air": 279,
+      "flick": 241
     }
   },
   {
@@ -152389,11 +150293,11 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/813ea9a0e9f74cbc.jpg",
     "bpm": 200,
     "notes": {
-      "total": 0,
-      "tap": 0,
-      "hold": 0,
-      "slide": 0,
-      "air": 0,
+      "total": 1860,
+      "tap": 950,
+      "hold": 239,
+      "slide": 447,
+      "air": 224,
       "flick": 0
     }
   },
@@ -152469,11 +150373,11 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/ed92466dd6f9fe3c.jpg",
     "bpm": 164,
     "notes": {
-      "total": 0,
-      "tap": 0,
-      "hold": 0,
-      "slide": 0,
-      "air": 0,
+      "total": 1250,
+      "tap": 275,
+      "hold": 202,
+      "slide": 449,
+      "air": 324,
       "flick": 0
     }
   },
@@ -152508,6 +150412,2186 @@
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/ed92466dd6f9fe3c.jpg",
     "bpm": 164,
+    "notes": {
+      "total": 2500,
+      "tap": 1189,
+      "hold": 409,
+      "slide": 445,
+      "air": 225,
+      "flick": 232
+    }
+  },
+  {
+    "id": "3115",
+    "title": "Ex-Otogibanashi (Anime ver.)",
+    "difficulty": "BAS",
+    "constant": 2,
+    "level": "2",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/17909b3112f26d0a.webp",
+    "bpm": 190,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3115",
+    "title": "Ex-Otogibanashi (Anime ver.)",
+    "difficulty": "ADV",
+    "constant": 6,
+    "level": "6",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/17909b3112f26d0a.webp",
+    "bpm": 190,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3115",
+    "title": "Ex-Otogibanashi (Anime ver.)",
+    "difficulty": "EXP",
+    "constant": 9.5,
+    "level": "9+",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/17909b3112f26d0a.webp",
+    "bpm": 190,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3115",
+    "title": "Ex-Otogibanashi (Anime ver.)",
+    "difficulty": "MAS",
+    "constant": 12.7,
+    "level": "12+",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/17909b3112f26d0a.webp",
+    "bpm": 190,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3115",
+    "title": "Ex-Otogibanashi (Anime ver.)",
+    "difficulty": "ULT",
+    "constant": 14.2,
+    "level": "14",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/17909b3112f26d0a.webp",
+    "bpm": 190,
+    "notes": {
+      "total": 1447,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3116",
+    "title": "Reply",
+    "difficulty": "BAS",
+    "constant": 3,
+    "level": "3",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/afeb2573e365b29c.webp",
+    "bpm": 170,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3116",
+    "title": "Reply",
+    "difficulty": "ADV",
+    "constant": 5,
+    "level": "5",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/afeb2573e365b29c.webp",
+    "bpm": 170,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3116",
+    "title": "Reply",
+    "difficulty": "EXP",
+    "constant": 9,
+    "level": "9",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/afeb2573e365b29c.webp",
+    "bpm": 170,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3116",
+    "title": "Reply",
+    "difficulty": "MAS",
+    "constant": 12.6,
+    "level": "12+",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/afeb2573e365b29c.webp",
+    "bpm": 170,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3099",
+    "title": "IRIS OUT",
+    "difficulty": "BAS",
+    "constant": 2,
+    "level": "2",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/8f648853a59dd21c.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3099",
+    "title": "IRIS OUT",
+    "difficulty": "ADV",
+    "constant": 5,
+    "level": "5",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/8f648853a59dd21c.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3099",
+    "title": "IRIS OUT",
+    "difficulty": "EXP",
+    "constant": 9.5,
+    "level": "9+",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/8f648853a59dd21c.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3099",
+    "title": "IRIS OUT",
+    "difficulty": "MAS",
+    "constant": 13.8,
+    "level": "13+",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/8f648853a59dd21c.webp",
+    "bpm": null,
+    "notes": {
+      "total": 883,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3100",
+    "title": "GO GO PARADISE!!",
+    "difficulty": "BAS",
+    "constant": 3,
+    "level": "3",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/8012d672c8d6ef11.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3100",
+    "title": "GO GO PARADISE!!",
+    "difficulty": "ADV",
+    "constant": 6,
+    "level": "6",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/8012d672c8d6ef11.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3100",
+    "title": "GO GO PARADISE!!",
+    "difficulty": "EXP",
+    "constant": 9.5,
+    "level": "9+",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/8012d672c8d6ef11.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3100",
+    "title": "GO GO PARADISE!!",
+    "difficulty": "MAS",
+    "constant": 12.6,
+    "level": "12+",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/8012d672c8d6ef11.webp",
+    "bpm": null,
+    "notes": {
+      "total": 1521,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3101",
+    "title": "ウィマーマ・サーガ",
+    "difficulty": "BAS",
+    "constant": 3,
+    "level": "3",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/55b1ab2e8005f2c3.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3101",
+    "title": "ウィマーマ・サーガ",
+    "difficulty": "ADV",
+    "constant": 6,
+    "level": "6",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/55b1ab2e8005f2c3.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3101",
+    "title": "ウィマーマ・サーガ",
+    "difficulty": "EXP",
+    "constant": 9,
+    "level": "9",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/55b1ab2e8005f2c3.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3101",
+    "title": "ウィマーマ・サーガ",
+    "difficulty": "MAS",
+    "constant": 13.5,
+    "level": "13+",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/55b1ab2e8005f2c3.webp",
+    "bpm": null,
+    "notes": {
+      "total": 1888,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3187",
+    "title": "メルト CPK! Remix (かぐや ver.)",
+    "difficulty": "BAS",
+    "constant": 3,
+    "level": "3",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/601b32e2a5c1947a.webp",
+    "bpm": 185,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3187",
+    "title": "メルト CPK! Remix (かぐや ver.)",
+    "difficulty": "ADV",
+    "constant": 6,
+    "level": "6",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/601b32e2a5c1947a.webp",
+    "bpm": 185,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3187",
+    "title": "メルト CPK! Remix (かぐや ver.)",
+    "difficulty": "EXP",
+    "constant": 9.5,
+    "level": "9+",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/601b32e2a5c1947a.webp",
+    "bpm": 185,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3187",
+    "title": "メルト CPK! Remix (かぐや ver.)",
+    "difficulty": "MAS",
+    "constant": 14,
+    "level": "14",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/601b32e2a5c1947a.webp",
+    "bpm": 185,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3102",
+    "title": "いますぐ輪廻",
+    "difficulty": "BAS",
+    "constant": 3,
+    "level": "3",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/8b925b2224127b9a.webp",
+    "bpm": 145,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3102",
+    "title": "いますぐ輪廻",
+    "difficulty": "ADV",
+    "constant": 6,
+    "level": "6",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/8b925b2224127b9a.webp",
+    "bpm": 145,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3102",
+    "title": "いますぐ輪廻",
+    "difficulty": "EXP",
+    "constant": 10.5,
+    "level": "10+",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/8b925b2224127b9a.webp",
+    "bpm": 145,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3102",
+    "title": "いますぐ輪廻",
+    "difficulty": "MAS",
+    "constant": 14.4,
+    "level": "14",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/8b925b2224127b9a.webp",
+    "bpm": 145,
+    "notes": {
+      "total": 1217,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3103",
+    "title": "バゥムクゥヘン・エンドロゥル",
+    "difficulty": "BAS",
+    "constant": 2,
+    "level": "2",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/413ed50579b517bc.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3103",
+    "title": "バゥムクゥヘン・エンドロゥル",
+    "difficulty": "ADV",
+    "constant": 5,
+    "level": "5",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/413ed50579b517bc.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3103",
+    "title": "バゥムクゥヘン・エンドロゥル",
+    "difficulty": "EXP",
+    "constant": 9.5,
+    "level": "9+",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/413ed50579b517bc.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3103",
+    "title": "バゥムクゥヘン・エンドロゥル",
+    "difficulty": "MAS",
+    "constant": 13.2,
+    "level": "13",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/413ed50579b517bc.webp",
+    "bpm": null,
+    "notes": {
+      "total": 1259,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3104",
+    "title": "愛言葉V",
+    "difficulty": "BAS",
+    "constant": 2,
+    "level": "2",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/c0a47889ba5a72df.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3104",
+    "title": "愛言葉V",
+    "difficulty": "ADV",
+    "constant": 5,
+    "level": "5",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/c0a47889ba5a72df.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3104",
+    "title": "愛言葉V",
+    "difficulty": "EXP",
+    "constant": 9,
+    "level": "9",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/c0a47889ba5a72df.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3104",
+    "title": "愛言葉V",
+    "difficulty": "MAS",
+    "constant": 12.8,
+    "level": "12+",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/c0a47889ba5a72df.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3105",
+    "title": "CENSORED!!",
+    "difficulty": "BAS",
+    "constant": 3,
+    "level": "3",
+    "genre": "東方Project",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/20e622b5483f5d05.webp",
+    "bpm": 195,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3105",
+    "title": "CENSORED!!",
+    "difficulty": "ADV",
+    "constant": 7.5,
+    "level": "7+",
+    "genre": "東方Project",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/20e622b5483f5d05.webp",
+    "bpm": 195,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3105",
+    "title": "CENSORED!!",
+    "difficulty": "EXP",
+    "constant": 11.8,
+    "level": "11+",
+    "genre": "東方Project",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/20e622b5483f5d05.webp",
+    "bpm": 195,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3105",
+    "title": "CENSORED!!",
+    "difficulty": "MAS",
+    "constant": 14.5,
+    "level": "14+",
+    "genre": "東方Project",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/20e622b5483f5d05.webp",
+    "bpm": 195,
+    "notes": {
+      "total": 1870,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3188",
+    "title": "Triumph & Regret",
+    "difficulty": "BAS",
+    "constant": 3,
+    "level": "3",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/4edc7351df06a43c.webp",
+    "bpm": 175,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3188",
+    "title": "Triumph & Regret",
+    "difficulty": "ADV",
+    "constant": 7,
+    "level": "7",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/4edc7351df06a43c.webp",
+    "bpm": 175,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3188",
+    "title": "Triumph & Regret",
+    "difficulty": "EXP",
+    "constant": 11.9,
+    "level": "11+",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/4edc7351df06a43c.webp",
+    "bpm": 175,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3188",
+    "title": "Triumph & Regret",
+    "difficulty": "MAS",
+    "constant": 15.1,
+    "level": "15",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/4edc7351df06a43c.webp",
+    "bpm": 175,
+    "notes": {
+      "total": 1799,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3106",
+    "title": "終の舞姫",
+    "difficulty": "BAS",
+    "constant": 4,
+    "level": "4",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/40281e8c1c17a86c.webp",
+    "bpm": 202,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3106",
+    "title": "終の舞姫",
+    "difficulty": "ADV",
+    "constant": 7.5,
+    "level": "7+",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/40281e8c1c17a86c.webp",
+    "bpm": 202,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3106",
+    "title": "終の舞姫",
+    "difficulty": "EXP",
+    "constant": 13.3,
+    "level": "13",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/40281e8c1c17a86c.webp",
+    "bpm": 202,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3106",
+    "title": "終の舞姫",
+    "difficulty": "MAS",
+    "constant": 15.1,
+    "level": "15",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/40281e8c1c17a86c.webp",
+    "bpm": 202,
+    "notes": {
+      "total": 2248,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3107",
+    "title": "It Go",
+    "difficulty": "BAS",
+    "constant": 3,
+    "level": "3",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/84abc7f9479597f4.webp",
+    "bpm": 320,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3107",
+    "title": "It Go",
+    "difficulty": "ADV",
+    "constant": 7,
+    "level": "7",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/84abc7f9479597f4.webp",
+    "bpm": 320,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3107",
+    "title": "It Go",
+    "difficulty": "EXP",
+    "constant": 13.4,
+    "level": "13",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/84abc7f9479597f4.webp",
+    "bpm": 320,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3107",
+    "title": "It Go",
+    "difficulty": "MAS",
+    "constant": 14.7,
+    "level": "14+",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/84abc7f9479597f4.webp",
+    "bpm": 320,
+    "notes": {
+      "total": 1817,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3119",
+    "title": "サイクルヒット",
+    "difficulty": "BAS",
+    "constant": 3,
+    "level": "3",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/a064bf850ece4055.webp",
+    "bpm": 175,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3119",
+    "title": "サイクルヒット",
+    "difficulty": "ADV",
+    "constant": 6,
+    "level": "6",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/a064bf850ece4055.webp",
+    "bpm": 175,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3119",
+    "title": "サイクルヒット",
+    "difficulty": "EXP",
+    "constant": 11.7,
+    "level": "11+",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/a064bf850ece4055.webp",
+    "bpm": 175,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3119",
+    "title": "サイクルヒット",
+    "difficulty": "MAS",
+    "constant": 14.2,
+    "level": "14",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/a064bf850ece4055.webp",
+    "bpm": 175,
+    "notes": {
+      "total": 2135,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3120",
+    "title": "Avenue",
+    "difficulty": "BAS",
+    "constant": 2,
+    "level": "2",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/f204147b6f3029a7.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3120",
+    "title": "Avenue",
+    "difficulty": "ADV",
+    "constant": 5,
+    "level": "5",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/f204147b6f3029a7.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3120",
+    "title": "Avenue",
+    "difficulty": "EXP",
+    "constant": 10.9,
+    "level": "10+",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/f204147b6f3029a7.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3120",
+    "title": "Avenue",
+    "difficulty": "MAS",
+    "constant": 13.1,
+    "level": "13",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/f204147b6f3029a7.webp",
+    "bpm": null,
+    "notes": {
+      "total": 1157,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3121",
+    "title": "Riot in the System feat. 社築",
+    "difficulty": "BAS",
+    "constant": 3,
+    "level": "3",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/fb363bfb34af3912.webp",
+    "bpm": 200,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3121",
+    "title": "Riot in the System feat. 社築",
+    "difficulty": "ADV",
+    "constant": 6,
+    "level": "6",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/fb363bfb34af3912.webp",
+    "bpm": 200,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3121",
+    "title": "Riot in the System feat. 社築",
+    "difficulty": "EXP",
+    "constant": 11.1,
+    "level": "11",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/fb363bfb34af3912.webp",
+    "bpm": 200,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3121",
+    "title": "Riot in the System feat. 社築",
+    "difficulty": "MAS",
+    "constant": 14.3,
+    "level": "14",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/fb363bfb34af3912.webp",
+    "bpm": 200,
+    "notes": {
+      "total": 2879,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3122",
+    "title": "Sequence Breaker",
+    "difficulty": "BAS",
+    "constant": 4,
+    "level": "4",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/407a637fbb748440.webp",
+    "bpm": 216,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3122",
+    "title": "Sequence Breaker",
+    "difficulty": "ADV",
+    "constant": 7.5,
+    "level": "7+",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/407a637fbb748440.webp",
+    "bpm": 216,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3122",
+    "title": "Sequence Breaker",
+    "difficulty": "EXP",
+    "constant": 12.1,
+    "level": "12",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/407a637fbb748440.webp",
+    "bpm": 216,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3122",
+    "title": "Sequence Breaker",
+    "difficulty": "MAS",
+    "constant": 14.9,
+    "level": "14+",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/407a637fbb748440.webp",
+    "bpm": 216,
+    "notes": {
+      "total": 2512,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3096",
+    "title": "QUATTUORUX",
+    "difficulty": "BAS",
+    "constant": 4,
+    "level": "4",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/d3da5bd4d8f17a68.webp",
+    "bpm": 220,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3096",
+    "title": "QUATTUORUX",
+    "difficulty": "ADV",
+    "constant": 8,
+    "level": "8",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/d3da5bd4d8f17a68.webp",
+    "bpm": 220,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3096",
+    "title": "QUATTUORUX",
+    "difficulty": "EXP",
+    "constant": 12.5,
+    "level": "12+",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/d3da5bd4d8f17a68.webp",
+    "bpm": 220,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3096",
+    "title": "QUATTUORUX",
+    "difficulty": "MAS",
+    "constant": 14.9,
+    "level": "14+",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/d3da5bd4d8f17a68.webp",
+    "bpm": 220,
+    "notes": {
+      "total": 4141,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3108",
+    "title": "浮世絵横丁",
+    "difficulty": "BAS",
+    "constant": 3,
+    "level": "3",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/4365fc520d73aab0.webp",
+    "bpm": 192,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3108",
+    "title": "浮世絵横丁",
+    "difficulty": "ADV",
+    "constant": 6,
+    "level": "6",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/4365fc520d73aab0.webp",
+    "bpm": 192,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3108",
+    "title": "浮世絵横丁",
+    "difficulty": "EXP",
+    "constant": 12.8,
+    "level": "12+",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/4365fc520d73aab0.webp",
+    "bpm": 192,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3108",
+    "title": "浮世絵横丁",
+    "difficulty": "MAS",
+    "constant": 14.9,
+    "level": "14+",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/4365fc520d73aab0.webp",
+    "bpm": 192,
+    "notes": {
+      "total": 2017,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3131",
+    "title": "furioso melodia",
+    "difficulty": "BAS",
+    "constant": 3,
+    "level": "3",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/899a0ae2824e22c0.webp",
+    "bpm": 155,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3131",
+    "title": "furioso melodia",
+    "difficulty": "ADV",
+    "constant": 6,
+    "level": "6",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/899a0ae2824e22c0.webp",
+    "bpm": 155,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3131",
+    "title": "furioso melodia",
+    "difficulty": "EXP",
+    "constant": 11.6,
+    "level": "11+",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/899a0ae2824e22c0.webp",
+    "bpm": 155,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3131",
+    "title": "furioso melodia",
+    "difficulty": "MAS",
+    "constant": 15,
+    "level": "15",
+    "genre": "VARIETY",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/899a0ae2824e22c0.webp",
+    "bpm": 155,
+    "notes": {
+      "total": 2010,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3097",
+    "title": "OTOGEMA",
+    "difficulty": "BAS",
+    "constant": 3,
+    "level": "3",
+    "genre": "ゲキマイ",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/00bc31d9dc03ec80.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3097",
+    "title": "OTOGEMA",
+    "difficulty": "ADV",
+    "constant": 6,
+    "level": "6",
+    "genre": "ゲキマイ",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/00bc31d9dc03ec80.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3097",
+    "title": "OTOGEMA",
+    "difficulty": "EXP",
+    "constant": 10.1,
+    "level": "10",
+    "genre": "ゲキマイ",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/00bc31d9dc03ec80.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3097",
+    "title": "OTOGEMA",
+    "difficulty": "MAS",
+    "constant": 13.3,
+    "level": "13",
+    "genre": "ゲキマイ",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/00bc31d9dc03ec80.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3109",
+    "title": "薄明アーカイブ",
+    "difficulty": "BAS",
+    "constant": 3,
+    "level": "3",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/6c5bccf913f502f1.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3109",
+    "title": "薄明アーカイブ",
+    "difficulty": "ADV",
+    "constant": 6,
+    "level": "6",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/6c5bccf913f502f1.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3109",
+    "title": "薄明アーカイブ",
+    "difficulty": "EXP",
+    "constant": 10,
+    "level": "10",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/6c5bccf913f502f1.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3109",
+    "title": "薄明アーカイブ",
+    "difficulty": "MAS",
+    "constant": 13.7,
+    "level": "13+",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/6c5bccf913f502f1.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3110",
+    "title": "冥王",
+    "difficulty": "BAS",
+    "constant": 3,
+    "level": "3",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/2f2e2fcf6facb26e.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3110",
+    "title": "冥王",
+    "difficulty": "ADV",
+    "constant": 6,
+    "level": "6",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/2f2e2fcf6facb26e.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3110",
+    "title": "冥王",
+    "difficulty": "EXP",
+    "constant": 11.3,
+    "level": "11",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/2f2e2fcf6facb26e.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3110",
+    "title": "冥王",
+    "difficulty": "MAS",
+    "constant": 15.1,
+    "level": "15",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/2f2e2fcf6facb26e.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3111",
+    "title": "メイクアップ♡マイえんじぇる！",
+    "difficulty": "BAS",
+    "constant": 3,
+    "level": "3",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/0343bfe32849fafe.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3111",
+    "title": "メイクアップ♡マイえんじぇる！",
+    "difficulty": "ADV",
+    "constant": 6,
+    "level": "6",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/0343bfe32849fafe.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3111",
+    "title": "メイクアップ♡マイえんじぇる！",
+    "difficulty": "EXP",
+    "constant": 9,
+    "level": "9",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/0343bfe32849fafe.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3111",
+    "title": "メイクアップ♡マイえんじぇる！",
+    "difficulty": "MAS",
+    "constant": 13.4,
+    "level": "13",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/0343bfe32849fafe.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3112",
+    "title": "cryonova",
+    "difficulty": "BAS",
+    "constant": 3,
+    "level": "3",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/9d95928326cc33bc.webp",
+    "bpm": 165,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3112",
+    "title": "cryonova",
+    "difficulty": "ADV",
+    "constant": 7,
+    "level": "7",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/9d95928326cc33bc.webp",
+    "bpm": 165,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3112",
+    "title": "cryonova",
+    "difficulty": "EXP",
+    "constant": 11.4,
+    "level": "11",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/9d95928326cc33bc.webp",
+    "bpm": 165,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3112",
+    "title": "cryonova",
+    "difficulty": "MAS",
+    "constant": 14.5,
+    "level": "14+",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/9d95928326cc33bc.webp",
+    "bpm": 165,
+    "notes": {
+      "total": 1965,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3195",
+    "title": "RiZiNG ENERZY -Overclock-",
+    "difficulty": "BAS",
+    "constant": 4,
+    "level": "4",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/7dcf490661de1c53.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3195",
+    "title": "RiZiNG ENERZY -Overclock-",
+    "difficulty": "ADV",
+    "constant": 9.5,
+    "level": "9+",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/7dcf490661de1c53.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3195",
+    "title": "RiZiNG ENERZY -Overclock-",
+    "difficulty": "EXP",
+    "constant": 13.7,
+    "level": "13+",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/7dcf490661de1c53.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3195",
+    "title": "RiZiNG ENERZY -Overclock-",
+    "difficulty": "MAS",
+    "constant": 15.3,
+    "level": "15",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/7dcf490661de1c53.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3114",
+    "title": "十万年の孤独",
+    "difficulty": "BAS",
+    "constant": 3,
+    "level": "3",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/ab6fc75f9294bdd6.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3114",
+    "title": "十万年の孤独",
+    "difficulty": "ADV",
+    "constant": 6,
+    "level": "6",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/ab6fc75f9294bdd6.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3114",
+    "title": "十万年の孤独",
+    "difficulty": "EXP",
+    "constant": 10.2,
+    "level": "10",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/ab6fc75f9294bdd6.webp",
+    "bpm": null,
+    "notes": {
+      "total": 0,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3114",
+    "title": "十万年の孤独",
+    "difficulty": "MAS",
+    "constant": 14.6,
+    "level": "14+",
+    "genre": "ORIGINAL",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://image.chunisupport.net/jackets/chunithm/ab6fc75f9294bdd6.webp",
+    "bpm": null,
     "notes": {
       "total": 0,
       "tap": 0,
