@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { isIosApp } from "../core/iosBridge";
 import type { WorkspaceRegion } from "../core/regions";
-import { SCORE_SOURCE_LABELS, type ExternalScoreSource } from "../core/sources";
+import type { ExternalScoreSource } from "../core/sources";
 import { SYNC_SOURCE, SYNC_SOURCES } from "../syncTypes";
 import { SourceSyncControls, type useSourceSync } from "./SourceSyncControls";
 import type { useCoverDownload } from "./useCoverDownload";
@@ -115,7 +115,13 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
       </header>
       <div className="workspace-settings-content">
         <section className={`account-data-toolbar${dataActions ? " account-data-toolbar-expanded" : ""}`} aria-labelledby="account-data-title">
-          <h3 id="account-data-title">本地数据</h3>
+          <h3 id="account-data-title">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <ellipse cx="12" cy="5.5" rx="8" ry="3" />
+              <path d="M4 5.5v13c0 4 16 4 16 0v-13M4 12c0 4 16 4 16 0" />
+            </svg>
+            本地数据
+          </h3>
           <div className="account-data-actions">
             {dataActions && <>
               <button type="button" disabled={dataActions.busy} onClick={() => backupFile.current?.click()}>导入备份</button>
@@ -135,7 +141,12 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
         </section>
         <section className="workspace-source-settings" aria-labelledby="workspace-sources-title">
           <div className="workspace-source-heading">
-            <h3 id="workspace-sources-title">成绩来源</h3>
+            <h3 id="workspace-sources-title">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 17a5 5 0 0 1-.9-9.92 6.5 6.5 0 0 1 12.4 1.56A4.25 4.25 0 0 1 17 17M12 12v9m-3-3 3 3 3-3" />
+              </svg>
+              成绩来源
+            </h3>
             {!isChina && <div ref={sourcePicker} className="workspace-source-control"
               onBlur={event => {
                 const next = event.relatedTarget;
@@ -184,12 +195,9 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
           <article id="workspace-source-card" className={`source-card ${source}`}>
             <div className="source-card-heading">
               <h3>{card.title}</h3>
-              <div className="source-card-tools">
-                <span className={`score-source ${source}`}>{SCORE_SOURCE_LABELS[source]}</span>
-                <button type="button" className="source-help-button" aria-haspopup="dialog" aria-controls="source-help"
-                  aria-label={usesToken ? "查看国服落雪同步帮助" : `查看 ${helpTitle}`}
-                  onClick={() => help.current?.showModal()}>?</button>
-              </div>
+              <button type="button" className="source-help-button" aria-haspopup="dialog" aria-controls="source-help"
+                aria-label={usesToken ? "查看国服落雪同步帮助" : `查看 ${helpTitle}`}
+                onClick={() => help.current?.showModal()}>?</button>
             </div>
             <SourceSyncControls key={source} source={source} controller={sourceSync} />
             <div className="source-actions split">

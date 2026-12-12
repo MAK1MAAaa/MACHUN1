@@ -608,10 +608,11 @@ async function verifyB30Preview(page: Page, origin: string, viewports: ReadonlyA
   const preview = page.getByRole('list', { name: 'B30 分表预览', exact: true });
   await preview.waitFor();
   assert.equal(await preview.getByRole('button').count(), B30_SIZE);
+  await page.evaluate(() => document.fonts.ready);
 
-  for (const [width, height] of viewports) {
+  async function verifyLayout(width: number, height: number, top = 0, bottom = 0, minCover = 1) {
     await page.setViewportSize({ width, height });
-    const layout = await preview.evaluate(grid => {
+    const layout = await preview.evaluate((grid, { top, bottom, minCover }) => {
       const slots = Array.from(grid.children);
       const viewportWidth = window.visualViewport?.width ?? document.documentElement.clientWidth;
       const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
@@ -619,11 +620,19 @@ async function verifyB30Preview(page: Page, origin: string, viewports: ReadonlyA
       return {
         insideViewport: slots.every(slot => {
           const box = slot.getBoundingClientRect();
-          return box.left >= -1 && box.top >= -1 && box.right <= viewportWidth + 1 && box.bottom <= viewportHeight + 1;
+          return box.left >= -1 && box.top >= top - 1 && box.right <= viewportWidth + 1 && box.bottom <= viewportHeight - bottom + 1;
+        }),
+        squareCovers: slots.every(slot => {
+          const card = slot.querySelector('.b30-preview-card')?.getBoundingClientRect();
+          const cover = slot.querySelector('.b30-preview-cover')?.getBoundingClientRect();
+          return card && cover && Math.min(cover.width, cover.height) >= minCover && Math.abs(cover.width - cover.height) <= 1
+            && cover.left >= card.left - 1 && cover.top >= card.top - 1
+            && cover.right <= card.right + 1 && cover.bottom <= card.bottom + 1;
         }),
         textFits: slots.every(slot => {
           const box = slot.getBoundingClientRect();
-          return Array.from(slot.querySelectorAll('.b30-preview-score, .b30-preview-rating')).every(metric => {
+          const metrics = slot.querySelectorAll('.b30-preview-score, .b30-preview-rating');
+          return metrics.length === 2 && Array.from(metrics).every(metric => {
             const text = document.createRange();
             text.selectNodeContents(metric);
             const rect = text.getBoundingClientRect();
@@ -638,16 +647,31 @@ async function verifyB30Preview(page: Page, origin: string, viewports: ReadonlyA
         noScrollToView: window.scrollX === 0 && window.scrollY === 0
           && grid.scrollWidth <= grid.clientWidth && grid.scrollHeight <= grid.clientHeight,
       };
-    });
-    assert.deepEqual(layout, { insideViewport: true, textFits: true, navClear: true, noScrollToView: true }, `B30 preview at ${width}×${height}`);
+    }, { top, bottom, minCover });
+    assert.deepEqual(layout, { insideViewport: true, squareCovers: true, textFits: true, navClear: true, noScrollToView: true },
+      `B30 preview at ${width}×${height}`);
     assert.equal(await preview.locator('.b30-preview-difficulty:visible').count(), difficultyVisible ? B30_SIZE : 0,
       `B30 difficulty labels at ${width}×${height}`);
+  }
+
+  for (const [width, height] of viewports) await verifyLayout(width, height);
+  if (!difficultyVisible) {
+    const session = await page.context().newCDPSession(page);
+    const insets = { top: 62, right: 0, bottom: 34, left: 0 };
+    await session.send('Emulation.setSafeAreaInsetsOverride', { insets });
+    await verifyLayout(402, 874, insets.top, insets.bottom, 54);
+    await session.detach();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
   }
 
   const lastCard = preview.getByRole('button', { name: /^第 30 位，/ });
   await lastCard.press('Enter');
   const details = page.locator('.song-details-dialog');
   await details.waitFor();
+  if (!difficultyVisible) {
+    assert.equal(await details.evaluate(dialog => dialog.getAnimations({ subtree: true }).length), 0,
+      'reduced motion disables song detail animations');
+  }
   await page.keyboard.press('Escape');
   await details.waitFor({ state: 'hidden' });
   await lastCard.and(page.locator(':focus')).waitFor();

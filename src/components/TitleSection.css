@@ -21,10 +21,16 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 12px;
-  margin-bottom: 14px;
+  justify-content: center;
+  padding-block: 12px;
+  margin-bottom: 18px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(110deg, #eef3ff, #fafbff 50%, #f1edff);
   color: var(--text);
   line-height: 1.3;
 }
+
+.title-plate-preview, .title-plate-name { animation: reveal var(--motion-base) var(--ease-out); }
 
 .title-plate-preview {
   display: block;
@@ -60,12 +66,17 @@
 
 .title-difficulty-progress {
   margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   white-space: nowrap;
   font-family: var(--font-numeric);
-  color: var(--muted);
-  font-size: 0.8rem;
+  color: var(--cyan);
+  font-size: 0.85rem;
   font-weight: 700;
 }
+.title-difficulty-progress svg { width: 22px; height: 22px; }
+.title-difficulty-progress circle { transition: stroke-dashoffset 380ms var(--ease-out); }
 
 .title-plate-state {
   position: absolute;
@@ -94,8 +105,15 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: rgba(16, 185, 129, 0.42);
+  background: rgba(16, 185, 129, 0.28);
+  background-image: linear-gradient(135deg, transparent 50%, #00503885);
   box-shadow: inset 0 0 0 2px #34d399;
+}
+
+@media (max-width: 360px) {
+  .title-section .workspace-section-header { gap: 6px; }
+  .title-difficulty-progress { gap: 4px; font-size: 0.74rem; }
+  .title-difficulty-progress svg { width: 18px; height: 18px; }
 }
 
 .title-cover-achieved::after {

@@ -120,6 +120,7 @@ export function WorkspaceNavigation({ activePanel, onSelect }: {
 
   // Fractions of the available travel keep the button in bounds after rotation or a safe-area change.
   const placement = {
+    "--nav-index": PANELS.findIndex(panel => panel.id === activePanel),
     "--nav-x": `${position.x * 100}%`,
     "--nav-above": `${position.y}fr`,
     "--nav-below": `${1 - position.y}fr`,

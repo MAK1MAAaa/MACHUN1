@@ -61,7 +61,11 @@ export function ImageExportDialog({ file, label, missingCovers, previewAlt, onCl
     <div className="image-export-content">
       <header className="image-export-heading">
         <div><span className="eyebrow">IMAGE EXPORT</span><h2 id={titleId}>{label} 图片预览</h2></div>
-        <button type="button" className="image-export-close" aria-label="关闭图片预览" onClick={onClose}>×</button>
+        <button type="button" className="image-export-close" aria-label="关闭图片预览" onClick={onClose}>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
       </header>
       {!native && <p className="image-export-note">图片已生成。手机可长按图片保存，也可以使用下方保存按钮。</p>}
       {missingCovers > 0 && <p className="image-export-note">{missingCovers} 张曲绘加载失败，已使用占位图。</p>}

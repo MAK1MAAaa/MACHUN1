@@ -6,11 +6,11 @@
 .constant-table-section.workspace-section {
   padding: 0;
   overflow: hidden;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--line-soft);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(14px);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-panel);
+  backdrop-filter: none;
 }
 
 .workspace-section-header {
@@ -20,6 +20,7 @@
   min-height: clamp(56px, calc(56px + (100vw - 660px) * 0.08), 64px);
   padding: 0 var(--workspace-section-inset);
   border-bottom: 1px solid var(--line-soft);
+  background: linear-gradient(110deg, white 20%, var(--surface-hover));
 }
 
 .workspace-section-heading {
@@ -33,4 +34,33 @@
 .workspace-section-content {
   min-width: 0;
   padding: var(--workspace-section-inset);
+}
+
+.workspace-section :is(.records-filter, .constant-table-filters select, .constant-table-filter-select) {
+  appearance: none;
+  padding-inline: 12px 30px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%235b6985' stroke-width='1.8' fill='none' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 9px center / 16px;
+  border-color: var(--line-soft);
+  text-overflow: ellipsis;
+  transition: background-color var(--motion-fast), border-color var(--motion-fast), box-shadow var(--motion-fast);
+}
+
+.workspace-section :is(.records-filter, .constant-table-filters select, .constant-table-filter-select):focus {
+  background-color: white;
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px var(--cyan-soft);
+}
+
+@media (forced-colors: active) {
+  .workspace-section :is(.records-filter, .constant-table-filters select, .constant-table-filter-select) {
+    appearance: auto;
+    background-image: none;
+    padding-inline: 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  .workspace-section { --workspace-section-inset: 12px; }
+  .workspace-section-heading { font-size: 1.16rem; }
 }

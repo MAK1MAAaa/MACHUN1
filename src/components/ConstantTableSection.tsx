@@ -153,6 +153,9 @@ export function ConstantTableSection({ scores, onOpenSong, active = true }: {
   return <><WorkspaceSection id="constant-table-title" title="定数表" className="constant-table-section"
     headingAction={<button type="button" className="constant-table-export" onClick={() => { void exportImage(); }}
       disabled={exporting || groups.length === 0}>
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M10 2v10m-4-4 4 4 4-4M3 12v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" />
+      </svg>
       {exporting ? "正在生成图片" : "导出图片"}
     </button>}>
     <div className="constant-table-filters" aria-label="定数表筛选">

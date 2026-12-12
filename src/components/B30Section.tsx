@@ -96,8 +96,8 @@ export function B30Section({ id, active, data, exporting, exportDisabled, onExpo
           <button type="button" className="b30-preview-card" aria-haspopup="dialog"
             aria-label={`第 ${rank} 位，${slot.title}，${chartLabel}，分数 ${score}，Rating ${rating}，${achievement}`}
             title={`${slot.title} · ${chartLabel} · ${score} · Rating ${rating}`} onClick={() => onOpenSong(slot)}>
-            <span className="b30-preview-rank" aria-hidden="true">{rankLabel}</span>
             <span className="b30-preview-cover cover-image" aria-hidden="true">
+              <span className="b30-preview-rank">{rankLabel}</span>
               {jacket && <img key={jacket} src={jacket} alt="" loading="lazy" decoding="async" crossOrigin="anonymous"
                 onError={event => { event.currentTarget.style.opacity = "0"; }} />}
             </span>
