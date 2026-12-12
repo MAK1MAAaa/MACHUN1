@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import type { B30ExportSlot, B30ExportV3 } from "../core/b30Export";
 import { coverImageUrl } from "../core/coverUrls";
-import { formatScore, scoreGrade } from "../core/rating";
+import { formatScore, ratingTier, scoreGrade } from "../core/rating";
 import { COMBO_LABELS } from "../core/scoreAchievements";
 import { CoverRevisionContext } from "./coverRevision";
 import "./B30Section.css";
@@ -30,6 +30,7 @@ export function B30Section({ id, active, data, exporting, exportDisabled, onExpo
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportControl = useRef<HTMLDivElement>(null);
   const exportToggle = useRef<HTMLButtonElement>(null);
+  const average = data.summary.average.toFixed(4);
 
   useEffect(() => {
     if (!exportMenuOpen) return;
@@ -49,7 +50,9 @@ export function B30Section({ id, active, data, exporting, exportDisabled, onExpo
     <div className="b30-toolbar">
       <div className="b30-heading">
         <h2 id="b30-title">BEST 30</h2>
-        <div className="b30-rating"><span>Rating</span><strong>{data.summary.average.toFixed(4)}</strong></div>
+        <div className="b30-rating" data-tier={ratingTier(Number(average))}>
+          <span>Rating</span><strong>{average}</strong>
+        </div>
       </div>
       <div ref={exportControl} className="b30-export-control" data-expanded={exportMenuOpen}
         onBlur={event => {
@@ -109,7 +112,7 @@ export function B30Section({ id, active, data, exporting, exportDisabled, onExpo
               </span>
               <span className="b30-preview-metrics">
                 <strong className="b30-preview-score">{score}</strong>
-                <span className="b30-preview-rating">{rating}</span>
+                <span className="b30-preview-rating rating-cell" data-tier={ratingTier(slot.rating)}>{rating}</span>
               </span>
             </span>
           </button>

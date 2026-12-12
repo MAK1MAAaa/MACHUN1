@@ -19,13 +19,26 @@ type Position = { x: number; y: number };
 type Drag = {
   id: number;
   start: Position;
-  origin: Position;
-  range: Position;
-  movedTo?: Position;
+  area: DOMRect;
+  button: DOMRect;
+  grip: Position;
+  moved: boolean;
 };
 
 function clamp(value: number) {
   return Math.max(0, Math.min(1, value));
+}
+
+function snapToEdge({ area, button, grip }: Drag, clientX: number, clientY: number): Position {
+  // Pick the closest edge in pixels using the circle's centre, then fit the restored pill.
+  const x = clientX - area.left + (0.5 - grip.x) * button.height;
+  const y = clientY - area.top + (0.5 - grip.y) * button.height;
+  const left = clamp((x - button.width / 2) / Math.max(1, area.width - button.width));
+  const top = clamp((y - button.height / 2) / Math.max(1, area.height - button.height));
+  if (Math.min(x, area.width - x) < Math.min(y, area.height - y)) {
+    return { x: x < area.width / 2 ? 0 : 1, y: top };
+  }
+  return { x: left, y: y < area.height / 2 ? 0 : 1 };
 }
 
 function loadPosition(): Position {
@@ -42,6 +55,7 @@ export function WorkspaceNavigation({ activePanel, onSelect }: {
 }) {
   const [expanded, setExpanded] = useState(false);
   const [position, setPosition] = useState(loadPosition);
+  const [motion, setMotion] = useState<"idle" | "dragging" | "settling">("idle");
   const drag = useRef<Drag | null>(null);
   const skipClick = useRef(false);
   const listId = useId();
@@ -58,35 +72,37 @@ export function WorkspaceNavigation({ activePanel, onSelect }: {
     drag.current = {
       id: event.pointerId,
       start: { x: event.clientX, y: event.clientY },
-      origin: position,
-      range: { x: Math.max(1, area.width - button.width), y: Math.max(1, area.height - button.height) },
+      area, button, moved: false,
+      grip: { x: (event.clientX - button.left) / button.width, y: (event.clientY - button.top) / button.height },
     };
   }
 
   function moveDrag(event: ReactPointerEvent<HTMLButtonElement>) {
     const active = drag.current;
     if (active?.id !== event.pointerId) return;
-    const dx = event.clientX - active.start.x;
-    const dy = event.clientY - active.start.y;
-    if (!active.movedTo && Math.hypot(dx, dy) < 6) return;
-    active.movedTo = {
-      x: clamp(active.origin.x + dx / active.range.x),
-      y: clamp(active.origin.y + dy / active.range.y),
-    };
-    setPosition(active.movedTo);
+    if (!active.moved) {
+      if (Math.hypot(event.clientX - active.start.x, event.clientY - active.start.y) < 6) return;
+      active.moved = true;
+      setExpanded(false);
+      setMotion("dragging");
+    }
+    // Keep the grab point under the finger as the label contracts, without measuring each frame.
+    const { style } = event.currentTarget;
+    style.setProperty("--drag-x", `${event.clientX - active.area.left}px - ${active.grip.x * 100}%`);
+    style.setProperty("--drag-y", `${event.clientY - active.area.top}px - ${active.grip.y * 100}%`);
   }
 
   function endDrag(event: ReactPointerEvent<HTMLButtonElement>) {
     const active = drag.current;
     if (active?.id !== event.pointerId) return;
     drag.current = null;
-    if (!active.movedTo) return;
+    if (!active.moved) return;
     skipClick.current = true;
-    if (event.type !== "pointerup") {
-      setPosition(active.origin);
-      return;
-    }
-    try { localStorage.setItem(POSITION_KEY, JSON.stringify(active.movedTo)); }
+    setMotion(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "idle" : "settling");
+    if (event.type !== "pointerup") return;
+    const next = snapToEdge(active, event.clientX, event.clientY);
+    setPosition(next);
+    try { localStorage.setItem(POSITION_KEY, JSON.stringify(next)); }
     catch { /* Keep the position for the current page. */ }
   }
 
@@ -121,7 +137,8 @@ export function WorkspaceNavigation({ activePanel, onSelect }: {
   // Fractions of the available travel keep the button in bounds after rotation or a safe-area change.
   const placement = {
     "--nav-index": PANELS.findIndex(panel => panel.id === activePanel),
-    "--nav-x": `${position.x * 100}%`,
+    "--nav-ratio-x": position.x,
+    "--nav-ratio-y": position.y,
     "--nav-above": `${position.y}fr`,
     "--nav-below": `${1 - position.y}fr`,
   } as CSSProperties;
@@ -134,6 +151,10 @@ export function WorkspaceNavigation({ activePanel, onSelect }: {
       }
     }}>
     <button ref={toggle} type="button" className="workspace-navigation-toggle" aria-expanded={expanded} aria-controls={listId}
+      aria-label="导航" data-motion={motion}
+      onAnimationEnd={event => {
+        if (event.target === event.currentTarget && motion === "settling") setMotion("idle");
+      }}
       onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag}
       onPointerCancel={endDrag} onLostPointerCapture={endDrag}
       onClick={event => {
@@ -144,7 +165,7 @@ export function WorkspaceNavigation({ activePanel, onSelect }: {
       <svg viewBox="0 0 20 20" aria-hidden="true">
         <path d={expanded ? "M5 5l10 10M15 5L5 15" : "M4 4h4v4H4zm8 0h4v4h-4zm0 8h4v4h-4zm-8 0h4v4H4z"} />
       </svg>
-      导航
+      <span>导航</span>
     </button>
     <nav id={listId} className="workspace-navigation-panel" aria-label="工作台导航">
       <ul>

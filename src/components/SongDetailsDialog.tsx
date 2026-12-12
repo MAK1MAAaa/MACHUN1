@@ -83,9 +83,27 @@ export function SongDetailsDialog({ region, chart, charts, scores, aliases, pers
       </header>
 
       <dl className="song-details-metadata">
-        <div><dt>类别</dt><dd>{chart.genre || "—"}</dd></div>
-        <div><dt>添加版本</dt><dd>{chart.version || "—"}</dd></div>
-        <div><dt>BPM</dt><dd>{chart.bpm ?? "—"}</dd></div>
+        <div>
+          <dt>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></svg>
+            类别
+          </dt>
+          <dd>{chart.genre || "—"}</dd>
+        </div>
+        <div>
+          <dt>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5" /></svg>
+            版本
+          </dt>
+          <dd>{chart.version || "—"}</dd>
+        </div>
+        <div>
+          <dt>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5" /></svg>
+            BPM
+          </dt>
+          <dd>{chart.bpm ?? "—"}</dd>
+        </div>
       </dl>
 
       <ul className="song-details-charts" aria-label="谱面等级、定数、成绩与上线日期">

@@ -17,7 +17,7 @@ pnpm start
 
 ### iPhone
 
-`machun1` 1.0.0 支持 iOS 17 及以上。可从 GitHub Releases 下载未签名 IPA，也可在安装了 Xcode 的 Mac 上运行 `pnpm ios:ipa` 自行构建。真机安装需要签名，请自行选择适合设备的安装方式。[下载 1.0.0](https://github.com/MAK1MAAaa/MACHUN1/releases/tag/v1.0.0) · [本地构建](docs/local.md#ios-build)
+`machun1` 1.0.1 支持 iOS 17 及以上。可从 GitHub Releases 下载未签名 IPA，也可在安装了 Xcode 的 Mac 上运行 `pnpm ios:ipa` 自行构建。真机安装需要签名，请自行选择适合设备的安装方式。[下载 1.0.1](https://github.com/MAK1MAAaa/MACHUN1/releases/tag/v1.0.1) · [本地构建](docs/local.md#ios-build)
 
 ## 工作台
 
@@ -88,6 +88,7 @@ pnpm start
 - **第三方同步**　绑定与同步受来源服务的登录验证、接口变更及服务状态影响。请使用有权访问的账号和数据，并遵守对应服务的使用规则。[成绩来源说明](docs/usage.md#sync)
 - **凭据与备份**　绑定、同步和资源加载会联系相应的第三方服务。请妥善保管个人 API Token、网页登录会话和本机数据目录。分享成绩图或备份前，请确认其中的昵称及成绩适合公开。[数据存放与备份](docs/local.md#restore-data)
 - **第三方素材**　CHUNITHM／中二节奏的商标、曲绘、称号牌面、评级图标及外部数据归各自权利人所有，使用时请遵循相应来源的条件。[应用素材来源](src/assets/README.md)
+- **区服切换**　切换动画中的[两款字标](src/assets/region/)由本项目独立绘制，配色和排版参考[国服《中二节奏 2027》官方公告](https://www.bilibili.com/opus/1241473035844714514)和[日服《CHUNITHM Mate PLUS》官网](https://chunithm.sega.jp/)。
 
 ## 致谢
 

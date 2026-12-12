@@ -105,7 +105,7 @@ describe("records section", () => {
     expect(visiblePageText).toMatch(/\/\s*2/);
   });
 
-  it("shows difficulty, display level, and constant in separate cells", () => {
+  it("pairs difficulty with the constant on cards and preserves the separate desktop columns", () => {
     const chart = catalog.find((entry) => entry.id === "53" && entry.difficulty === "MAS")!;
     const html = renderRecords([{
       id: chart.id, title: chart.title, difficulty: chart.difficulty, constant: chart.constant,
@@ -116,7 +116,8 @@ describe("records section", () => {
     expect(columns[1]).toContain(">难度<");
     expect(columns[2]).toContain(">等级<");
     expect(columns[3]).toContain(">定数<");
-    expect(html).toContain(`>${chart.difficulty}</span></td><td class="records-level-cell" data-label="等级">13+</td><td class="records-constant-cell" data-label="定数">13.5</td>`);
+    expect(html).toContain(`<span>${chart.difficulty}</span><span class="records-chart-value"> 13.5</span>`);
+    expect(html).toContain('<td class="records-level-cell" data-label="等级">13+</td><td class="records-constant-cell" data-label="定数">13.5</td>');
     expect(columns[4]).toContain(">分类<");
     expect(columns[5]).toContain(">版本<");
     expect(html.slice(0, html.indexOf("<table"))).toContain('aria-label="搜索"');
@@ -250,9 +251,25 @@ describe("records section", () => {
     expect(played).not.toContain(">录入分数</button>");
     expect(unplayed).toHaveLength(9);
     for (const row of unplayed) {
+      expect(row).toContain('data-label="Rating">—</td>');
       expect(row).toContain(">录入分数</button>");
       expect(row).not.toMatch(/>(修改分数|删除)<\/button>/);
     }
+  });
+
+  it("colors each chart by its Rating and distinguishes zero from an unknown Rating", () => {
+    const records = [17, 16, 0, null].map((rating, index): SingleRating => {
+      const chart = catalog[index];
+      return {
+        id: chart.id, title: chart.title, difficulty: chart.difficulty, constant: rating === null ? null : chart.constant,
+        score: rating === 0 ? 0 : 1_007_500, rating, source: "lxns", updatedAt: "2026-10-13T00:00:00Z",
+      };
+    });
+    const html = renderRecords(records, "cn");
+    expect(html).toContain('data-tier="kiwami">17.0000</strong>');
+    expect(html).toContain('data-tier="rainbow">16.0000</strong>');
+    expect(html).toContain('data-tier="green">0.0000</strong>');
+    expect(html).toContain('data-label="Rating">—</td>');
   });
 
   it("preserves played-chart details and score information for the mobile card layout", () => {
@@ -267,7 +284,7 @@ describe("records section", () => {
       expect(html).toContain(`data-label="${label}"`);
     }
     expect(html).toContain('class="records-score-value">1,009,000</span>');
-    expect(html).toContain('class="rating-cell">16.9000</strong>');
+    expect(html).toContain('data-tier="rainbow">16.9000</strong>');
     expect(html).toContain('title="评级 SSS+"');
     expect(html).toContain('score-combo-aj');
     expect(html).toContain('score-chain-platinum');

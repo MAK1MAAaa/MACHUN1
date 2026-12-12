@@ -1,5 +1,7 @@
 import { StrictMode } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { regionArrival } from "./components/RegionSwitcher";
 import { WorkspaceApp } from "./components/WorkspaceApp";
 import { isIosApp } from "./core/iosBridge";
 import "./styles.css";
@@ -8,8 +10,13 @@ import "./workspace.css";
 
 if (isIosApp()) document.documentElement.classList.add("machun-ios");
 
-createRoot(document.getElementById("root")!).render(
+const root = createRoot(document.getElementById("root")!);
+const render = () => root.render(
   <StrictMode>
     <WorkspaceApp />
   </StrictMode>,
 );
+
+// Commit the destination header before the browser paints the new document.
+if (regionArrival) flushSync(render);
+else render();

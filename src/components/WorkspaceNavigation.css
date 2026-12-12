@@ -74,6 +74,8 @@
 /* Match the breakpoint that splits a record card into two metadata rows. */
 @media (max-width: 760px) {
   .workspace-navigation {
+    --nav-size: 48px;
+    --nav-x: calc(100% * var(--nav-ratio-x));
     position: fixed;
     inset: calc(var(--safe-area-top) + 12px) calc(var(--safe-area-right) + 12px)
       calc(var(--safe-area-bottom) + 12px) calc(var(--safe-area-left) + 12px);
@@ -82,24 +84,19 @@
     container: floating-nav / size;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, var(--nav-above)) max-content minmax(0, var(--nav-below));
+    grid-template-rows: minmax(0, var(--nav-above)) var(--nav-size) minmax(0, var(--nav-below));
   }
 
-  /* Anchor each item at the same fraction of its own horizontal travel. */
-  .workspace-navigation-toggle,
-  .workspace-navigation-panel {
-    grid-column: 1;
-    justify-self: start;
-    position: relative;
-    left: var(--nav-x);
-    translate: calc(0% - var(--nav-x)) 0;
+  .workspace-navigation .workspace-navigation-toggle {
+    --drag-offset: clamp(0px, var(--drag-x), 100cqw - 100%) clamp(0px, var(--drag-y), 100cqh - 100%);
+    position: absolute;
+    inset: 0 auto auto 0;
+    translate: calc((100cqw - 100%) * var(--nav-ratio-x)) calc((100cqh - 100%) * var(--nav-ratio-y));
     pointer-events: auto;
-  }
-
-  .workspace-navigation-toggle {
-    grid-row: 2;
+    cursor: grab;
     display: inline-flex;
-    min-height: 48px;
+    gap: 0;
+    height: var(--nav-size);
     padding: 8px 14px;
     touch-action: none;
     -webkit-touch-callout: none;
@@ -109,6 +106,26 @@
     background: var(--primary-fill);
     color: #fff;
     box-shadow: inset 0 1px 1px #ffffff52, 0 6px 18px -4px #333bbf61;
+    transition: box-shadow 180ms var(--ease-out);
+  }
+
+  .workspace-navigation-toggle span {
+    width: 2em;
+    margin-left: 7px;
+    overflow: hidden;
+    transition: width 210ms var(--ease-out), margin-left 210ms var(--ease-out), opacity 140ms ease 50ms;
+  }
+
+  .workspace-navigation-toggle[data-motion="dragging"] {
+    cursor: grabbing;
+    translate: var(--drag-offset);
+    box-shadow: inset 0 1px 1px #ffffff66, 0 10px 24px -5px #333bbf80;
+  }
+  .workspace-navigation-toggle[data-motion="dragging"] span {
+    width: 0;
+    margin-left: 0;
+    opacity: 0;
+    transition: width 160ms var(--ease-out), margin-left 160ms var(--ease-out), opacity 80ms ease-out;
   }
 
   .workspace-navigation-toggle svg {
@@ -116,10 +133,23 @@
     transition: rotate 260ms var(--ease-out), scale var(--motion-fast) var(--ease-out);
   }
   .workspace-navigation-toggle[aria-expanded="true"] svg { rotate: 90deg; }
-  .workspace-navigation-toggle:active { cursor: grabbing; box-shadow: var(--shadow-hover); }
   .workspace-navigation-toggle:active svg { scale: 0.86; }
+  .workspace-navigation-toggle[data-motion="dragging"] svg { scale: 1.16; }
+
+  .workspace-navigation-toggle[data-motion="settling"] {
+    animation: nav-settle 280ms var(--ease-out);
+  }
+  @keyframes nav-settle {
+    from { translate: var(--drag-offset); }
+  }
 
   .workspace-navigation-panel {
+    grid-column: 1;
+    justify-self: start;
+    position: relative;
+    left: var(--nav-x);
+    translate: calc(0% - var(--nav-x)) 0;
+    pointer-events: auto;
     display: none;
     grid-row: 1;
     align-self: end;

@@ -102,6 +102,7 @@
 }
 
 .account-data-toolbar h3,
+.workspace-export-nickname label,
 .workspace-source-heading h3 {
   display: flex;
   align-items: center;
@@ -113,6 +114,7 @@
 }
 
 .account-data-toolbar h3 svg,
+.workspace-export-nickname label svg,
 .workspace-source-heading h3 svg {
   width: 18px;
   height: 18px;
@@ -319,6 +321,27 @@
   border-radius: var(--radius-sm);
   color: #be123c;
 }
+
+.workspace-export-nickname.field-group {
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
+}
+.workspace-export-nickname .source-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.workspace-export-nickname input {
+  min-width: 0;
+  min-height: 44px;
+  font-size: 1rem;
+}
+.workspace-export-nickname button {
+  min-height: 44px;
+  white-space: nowrap;
+}
+.workspace-export-nickname button:disabled { cursor: default; }
 
 .settings-feedback {
   margin: 0;

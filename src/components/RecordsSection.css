@@ -175,6 +175,7 @@
 }
 .records-browser .record-cover { width: 40px; height: 40px; border-radius: 8px; }
 .records-browser .record-song-info { min-width: 0; flex: 1 1 280px; max-width: calc(100% - 50px); }
+.records-song-meta, .records-chart-value { display: none; }
 .record-title-details {
   display: block;
   width: 100%;
@@ -227,8 +228,16 @@
   background: #ffffff;
   color: var(--cyan);
 }
-.records-column-sort svg { width: 13px; height: 13px; transition: rotate var(--motion-base) var(--ease-out); }
-.records-column-sort svg[data-direction="ascending"] { rotate: 180deg; }
+.records-column-sort svg { width: 14px; height: 14px; stroke-width: 2; }
+.records-column-sort path {
+  vector-effect: non-scaling-stroke;
+  transform-origin: 2px center;
+  transition: transform 260ms var(--ease-out);
+}
+.records-column-sort svg:not([data-direction]) { opacity: 0.6; }
+.records-column-sort svg:not([data-direction]) path:is(:first-child, :last-child) { transform: scaleX(0.67); }
+.records-column-sort svg[data-direction="ascending"] path:first-child,
+.records-column-sort svg[data-direction="descending"] path:last-child { transform: scaleX(0.33); }
 .records-column-sort[aria-pressed="true"] { color: var(--cyan); }
 .records-column-sort:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .records-browser .records-score-cell .records-column-sort { margin-left: -4px; }
@@ -367,7 +376,6 @@
   .records-browser .records-filter-toggle {
     display: flex;
     align-items: center;
-    align-items: center;
     gap: 8px;
     width: 100%;
     min-height: 44px;
@@ -440,41 +448,70 @@
   }
   .records-browser .record-table thead { display: none; }
   .records-browser .records-mobile-sort {
+    position: relative;
+    isolation: isolate;
+    gap: 0;
     margin-top: 10px;
     padding: 3px;
     border-radius: 12px;
     background: var(--surface-2);
   }
+  .records-mobile-sort::before {
+    content: "";
+    position: absolute;
+    inset: 3px 50% 3px 3px;
+    z-index: -1;
+    border-radius: 9px;
+    background: var(--primary-fill);
+    box-shadow: 0 3px 8px #393fce30;
+    transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .records-mobile-sort[data-sort^="rating-"]::before { transform: translateX(100%); }
   .records-browser .records-mobile-sort .records-column-sort {
     justify-content: center;
+    gap: 8px;
     margin-left: 0;
     min-width: 0;
     min-height: 44px;
     padding: 8px 6px;
-    border-color: transparent;
+    border: 0;
+    border-radius: 9px;
     background: transparent;
     color: var(--muted);
-    font-size: 0.8rem;
+    font-size: 0.84rem;
     font-weight: 700;
+    transition: color 100ms ease 50ms, scale var(--motion-fast);
   }
-  .records-browser .records-mobile-sort .records-column-sort[aria-pressed="true"] {
-    border-color: var(--line-soft);
-    background: white;
-    box-shadow: var(--shadow-sm);
-    color: var(--cyan);
+  .records-mobile-sort .records-column-sort svg {
+    width: 16px;
+    height: 16px;
+    transition: opacity var(--motion-fast), margin 230ms var(--ease-out), scale 230ms var(--ease-out);
   }
+  .records-mobile-sort .records-column-sort svg:not([data-direction]) {
+    opacity: 0;
+    margin-inline-start: -24px;
+    scale: 0.65;
+  }
+  .records-browser .records-mobile-sort .records-column-sort[aria-pressed="true"] { color: white; }
+  .records-mobile-sort .records-column-sort:active { scale: 0.96; }
   .records-browser .record-table-wrap { margin-top: 12px; }
-  .records-browser .record-table tbody { display: grid; gap: 12px; }
+  .records-browser .record-table tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 12px;
+  }
   .records-browser .record-table tbody tr {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    row-gap: 10px;
+    /* Keep long score badge strips from widening the difficulty column. */
+    grid-template-columns: min(30%, 78px) 80px minmax(0, 1fr);
+    grid-template-rows: 1fr auto auto;
+    row-gap: 5px;
     padding: 12px;
     border: 1px solid var(--line-soft);
     border-radius: 14px;
-    background: linear-gradient(150deg, var(--surface-hover), white 38%);
-    box-shadow: var(--shadow-xs);
+    background: linear-gradient(130deg, #f5f7ff, white 48%);
+    box-shadow: var(--shadow-sm);
   }
   .records-browser .record-table tbody td {
     display: block;
@@ -485,56 +522,90 @@
     font-size: 0.84rem;
   }
   .records-browser .record-table tbody td:not(:last-child) { border-right: 0; }
-  .records-browser .record-table tbody td[data-label]::before {
+  .records-browser .record-table tbody td.records-song-cell,
+  .records-browser .record-song-cell,
+  .records-song-meta { display: contents; }
+  .records-browser .record-cover {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    align-self: center;
+    width: calc(100% - 10px);
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 10px;
+  }
+  .records-browser .record-song-info {
+    grid-column: 2 / -1;
+    grid-row: 1;
+    align-self: end;
+    max-width: none;
+  }
+  .records-browser .record-title-details {
+    min-height: 44px;
+    padding: 0 0 20px;
+    margin-bottom: -20px;
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1.35;
+  }
+  .records-browser .record-song-info small {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
+    margin: 0;
+    pointer-events: none;
+    font-size: 0.68rem;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+  }
+  .records-song-meta > span {
+    max-width: 100%;
+    width: max-content;
+  }
+  .records-song-meta > span::before {
+    content: "";
+    display: inline-block;
+    width: 3px;
+    height: 3px;
+    margin-right: 6px;
+    vertical-align: middle;
+    border-radius: 50%;
+    background: var(--muted-light);
+  }
+  .records-browser .record-table tbody td:is(.records-level-cell, .records-constant-cell, .records-metadata-cell) {
+    display: none;
+  }
+  .records-browser .record-table tbody td:is(.records-difficulty-cell, .records-source-cell) {
+    grid-row: 2;
+    display: flex;
+    align-items: center;
+  }
+  .records-browser .record-table .records-difficulty-cell { grid-column: 2; }
+  .records-browser .record-table .records-source-cell { grid-column: 3; }
+  .records-browser .diff-tag {
+    width: 74px;
+    padding-inline: 4px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+  .records-chart-value { display: inline; white-space: pre; }
+  .records-browser .record-table .records-score-cell { grid-column: 1 / 3; padding-inline: 0; }
+  .records-browser .record-table .records-rating-cell { grid-column: 3 / -1; text-align: right; }
+  .records-browser .record-table :is(.records-score-cell, .records-rating-cell) {
+    grid-row: 3;
+    margin-top: 6px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line-soft);
+  }
+  .records-browser .record-table :is(.records-score-cell, .records-rating-cell)::before {
     content: attr(data-label);
     display: block;
+    margin-bottom: 4px;
     color: var(--muted);
     font-size: 0.68rem;
     font-weight: 600;
-    letter-spacing: normal;
   }
-  .records-browser .record-table .records-song-cell {
-    grid-column: 1 / -1;
-    grid-row: 1;
-  }
-  .records-browser .record-song-cell { gap: 10px; }
-  .records-browser .record-cover { width: 44px; height: 44px; flex-shrink: 0; border-radius: 9px; }
-  .records-browser .record-song-info { position: relative; flex: 1; max-width: calc(100% - 54px); }
-  .records-browser .record-title-details { min-height: 44px; padding: 2px 0 19px; font-size: 0.94rem; line-height: 1.35; }
-  .records-browser .record-song-info small {
-    position: absolute;
-    bottom: 2px;
-    margin: 0;
-    pointer-events: none;
-    font-variant-numeric: tabular-nums;
-  }
-  .records-browser .record-table tbody td:is(
-    .records-difficulty-cell, .records-level-cell, .records-constant-cell,
-    .records-genre-cell, .records-version-cell, .records-source-cell
-  ) {
-    display: grid;
-    grid-row: 2;
-    grid-column: span var(--records-field-span, 1);
-    grid-template-columns: minmax(0, 1fr);
-    align-content: start;
-    justify-items: start;
-    gap: 3px;
-    padding-right: 8px;
-    color: var(--text-secondary);
-    font-size: 0.78rem;
-  }
-  .records-browser .record-table tbody td:is(.records-genre-cell, .records-version-cell, .records-source-cell) {
-    grid-row: var(--records-secondary-fields-row, 2);
-  }
-  .records-browser .record-table .records-score-cell { grid-column: 1 / 4; padding-inline: 0; }
-  .records-browser .record-table .records-rating-cell { grid-column: 4 / 7; }
-  .records-browser .record-table :is(.records-score-cell, .records-rating-cell) {
-    grid-row: 3;
-    padding-top: 9px;
-    border-top: 1px solid var(--line-soft);
-  }
-  .records-browser .records-score-cell::before,
-  .records-browser .records-rating-cell::before { margin-bottom: 4px; }
   .records-browser .records-score-value,
   .records-browser .records-rating-cell .rating-cell {
     font-size: 1.12rem;
@@ -542,15 +613,16 @@
     letter-spacing: -0.035em;
     font-variant-numeric: tabular-nums;
   }
+  .records-browser .records-rating-cell .rating-cell { margin-inline-start: auto; }
   .records-browser .records-score-cell .score-badges {
-    /* The score cell is half the card; the badges can use the space below Rating. */
-    width: 200%;
+    /* The third badge can use the space below Rating. */
+    width: max-content;
     flex-wrap: nowrap;
   }
   .records-browser .record-table .records-actions-cell {
     grid-column: 1 / -1;
     grid-row: 4;
-    padding-top: 10px;
+    margin-top: 5px;
   }
   .records-browser .row-actions { width: 100%; gap: 8px; }
   .records-browser .row-actions button {
@@ -573,13 +645,4 @@
   .records-browser .records-page-controls button { flex-basis: 44px; width: 44px; height: 44px; }
   .records-browser .records-page-jump { gap: 4px; padding-inline: 6px; }
   .records-browser .records-page-jump select { min-height: 44px; height: 44px; font-size: 16px; }
-}
-
-@media (max-width: 760px) {
-  .records-browser .record-table {
-    --records-field-span: 2;
-    --records-secondary-fields-row: 3;
-  }
-  .records-browser .record-table :is(.records-score-cell, .records-rating-cell) { grid-row: 4; }
-  .records-browser .record-table .records-actions-cell { grid-row: 5; }
 }

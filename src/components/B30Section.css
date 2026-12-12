@@ -49,9 +49,23 @@
   gap: 6px;
   padding: 5px 10px;
   border-radius: 9px;
-  background: linear-gradient(110deg, #e7f2ff, #eeebff);
-  color: var(--cyan-hover);
+  color: var(--text);
   font-variant-numeric: tabular-nums;
+}
+
+.b30-rating[data-tier="green"] { background: #b7f1c8; }
+.b30-rating[data-tier="orange"] { background: #ffce95; }
+.b30-rating[data-tier="red"] { background: #ffb0b9; }
+.b30-rating[data-tier="purple"] { background: #dcb9ff; }
+.b30-rating[data-tier="bronze"] { background: linear-gradient(115deg, #dc9c78, #ffe2bf, #dd9873); }
+.b30-rating[data-tier="silver"] { background: linear-gradient(115deg, #b8c4d5, #edf2fa, #b3bfcf); }
+.b30-rating[data-tier="gold"] { background: linear-gradient(115deg, #ffca52, #fff5ad, #ffc549); }
+.b30-rating[data-tier="platinum"] { background: linear-gradient(115deg, #88e3fa, #e4faff, #a6bcff); }
+.b30-rating[data-tier="rainbow"] {
+  background: linear-gradient(110deg, #85dfff, #baadff 24%, #ffb6df 43%, #ffed95 63%, #aff29e 80%, #72ecdd);
+}
+.b30-rating[data-tier="kiwami"] {
+  background: linear-gradient(110deg, #ffdf3d, #ff9460 20%, #ff7bb6 40%, #b68aff 59%, #68beff 78%, #35edd3);
 }
 
 .b30-rating span { font-size: 0.69rem; font-weight: 700; }
@@ -225,10 +239,7 @@
   letter-spacing: -0.045em;
 }
 
-.b30-preview-rating {
-  color: var(--cyan-hover);
-  font: 800 clamp(0.58rem, 5.5cqi, 0.81rem)/1 var(--font-numeric);
-}
+.b30-preview-rating { font-size: clamp(0.58rem, 5.5cqi, 0.81rem); line-height: 1; }
 
 .b30-preview-empty {
   display: grid;
@@ -293,7 +304,7 @@
   .b30-preview-card,
   .b30-preview-empty {
     --score-size: clamp(8px, 17.5cqi, 13px);
-    --rating-size: clamp(8px, 15.5cqi, 11.5px);
+    --rating-size: clamp(8px, 16.75cqi, 12.5px);
     --metrics-height: calc(var(--score-size) + 2px + var(--rating-size));
     --art-gap: clamp(2px, 3.75cqb, 4px);
     grid-template: auto auto / minmax(0, 1fr);
@@ -322,7 +333,7 @@
   .b30-preview-meta { display: none; }
   .b30-preview-metrics { flex-direction: column; flex-wrap: nowrap; align-items: center; gap: 2px; }
   .b30-preview-score { font-family: var(--font-sans); font-size: var(--score-size); }
-  .b30-preview-rating { font-size: var(--rating-size); letter-spacing: -0.025em; color: var(--cyan); }
+  .b30-preview-rating { font-size: var(--rating-size); letter-spacing: -0.025em; }
   .b30-preview-empty .b30-preview-rank {
     position: static;
     display: grid;

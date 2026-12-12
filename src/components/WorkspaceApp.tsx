@@ -7,7 +7,9 @@ import { installSongChartDetails } from '../core/songDetails';
 import { loadLocalState } from '../core/storage';
 import { isIosApp } from '../core/iosBridge';
 import { workspaceRegion } from '../core/regions';
-import { RegionSwitcher } from './RegionSwitcher';
+import { regionArrival, RegionSwitcher } from './RegionSwitcher';
+import { RegionTransition } from './RegionTransition';
+import { WorkspaceHeader } from './WorkspaceHeader';
 
 type LoadState =
   | { status: 'loading' }
@@ -17,6 +19,7 @@ type LoadState =
 export function WorkspaceApp() {
   const [loaded, setLoaded] = useState<LoadState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const [arriving, setArriving] = useState(regionArrival);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -52,12 +55,24 @@ export function WorkspaceApp() {
     return () => controller.abort();
   }, [attempt]);
 
-  if (loaded.status === 'ready') return <App initial={loaded.workspace} initialNotice={loaded.notice} />;
-  if (loaded.status === 'loading') return <main><p role="status">正在读取本地数据…</p></main>;
-
-  return <div className="status-banner error" role="alert">
+  if (loaded.status === 'error') return <div className="status-banner error" role="alert">
     <div><strong>无法加载工作台</strong><span>{loaded.message}</span></div>
     <RegionSwitcher />
-    <button type="button" onClick={() => { setLoaded({ status: 'loading' }); setAttempt(current => current + 1); }}>重试连接</button>
+    <button type="button" onClick={() => {
+      setArriving(false);
+      setLoaded({ status: 'loading' });
+      setAttempt(current => current + 1);
+    }}>重试连接</button>
   </div>;
+
+  return <>
+    {loaded.status === 'ready'
+      ? <App initial={loaded.workspace} initialNotice={loaded.notice} />
+      : <div className="app-shell" data-region-motion={arriving ? 'loading' : undefined}>
+        {arriving && <WorkspaceHeader loading />}
+        <main><p role="status">正在读取本地数据…</p></main>
+      </div>}
+    {arriving && <RegionTransition region={workspaceRegion} phase={loaded.status === 'loading' ? 'loading' : 'enter'}
+      onFinish={() => setArriving(false)} />}
+  </>;
 }

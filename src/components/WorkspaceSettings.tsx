@@ -45,6 +45,7 @@ interface WorkspaceSettingsProps {
   region: WorkspaceRegion;
   covers: Pick<ReturnType<typeof useCoverDownload>, "label" | "disabled" | "start">;
   sourceSync: ReturnType<typeof useSourceSync>;
+  exportNickname: { value: string; busy: boolean; save: (nickname: string) => Promise<void> };
   onImportSource: (source: ExternalScoreSource, file: File) => void;
   dataActions?: {
     busy: boolean;
@@ -56,7 +57,7 @@ interface WorkspaceSettingsProps {
   feedback?: ReactNode;
 }
 
-export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, dataActions, onOpenChange, feedback }: WorkspaceSettingsProps) {
+export function WorkspaceSettings({ region, covers, sourceSync, exportNickname, onImportSource, dataActions, onOpenChange, feedback }: WorkspaceSettingsProps) {
   const settings = useRef<HTMLDialogElement>(null);
   const help = useRef<HTMLDialogElement>(null);
   const sourceFile = useRef<HTMLInputElement>(null);
@@ -65,11 +66,15 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
   const sourceToggle = useRef<HTMLButtonElement>(null);
   const [selectedSource, setSelectedSource] = useState<ExternalScoreSource>("munet");
   const [sourceMenuOpen, setSourceMenuOpen] = useState(false);
+  const [nicknameDraft, setNicknameDraft] = useState<string | null>(null);
+  const nickname = nicknameDraft ?? exportNickname.value;
   const isChina = region === "cn";
   const source = isChina ? SYNC_SOURCE : selectedSource;
   const card = SOURCE_CARDS[source];
   const usesToken = source === SYNC_SOURCE;
   const helpTitle = usesToken ? "国服 · 落雪同步方法" : `${card.title} 同步与导入帮助`;
+
+  useEffect(() => { setNicknameDraft(null); }, [exportNickname.value]);
 
   useEffect(() => {
     if (!sourceMenuOpen) return;
@@ -101,6 +106,7 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
     <dialog ref={settings} className="workspace-settings-dialog" id="workspace-settings" aria-labelledby="workspace-settings-title"
       onClose={() => {
         setSourceMenuOpen(false);
+        setNicknameDraft(null);
         onOpenChange(false);
       }} onClick={event => {
         if (event.target === event.currentTarget) event.currentTarget.close();
@@ -213,6 +219,26 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
               if (file) onImportSource(source, file);
             }} />
         </section>
+        <form className="workspace-export-nickname field-group" onSubmit={event => {
+          event.preventDefault();
+          void exportNickname.save(nickname.trim());
+        }}>
+          <label htmlFor="workspace-export-nickname">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="7.5" r="4" />
+              <path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2" />
+            </svg>
+            导出昵称
+          </label>
+          <div className="source-actions">
+            <input id="workspace-export-nickname" type="text" autoComplete="off" enterKeyHint="done"
+              placeholder={sourceSync.connections.lxns.identity?.label || "神秘游客"}
+              value={nickname} disabled={exportNickname.busy} onChange={event => setNicknameDraft(event.currentTarget.value)} />
+            <button className="primary" type="submit" disabled={exportNickname.busy || nickname.trim() === exportNickname.value}>
+              保存昵称
+            </button>
+          </div>
+        </form>
       </div>
       {feedback}
     </dialog>

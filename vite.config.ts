@@ -17,7 +17,17 @@ const privateFiles = [...privateDirectories].map(directory =>
   `${normalizePath(directory).replace(/[[\]{}()*?!+@]/g, "\\$&")}/**`);
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "preserve-entry-render-blocking",
+      apply: "build",
+      // Vite regenerates the entry tag without the render-blocking attribute from index.html.
+      transformIndexHtml(html) {
+        return html.replace('<script type="module" crossorigin', '<script type="module" blocking="render" crossorigin');
+      },
+    },
+  ],
   optimizeDeps: {
     entries: ["index.html"],
   },
