@@ -25,6 +25,7 @@ export function isCatalogChart(value: unknown): value is CatalogChart {
     typeof chart.title === "string" &&
     chart.title.length > 0 &&
     isDifficulty(chart.difficulty) &&
+    (chart.noteDesigner === undefined || (typeof chart.noteDesigner === "string" && chart.noteDesigner.trim().length > 0)) &&
     (chart.level === undefined || validLevel) &&
     (chart.constant === null ? validLevel
       : typeof chart.constant === "number" && Number.isFinite(chart.constant) && chart.constant > 0) &&

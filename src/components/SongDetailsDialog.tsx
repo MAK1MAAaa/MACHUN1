@@ -106,7 +106,7 @@ export function SongDetailsDialog({ region, chart, charts, scores, aliases, pers
         </div>
       </dl>
 
-      <ul className="song-details-charts" aria-label="谱面等级、定数、成绩与上线日期">
+      <ul className="song-details-charts" aria-label="谱面等级、定数、成绩、上线日期与谱师">
         {DIFFICULTIES.map((difficulty) => {
           const songChart = charts.find((candidate) => candidate.id === chart.id && candidate.difficulty === difficulty);
           const record = scores[chartKey({ id: chart.id, difficulty })];
@@ -122,10 +122,18 @@ export function SongDetailsDialog({ region, chart, charts, scores, aliases, pers
               <span className="song-details-score" aria-label={`${difficulty} 成绩`}>
                 {record && formatScore(record.score)}
               </span>
-              {songChart && <span className="song-details-release-date">
-                上线日期 {releaseDate ? <time dateTime={releaseDate}>{releaseDate}</time> : "—"}
-              </span>}
-              {record && <ScoreBadges record={record} />}
+              <div className="song-details-chart-info">
+                {record && <ScoreBadges record={record} />}
+                {songChart && <span className="song-details-release-date">
+                  上线日期 {releaseDate ? <time dateTime={releaseDate}>{releaseDate}</time> : "—"}
+                </span>}
+                {songChart && (difficulty === "EXP" || difficulty === "MAS" || difficulty === "ULT") && (
+                  <div className="song-details-designer">
+                    <span>谱师</span>
+                    <bdi>{songChart.noteDesigner ?? "暂未收录"}</bdi>
+                  </div>
+                )}
+              </div>
             </li>
           );
         })}

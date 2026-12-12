@@ -36,6 +36,7 @@ export interface CatalogChart {
   id: string;
   title: string;
   difficulty: Difficulty;
+  noteDesigner?: string;
   level?: string;
   constant: number | null;
   genre: string;

@@ -136,9 +136,10 @@
   --badge-line-height: 19px;
 
   display: grid;
-  grid-template-areas: "summary score" "date badges";
+  grid-template-areas: "summary score" "info info";
   grid-template-columns: max-content minmax(0, 1fr);
-  grid-template-rows: auto minmax(var(--badge-line-height), 1fr);
+  grid-template-rows: auto minmax(var(--badge-line-height), auto);
+  align-content: start;
   align-items: start;
   gap: 4px 8px;
   padding: 12px 18px;
@@ -185,18 +186,26 @@
   grid-area: score;
   justify-self: end;
 }
-.song-details-chart > .score-badges {
-  grid-area: badges;
+.song-details-chart-info {
+  grid-area: info;
+  line-height: var(--badge-line-height);
+}
+/* Let long credits use the full line once they clear the last badge. */
+.song-details-chart-info .score-badges {
+  float: right;
+  max-width: calc(100% - 134px);
+  margin-left: 8px;
   justify-content: flex-end;
 }
-.song-details-chart > .score-badges .score-badge {
+.song-details-chart-info .score-badge {
   flex: none;
   justify-content: center;
   /* Fit CATASTROPHY, including the badge's padding and border. */
   width: calc(11ch + 14px);
 }
 .song-details-release-date {
-  grid-area: date;
+  display: block;
+  width: max-content;
   color: var(--muted);
   font-size: 0.75rem;
   font-weight: 600;
@@ -204,6 +213,21 @@
   white-space: nowrap;
 }
 .song-details-release-date time { font-family: var(--font-numeric); }
+.song-details-designer {
+  margin-top: 4px;
+  padding-left: 32px;
+  text-indent: -32px;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.song-details-designer > span {
+  margin-right: 8px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
 
 .song-details-aliases {
   margin-top: 22px;

@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { catalog, catalogByKey } from "../core/catalog";
+import { getSongCharts } from "../core/songDetails";
 import type { CatalogChart, SingleRating } from "../types";
 import { SongDetailsDialog } from "./SongDetailsDialog";
 
@@ -40,13 +41,26 @@ it("shows five difficulty slots and the official level and score when a constant
   expect(html).toContain('class="song-details-release-date">上线日期 —</span>');
 });
 
+it("distinguishes a missing credit from an absent chart and skips BAS and ADV", () => {
+  const chart = catalogByKey.get("2537:MAS")!;
+  const charts = getSongCharts(chart.id).map(c => c.difficulty === "MAS" ? { ...c, noteDesigner: undefined } : c);
+  const html = renderToStaticMarkup(createElement(SongDetailsDialog, {
+    region: "cn", chart, charts, scores: {}, aliases: [], onClose: vi.fn(),
+  }));
+  expect(html.match(/song-details-designer/g)).toHaveLength(2);
+  expect(html).toContain("みぞれヤナギ");
+  expect(html).toContain("暂未收录");
+  expect(html).toContain('aria-label="ULT 定数">/</span>');
+});
+
 it("shows the exact constant and early release date in the Reach For The Stars ULT row", () => {
   const chart = catalogByKey.get("6:ULT")!;
   const html = renderToStaticMarkup(createElement(SongDetailsDialog, {
-    region: "cn", chart, charts: catalog.filter(({ id }) => id === chart.id), scores: {}, aliases: [], onClose: vi.fn(),
+    region: "cn", chart, charts: getSongCharts(chart.id), scores: {}, aliases: [], onClose: vi.fn(),
   }));
   expect(html).toContain('class="song-details-region">国服</span>');
   const ultima = html.match(/<li class="song-details-chart song-details-ult">(.*?)<\/li>/)?.[1];
   expect(ultima).toContain('aria-label="ULT 定数">13.7</span>');
   expect(ultima).toContain('<time dateTime="2024-01-25">2024-01-25</time>');
+  expect(ultima).toContain("SUILOUYA　COLORS");
 });

@@ -5,6 +5,11 @@ const api = 'https://maimai.lxns.net/api/v0/chunithm';
 const difficulties = ['BAS', 'ADV', 'EXP', 'MAS', 'ULT'];
 const noteTypes = ['total', 'tap', 'hold', 'slide', 'air', 'flick'];
 
+export function noteDesignerName(value) {
+  const name = value?.trim();
+  return name && !/^[?？—-]+$/.test(name) ? name : undefined;
+}
+
 function validDate(value) {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
     && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
@@ -70,8 +75,11 @@ export function refreshCatalog(songList, aliasList, date, gameVersion) {
         throw new Error(`落雪物量格式无效：${key}`);
       }
 
+      const noteDesigner = chart.difficulty >= 2 ? noteDesignerName(chart.note_designer) : undefined;
       charts.push({
-        id, title: song.title, difficulty, level, constant, genre: song.genre, version,
+        id, title: song.title, difficulty,
+        ...(noteDesigner ? { noteDesigner } : {}),
+        level, constant, genre: song.genre, version,
         nickname: [...uniqueAliases.values()],
         coverUrl: `https://assets2.lxns.net/chunithm/jacket/${id}.png`,
         bpm: Number.isFinite(song.bpm) && song.bpm > 0 ? song.bpm : null,
