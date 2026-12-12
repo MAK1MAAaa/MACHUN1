@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import type { B30ExportSlot, B30ExportV3 } from "../core/b30Export";
 import { coverImageUrl } from "../core/coverUrls";
-import { formatScore, scoreGrade } from "../core/rating";
+import { formatScore, ratingTier, scoreGrade } from "../core/rating";
 import { COMBO_LABELS } from "../core/scoreAchievements";
 import { CoverRevisionContext } from "./coverRevision";
 import "./B30Section.css";
@@ -109,7 +109,7 @@ export function B30Section({ id, active, data, exporting, exportDisabled, onExpo
               </span>
               <span className="b30-preview-metrics">
                 <strong className="b30-preview-score">{score}</strong>
-                <span className="b30-preview-rating">{rating}</span>
+                <span className="b30-preview-rating" data-tier={ratingTier(slot.rating)}>{rating}</span>
               </span>
             </span>
           </button>

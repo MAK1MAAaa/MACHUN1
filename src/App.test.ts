@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import App from "./App";
 import type { WorkspaceSnapshot } from "./accountTypes";
 import { catalog } from "./core/catalog";
-import { calculateRating } from "./core/rating";
+import { calculateRating, ratingTier } from "./core/rating";
 import type { CatalogChart } from "./types";
 
 describe("workspace layout", () => {
@@ -58,8 +58,8 @@ describe("workspace B30 display", () => {
     expect(html).toContain(`<span>Rating</span><strong>${expectedRating}</strong>`);
     expect([...preview.matchAll(/data-rank="(\d+)"/g)].map(match => Number(match[1])))
       .toEqual(Array.from({ length: 30 }, (_, index) => index + 1));
-    expect([...preview.matchAll(/class="b30-preview-rating">([^<]+)/g)].map(match => match[1]))
-      .toEqual(expectedRatings.map(rating => rating.toFixed(4)));
+    expect([...preview.matchAll(/class="b30-preview-rating" data-tier="([^"]+)">([^<]+)/g)].map(match => match.slice(1)))
+      .toEqual(expectedRatings.map(rating => [ratingTier(rating), rating.toFixed(4)]));
     expect([...preview.matchAll(/，空位"\s*>/g)]).toHaveLength(30 - expectedRatings.length);
     expect([...preview.matchAll(/aria-haspopup="dialog"/g)]).toHaveLength(expectedRatings.length);
     expect(html).not.toContain("导出昵称");

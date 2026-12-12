@@ -56,6 +56,19 @@ export function formatScore(score: number): string {
   return new Intl.NumberFormat("zh-CN").format(score);
 }
 
+export function ratingTier(rating: number) {
+  if (rating >= 17) return "kiwami";
+  if (rating >= 16) return "rainbow";
+  if (rating >= 15.25) return "platinum";
+  if (rating >= 14.5) return "gold";
+  if (rating >= 13.25) return "silver";
+  if (rating >= 12) return "bronze";
+  if (rating >= 10) return "purple";
+  if (rating >= 7) return "red";
+  if (rating >= 4) return "orange";
+  return "green";
+}
+
 export function scoreGrade(score: number): string {
   if (score >= 1_009_000) return "SSS+";
   if (score >= SSS_SCORE_MINIMUM) return "SSS";
