@@ -7,6 +7,7 @@
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-md);
   background: var(--surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .workspace-navigation-panel ul {
@@ -38,11 +39,23 @@
   color: var(--text-secondary);
 }
 
-.workspace-navigation-panel button:hover { background: var(--surface-2); }
-.workspace-navigation-panel button[aria-current="page"] {
-  border-color: rgba(79, 70, 229, 0.14);
-  background: var(--cyan-soft);
-  color: var(--cyan);
+.workspace-navigation-panel button:not([aria-current]):hover { background: var(--surface-2); color: var(--cyan); }
+
+@media (width > 760px) {
+  .workspace-navigation-panel ul { position: relative; isolation: isolate; }
+  .workspace-navigation-panel ul::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 auto 0 0;
+    width: calc((100% - 12px) / 4);
+    translate: calc(var(--nav-index) * (100% + 4px)) 0;
+    border-radius: var(--radius-sm);
+    background: var(--primary-fill);
+    box-shadow: 0 3px 8px #353cc42b;
+    transition: translate 260ms var(--ease-out);
+  }
+  .workspace-navigation-panel button[aria-current] { color: #fff; }
 }
 
 .workspace-navigation svg {
@@ -93,14 +106,18 @@
     -webkit-user-select: none;
     user-select: none;
     border-radius: 999px;
-    background: var(--cyan);
+    background: var(--primary-fill);
     color: #fff;
-    box-shadow: var(--shadow-hover);
+    box-shadow: inset 0 1px 1px #ffffff52, 0 6px 18px -4px #333bbf61;
   }
 
-  .workspace-navigation-toggle svg { pointer-events: none; }
-  .workspace-navigation-toggle:hover { background: var(--cyan-hover); }
-  .workspace-navigation-toggle:active { cursor: grabbing; box-shadow: var(--shadow-modal); }
+  .workspace-navigation-toggle svg {
+    pointer-events: none;
+    transition: rotate 260ms var(--ease-out), scale var(--motion-fast) var(--ease-out);
+  }
+  .workspace-navigation-toggle[aria-expanded="true"] svg { rotate: 90deg; }
+  .workspace-navigation-toggle:active { cursor: grabbing; box-shadow: var(--shadow-hover); }
+  .workspace-navigation-toggle:active svg { scale: 0.86; }
 
   .workspace-navigation-panel {
     display: none;
@@ -112,15 +129,23 @@
     overflow: auto;
     overscroll-behavior: contain;
     padding: 6px;
-    background: var(--surface-solid);
-    box-shadow: var(--shadow-panel);
+    border-radius: 17px;
+    background: #fffffff5;
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 8px 32px -6px #15235338, var(--shadow-sm);
+    transform-origin: var(--nav-x) bottom;
+    animation: menu-in 190ms var(--ease-out);
   }
 
   .workspace-navigation[data-open-below="true"] .workspace-navigation-panel {
     grid-row: 3;
     align-self: start;
     margin: 8px 0 0;
+    transform-origin: var(--nav-x) top;
   }
+
+  @keyframes menu-in { from { opacity: 0; transform: scale(0.94); } }
 
   .workspace-navigation[data-expanded="true"] .workspace-navigation-panel { display: block; }
   .workspace-navigation-panel ul { grid-template-columns: minmax(0, 1fr); }
@@ -129,6 +154,7 @@
     justify-content: flex-start;
     padding-inline: 12px;
   }
+  .workspace-navigation-panel button[aria-current] { color: var(--cyan); background: var(--cyan-soft); }
 
   /* A centered toggle needs 48px plus room for the menu and its gap on either side. */
   @container floating-nav (max-height: 468px) {

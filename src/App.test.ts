@@ -14,7 +14,8 @@ describe("workspace layout", () => {
       revision: 0, legacyMigrated: true, exportNickname: "",
     };
     const html = renderToStaticMarkup(createElement(App, { initial }));
-    const settings = html.match(/<dialog[^>]*id="workspace-settings"[^>]*>([\s\S]*?)<\/dialog>/)?.[1] ?? "";
+    const settings = html.match(/<dialog[^>]*id="workspace-settings"[^>]*>([\s\S]*?)<\/dialog>/)?.[1]
+      ?.replace(/<svg\b[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg>/g, "") ?? "";
     const toolbar = settings.match(/<section class="account-data-toolbar"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? "";
 
     expect(html).toContain('aria-controls="workspace-settings"');

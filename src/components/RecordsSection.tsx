@@ -94,14 +94,17 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
       aria-description={description}
       title={description}
       onClick={() => changeFilter("sort", cycleRecordsSort(filters.sort, field))}
-    >{label}<span aria-hidden="true">{!direction ? "↕" : direction === "descending" ? "↓" : "↑"}</span></button>;
+    >{label}<svg aria-hidden="true" viewBox="0 0 16 16" data-direction={direction}>
+        <path d={direction ? "M8 2v12m-5-5 5 5 5-5" : "m2 5 3-3 3 3M5 2v11m3-2 3 3 3-3M11 3v11"} />
+      </svg>
+    </button>;
   }
 
   return (
     <WorkspaceSection id="records-title" title="全部成绩" className="records-section records-browser">
       <div className="records-filters" aria-label="成绩筛选">
         <label className="record-search records-filter-search">
-          <span>搜索</span>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6" /><path d="m13 13 4.5 4.5" /></svg>
           <input
             type="search"
             aria-label="搜索"

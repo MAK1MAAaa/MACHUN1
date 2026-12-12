@@ -34,6 +34,7 @@ export function TitleSection({ region, scores, onOpenSong }: {
   const version = versions.includes(selectedVersion) ? selectedVersion : versions[0] ?? "";
   const { groups, earned } = useMemo(() => buildTitleProgress(catalog, scores, version, plate), [catalog, scores, version, plate]);
   const selectedGroup = groups.find(group => group.difficulty === difficulty);
+  const progress = selectedGroup?.entries.length ? selectedGroup.achieved / selectedGroup.entries.length : 0;
   const levelGroups = useMemo(() => selectedGroup ? groupTitleChartsByLevel(selectedGroup.entries) : [], [selectedGroup]);
   const progressPreview = region === "jp" && version === currentVersion;
   const preview = progressPreview ? undefined : getOfficialTitlePreview(version, plate);
@@ -48,6 +49,11 @@ export function TitleSection({ region, scores, onOpenSong }: {
         {TITLE_DIFFICULTIES.map(value => <option key={value} value={value}>{value} {difficultyLabels[value]}</option>)}
       </select>
       {selectedGroup && <span className="title-difficulty-progress" title="已达成 / 谱面总数">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" strokeWidth="3">
+          <circle cx="12" cy="12" r="9" stroke="var(--line)" />
+          <circle cx="12" cy="12" r="9" stroke="currentColor" pathLength="100" strokeDasharray="100"
+            strokeDashoffset={100 * (1 - progress)} transform="rotate(-90 12 12)" />
+        </svg>
         {selectedGroup.achieved}/{selectedGroup.entries.length}
       </span>}
     </>}>
