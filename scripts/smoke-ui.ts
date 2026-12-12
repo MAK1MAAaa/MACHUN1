@@ -1566,6 +1566,8 @@ async function verifyRegionSwitch(page: Page, origin: string) {
     assert.equal(await chartDetails.getByLabel(`${chart.difficulty} 成绩`, { exact: true }).textContent(), formatScore(score));
     assert.equal(await details.getByText(formatScore(otherScore), { exact: true }).count(), 0);
     assert.equal(await chartDetails.locator('time').getAttribute('datetime'), releaseDate);
+    assert.equal(await chartDetails.locator('.song-details-designer bdi').textContent(),
+      region === '国服' ? chart.noteDesigner : jpChart.noteDesigner);
     await details.getByRole('button', { name: '关闭歌曲详情', exact: true }).click();
   }
 
@@ -1779,6 +1781,8 @@ async function importNewSong(page: Page, settings: Locator) {
 async function verifyOpenSongDetails(page: Page) {
   const details = page.getByRole('dialog', { name: newSong.title });
   await details.waitFor();
+  assert.deepEqual(await details.locator('.song-details-designer bdi').allTextContents(),
+    ['じゃこレモン', 'そらいろカリン（アルバイト）', 'ポコポコヘルメット団']);
   const close = details.getByRole('button', { name: '关闭歌曲详情', exact: true });
   const buttonBox = await close.boundingBox();
   const iconBox = await close.locator('svg').boundingBox();
@@ -1831,12 +1835,15 @@ async function verifySongDetailsCardLayout(page: Page, details: Locator) {
         const summary = card.querySelector('.song-details-chart-summary')!.getBoundingClientRect();
         const score = card.querySelector('.song-details-score')!.getBoundingClientRect();
         const date = card.querySelector('.song-details-release-date')!.getBoundingClientRect();
+        const credit = card.querySelector('.song-details-designer bdi');
+        const lines = credit ? Array.from(credit.getClientRects()) : [];
         const badges = Array.from(card.querySelectorAll('.score-badge'), badge => {
           const box = badge.getBoundingClientRect();
           const range = document.createRange();
           range.selectNodeContents(badge);
           const text = range.getBoundingClientRect();
           return { box, fits: date.right <= box.left + 1 && box.right <= bounds.right + 1
+            && lines.every(line => line.top >= box.bottom || line.bottom <= box.top || line.right <= box.left + 1)
             && text.left >= box.left - 1 && text.right <= box.right + 1 };
         });
         const firstBadge = badges[0]?.box;

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import jpSources from '../data/jp/catalog-sources.json';
 import type { SingleRating } from '../types';
 import { createB50Export } from './b30Export';
 import { CATALOG_DISPLAY_NAME, catalogByKey, installCatalogSnapshot } from './catalog';
@@ -9,6 +10,15 @@ import { getRegionCatalog } from './regionCatalog';
 afterEach(() => installCatalogSnapshot(getRegionCatalog('cn')));
 
 describe('region catalogs', () => {
+  it('keeps regional credits for all published EXP, MAS and ULT charts apart from documented gaps', () => {
+    for (const region of ['cn', 'jp'] as const) {
+      const { charts } = getRegionCatalog(region);
+      const missing = charts.filter(c => ['EXP', 'MAS', 'ULT'].includes(c.difficulty) && !c.noteDesigner)
+        .map(c => `${c.id}:${c.difficulty}`);
+      expect(missing.sort()).toEqual(region === 'cn' ? [] : [...jpSources.noteDesignerSource.missing].sort());
+    }
+  });
+
   it('uses each region’s metadata, constants and dates even for the same chart ID', () => {
     const chart = { id: '2739', difficulty: 'MAS' } as const;
 

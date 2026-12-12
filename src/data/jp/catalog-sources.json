@@ -307,5 +307,19 @@
       "3195",
       "3114"
     ]
+  },
+  "noteDesignerSource": {
+    "songsUrl": "https://static.chunisupport.net/v1/songs.json",
+    "sha256": "0ccc1e0b91ea3684ed72eb4af61940f1d7f3506210548d7e311f5b1b8fb67375",
+    "missing": [
+      "3116:EXP",
+      "3109:EXP",
+      "3110:EXP",
+      "3111:EXP",
+      "3111:MAS",
+      "3195:EXP",
+      "3114:EXP",
+      "3114:MAS"
+    ]
   }
 }
