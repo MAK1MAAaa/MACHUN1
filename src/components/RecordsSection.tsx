@@ -94,8 +94,12 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
       aria-description={description}
       title={description}
       onClick={() => changeFilter("sort", cycleRecordsSort(filters.sort, field))}
-    >{label}<svg aria-hidden="true" viewBox="0 0 16 16" data-direction={direction}>
-        <path d={direction ? "M8 2v12m-5-5 5 5 5-5" : "m2 5 3-3 3 3M5 2v11m3-2 3 3 3-3M11 3v11"} />
+    >
+      {label}
+      <svg aria-hidden="true" viewBox="0 0 16 16" data-direction={direction}>
+        <path d="M2 3h12" />
+        <path d="M2 8h8" />
+        <path d="M2 13h12" />
       </svg>
     </button>;
   }
@@ -162,7 +166,7 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
           </div>
         </div>
       </div>
-      <div className="records-mobile-sort" role="group" aria-label="成绩排序">
+      <div className="records-mobile-sort" role="group" aria-label="成绩排序" data-sort={filters.sort}>
         {renderSortButton("score", "分数")}
         {renderSortButton("rating", "Rating")}
       </div>
@@ -212,11 +216,19 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
                         aria-haspopup="dialog"
                         onClick={() => onOpenSong(chart)}
                       >{chart.title}</button>
-                      <small>ID {chart.id}</small>
+                      <small>
+                        <span>ID {chart.id}</span>
+                        <span className="records-song-meta"><span>{chart.genre}</span><span>{chart.version}</span></span>
+                      </small>
                     </span>
                   </div>
                 </td>
-                <td className="records-difficulty-cell" data-label="难度"><span className={`diff-tag ${chart.difficulty.toLowerCase()}`}>{chart.difficulty}</span></td>
+                <td className="records-difficulty-cell" data-label="难度">
+                  <span className={`diff-tag ${chart.difficulty.toLowerCase()}`}>
+                    <span>{chart.difficulty}</span>
+                    <span className="records-chart-value"> {chart.constant?.toFixed(1) ?? getChartLevel(chart) ?? "—"}</span>
+                  </span>
+                </td>
                 <td className="records-level-cell" data-label="等级">{getChartLevel(chart) ?? "—"}</td>
                 <td className="records-constant-cell" data-label="定数">{chart.constant?.toFixed(1) ?? "—"}</td>
                 <td className="records-metadata-cell records-genre-cell" data-label="分类">{chart.genre}</td>

@@ -83,7 +83,7 @@ function App({ initial, initialNotice }: AppProps) {
   });
 
   const scoreActionsBusy = dataActionsBusy || sourceSync.busy;
-  const imageExportDisabled = exportingImage || sourceSync.loading;
+  const imageExportDisabled = exportingImage || sourceSync.loading || workspace.busy;
 
   useEffect(() => {
     if (scoreEntry && !scoreEntryDialogRef.current?.open) scoreEntryDialogRef.current?.showModal();
@@ -134,7 +134,9 @@ function App({ initial, initialNotice }: AppProps) {
         setNotice({ kind: "warning", text: "暂无定数 13.0+ 的 AJ 或 AJC 成绩。" });
         return;
       }
-      const result = await generateB30Png(data, { nickname: sourceSync.connections.lxns.identity?.label });
+      const result = await generateB30Png(data, {
+        nickname: workspace.snapshot.exportNickname || sourceSync.connections.lxns.identity?.label,
+      });
       if (version !== imageGeneration.current.version) return;
       const file = createDownloadResource(result.blob, result.filename);
       imageExportRef.current?.dispose();
@@ -157,6 +159,20 @@ function App({ initial, initialNotice }: AppProps) {
         imageGeneration.current.running = false;
         setExportingImage(false);
       }
+    }
+  };
+
+  const saveExportNickname = async (nickname: string) => {
+    if (dataActionsBusy || nickname === workspace.snapshot.exportNickname) return;
+    if (Array.from(nickname).length > 32 || /[\u0000-\u001f\u007f]/u.test(nickname)) {
+      setNotice({ kind: "error", text: "导出昵称最多 32 个字符，且不能包含换行或控制字符。" });
+      return;
+    }
+    try {
+      const result = await workspace.action({ type: "export-nickname", nickname });
+      setNotice({ kind: "success", text: nickname ? result.notice ?? "导出昵称已保存。" : "已恢复默认导出昵称。" });
+    } catch (error) {
+      setNotice({ kind: "error", text: error instanceof Error ? error.message : "导出昵称保存失败。" });
     }
   };
 
@@ -235,6 +251,7 @@ function App({ initial, initialNotice }: AppProps) {
           <WorkspaceNavigation activePanel={activePanel} onSelect={selectPanel} />
           <div className="site-header-settings">
             <WorkspaceSettings region={workspaceRegion} covers={covers} sourceSync={sourceSync} onOpenChange={setSettingsOpen}
+              exportNickname={{ value: workspace.snapshot.exportNickname, busy: dataActionsBusy, save: saveExportNickname }}
               onImportSource={(source, file) => { void handleSourceImport(source, file); }}
               dataActions={isChina ? undefined : {
                 busy: dataActionsBusy,

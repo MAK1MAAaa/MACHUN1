@@ -20,6 +20,10 @@ describe("workspace layout", () => {
 
     expect(html).toContain('aria-controls="workspace-settings"');
     expect(settings).toContain('<h3 id="workspace-sources-title">成绩来源</h3>');
+    expect(settings.indexOf("导出昵称")).toBeGreaterThan(settings.indexOf("workspace-source-card"));
+    expect(settings).toContain('<label for="workspace-export-nickname">导出昵称</label>');
+    expect(settings).toMatch(/<input id="workspace-export-nickname"[^>]*placeholder="神秘游客"[^>]*value=""/);
+    expect(settings).toMatch(/<button[^>]*disabled=""[^>]*>保存昵称<\/button>/);
     expect(toolbar).toContain('<h3 id="account-data-title">本地数据</h3>');
     expect([...toolbar.matchAll(/<button\b[^>]*>([^<]*)<\/button>/g)].map(match => match[1]))
       .toEqual(["下载封面"]);
@@ -30,6 +34,19 @@ describe("workspace layout", () => {
     for (const panel of ["records", "constants", "titles"]) {
       expect(html).toContain(`id="workspace-panel-${panel}" hidden=""`);
     }
+  });
+
+  it("loads the saved export nickname into settings without showing it on BEST 30", () => {
+    const initial: WorkspaceSnapshot = {
+      state: { schemaVersion: 2, scores: {}, nicknameOverrides: {} },
+      revision: 2, legacyMigrated: true, exportNickname: "分表署名",
+    };
+    const html = renderToStaticMarkup(createElement(App, { initial }));
+    expect(html).toMatch(/<input id="workspace-export-nickname"[^>]*value="分表署名"/);
+    const panel = html.match(/<section id="workspace-panel-b30"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+    expect(panel).toContain("BEST 30");
+    expect(panel).not.toContain("导出昵称");
+    expect(panel).not.toContain("分表署名");
   });
 });
 
@@ -55,14 +72,13 @@ describe("workspace B30 display", () => {
 
     expect(html).not.toContain("柱状分析");
     expect(html).toContain('aria-label="B30 分表预览"');
-    expect(html).toContain(`<span>Rating</span><strong>${expectedRating}</strong>`);
+    expect(html).toContain(`class="b30-rating" data-tier="${ratingTier(Number(expectedRating))}"><span>Rating</span><strong>${expectedRating}</strong>`);
     expect([...preview.matchAll(/data-rank="(\d+)"/g)].map(match => Number(match[1])))
       .toEqual(Array.from({ length: 30 }, (_, index) => index + 1));
     expect([...preview.matchAll(/class="b30-preview-rating rating-cell" data-tier="([^"]+)">([^<]+)/g)].map(match => match.slice(1)))
       .toEqual(expectedRatings.map(rating => [ratingTier(rating), rating.toFixed(4)]));
     expect([...preview.matchAll(/，空位"\s*>/g)]).toHaveLength(30 - expectedRatings.length);
     expect([...preview.matchAll(/aria-haspopup="dialog"/g)]).toHaveLength(expectedRatings.length);
-    expect(html).not.toContain("导出昵称");
     expect(html).not.toContain("导出 B30 JSON");
     expect(html).not.toContain("导出 B30 + 候选20 JSON");
     for (const label of ["导出 B30 图片", "导出 B30 + 候选20 图片", "导出 AJ B30 图片", "导出 B50 图片"]) {

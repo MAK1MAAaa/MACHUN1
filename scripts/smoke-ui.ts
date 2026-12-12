@@ -770,6 +770,7 @@ async function verifyImageNickname(page: Page, nickname: string) {
     await exports.getByRole('button', { name: '导出 B30 图片', exact: true }).click();
     const preview = page.getByRole('dialog', { name: 'B30 图片预览', exact: true });
     await preview.waitFor();
+    assert.equal(await preview.getByText(/手机可长按图片保存/).count(), 0);
     assert(await preview.getByRole('img').evaluate(async image => {
       const png = image as HTMLImageElement;
       await png.decode();
@@ -1307,7 +1308,7 @@ async function verifyRecordBadgeWidths(badges: Locator, expectedLabels: readonly
     range.selectNodeContents(element);
     const text = range.getBoundingClientRect();
     return {
-      label: element.textContent?.trim(),
+      label: (element as HTMLElement).innerText.trim(),
       width: box.width,
       fits: text.left >= box.left - 1 && text.right <= box.right + 1,
     };
@@ -1326,14 +1327,13 @@ async function verifyRecordsCardLayout(page: Page) {
   const cards = page.locator('.records-catalog-table tbody tr');
   let desktopWidths: number[] | undefined;
   try {
-    for (const width of [1440, 859, 761, 760, 320]) {
+    for (const width of [1440, 900, 859, 761, 760, 402, 320, 319]) {
       await page.setViewportSize({ ...viewport, width });
       await page.evaluate(async () => { await document.fonts.ready; });
       const desktop = width === 1440;
       const badgeWidths = await Promise.all([
         verifyRecordBadgeWidths(cards.locator('.score-badges .score-badge:visible'), ['S+', 'SSS', 'CLEAR', 'CATASTROPHY', '金 FCHAIN']),
         verifyRecordBadgeWidths(cards.locator('.records-source-cell .score-source'), ['国服']),
-        verifyRecordBadgeWidths(cards.locator('.records-difficulty-cell .diff-tag'), DIFFICULTIES),
       ]);
       const badgeRows = await cards.locator('.score-badges:visible').evaluateAll((strips, desktop) => strips.map(strip => {
         const row = strip.closest('tr')!.getBoundingClientRect();
@@ -1352,6 +1352,8 @@ async function verifyRecordsCardLayout(page: Page) {
         `record badges should fit ${desktop ? 'two per row in the score column' : 'on one row, including all three badges'} at ${width}px`);
       if (desktop) {
         assert(await page.getByRole('columnheader', { name: '歌曲' }).isVisible(), 'wide records use a table');
+        await verifyRecordBadgeWidths(cards.locator('.records-difficulty-cell .diff-tag'), DIFFICULTIES);
+        assert.equal(await cards.locator('.records-chart-value:visible').count(), 0);
         desktopWidths = badgeWidths;
         continue;
       }
@@ -1361,37 +1363,71 @@ async function verifyRecordsCardLayout(page: Page) {
       const baseline = desktopWidths;
       assert(baseline && badgeWidths.every((badgeWidth, index) => Math.abs(badgeWidth - baseline[index]) <= 1),
         `record badge widths should match the desktop table at ${width}px`);
-      const layout = await cards.evaluateAll((rows, wide) => rows.map(row => {
+      const layout = await cards.evaluateAll(rows => rows.map(row => {
         const fields = ['song', 'difficulty', 'level', 'constant', 'genre', 'version', 'source', 'score', 'rating'];
-        const cells = fields.map(field => row.querySelector(`.records-${field}-cell`)!);
-        const [song, difficulty, level, constant, genre, version, source, score, rating] =
-          cells.map(cell => cell.getBoundingClientRect());
-        const rowsOfFields = wide ? [[difficulty, level, constant, genre, version, source]]
-          : [[difficulty, level, constant], [genre, version, source]];
+        const cells = Object.fromEntries(fields.map(field => [field, row.querySelector(`.records-${field}-cell`)!]));
+        const song = row.querySelector('.record-song-info')!.getBoundingClientRect();
+        const cover = row.querySelector('.record-cover')!.getBoundingClientRect();
+        const difficulty = cells.difficulty.querySelector('.diff-tag')!;
+        const tag = difficulty.getBoundingClientRect();
+        const source = cells.source.querySelector('.score-source')!.getBoundingClientRect();
+        const score = cells.score.getBoundingClientRect();
+        const rating = cells.rating.getBoundingClientRect();
+        const summary = row.querySelectorAll('.record-song-info .records-song-meta > span');
+        const constant = cells.constant.textContent;
+        const label = difficulty.firstElementChild!.textContent;
+        const value = difficulty.querySelector('.records-chart-value')!.getBoundingClientRect();
         return {
-          grid: rowsOfFields.every((metadataRow, rowIndex) =>
-            Math.abs(metadataRow[0].left - song.left) <= 1 && Math.abs(metadataRow.at(-1)!.right - song.right) <= 1
-            && metadataRow.every((column, index) => Math.abs(column.top - metadataRow[0].top) <= 1
-              && Math.abs(column.width - difficulty.width) <= 1
-              && Math.abs(column.left - rowsOfFields[0][index].left) <= 1
-              && (index === 0 || column.left >= metadataRow[index - 1].right - 1)
-              && column.top >= (rowIndex === 0 ? song.bottom : rowsOfFields[rowIndex - 1][index].bottom) - 1
-              && column.bottom <= score.top + 1)),
+          label,
+          constant,
+          combined: difficulty.textContent === `${label} ${constant}` && /^\d+\.\d$/.test(constant!)
+            && value.width > 0 && value.left >= tag.left && value.right <= tag.right + 1
+            && ['level', 'constant', 'genre', 'version'].every(field => !cells[field].getClientRects().length),
+          summary: summary.length === 2 && Array.from(summary).every((element, index) => {
+            const box = element.getBoundingClientRect();
+            return element.textContent === cells[index ? 'version' : 'genre'].textContent
+              && box.width > 0 && box.height > 0 && box.left >= song.left - 1
+              && box.right <= song.right + 1 && box.bottom <= song.bottom + 1;
+          }),
+          grid: cover.width > 0 && cover.right <= Math.min(song.left, tag.left) + 1
+            && song.bottom <= Math.min(tag.top, source.top) + 1 && tag.right <= source.left + 1
+            && tag.top < source.bottom && tag.bottom > source.top
+            && Math.max(cover.bottom, tag.bottom, source.bottom) <= score.top + 1,
           scores: Math.abs(score.top - rating.top) <= 1 && score.right <= rating.left + 1,
-          fits: row.scrollWidth <= row.clientWidth + 1
-            && cells.slice(1, 7).every(cell => cell.scrollWidth <= cell.clientWidth + 1),
-          songNotSticky: getComputedStyle(cells[0]).position !== 'sticky',
-          borderless: cells.slice(1, 7).every(cell => {
-            const style = getComputedStyle(cell);
+          fits: row.scrollWidth <= row.clientWidth + 1 && difficulty.scrollWidth <= difficulty.clientWidth + 1
+            && ['difficulty', 'source'].every(field => cells[field].scrollWidth <= cells[field].clientWidth + 1),
+          songNotSticky: getComputedStyle(cells.song).position !== 'sticky',
+          borderless: ['difficulty', 'source'].every(field => {
+            const style = getComputedStyle(cells[field]);
             return [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth]
               .every(width => width === '0px');
           }),
         };
-      }), width > 760);
+      }));
       assert.equal(layout.length, DIFFICULTIES.length);
-      assert(layout.every(card => card.grid && card.scores && card.fits && card.songNotSticky && card.borderless),
-        `record cards should have ${width > 760 ? 'one row of six' : 'two rows of three'} borderless fields at ${width}px`);
+      assert(DIFFICULTIES.every(label => layout.some(card => card.label === label)));
+      assert.equal(layout.find(card => card.label === 'ULT')?.constant, newSong.ultConstant);
+      assert(layout.every(card => card.combined && card.summary && card.grid && card.scores && card.fits && card.songNotSticky && card.borderless),
+        `record cards should combine difficulty and constant beside the source above the scores at ${width}px`);
     }
+    const sort = page.getByRole('group', { name: '成绩排序' });
+    const scoreSort = sort.getByRole('button', { name: '按分数排序' });
+    const ratingSort = sort.getByRole('button', { name: '按Rating排序' });
+    const ratings = cards.locator('.rating-cell');
+    const initial = await ratings.allTextContents();
+    assert.equal(initial.length, newSong.scores.length);
+    assert.deepEqual(initial, [...initial].sort((a, b) => Number(b) - Number(a)));
+    for (const direction of [-1, 1]) {
+      await scoreSort.click();
+      assert.equal(await scoreSort.getAttribute('aria-pressed'), 'true');
+      assert.equal(await ratingSort.getAttribute('aria-pressed'), 'false');
+      assert.deepEqual(await cards.locator('.records-score-value').allTextContents(),
+        [...newSong.scores].sort((a, b) => direction * (a - b)).map(score => formatScore(score)));
+    }
+    await ratingSort.click();
+    assert.equal(await ratingSort.getAttribute('aria-pressed'), 'true');
+    assert.equal(await scoreSort.getAttribute('aria-pressed'), 'false');
+    assert.deepEqual(await ratings.allTextContents(), initial);
   } finally {
     await page.setViewportSize(viewport);
   }
@@ -2176,6 +2212,16 @@ try {
   await row.getByText(formatScore(1_006_000), { exact: true }).waitFor();
   assert.equal((await workspace(page)).state.scores[key].source, 'lxns');
   await verifyImageNickname(page, lxnsNickname);
+  const customNickname = '分表测试玩家';
+  const nicknameSettings = await openSettings(page);
+  const nicknameInput = nicknameSettings.getByRole('textbox', { name: '导出昵称', exact: true });
+  assert.equal(await nicknameInput.getAttribute('placeholder'), lxnsNickname);
+  await nicknameInput.fill(`  ${customNickname}  `);
+  await nicknameSettings.getByRole('button', { name: '保存昵称', exact: true }).click();
+  await nicknameSettings.getByText('导出昵称已保存。', { exact: true }).waitFor();
+  await closeSettings(nicknameSettings);
+  assert.equal((await workspace(page, 'jp')).exportNickname, '');
+  await verifyImageNickname(page, customNickname);
 
   const importSettings = await openSettings(page);
   const [sourceChooser] = await Promise.all([
@@ -2218,6 +2264,11 @@ try {
   assert.equal(await mobileRow.getByRole('button', { name: /^(修改分数|录入分数|删除)$/ }).count(), 0);
   const mobileSettings = await openSettings(phone);
   await mobileSettings.getByText(lxnsNickname, { exact: true }).waitFor();
+  const savedNickname = mobileSettings.getByRole('textbox', { name: '导出昵称', exact: true });
+  assert.equal(await savedNickname.inputValue(), customNickname);
+  await savedNickname.fill('');
+  await mobileSettings.getByRole('button', { name: '保存昵称', exact: true }).click();
+  await mobileSettings.getByText('已恢复默认导出昵称。', { exact: true }).waitFor();
   await closeSettings(mobileSettings);
   await verifyImageNickname(phone, lxnsNickname);
   await selectWorkspacePanel(phone, 'records');
@@ -2242,9 +2293,9 @@ try {
   console.log('PASS: desktop records filters and actions share equal grid columns at 1024px, 1180px, 1440px and 1536px');
   console.log('PASS: expanded records filters align their bottom actions with both columns at 390px and 859px');
   console.log('PASS: the desktop records table uses equal metadata columns and a compact score column, shrinks the song column first, and scrolls to its right edge');
-  console.log('PASS: record cards switch from one row of six fields to two rows of three with the navigation, keeping score badges on one line down to 320px');
+  console.log('PASS: record cards combine difficulty and constant, fit badges down to 319px and sort scores both ways before restoring Rating order');
   console.log('PASS: CN migrates only LXNS scores, hides manual score entry and filters, imports LXNS files, and persists after SQLite restart');
-  console.log('PASS: cover download is the only CN local data action; B30 exports only PNG, using the bound LXNS nickname or the unbound fallback');
+  console.log('PASS: custom export nicknames persist by region and override LXNS in B30 PNGs until cleared, with a guest fallback');
   console.log('PASS: LXNS token binding, score sync and JSON import of all five chart difficulties, including ULT 15.0 with its release date');
   console.log('PASS: song details card heights and badge widths match, with aligned rows and no overflow down to 320px');
   console.log('PASS: difficulty-specific level options, stale filter reset and current 15+ constants on desktop and mobile');

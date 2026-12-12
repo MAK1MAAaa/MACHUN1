@@ -16,7 +16,7 @@ describe("song details BPM", () => {
       region: "cn", chart, charts: [chart], scores: {}, aliases: [], onClose: vi.fn(),
     }));
 
-    expect(html).toContain(`<dt>BPM</dt><dd>${expected}</dd>`);
+    expect(html).toContain(`BPM</dt><dd>${expected}</dd>`);
   });
 });
 

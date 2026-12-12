@@ -105,7 +105,7 @@ describe("records section", () => {
     expect(visiblePageText).toMatch(/\/\s*2/);
   });
 
-  it("shows difficulty, display level, and constant in separate cells", () => {
+  it("pairs difficulty with the constant on cards and preserves the separate desktop columns", () => {
     const chart = catalog.find((entry) => entry.id === "53" && entry.difficulty === "MAS")!;
     const html = renderRecords([{
       id: chart.id, title: chart.title, difficulty: chart.difficulty, constant: chart.constant,
@@ -116,7 +116,8 @@ describe("records section", () => {
     expect(columns[1]).toContain(">难度<");
     expect(columns[2]).toContain(">等级<");
     expect(columns[3]).toContain(">定数<");
-    expect(html).toContain(`>${chart.difficulty}</span></td><td class="records-level-cell" data-label="等级">13+</td><td class="records-constant-cell" data-label="定数">13.5</td>`);
+    expect(html).toContain(`<span>${chart.difficulty}</span><span class="records-chart-value"> 13.5</span>`);
+    expect(html).toContain('<td class="records-level-cell" data-label="等级">13+</td><td class="records-constant-cell" data-label="定数">13.5</td>');
     expect(columns[4]).toContain(">分类<");
     expect(columns[5]).toContain(">版本<");
     expect(html.slice(0, html.indexOf("<table"))).toContain('aria-label="搜索"');

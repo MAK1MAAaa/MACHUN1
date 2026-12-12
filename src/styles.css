@@ -679,27 +679,38 @@ input::placeholder { color: var(--muted-light); opacity: 1; }
 
 .rating-cell {
   inline-size: fit-content;
-  padding: 1px 0.34em;
-  border-radius: 0.32em;
   white-space: nowrap;
   color: var(--text);
   font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
   font-weight: 800;
 }
-.rating-cell[data-tier="green"] { background: #b7f1c8; }
-.rating-cell[data-tier="orange"] { background: #ffce95; }
-.rating-cell[data-tier="red"] { background: #ffb0b9; }
-.rating-cell[data-tier="purple"] { background: #dcb9ff; }
-.rating-cell[data-tier="bronze"] { background: linear-gradient(115deg, #dc9c78, #ffe2bf, #dd9873); }
-.rating-cell[data-tier="silver"] { background: linear-gradient(115deg, #b8c4d5, #edf2fa, #b3bfcf); }
-.rating-cell[data-tier="gold"] { background: linear-gradient(115deg, #ffca52, #fff5ad, #ffc549); }
-.rating-cell[data-tier="platinum"] { background: linear-gradient(115deg, #88e3fa, #e4faff, #a6bcff); }
+.rating-cell[data-tier="green"] { color: #087348; }
+.rating-cell[data-tier="orange"] { color: #ae4b07; }
+.rating-cell[data-tier="red"] { color: #c51f46; }
+.rating-cell[data-tier="purple"] { color: #7635ca; }
+.rating-cell[data-tier="bronze"] { color: #994625; }
+.rating-cell[data-tier="silver"] { color: #576a80; }
+.rating-cell[data-tier="gold"] { color: #926000; }
+.rating-cell[data-tier="platinum"] { color: #096c97; }
 .rating-cell[data-tier="rainbow"] {
-  background: linear-gradient(110deg, #85dfff, #baadff 24%, #ffb6df 43%, #ffed95 63%, #aff29e 80%, #72ecdd);
+  color: #4c49cc;
+  --rating-ink: linear-gradient(105deg, #0068ae, #6238d5 23%, #c51a73 43%, #a05a00 61%, #087746 80%, #007073);
 }
 .rating-cell[data-tier="kiwami"] {
-  background: linear-gradient(110deg, #ffdf3d, #ff9460 20%, #ff7bb6 40%, #b68aff 59%, #68beff 78%, #35edd3);
+  color: #b71965;
+  --rating-ink: linear-gradient(105deg, #9e6200, #cf3521 18%, #c40974 36%, #8027d8 55%, #1756d5 76%, #00786c);
+}
+
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  @media screen and (forced-colors: none) {
+    .rating-cell:is([data-tier="rainbow"], [data-tier="kiwami"]) {
+      background-image: var(--rating-ink);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+  }
 }
 
 .row-actions { display: flex; gap: 5px; }

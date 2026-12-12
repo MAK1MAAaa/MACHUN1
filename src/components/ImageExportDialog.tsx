@@ -67,7 +67,6 @@ export function ImageExportDialog({ file, label, missingCovers, previewAlt, onCl
           </svg>
         </button>
       </header>
-      {!native && <p className="image-export-note">图片已生成。手机可长按图片保存，也可以使用下方保存按钮。</p>}
       {missingCovers > 0 && <p className="image-export-note">{missingCovers} 张曲绘加载失败，已使用占位图。</p>}
       <div className="image-export-preview"><img src={file.url} alt={previewAlt ?? `${label} 分表，包含分数、Rating、评级和达成标记`} /></div>
       <div className="image-export-footer">

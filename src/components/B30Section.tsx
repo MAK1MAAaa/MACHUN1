@@ -30,6 +30,7 @@ export function B30Section({ id, active, data, exporting, exportDisabled, onExpo
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportControl = useRef<HTMLDivElement>(null);
   const exportToggle = useRef<HTMLButtonElement>(null);
+  const average = data.summary.average.toFixed(4);
 
   useEffect(() => {
     if (!exportMenuOpen) return;
@@ -49,7 +50,9 @@ export function B30Section({ id, active, data, exporting, exportDisabled, onExpo
     <div className="b30-toolbar">
       <div className="b30-heading">
         <h2 id="b30-title">BEST 30</h2>
-        <div className="b30-rating"><span>Rating</span><strong>{data.summary.average.toFixed(4)}</strong></div>
+        <div className="b30-rating" data-tier={ratingTier(Number(average))}>
+          <span>Rating</span><strong>{average}</strong>
+        </div>
       </div>
       <div ref={exportControl} className="b30-export-control" data-expanded={exportMenuOpen}
         onBlur={event => {
