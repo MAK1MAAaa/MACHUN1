@@ -11,7 +11,7 @@ function render(overrides: Partial<SourceConnection> = {}, source: SourceConnect
   } satisfies SourceConnection])) as Record<SourceConnection["source"], SourceConnection>;
   const controller: ReturnType<typeof useSourceSync> = {
     connections, pending: {}, errors: {}, serviceError: null, loading: false, busy: false,
-    refresh: vi.fn(), run: vi.fn(),
+    refresh: vi.fn(), run: vi.fn(), outcome: null, dismissOutcome: vi.fn(),
   };
   return renderToStaticMarkup(createElement(SourceSyncControls, { source, controller }));
 }

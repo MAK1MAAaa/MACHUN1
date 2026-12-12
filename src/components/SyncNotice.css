@@ -1,0 +1,88 @@
+.sync-notice {
+  --notice-color: #047857;
+  --notice-tint: var(--lime);
+  position: fixed;
+  z-index: 110;
+  top: calc(var(--safe-area-top) + 8px);
+  left: calc(var(--safe-area-left) + 12px);
+  right: calc(var(--safe-area-right) + 12px);
+  max-width: 360px;
+  margin-inline: auto;
+  touch-action: pan-y pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 6px 11px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-lg);
+  background: var(--surface-solid);
+  box-shadow: 0 12px 32px -6px rgba(15, 23, 42, 0.2), var(--shadow-sm);
+  animation: sync-notice-in 160ms ease-out;
+  transition: transform 140ms ease-out, opacity 140ms ease-out;
+}
+
+.sync-notice[data-dragging] {
+  cursor: grabbing;
+  transition: none;
+}
+
+.sync-notice.warning {
+  --notice-color: var(--orange);
+  --notice-tint: #fff7ed;
+}
+
+.sync-notice.error {
+  --notice-color: var(--danger);
+  --notice-tint: var(--danger-soft);
+}
+
+.sync-notice-icon {
+  width: 36px;
+  height: 36px;
+  padding: 7px;
+  border-radius: 50%;
+  background: var(--notice-tint);
+  color: var(--notice-color);
+}
+
+.sync-notice-message {
+  display: grid;
+  gap: 2px;
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.sync-notice-message strong { color: var(--text); font-size: 0.94rem; font-weight: 800; }
+.sync-notice-issues { color: var(--notice-color); }
+.sync-notice.error .sync-notice-message span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.sync-notice button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--muted);
+  background: transparent;
+}
+
+.sync-notice button svg { width: 20px; height: 20px; }
+.sync-notice button:hover { color: var(--text); background: var(--surface-2); }
+
+@keyframes sync-notice-in {
+  from { opacity: 0; scale: 0.96; }
+}
