@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useState } from "react";
 import { chartKey } from "../core/b30";
 import { catalog } from "../core/catalog";
 import { coverImageUrl } from "../core/coverUrls";
-import { formatScore } from "../core/rating";
+import { formatScore, ratingTier } from "../core/rating";
 import type { WorkspaceRegion } from "../core/regions";
 import {
   buildRecordsRows,
@@ -223,7 +223,11 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
                 <td className="records-metadata-cell records-version-cell" data-label="版本">{chart.version}</td>
                 <td className="records-source-cell" data-label="来源">{record ? <span className={`score-source ${record.source}`}>{SCORE_SOURCE_LABELS[record.source]}</span> : <span className="records-unplayed">未游玩</span>}</td>
                 <td className="records-score-cell" data-label="分数">{record ? <><span className="records-score-value">{formatScore(record.score)}</span><ScoreBadges record={record} /></> : "—"}</td>
-                <td className="records-rating-cell" data-label="Rating">{record && record.rating !== null ? <strong className="rating-cell">{record.rating.toFixed(4)}</strong> : "—"}</td>
+                <td className="records-rating-cell" data-label="Rating">
+                  {record && record.rating !== null
+                    ? <strong className="rating-cell" data-tier={ratingTier(record.rating)}>{record.rating.toFixed(4)}</strong>
+                    : "—"}
+                </td>
                 {actions && <td className="records-actions-cell">
                   <div className="row-actions">
                     <button type="button" aria-haspopup="dialog" disabled={disabled} onClick={() => actions.edit(chart, record)}>

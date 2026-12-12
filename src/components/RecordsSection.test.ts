@@ -250,9 +250,25 @@ describe("records section", () => {
     expect(played).not.toContain(">录入分数</button>");
     expect(unplayed).toHaveLength(9);
     for (const row of unplayed) {
+      expect(row).toContain('data-label="Rating">—</td>');
       expect(row).toContain(">录入分数</button>");
       expect(row).not.toMatch(/>(修改分数|删除)<\/button>/);
     }
+  });
+
+  it("colors each chart by its Rating and distinguishes zero from an unknown Rating", () => {
+    const records = [17, 16, 0, null].map((rating, index): SingleRating => {
+      const chart = catalog[index];
+      return {
+        id: chart.id, title: chart.title, difficulty: chart.difficulty, constant: rating === null ? null : chart.constant,
+        score: rating === 0 ? 0 : 1_007_500, rating, source: "lxns", updatedAt: "2026-10-13T00:00:00Z",
+      };
+    });
+    const html = renderRecords(records, "cn");
+    expect(html).toContain('data-tier="kiwami">17.0000</strong>');
+    expect(html).toContain('data-tier="rainbow">16.0000</strong>');
+    expect(html).toContain('data-tier="green">0.0000</strong>');
+    expect(html).toContain('data-label="Rating">—</td>');
   });
 
   it("preserves played-chart details and score information for the mobile card layout", () => {
@@ -267,7 +283,7 @@ describe("records section", () => {
       expect(html).toContain(`data-label="${label}"`);
     }
     expect(html).toContain('class="records-score-value">1,009,000</span>');
-    expect(html).toContain('class="rating-cell">16.9000</strong>');
+    expect(html).toContain('data-tier="rainbow">16.9000</strong>');
     expect(html).toContain('title="评级 SSS+"');
     expect(html).toContain('score-combo-aj');
     expect(html).toContain('score-chain-platinum');

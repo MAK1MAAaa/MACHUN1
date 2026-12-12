@@ -109,7 +109,7 @@ export function B30Section({ id, active, data, exporting, exportDisabled, onExpo
               </span>
               <span className="b30-preview-metrics">
                 <strong className="b30-preview-score">{score}</strong>
-                <span className="b30-preview-rating" data-tier={ratingTier(slot.rating)}>{rating}</span>
+                <span className="b30-preview-rating rating-cell" data-tier={ratingTier(slot.rating)}>{rating}</span>
               </span>
             </span>
           </button>
