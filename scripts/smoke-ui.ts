@@ -199,7 +199,7 @@ async function openWorkspaceNavigation(page: Page) {
   return navigation;
 }
 
-async function verifyNavigationGrid(navigation: Locator, columns: 1 | 4, width: number) {
+async function verifyNavigationGrid(navigation: Locator, columns: 1 | 2 | 4, width: number) {
   const buttons = await navigation.getByRole('button').evaluateAll(items => items.map(item => {
     const { left, top } = item.getBoundingClientRect();
     return { left: Math.round(left), top: Math.round(top) };
@@ -377,6 +377,76 @@ async function openSettings(page: Page) {
 async function closeSettings(settings: Locator) {
   await settings.getByRole('button', { name: '关闭设置', exact: true }).click();
   await settings.waitFor({ state: 'hidden' });
+}
+
+async function verifyFloatingNavigation(page: Page) {
+  const toggle = page.getByRole('button', { name: '导航', exact: true });
+  const navigation = workspaceNavigation(page);
+  const session = await page.context().newCDPSession(page);
+  const insets = { top: 62, right: 12, bottom: 34, left: 16 };
+  const safeBox = async (locator: Locator) => {
+    const box = await locator.boundingBox();
+    const { width, height } = page.viewportSize()!;
+    assert(box && box.x >= insets.left && box.x + box.width <= width - insets.right
+      && box.y >= insets.top && box.y + box.height <= height - insets.bottom,
+      `${locator} stays inside the safe area at ${width}×${height}`);
+    return box;
+  };
+  const dragAndOpen = async (x: number, y: number) => {
+    const start = await safeBox(toggle);
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart',
+      touchPoints: [{ x: start.x + start.width / 2, y: start.y + start.height / 2 }] });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false', 'drag does not open navigation');
+    const button = await safeBox(toggle);
+    await toggle.tap();
+    await navigation.waitFor();
+    const menu = await safeBox(navigation);
+    assert.deepEqual(await toggle.boundingBox(), button, 'opening the menu does not move the toggle');
+    assert(await navigation.evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'all four entries fit');
+    assert(menu.y + menu.height <= button.y || menu.y >= button.y + button.height
+      || menu.x + menu.width <= button.x || menu.x >= button.x + button.width,
+      'expanded menu leaves the toggle accessible');
+    return button;
+  };
+  try {
+    await page.setViewportSize({ width: 402, height: 874 });
+    await session.send('Emulation.setSafeAreaInsetsOverride', { insets });
+    const initial = await safeBox(toggle);
+    assert(Math.abs(402 - insets.right - initial.x - initial.width - 12) <= 1);
+    assert(Math.abs(874 - insets.bottom - initial.y - initial.height - 12) <= 1);
+    for (const [x, y, panel] of [[1, 1, 'records'], [401, 1, 'constants'], [1, 873, 'titles'], [401, 873, 'b30']] as const) {
+      const button = await dragAndOpen(x, y);
+      assert((x === 1 ? button.x - insets.left : 402 - insets.right - button.x - button.width) <= 16);
+      assert((y === 1 ? button.y - insets.top : 874 - insets.bottom - button.y - button.height) <= 16);
+      await verifyNavigationGrid(navigation, 1, 402);
+      await selectWorkspacePanel(page, panel);
+      assert.deepEqual(await toggle.boundingBox(), button, 'switching panels preserves the dragged position');
+    }
+    await page.setViewportSize({ width: 568, height: 320 });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+    const middle = await dragAndOpen(284, 174);
+    assert(Math.abs(middle.x + middle.width / 2 - 284) <= 2 && Math.abs(middle.y + middle.height / 2 - 174) <= 2);
+    await verifyNavigationGrid(navigation, 4, 568);
+    await selectWorkspacePanel(page, 'titles');
+    await page.reload();
+    await toggle.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    assert.deepEqual(await safeBox(toggle), middle, 'reloading restores the saved position');
+    await toggle.tap();
+    await page.setViewportSize({ width: 402, height: 440 });
+    await verifyNavigationGrid(navigation, 2, 402);
+    await safeBox(navigation);
+    const resized = await safeBox(toggle);
+    assert(Math.abs(resized.x + resized.width / 2 - 201) <= 2 && Math.abs(resized.y + resized.height / 2 - 234) <= 2);
+    await page.setViewportSize({ width: 900, height: 720 });
+    await toggle.waitFor({ state: 'hidden' });
+    await verifyNavigationGrid(navigation, 4, 900);
+    await selectWorkspacePanel(page, 'b30');
+  } finally {
+    await session.detach();
+  }
 }
 
 async function verifyIphoneSafeArea(page: Page) {
@@ -2043,7 +2113,9 @@ try {
   assert.deepEqual((await workspace(phone)).state.nicknameOverrides, legacy.nicknameOverrides);
   assert.deepEqual(mobile.unexpected, []);
   await verifyRegionSwitch(phone, running.origin);
+  await verifyFloatingNavigation(phone);
   assert.deepEqual(mobile.unexpected, []);
+  console.log('PASS: touch dragging preserves navigation placement and keeps menus usable at all corners and on short screens');
   console.log('PASS: all 30 B30 preview cards, scores and Ratings fit in the viewport on desktop and phone without scrolling, including landscape');
   console.log('PASS: the iPhone safe area keeps the header, B30 panel, navigation, settings, and footer accessible');
   console.log('PASS: the wordmark and header accent align with the region and date row; navigation works on desktop and mobile');
