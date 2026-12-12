@@ -114,6 +114,33 @@ describe("generated file delivery", () => {
     expect(click).not.toHaveBeenCalled();
   });
 
+  it("uses the Android file picker for saving and keeps native sharing hidden", async () => {
+    const bridge = {
+      onmessage: null as ((event: MessageEvent) => void) | null,
+      postMessage: vi.fn((wire: string) => {
+        const { id } = JSON.parse(wire);
+        bridge.onmessage?.(new MessageEvent("message", { data: JSON.stringify({ id, value: "completed" }) }));
+      }),
+    };
+    vi.stubGlobal("window", { location: { origin: "https://appassets.androidplatform.net" }, machunAndroid: bridge });
+    vi.stubGlobal("navigator", { share: vi.fn(), canShare: () => true });
+    vi.stubGlobal("FileReader", class {
+      result?: string;
+      onload?: () => void;
+      readAsDataURL() {
+        this.result = "data:image/png;base64,cG5n";
+        this.onload?.();
+      }
+    });
+    const resource = createDownloadResource(new Blob(["png"], { type: "image/png" }), "b30.png");
+    expect(canSharePreparedFile(resource)).toBe(false);
+    await expect(downloadPreparedFile(resource)).resolves.toBe("completed");
+    expect(JSON.parse(bridge.postMessage.mock.calls[0][0])).toEqual({ id: 1, operation: "file.export", params: {
+      filename: "b30.png", mime: "image/png", base64: "cG5n", action: "save",
+    } });
+    expect(click).not.toHaveBeenCalled();
+  });
+
   it("calls native file sharing before yielding the click activation", async () => {
     const share = vi.fn().mockResolvedValue(undefined);
     const canShare = vi.fn(() => true);
@@ -157,6 +184,15 @@ describe("generated file delivery", () => {
     vi.stubGlobal("navigator", { share: vi.fn(), canShare: () => true });
     vi.stubGlobal("isSecureContext", false);
     expect(canSharePreparedFile(resource)).toBe(false);
+  });
+
+  it("rejects oversized Android exports before sending them to the file picker", async () => {
+    const postMessage = vi.fn();
+    vi.stubGlobal("window", { location: { origin: "https://appassets.androidplatform.net" }, machunAndroid: { postMessage } });
+    const blob = new Blob();
+    Object.defineProperty(blob, "size", { value: 32 * 1024 * 1024 + 1 });
+    await expect(downloadPreparedFile(createDownloadResource(blob, "b30.png"))).rejects.toThrow("32 MiB");
+    expect(postMessage).not.toHaveBeenCalled();
   });
 
   it("hides file sharing if capability checking throws or the resource was disposed", () => {

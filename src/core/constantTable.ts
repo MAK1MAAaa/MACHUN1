@@ -98,14 +98,15 @@ function tenths(constant: string): number {
 export function validateConstantSelection(constants: readonly string[], availableConstants?: readonly string[]): string[] {
   if (!constants.length) throw new Error("请至少选择一个定数。");
   const values = [...new Set(constants.map(tenths))].sort((a, b) => a - b);
-  if (values.length > MAX_CONSTANT_TABLE_SELECTION || values.at(-1)! - values[0] >= MAX_CONSTANT_TABLE_SELECTION) {
+  const last = values[values.length - 1];
+  if (values.length > MAX_CONSTANT_TABLE_SELECTION || last - values[0] >= MAX_CONSTANT_TABLE_SELECTION) {
     throw new Error("最多选择连续 5 档定数，跨度不超过 0.4。");
   }
   if (availableConstants) {
     const available = [...new Set(availableConstants.map(tenths))].sort((left, right) => left - right);
     if (values.some(value => !available.includes(value))) throw new Error("选择中包含当前条件下不存在的定数。");
-    if (available.filter(value => value >= values[0] && value <= values.at(-1)!).length !== values.length) throw new Error("定数必须按当前可用选项连续选择。");
-  } else if (values.at(-1)! - values[0] + 1 !== values.length) throw new Error("定数必须连续选择。");
+    if (available.filter(value => value >= values[0] && value <= last).length !== values.length) throw new Error("定数必须按当前可用选项连续选择。");
+  } else if (last - values[0] + 1 !== values.length) throw new Error("定数必须连续选择。");
   return values.map(value => (value / 10).toFixed(1));
 }
 
@@ -125,7 +126,7 @@ export function reconcileConstantSelection(current: readonly string[], available
   // Bound recovery from stale state as well as ordinary selections.
   const windows = values.map(start => values.filter(value => value >= start && value < start + MAX_CONSTANT_TABLE_SELECTION));
   const kept = windows.sort((left, right) => right.length - left.length || left[0] - right[0])[0];
-  return [...new Set(availableConstants.map(tenths))].filter(value => value >= kept[0] && value <= kept.at(-1)!)
+  return [...new Set(availableConstants.map(tenths))].filter(value => value >= kept[0] && value <= kept[kept.length - 1])
     .sort((left, right) => left - right).map(value => (value / 10).toFixed(1));
 }
 
@@ -137,12 +138,13 @@ export function toggleConstantSelection(current: readonly string[], constant: st
   if (!current.length) return [(value / 10).toFixed(1)];
   const selected = validateConstantSelection(current, availableConstants);
   const values = selected.map(tenths);
+  const last = values[values.length - 1];
   if (values.includes(value)) {
-    if (value !== values[0] && value !== values.at(-1)) throw new Error("只能移除区间两端的定数，以保持连续。");
+    if (value !== values[0] && value !== last) throw new Error("只能移除区间两端的定数，以保持连续。");
     return selected.filter(item => tenths(item) !== value);
   }
   const minimum = Math.min(value, values[0]);
-  const maximum = Math.max(value, values.at(-1)!);
+  const maximum = Math.max(value, last);
   if (maximum - minimum >= MAX_CONSTANT_TABLE_SELECTION) throw new Error("最多选择连续 5 档定数，请先清空定数或缩小区间。");
   return availableConstants
     ? [...new Set(availableConstants.map(tenths))].filter(value => value >= minimum && value <= maximum)

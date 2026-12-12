@@ -6,6 +6,12 @@ coverage/
 *.tsbuildinfo
 .cache/
 .vite/
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+*.jks
+*.keystore
 
 # Local credentials, bindings, tokens and browser profiles
 .machun.local/

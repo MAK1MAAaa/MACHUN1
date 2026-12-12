@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import App from '../App';
 import type { WorkspaceSnapshot } from '../accountTypes';
+import { isAndroidApp } from '../core/androidBridge';
 import { workspaceClient } from '../core/workspaceClient';
 import { installCatalogSnapshot } from '../core/catalog';
 import { installSongChartDetails } from '../core/songDetails';
@@ -30,7 +31,7 @@ export function WorkspaceApp() {
         installSongChartDetails(snapshot.details);
         let initial = workspace;
         let notice: string | undefined;
-        if (workspaceRegion === 'cn' && !isIosApp() && !workspace.legacyMigrated) {
+        if (workspaceRegion === 'cn' && !isIosApp() && !isAndroidApp() && !workspace.legacyMigrated) {
           try {
             const legacy = loadLocalState(window.localStorage);
             if (Object.keys(legacy.scores).length || Object.keys(legacy.nicknameOverrides).length) {

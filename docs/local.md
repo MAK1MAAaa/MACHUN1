@@ -67,3 +67,21 @@ pnpm ios:ipa
 签名包输出为 `release/ios/MACHUN1-CN.ipa`。运行 `pnpm ios:simulator` 可构建模拟器应用。
 
 iPhone 版内置两服曲库和称号牌面。成绩按区服保存在应用沙箱中，落雪 Token 存在 Keychain，网页登录会话存于应用的 WebKit 存储。同步与未缓存曲绘需要联网。导入文件通过系统文件选择器读取，图片可通过系统分享。
+
+<a id="android-build"></a>
+
+## 构建 Android 测试 APK
+
+使用 JDK 17，并在 Android SDK 中安装平台 `android-36` 与 Build Tools `35.0.0`。将 `ANDROID_HOME` 指向 SDK，或用 Android Studio 打开 `android/` 生成本机的 `local.properties`。在仓库根目录安装项目依赖后运行以下命令。
+
+```bash
+pnpm android:apk
+```
+
+命令会构建网页资源，再用 Gradle Wrapper 输出调试签名的 `release/android/machun1-debug.apk`。可通过 Android Studio 或 `adb install -r release/android/machun1-debug.apk` 安装到测试设备。
+
+Android 版内置两服曲库、称号牌面和部分曲绘，两服成绩保存在应用沙箱中。落雪支持 Token 同步，Token 使用 Android Keystore 加密。日服的 MuNET、Rin 和大饼支持网页登录绑定、同步与 JSON 导入。登录和人机验证在来源网页内完成。各来源的网页会话分别保存，解绑时清除对应会话。导入与保存文件使用系统选择器。
+
+支持 `MULTI_PROFILE` 的 WebView 使用独立配置。Android 9 及以上的旧版 WebView 改用私有进程及独立数据目录。重新登录在备用目录中进行，确认新账号后才替换原绑定。登录页和后台同步共用对应目录，成绩通过管道传回工作台。WebView 91 无法解析 Rin 入口脚本中的类静态初始化块，`RinWebCompat` 仅对旧内核加载的 Rin 公开入口模块做语法和 API 兼容处理。
+
+在 Android 11 上回归测试时，分别打开三个来源的登录页，完成绑定并同步。强制停止后重新打开应用，确认无需重新绑定即可再次同步。取消一次重新登录，检查原账号仍可同步。解绑一个来源后，再检查另外两个来源。

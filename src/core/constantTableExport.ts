@@ -257,7 +257,7 @@ function scorePanel(context: CanvasRenderingContext2D, entry: ConstantTableEntry
 
 function subtitle(options: ConstantTablePngOptions, constants: string[]): string {
   const hasGaps = constants.some((value, index) => index > 0 && Math.round(Number(value) * 10) - Math.round(Number(constants[index - 1]) * 10) !== 1);
-  const constant = constants.length === 1 || hasGaps ? constants.join("、") : `${constants[0]}–${constants.at(-1)}`;
+  const constant = constants.length === 1 || hasGaps ? constants.join("、") : `${constants[0]}–${constants[constants.length - 1]}`;
   return [options.filters.difficulty || "全部难度", options.filters.level ? `等级 ${options.filters.level}` : "全部等级",
     `定数 ${constant}`, options.filters.genre || "全部分类", options.filters.version || "全部版本", options.showScores ? "显示成绩" : "封面模式"].join(" · ");
 }

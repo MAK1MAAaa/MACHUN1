@@ -1,5 +1,4 @@
-import { isIosApp } from "./iosBridge";
-import { iosApiFetch } from "./iosWorkspace";
+import { selectWorkspaceFetch } from "./nativeWorkspace";
 import { workspaceApiPath } from "./regions";
 import type { ExternalScoreSource } from "./sources";
 import { SYNC_SOURCE, type SourceConnection, type SyncResult } from "../syncTypes";
@@ -18,7 +17,7 @@ export function createSyncClient(fetcher: typeof fetch = fetch, signal?: () => A
     const requestSignal = signal?.();
     let response: Response;
     try {
-      response = await (isIosApp() ? iosApiFetch : fetcher)(workspaceApiPath(`/api/sources${path}`), {
+      response = await selectWorkspaceFetch(fetcher)(workspaceApiPath(`/api/sources${path}`), {
         method,
         ...(requestSignal ? { signal: requestSignal } : {}),
         headers: method === "GET"

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { buildAndroidPortal } from './build-android-portal.mjs';
 import { buildIosPortal } from './build-ios-portal.mjs';
 
 const munet = 'https://portal.mumur.net';
@@ -10,19 +11,22 @@ const rin = 'https://portal.naominet.live';
 const otogame = 'https://u.otogame.net';
 const score = { musicId: 100, level: 3, scoreMax: 1_009_000 };
 let directory;
-let script;
+const bundles = {};
 
 beforeAll(async () => {
-  directory = await mkdtemp(join(tmpdir(), 'machun-ios-portal-'));
-  await buildIosPortal(directory);
-  script = await readFile(join(directory, 'portal-adapter.js'), 'utf8');
+  directory = await mkdtemp(join(tmpdir(), 'machun-native-portal-'));
+  await Promise.all(Object.entries({ iOS: buildIosPortal, Android: buildAndroidPortal }).map(async ([platform, build]) => {
+    const output = join(directory, platform);
+    await build(output);
+    bundles[platform] = await readFile(join(output, 'portal-adapter.js'), 'utf8');
+  }));
 });
 
 afterAll(async () => {
   if (directory) await rm(directory, { recursive: true, force: true });
 });
 
-function portal(origin, storageEntries, routes) {
+function portal(platform, origin, storageEntries, routes) {
   const storage = new Map(Object.entries(storageEntries));
   const events = new EventTarget();
   const fetch = vi.fn(async (input, options) => {
@@ -41,23 +45,38 @@ function portal(origin, storageEntries, routes) {
     removeEventListener: events.removeEventListener.bind(events),
     fetch, URL, URLSearchParams, atob, TextDecoder, AbortController, setTimeout, clearTimeout,
   };
-  runInNewContext(script, context);
+  if (platform === 'Android') {
+    // Android evaluates the IIFE inside a scoped function without a public entry point.
+    const adapter = runInNewContext(`
+      delete Object.hasOwn;
+      delete String.prototype.replaceAll;
+      (() => { ${bundles.Android}\nreturn MachunAndroidPortalAdapter.runPortal; })()
+    `, context);
+    expect(runInNewContext('Object.hasOwn === undefined && String.prototype.replaceAll === undefined', context)).toBe(true);
+    expect(context.MachunAndroidPortalAdapter).toBeUndefined();
+    expect(context.machunPortal).toBeUndefined();
+    return { adapter: { run: adapter }, fetch };
+  }
+  runInNewContext(bundles.iOS, context);
   return { adapter: context.machunPortal, fetch };
 }
 
-it('exposes the adapter only on approved portal origins and validates the selected source', async () => {
-  expect(portal('https://example.com', {}, {}).adapter).toBeUndefined();
-  const { adapter, fetch } = portal(munet, {}, {});
+it.each(['iOS', 'Android'])('%s validates the portal origin and selected source', async (platform) => {
+  const unrelated = portal(platform, 'https://example.com', {}, {});
+  if (platform === 'iOS') expect(unrelated.adapter).toBeUndefined();
+  else await expect(unrelated.adapter.run('munet', 'identify', null)).resolves.toMatchObject({ ok: false, code: 'AUTH_REQUIRED' });
+  expect(unrelated.fetch).not.toHaveBeenCalled();
+  const { adapter, fetch } = portal(platform, munet, {}, {});
   await expect(adapter.run('rin', 'identify', null)).resolves.toMatchObject({ ok: false, code: 'AUTH_REQUIRED' });
   await expect(adapter.run('munet', 'scores', null)).resolves.toMatchObject({ ok: false, code: 'INVALID_REQUEST' });
   expect(fetch).not.toHaveBeenCalled();
 });
 
-it('identifies MuNET and uses the current V3 export from the bundled portal script', async () => {
+it.each(['iOS', 'Android'])('%s identifies MuNET and uses the current V3 export from the bundled portal script', async (platform) => {
   const subject = Buffer.from(JSON.stringify({ sub: '42' })).toString('base64url');
   const token = `header.${subject}.signature`;
   const badRequest = () => new Response(null, { status: 400 });
-  const { adapter, fetch } = portal(munet, {
+  const { adapter, fetch } = portal(platform, munet, {
     token, refreshToken: 'private-refresh', environmentKey: 'test-env',
   }, {
     '/api/v3/UserHome': { user: { username: 'Player' } },
@@ -81,8 +100,8 @@ it('identifies MuNET and uses the current V3 export from the bundled portal scri
   });
 });
 
-it('identifies Rin and exports scores for the bound card using same-origin requests', async () => {
-  const { adapter, fetch } = portal(rin, {
+it.each(['iOS', 'Android'])('%s identifies Rin and exports scores for the bound card using same-origin requests', async (platform) => {
+  const { adapter, fetch } = portal(platform, rin, {
     currentAccount: JSON.stringify({ accessToken: 'private-access', tokenType: 'Bearer', refreshToken: 'private-refresh' }),
   }, {
     '/api/user/me': { status: { code: 92001 }, data: { id: 42, username: 'Player', cards: [{ extId: 12345678, default: true }] } },
@@ -98,11 +117,11 @@ it('identifies Rin and exports scores for the bound card using same-origin reque
   }));
 });
 
-it('identifies Otogame and syncs history for the bound main card', async () => {
+it.each(['iOS', 'Android'])('%s identifies Otogame and syncs history for the bound main card', async (platform) => {
   const expires = (value) => JSON.stringify({ value, expire: Date.now() + 3_600_000, time: Date.now() });
   const reply = (data) => ({ code: 0, data });
   const play = { music: { music_id: '100', name: 'A Song' }, difficulty: 3, score: 1_005_000, play_date: 200, track: 1 };
-  const { adapter, fetch } = portal(otogame, {
+  const { adapter, fetch } = portal(platform, otogame, {
     TOKEN: expires('private-access'), ID_TOKEN: expires('old-card-token'), REFRESH_TOKEN: expires('private-refresh'),
   }, {
     '/api/aime/user/me': reply({ user: { net_id: 42, name: 'Player' } }),

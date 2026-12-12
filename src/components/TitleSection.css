@@ -12,7 +12,7 @@
   text-overflow: ellipsis;
 }
 
-@media (width < 702px) {
+@media (max-width: 701.98px) {
   .title-section .constant-table-filters select { flex: 1 1 0; }
 }
 

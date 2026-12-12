@@ -86,7 +86,7 @@
   .workspace-navigation-panel {
     display: none;
     width: min(16rem, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
-    max-height: calc(100dvh - 80px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+    max-height: calc(var(--safe-viewport-height) - 80px);
     overflow: auto;
     padding: 6px;
     background: var(--surface-solid);

@@ -13,11 +13,12 @@ import { isWorkspaceRegion, type WorkspaceRegion } from "./regions";
 import { readScoreAchievements } from "./scoreAchievements";
 import { upsertHighScore } from "./storage";
 import { downloadBlob } from "./fileDelivery";
+import { cloneWorkspaceData } from "./workspaceRuntime";
 
 export function createFullBackup(state: LocalState, catalogVersion: string, region?: WorkspaceRegion) {
   return { schemaVersion: 2, catalogVersion, exportedAt: new Date().toISOString(),
     ...(region ? { region } : {}),
-    scores: Object.values(state.scores), nicknameOverrides: structuredClone(state.nicknameOverrides) };
+    scores: Object.values(state.scores), nicknameOverrides: cloneWorkspaceData(state.nicknameOverrides) };
 }
 
 export function downloadFullBackup(backup: ReturnType<typeof createFullBackup>) {
@@ -69,11 +70,11 @@ export function importBackup(
     : backup.scores && typeof backup.scores === "object" ? Object.values(backup.scores) : null;
   if (!scoreList) throw new Error("备份缺少成绩列表");
 
-  const state: LocalState = mode === "replace" ? structuredClone({
+  const state: LocalState = mode === "replace" ? {
     schemaVersion: 2,
     scores: {},
     nicknameOverrides: {},
-  }) : structuredClone(current);
+  } : cloneWorkspaceData(current);
   const report: ImportReport = {
     importedScores: 0,
     skippedScores: 0,

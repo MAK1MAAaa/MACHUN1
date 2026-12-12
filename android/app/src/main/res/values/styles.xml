@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">machun1</string>
+    <string name="webview_unavailable">无法启动系统 WebView。请在系统设置中检查 WebView 是否已启用，然后重新打开 machun1。</string>
+    <color name="workspace_background">#F5F7FC</color>
+
+    <style name="WorkspaceTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/workspace_background</item>
+        <item name="android:statusBarColor">@color/workspace_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">#5245E5</item>
+    </style>
+
+    <style name="AppTheme" parent="WorkspaceTheme">
+        <item name="android:navigationBarColor">#111827</item>
+    </style>
+</resources>

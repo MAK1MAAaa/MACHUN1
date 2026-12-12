@@ -65,7 +65,7 @@ async function requestJson(
 
 function subject(token: string): string {
   try {
-    const encoded = token.split(".")[1].replaceAll("-", "+").replaceAll("_", "/");
+    const encoded = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
     const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
     const claims: unknown = JSON.parse(new TextDecoder().decode(bytes));
     if (isObject(claims)) {

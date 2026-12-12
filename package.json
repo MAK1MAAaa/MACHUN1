@@ -8,6 +8,7 @@
     "start": "pnpm build && tsx server/index.ts",
     "browser:install": "playwright install chromium",
     "catalog:refresh": "node scripts/refresh-catalog.mjs",
+    "android:apk": "node scripts/build-android.mjs",
     "ios:ipa": "node scripts/build-ios.mjs ipa",
     "ios:simulator": "node scripts/build-ios.mjs simulator",
     "build": "tsc -b && vite build",

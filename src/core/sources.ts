@@ -10,6 +10,7 @@ import {
 import { calculateChartRating } from "./rating";
 import { upsertHighScore } from "./storage";
 import { mergeScoreAchievements, readScoreAchievements } from "./scoreAchievements";
+import { cloneWorkspaceData } from "./workspaceRuntime";
 
 export type ExternalScoreSource = Exclude<ScoreSource, "manual">;
 
@@ -216,7 +217,7 @@ export function importSourcePayload(
     });
   }
 
-  const state = structuredClone(current);
+  const state = cloneWorkspaceData(current);
   for (const record of recordsByChart.values()) {
     const key = `${record.id}:${record.difficulty}`;
     const existing = state.scores[key];

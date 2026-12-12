@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { isAndroidApp } from "../core/androidBridge";
 import { isIosApp } from "../core/iosBridge";
 import type { WorkspaceRegion } from "../core/regions";
 import { SCORE_SOURCE_LABELS, type ExternalScoreSource } from "../core/sources";
@@ -69,6 +70,8 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
   const source = isChina ? SYNC_SOURCE : selectedSource;
   const card = SOURCE_CARDS[source];
   const usesToken = source === SYNC_SOURCE;
+  const android = isAndroidApp();
+  const portalTarget = android ? undefined : "_blank";
   const helpTitle = usesToken ? "国服 · 落雪同步方法" : `${card.title} 同步与导入帮助`;
 
   useEffect(() => {
@@ -194,7 +197,7 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
             <SourceSyncControls key={source} source={source} controller={sourceSync} />
             <div className="source-actions split">
               <button type="button" className="source-import-button" onClick={() => sourceFile.current?.click()}>{card.importLabel}</button>
-              {card.portal && <a href={card.portal.url} target="_blank" rel="noreferrer">{card.portal.label}</a>}
+              {card.portal && <a href={card.portal.url} target={portalTarget} rel="noreferrer">{card.portal.label}</a>}
             </div>
           </article>
           <input key={source} ref={sourceFile} type="file" aria-label="成绩文件"
@@ -223,7 +226,7 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
         <li>也可以在落雪「中二节奏 → 成绩管理 → 备份成绩」导出成绩，再通过「选择落雪 CSV / JSON」导入。</li>
       </ol> : <ol className="source-help-steps">
         <li>点击「绑定账号」，在打开的网页中完成登录。</li>
-        {isIosApp() && <li>登录后，轻点「确认绑定」。</li>}
+        {(android || isIosApp()) && <li>登录后，轻点「确认绑定」。</li>}
         <li>设置中显示已绑定后，点击「同步成绩」。</li>
       </ol>}
       <dl className="source-help-details">
@@ -237,7 +240,7 @@ export function WorkspaceSettings({ region, covers, sourceSync, onImportSource, 
         </div>}
       </dl>
       {card.portal && <div className="source-help-actions">
-        <a href={usesToken ? `${LXNS_API_DOCS}#个人-api` : card.portal.url} target="_blank" rel="noreferrer">
+        <a href={usesToken ? `${LXNS_API_DOCS}#个人-api` : card.portal.url} target={portalTarget} rel="noreferrer">
           {usesToken ? "查看个人 API 文档" : card.portal.label}
         </a>
       </div>}

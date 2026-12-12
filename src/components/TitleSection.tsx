@@ -26,7 +26,7 @@ export function TitleSection({ region, scores, onOpenSong }: {
   const coverRevision = useContext(CoverRevisionContext);
   const currentVersion = CATALOG_GAME_VERSION;
   const versions = useMemo(() => getRecordsFilterOptions(catalog.filter(chart => chart.difficulty !== "ULT")).versions, [catalog]);
-  const defaultVersion = region === "jp" ? versions.filter(version => version !== currentVersion).at(-1) ?? currentVersion : currentVersion;
+  const defaultVersion = region === "jp" ? versions.filter(version => version !== currentVersion).pop() ?? currentVersion : currentVersion;
   const [selectedVersion, setSelectedVersion] = useState(defaultVersion);
   const [difficulty, setDifficulty] = useState<TitleDifficulty>("MAS");
   const [plate, setPlate] = useState<TitlePlate>("SPIRIT");

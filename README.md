@@ -1,6 +1,6 @@
 # MACHUN1
 
-MACHUN1 是中二节奏国服与日服的本地成绩工作台，提供成绩同步、导入、Rating 分析和图片导出，支持本机网页与 iPhone 应用 `machun1`。
+MACHUN1 是中二节奏国服与日服的本地成绩工作台，提供成绩同步、导入、Rating 分析和图片导出。支持本机网页与 iPhone 应用 `machun1`，Android 版处于开发测试阶段。
 
 ## 快速开始
 
@@ -18,6 +18,10 @@ pnpm start
 ### iPhone
 
 `machun1` 1.0.0 支持 iOS 17 及以上。可从 GitHub Releases 下载未签名 IPA，也可在安装了 Xcode 的 Mac 上运行 `pnpm ios:ipa` 自行构建。真机安装需要签名，请自行选择适合设备的安装方式。[下载 1.0.0](https://github.com/MAK1MAAaa/MACHUN1/releases/tag/v1.0.0) · [本地构建](docs/local.md#ios-build)
+
+### Android
+
+Android 测试版支持 Android 8.0 及以上，需启用系统 WebView。Android 9 及以上在 WebView 不支持多配置时，会自动使用独立进程登录和同步 MuNET、Rin 和大饼（Oto）。Android 8.x 若缺少多配置支持，可通过 JSON 文件导入成绩。运行 `pnpm android:apk` 生成调试 APK。[Android 本地构建](docs/local.md#android-build)
 
 ## 工作台
 
