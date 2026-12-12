@@ -17,7 +17,7 @@ pnpm start
 
 ### iPhone
 
-`machun1` 1.0.1 支持 iOS 17 及以上。可从 GitHub Releases 下载未签名 IPA，也可在安装了 Xcode 的 Mac 上运行 `pnpm ios:ipa` 自行构建。真机安装需要签名，请自行选择适合设备的安装方式。[下载 1.0.1](https://github.com/MAK1MAAaa/MACHUN1/releases/tag/v1.0.1) · [本地构建](docs/local.md#ios-build)
+`machun1` 1.0.2 支持 iOS 17 及以上。可从 GitHub Releases 下载未签名 IPA，也可在安装了 Xcode 的 Mac 上运行 `pnpm ios:ipa` 自行构建。真机安装需要签名，请自行选择适合设备的安装方式。[下载 1.0.2](https://github.com/MAK1MAAaa/MACHUN1/releases/tag/v1.0.2) · [本地构建](docs/local.md#ios-build)
 
 ## 工作台
 
@@ -97,7 +97,7 @@ pnpm start
 - **落雪查分器（LXNS）** 提供国服曲表、定数、谱师署名和公共别名，个人 API 支持两区服的成绩同步，公开资源也提供了称号牌面。[中二节奏 API 文档](https://maimai.lxns.net/docs/api/chunithm) · [游戏资源](https://maimai.lxns.net/docs/api/chunithm#游戏资源)
 - **OTOGE DB** 提供日服曲库数据和两区服共用的曲绘。[CHUNITHM 曲库](https://otoge-db.net/chunithm/) · [项目仓库](https://github.com/zvuc/otoge-db)
 - **ChuniSupport** 提供日服谱师署名、用于校对的谱面定数及 MATE PLUS 新曲封面。[ChuniSupport](https://chunisupport.net/) · [乐曲与谱面资料](https://docs.chunisupport.net/api/songs/)
-- **CHUNITHM 官方和 CHUNITHM-NET** 提供用于核对日服曲库的官方曲目清单与配信公告，以及早期版本分表使用的评级和达成标记素材。[CHUNITHM 官网](https://chunithm.sega.jp/) · [素材记录](src/assets/README.md)
+- **CHUNITHM 官方和 CHUNITHM-NET** 提供用于核对日服曲库的官方曲目清单与配信公告，以及分表图片采用的评级和达成标记素材。[CHUNITHM 官网](https://chunithm.sega.jp/) · [素材记录](src/assets/README.md)
 - **MuNET、Rin服和大饼（OtoGame）** 提供日服玩家的成绩记录，工作台可读取绑定账号的成绩或导入对应来源的文件。[MuNET](https://portal.mumur.net/) · [Rin服](https://portal.naominet.live/) · [大饼](https://u.otogame.net/)
 - **React、TypeScript、Vite、Fuse.js、Playwright 和 Vitest** 支撑界面、搜索、构建与自动化测试。[项目依赖](package.json)
 

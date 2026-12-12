@@ -19,48 +19,54 @@ function panelIndex(panel: WorkspacePanel) {
 }
 
 export function useWorkspacePanels() {
-  const mainRef = useRef<HTMLElement>(null);
-  const [selectedPanel, selectPanel] = useState<WorkspacePanel>("b30");
-  const [{ activePanel, direction }, setVisible] = useState<{
+  const [{ activePanel, direction }, setView] = useState<{
     activePanel: WorkspacePanel;
     direction?: "forward" | "backward";
   }>({ activePanel: "b30" });
+  const outgoing = useRef<{ panel: HTMLElement; bounds: DOMRect; height: number } | null>(null);
 
-  // The indicator follows the latest click while the previous panel is still visible.
-  useLayoutEffect(() => {
-    const main = mainRef.current;
-    if (!main || selectedPanel === activePanel) return;
-    const forward = panelIndex(selectedPanel) > panelIndex(activePanel);
-    const showPanel = () => setVisible({ activePanel: selectedPanel, direction: forward ? "forward" : "backward" });
-    if (!main.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      showPanel();
-      return;
+  function selectPanel(panel: WorkspacePanel) {
+    if (panel === activePanel) return;
+    const current = document.getElementById(workspacePanelId(activePanel));
+    if (current?.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      // Measure before the swap so WebKit need not lay out the new page twice.
+      const bounds = current.getBoundingClientRect();
+      const height = Math.min(window.innerHeight, bounds.bottom) - Math.max(0, bounds.top);
+      if (height > 0) outgoing.current = { panel: current, bounds, height };
     }
-    // Keep the card surface still. The outgoing content picks up from its current
-    // pose even when the user changes direction halfway through an entrance.
-    const parts = main.querySelectorAll<HTMLElement>(
-      ":scope > :not([hidden]) :is(.b30-toolbar, .b30-preview, .workspace-section-header, .workspace-section-content)",
-    );
-    const exits = Array.from(parts, part => part.animate(
-      { opacity: 0.16, transform: `translateX(${forward ? -10 : 10}px)` },
-      { duration: 110, easing: "cubic-bezier(0.4, 0, 0.8, 0.56)", fill: "forwards", id: "panel-depart" },
-    ));
-    if (!exits.length) {
-      showPanel();
-      return;
-    }
-    exits[0].onfinish = showPanel;
-    return () => {
-      exits[0].onfinish = null;
-      exits.forEach(animation => animation.cancel());
-    };
-  }, [activePanel, selectedPanel]);
+    if (window.scrollY) window.scrollTo({ top: 0, behavior: "instant" });
+    setView({ activePanel: panel, direction: panelIndex(panel) > panelIndex(activePanel) ? "forward" : "backward" });
+  }
 
   useLayoutEffect(() => {
-    if (direction) window.scrollTo({ top: 0, behavior: "instant" });
-  }, [activePanel, direction]);
+    const exit = outgoing.current;
+    outgoing.current = null;
+    if (!exit) return;
 
-  return { mainRef, selectedPanel, activePanel, selectPanel, direction };
+    // Freeze only the visible slice of the old list while the destination returns to the top.
+    const { panel, bounds, height } = exit;
+    panel.inert = true;
+    panel.style.inset = `${Math.max(0, bounds.top)}px auto auto ${bounds.left}px`;
+    panel.style.width = bounds.width + "px";
+    panel.style.height = height + "px";
+    if (bounds.top < 0) panel.scrollTop = -bounds.top;
+    const departure = panel.animate([
+      { opacity: 1, filter: "blur(0px)" },
+      { opacity: 0, filter: "blur(4px)" },
+    ], { duration: 190, easing: "cubic-bezier(0.32, 0, 0.22, 1)", fill: "forwards", id: "panel-depart" });
+    function clear() {
+      departure.onfinish = null;
+      departure.cancel();
+      panel.inert = false;
+      panel.style.removeProperty("inset");
+      panel.style.removeProperty("width");
+      panel.style.removeProperty("height");
+    }
+    departure.onfinish = clear;
+    return clear;
+  }, [activePanel]);
+
+  return { activePanel, selectPanel, direction };
 }
 
 const POSITION_KEY = "machun1-navigation-position";

@@ -2,16 +2,15 @@ import type { CatalogChart, Difficulty, SingleRating } from "../types";
 import { chartKey } from "./b30";
 import { getAvailableChartConstants, matchesChartFilters } from "./recordsView";
 import { getChartReleaseDate } from "./chartReleaseDates";
-import { AJ_COLORS, FC_COLOR } from "./scoreBadges";
 
 export const MAX_CONSTANT_TABLE_SELECTION = 5;
 export const CONSTANT_TABLE_DIFFICULTY_ORDER = ["ULT", "MAS", "EXP", "ADV", "BAS"] as const;
 export const CONSTANT_TABLE_DIFFICULTY_COLORS: Record<Difficulty, string> = {
   ULT: "#18181b", MAS: "#7c3aed", EXP: "#e11d48", ADV: "#d97706", BAS: "#15803d",
 };
-export const CONSTANT_TABLE_FC_COLOR = FC_COLOR;
+export const CONSTANT_TABLE_FC_COLOR = "#d1fae5";
 export const CONSTANT_TABLE_SSS_COLORS = ["#fbcfe8", "#fef08a", "#bbf7d0", "#bae6fd", "#ddd6fe"] as const;
-export const CONSTANT_TABLE_AJ_COLORS = AJ_COLORS;
+export const CONSTANT_TABLE_AJ_COLORS = ["#f472b6", "#fbbf24", "#34d399", "#38bdf8", "#a78bfa"] as const;
 export const CONSTANT_TABLE_AJC_COLORS = CONSTANT_TABLE_AJ_COLORS;
 
 export type ConstantTableScoreTier = "unplayed" | "below_s" | "s" | "ss" | "ss_plus" | "sss" | "sss_plus" | "max";

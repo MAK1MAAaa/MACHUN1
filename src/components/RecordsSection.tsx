@@ -74,9 +74,9 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
     if (!direction || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     // Move the scroll container so the table's horizontal scroll range stays constant.
     const arrival = results.current?.animate?.([
-      { opacity: 0.16, transform: `translateX(${direction * 16}px)` },
+      { opacity: 0.55, transform: `translateX(${direction * 8}px)` },
       { opacity: 1, transform: "none" },
-    ], { duration: 245, easing: "cubic-bezier(0.18, 0.82, 0.22, 1)", id: "records-page" });
+    ], { duration: 220, easing: "cubic-bezier(0.2, 0.75, 0.24, 1)", id: "records-page" });
     return () => arrival?.cancel();
   }, [pagination.page]);
 

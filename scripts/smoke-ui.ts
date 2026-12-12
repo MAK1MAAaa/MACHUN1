@@ -355,11 +355,15 @@ async function verifyWorkspaceMotion(page: Page) {
     records.click();
     await Promise.resolve();
     const departure = element.getAnimations({ subtree: true }).find(animation => animation.id === 'panel-depart');
+    const incoming = element.querySelector<HTMLElement>('#workspace-panel-records')!;
+    const previous = element.querySelector<HTMLElement>('#workspace-panel-b30')!;
+    const simultaneous = !incoming.hidden && !incoming.inert && previous.inert && previous.hidden
+      && incoming.getBoundingClientRect().width > 0 && previous.getBoundingClientRect().width > 0;
     titles.click();
     await Promise.resolve();
-    return departure?.playState === 'idle';
+    return simultaneous && departure?.playState === 'idle' && !previous.inert && !previous.getClientRects().length;
   });
-  assert(interrupted, 'a second navigation cancels the pending departure');
+  assert(interrupted, 'navigation shows the destination immediately and cancels an interrupted exit');
   await page.locator('#workspace-panel-titles:visible').waitFor();
   assert.equal(await main.getAttribute('data-direction'), 'forward');
   await selectWorkspacePanel(page, 'records');
@@ -367,6 +371,18 @@ async function verifyWorkspaceMotion(page: Page) {
   assert.equal(await main.evaluate(element => element.inert), false);
 
   await page.getByRole('button', { name: '显示未游玩谱面' }).click();
+  const retainedPosition = await page.locator('#workspace-panel-records').evaluate(async panel => {
+    window.scrollTo({ top: 360, behavior: 'instant' });
+    const row = panel.querySelector('tbody tr')!;
+    const before = row.getBoundingClientRect().top;
+    const scrolled = window.scrollY > 0;
+    document.querySelector<HTMLButtonElement>('[aria-controls="workspace-panel-titles"]')!.click();
+    await Promise.resolve();
+    return scrolled && window.scrollY === 0 && panel.inert && panel.offsetHeight <= innerHeight
+      && Math.abs(row.getBoundingClientRect().top - before) < 1;
+  });
+  assert(retainedPosition, 'the outgoing list stays in place while the new panel opens at the top');
+  await selectWorkspacePanel(page, 'records');
   const changePage = (name: string) => page.getByRole('button', { name, exact: true }).evaluate(async button => {
     const results = document.querySelector('.records-browser .record-table-wrap')!;
     (button as HTMLButtonElement).click();
@@ -794,17 +810,24 @@ async function verifyImageNickname(page: Page, nickname: string) {
   const filledSlots = await page.getByRole('list', { name: 'B30 分表预览', exact: true }).getByRole('button').count();
   const canvas = await page.evaluateHandle(() => {
     const labels: string[] = [];
-    let grades = 0;
+    let badgeCount = 0;
     const prototype = CanvasRenderingContext2D.prototype;
     const fillText = prototype.fillText;
+    const drawImage = prototype.drawImage;
     prototype.fillText = new Proxy(fillText, {
       apply(target, context, args: Parameters<CanvasRenderingContext2D['fillText']>) {
         Reflect.apply(target, context, args);
         labels.push(args[0]);
-        if (context.textAlign === 'center' && /^(?:S{1,3}\+?|A{1,3}|B{1,3}|C|D)$/.test(args[0])) grades++;
       },
     });
-    return { labels, gradeCount() { return grades; }, restore() { prototype.fillText = fillText; } };
+    prototype.drawImage = new Proxy(drawImage, {
+      apply(target, context, args) {
+        Reflect.apply(target, context, args);
+        const [image] = args;
+        if (image instanceof HTMLImageElement && image.naturalWidth === 64 && image.naturalHeight === 18) badgeCount++;
+      },
+    });
+    return { labels, badgeCount() { return badgeCount; }, restore() { prototype.fillText = fillText; prototype.drawImage = drawImage; } };
   });
   try {
     const exports = await openB30Exports(page);
@@ -818,7 +841,8 @@ async function verifyImageNickname(page: Page, nickname: string) {
       return png.naturalWidth > 0;
     }));
     assert(await canvas.evaluate(({ labels }, name) => labels.includes(name), nickname), `expected B30 PNG to show ${nickname}`);
-    assert.equal(await canvas.evaluate(audit => audit.gradeCount()), filledSlots, 'each filled B30 slot has a text grade');
+    const badgeCount = await canvas.evaluate(audit => audit.badgeCount());
+    assert(badgeCount >= filledSlots && badgeCount <= filledSlots * 2, `unexpected result badge count for ${filledSlots} scores: ${badgeCount}`);
     await preview.getByRole('button', { name: '关闭图片预览', exact: true }).click();
   } finally {
     await canvas.evaluate(({ restore }) => restore());

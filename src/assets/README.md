@@ -2,7 +2,7 @@
 
 ## 分表导出
 
-`chunithm-badges/` 中的 23 张 64 × 18 PNG 来自日版 CHUNITHM-NET，供旧版分表使用。当前 B30 系列及 B50 按[全部成绩的标记样式](../core/scoreBadges.ts)直接绘制，构建时不再打包这些 PNG。文件按标记名称重命名，PNG 内容与上游提交一致。[CHUNITHM-NET](https://new.chunithm-net.com/chuni-mobile/) · [官方静态目录](https://new.chunithm-net.com/chuni-mobile/html/mobile/images/) · [上游提交](https://github.com/MAK1MAAaa/MACHUN1/commit/6cf6cde264b6328052c9e0245922bde11b35c73b)
+`chunithm-badges/` 中的 23 张 64 × 18 PNG 来自日版 CHUNITHM-NET，随应用构建，用于 B30 系列及 B50 的图片导出。文件按标记名称重命名，PNG 内容与上游提交一致。[CHUNITHM-NET](https://new.chunithm-net.com/chuni-mobile/) · [官方静态目录](https://new.chunithm-net.com/chuni-mobile/html/mobile/images/) · [上游提交](https://github.com/MAK1MAAaa/MACHUN1/commit/6cf6cde264b6328052c9e0245922bde11b35c73b)
 
 | 本地文件 | CHUNITHM-NET 文件 |
 | --- | --- |

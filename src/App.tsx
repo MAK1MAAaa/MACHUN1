@@ -58,7 +58,7 @@ function App({ initial, initialNotice }: AppProps) {
   const { destination, switchRegion } = useRegionTransition();
   const workspace = useWorkspace(initial);
   const localState = workspace.snapshot.state;
-  const { mainRef, activePanel, selectedPanel, selectPanel, direction } = useWorkspacePanels();
+  const { activePanel, selectPanel, direction } = useWorkspacePanels();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(initialNotice ? { kind: "warning", text: initialNotice } : null);
   const covers = useCoverDownload(setNotice);
@@ -242,7 +242,7 @@ function App({ initial, initialNotice }: AppProps) {
     <div className="app-shell" inert={!!destination}>
       <div className={activePanel === "b30" ? "workspace-b30-view" : undefined}>
         <WorkspaceHeader disabled={dataActionsBusy || sourceSync.busy} destination={destination} onSelect={switchRegion}>
-          <WorkspaceNavigation activePanel={selectedPanel} onSelect={selectPanel} />
+          <WorkspaceNavigation activePanel={activePanel} onSelect={selectPanel} />
           <div className="site-header-settings">
             <WorkspaceSettings region={workspaceRegion} covers={covers} sourceSync={sourceSync} onOpenChange={setSettingsOpen}
               exportNickname={{ value: workspace.snapshot.exportNickname, busy: dataActionsBusy, save: saveExportNickname }}
@@ -270,7 +270,7 @@ function App({ initial, initialNotice }: AppProps) {
         {!settingsOpen && notice && <div className={`toast ${notice.kind}`} role="status">{notice.text}</div>}
         {sourceSync.outcome && <SyncNotice key={sourceSync.outcome.source} outcome={sourceSync.outcome} onDismiss={sourceSync.dismissOutcome} />}
 
-        <main ref={mainRef} className="workspace-main" data-direction={direction} inert={selectedPanel !== activePanel}>
+        <main className="workspace-main" data-direction={direction}>
           <B30Section id={workspacePanelId("b30")} active={activePanel === "b30"} data={b30}
             exporting={exportingImage} exportDisabled={imageExportDisabled}
             onExport={mode => { void exportB30Image(mode); }}
