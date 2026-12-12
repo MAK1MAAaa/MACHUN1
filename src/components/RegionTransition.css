@@ -1,0 +1,72 @@
+.region-transition {
+  --ice: #d8fcf6;
+  --glow: #dddfff;
+  --focus: blur(20px) saturate(1.2);
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: var(--safe-area-top) var(--safe-area-right) var(--safe-area-bottom) var(--safe-area-left);
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: none;
+  -webkit-backdrop-filter: var(--focus);
+  backdrop-filter: var(--focus);
+}
+.region-transition[data-region="jp"] {
+  --ice: #ffedd3;
+  --glow: #ffe0ef;
+}
+.region-transition::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at center, #ffffffed, transparent 66%),
+    radial-gradient(ellipse at 12% 16%, var(--glow), transparent 66%),
+    radial-gradient(ellipse at 86% 88%, var(--ice), transparent 65%),
+    var(--bg);
+}
+
+.region-mark {
+  width: min(86%, 90dvh, 480px);
+  height: auto;
+  filter: drop-shadow(0 8px 12px #3e316625);
+}
+
+.region-transition[data-phase="exit"] { animation: region-blur var(--region-exit) var(--ease-out) both; }
+.region-transition[data-phase="exit"]::before { animation: region-wash var(--region-exit) ease-in-out both; }
+.region-transition[data-phase="exit"] .region-mark { animation: mark-arrive var(--region-exit) var(--ease-out) both; }
+.region-transition[data-phase="loading"] .region-mark { animation: mark-pulse 950ms ease-in-out 400ms infinite alternate; }
+.region-transition[data-phase="enter"] {
+  --hold: 180ms;
+  animation: region-unveil 350ms ease-in-out var(--hold) both;
+}
+.region-transition[data-phase="enter"]::before { animation: region-wash 300ms ease-in-out var(--hold) reverse both; }
+.region-transition[data-phase="enter"] .region-mark { animation: mark-leave 205ms ease-out var(--hold) both; }
+
+@keyframes region-blur {
+  from { -webkit-backdrop-filter: blur(0) saturate(1); backdrop-filter: blur(0) saturate(1); }
+}
+@keyframes region-unveil {
+  to { -webkit-backdrop-filter: blur(0) saturate(1); backdrop-filter: blur(0) saturate(1); visibility: hidden; }
+}
+@keyframes region-wash {
+  from { opacity: 0; }
+  50% { opacity: 0.34; }
+  92%, to { opacity: 1; }
+}
+@keyframes mark-arrive {
+  0%, 12% { opacity: 0; scale: 0.85; translate: 0 10px; }
+  80% { scale: 1.025; }
+}
+@keyframes mark-leave {
+  to { opacity: 0; scale: 1.09; translate: 0 -6px; }
+}
+@keyframes mark-pulse { to { scale: 1.025; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .region-transition { display: none; }
+}

@@ -1,6 +1,5 @@
 import {
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -8,11 +7,13 @@ import {
 import type { CatalogChart, SingleRating } from "./types";
 import { chartKey } from "./core/b30";
 import { createFullBackup, downloadFullBackup } from "./core/backup";
-import { CATALOG_DATE, CATALOG_VERSION, catalog, catalogByKey } from "./core/catalog";
+import { CATALOG_VERSION, catalog, catalogByKey } from "./core/catalog";
 import { createB30Export, createB30CandidatesExport, createAjB30Export, createB50Export, generateB30Png } from "./core/b30Export";
 import { createDownloadResource, type DownloadResource } from "./core/fileDelivery";
 import { ImageExportDialog } from "./components/ImageExportDialog";
-import { RegionSwitcher } from "./components/RegionSwitcher";
+import { useRegionTransition } from "./components/RegionSwitcher";
+import { RegionTransition } from "./components/RegionTransition";
+import { WorkspaceHeader } from "./components/WorkspaceHeader";
 import type { WorkspaceSnapshot } from "./accountTypes";
 import { workspaceRegion } from "./core/regions";
 import { useWorkspace } from "./components/useWorkspace";
@@ -54,6 +55,7 @@ interface AppProps {
 
 function App({ initial, initialNotice }: AppProps) {
   const isChina = workspaceRegion === "cn";
+  const { destination, switchRegion } = useRegionTransition();
   const workspace = useWorkspace(initial);
   const localState = workspace.snapshot.state;
   const [activePanel, setActivePanel] = useState<WorkspacePanel>("b30");
@@ -71,9 +73,6 @@ function App({ initial, initialNotice }: AppProps) {
   const [scoreEntryError, setScoreEntryError] = useState<string | null>(null);
   const [scoreToDelete, setScoreToDelete] = useState<SingleRating | null>(null);
   const scoreEntryDialogRef = useRef<HTMLDialogElement>(null);
-  const siteHeaderRef = useRef<HTMLElement>(null);
-  const wordmarkRef = useRef<HTMLSpanElement>(null);
-  const catalogStampRef = useRef<HTMLDivElement>(null);
   const [exportingImage, setExportingImage] = useState(false);
   const [imageExport, setImageExport] = useState<{ file: DownloadResource; label: string; missingCovers: number } | null>(null);
   const imageExportRef = useRef<DownloadResource | null>(null);
@@ -85,27 +84,6 @@ function App({ initial, initialNotice }: AppProps) {
 
   const scoreActionsBusy = dataActionsBusy || sourceSync.busy;
   const imageExportDisabled = exportingImage || sourceSync.loading;
-
-  useLayoutEffect(() => {
-    const header = siteHeaderRef.current;
-    const wordmark = wordmarkRef.current;
-    const stamp = catalogStampRef.current;
-    if (!header || !wordmark || !stamp) return;
-    const alignWordmark = () => {
-      // The computed width excludes the transform, including after a font swap.
-      const naturalWidth = Number.parseFloat(getComputedStyle(wordmark).width);
-      if (naturalWidth > 0) {
-        const width = stamp.getBoundingClientRect().width;
-        wordmark.style.transform = `scaleX(${width / naturalWidth})`;
-        header.style.setProperty("--wordmark-width", `${width}px`);
-      }
-    };
-    alignWordmark();
-    const observer = new ResizeObserver(alignWordmark);
-    observer.observe(wordmark);
-    observer.observe(stamp);
-    return () => observer.disconnect();
-  }, []);
 
   useEffect(() => {
     if (scoreEntry && !scoreEntryDialogRef.current?.open) scoreEntryDialogRef.current?.showModal();
@@ -251,31 +229,22 @@ function App({ initial, initialNotice }: AppProps) {
   };
 
   return (<CoverRevisionContext.Provider value={covers.revision}>
-    <div className="app-shell">
+    <div className="app-shell" inert={!!destination}>
       <div className={activePanel === "b30" ? "workspace-b30-view" : undefined}>
-        <header ref={siteHeaderRef} className="site-header">
-          <div className="brand-block">
-            <h1><span ref={wordmarkRef} className="brand-wordmark">MACHUN<span className="brand-suffix">1</span></span></h1>
-            <div ref={catalogStampRef} className="catalog-stamp">
-              <RegionSwitcher disabled={dataActionsBusy || sourceSync.busy} />
-              <time dateTime={CATALOG_DATE} title="曲库日期">{CATALOG_DATE.replaceAll("-", ".")}</time>
-            </div>
+        <WorkspaceHeader disabled={dataActionsBusy || sourceSync.busy} destination={destination} onSelect={switchRegion}>
+          <WorkspaceNavigation activePanel={activePanel} onSelect={selectPanel} />
+          <div className="site-header-settings">
+            <WorkspaceSettings region={workspaceRegion} covers={covers} sourceSync={sourceSync} onOpenChange={setSettingsOpen}
+              onImportSource={(source, file) => { void handleSourceImport(source, file); }}
+              dataActions={isChina ? undefined : {
+                busy: dataActionsBusy,
+                importBackup: file => { void importMateBackup(file); },
+                exportBackup: () => { void exportMateBackup(); },
+                clear: () => { void clearMateData(); },
+              }}
+              feedback={settingsOpen && notice && <p className={`settings-feedback ${notice.kind}`} role="status">{notice.text}</p>} />
           </div>
-          <div className="site-header-tools">
-            <WorkspaceNavigation activePanel={activePanel} onSelect={selectPanel} />
-            <div className="site-header-settings">
-              <WorkspaceSettings region={workspaceRegion} covers={covers} sourceSync={sourceSync} onOpenChange={setSettingsOpen}
-                onImportSource={(source, file) => { void handleSourceImport(source, file); }}
-                dataActions={isChina ? undefined : {
-                  busy: dataActionsBusy,
-                  importBackup: file => { void importMateBackup(file); },
-                  exportBackup: () => { void exportMateBackup(); },
-                  clear: () => { void clearMateData(); },
-                }}
-                feedback={settingsOpen && notice && <p className={`settings-feedback ${notice.kind}`} role="status">{notice.text}</p>} />
-            </div>
-          </div>
-        </header>
+        </WorkspaceHeader>
 
         {workspace.error && (
           <div className="status-banner error" role="alert">
@@ -375,7 +344,9 @@ function App({ initial, initialNotice }: AppProps) {
       {scoreToDelete && <DeleteScoreDialog record={scoreToDelete} disabled={scoreActionsBusy}
         onDelete={deleteScore} onClose={() => setScoreToDelete(null)} />}
 
-    </div></CoverRevisionContext.Provider>
+    </div>
+    {destination && <RegionTransition region={destination} phase="exit" />}
+  </CoverRevisionContext.Provider>
   );
 }
 

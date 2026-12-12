@@ -224,6 +224,11 @@ async function verifyHeaderBrand(page: Page, catalogDate: string) {
   const [switcherBox, dateBox] = await Promise.all([switcher.boundingBox(), date.boundingBox()]);
   assert(switcherBox && dateBox && dateBox.x >= switcherBox.x + switcherBox.width,
     'the catalog date must be visible immediately to the right of the region switcher');
+  assert(await switcher.evaluate(group => {
+    const indicator = getComputedStyle(group, '::before');
+    const active = group.querySelector('[aria-pressed="true"]')!.getBoundingClientRect();
+    return Math.abs(parseFloat(indicator.width) - active.width) < 1;
+  }), 'the sliding highlight fits one region button without covering the catalog date');
   assert(Math.abs(dateBox.y + dateBox.height / 2 - switcherBox.y - switcherBox.height / 2) <= 1,
     'the catalog date and region switcher must stay on the same line');
 
@@ -392,14 +397,34 @@ async function verifyFloatingNavigation(page: Page) {
       `${locator} stays inside the safe area at ${width}×${height}`);
     return box;
   };
-  const dragAndOpen = async (x: number, y: number) => {
+  const settleToggle = () => toggle.evaluate(async el => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const animations = el.parentElement!.getAnimations({ subtree: true });
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches && animations.length) {
+      throw new Error('navigation should settle immediately with reduced motion');
+    }
+    await Promise.allSettled(animations.map(animation => animation.finished));
+  });
+  const startTouch = async () => {
     const start = await safeBox(toggle);
-    await session.send('Input.dispatchTouchEvent', { type: 'touchStart',
-      touchPoints: [{ x: start.x + start.width / 2, y: start.y + start.height / 2 }] });
-    await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
-    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const point = { x: start.x + start.width / 2, y: start.y + start.height / 2 };
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+    return point;
+  };
+  const moveTouch = (x: number, y: number) =>
+    session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
+  const releaseDrag = async (type: 'touchEnd' | 'touchCancel' = 'touchEnd') => {
+    await session.send('Input.dispatchTouchEvent', { type, touchPoints: [] });
+    await settleToggle();
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false', 'drag does not open navigation');
     const button = await safeBox(toggle);
+    assert(button.width > button.height, 'release restores the pill');
+    return button;
+  };
+  const dragAndOpen = async (x: number, y: number) => {
+    await startTouch();
+    await moveTouch(x, y);
+    const button = await releaseDrag();
     await toggle.tap();
     await navigation.waitFor();
     const menu = await safeBox(navigation);
@@ -416,6 +441,38 @@ async function verifyFloatingNavigation(page: Page) {
     const initial = await safeBox(toggle);
     assert(Math.abs(402 - insets.right - initial.x - initial.width - 12) <= 1);
     assert(Math.abs(874 - insets.bottom - initial.y - initial.height - 12) <= 1);
+    const point = await startTouch();
+    await moveTouch(point.x - 2, point.y - 2);
+    await settleToggle();
+    assert.deepEqual(await safeBox(toggle), initial, 'a slight tremor does not start dragging');
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await navigation.waitFor();
+    await page.keyboard.press('Escape');
+    await navigation.waitFor({ state: 'hidden' });
+
+    await startTouch();
+    await moveTouch(182, 351);
+    await settleToggle();
+    const circle = await safeBox(toggle);
+    assert(Math.abs(circle.width - 48) <= 1 && Math.abs(circle.height - 48) <= 1, 'drag shrinks the toggle to 48×48');
+    assert(Math.abs(circle.x + circle.width / 2 - 182) <= 2 && Math.abs(circle.y + circle.height / 2 - 351) <= 2,
+      'the compact toggle follows the touch point');
+    assert.deepEqual(await releaseDrag('touchCancel'), initial, 'cancelling restores the previous position');
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const [x, y, expectedX, expectedY] of [
+      [120, 180, insets.left + 12, 180 - initial.height / 2],
+      [279, 464, initial.x, 464 - initial.height / 2],
+      [171, 145, 171 - initial.width / 2, insets.top + 12],
+      [228, 739, 228 - initial.width / 2, initial.y],
+    ]) {
+      await startTouch();
+      await moveTouch(x, y);
+      const button = await releaseDrag();
+      assert(Math.abs(button.x - expectedX) <= 2 && Math.abs(button.y - expectedY) <= 2,
+        `release at ${x},${y} snaps to the closest edge in pixels and preserves the other axis`);
+    }
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     for (const [x, y, panel] of [[1, 1, 'records'], [401, 1, 'constants'], [1, 873, 'titles'], [401, 873, 'b30']] as const) {
       const button = await dragAndOpen(x, y);
       assert((x === 1 ? button.x - insets.left : 402 - insets.right - button.x - button.width) <= 16);
@@ -426,20 +483,20 @@ async function verifyFloatingNavigation(page: Page) {
     }
     await page.setViewportSize({ width: 568, height: 320 });
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
-    const middle = await dragAndOpen(284, 174);
-    assert(Math.abs(middle.x + middle.width / 2 - 284) <= 2 && Math.abs(middle.y + middle.height / 2 - 174) <= 2);
+    const topDock = await dragAndOpen(286, 150);
+    assert(Math.abs(topDock.x + topDock.width / 2 - 286) <= 2 && Math.abs(topDock.y - insets.top - 12) <= 1);
     await verifyNavigationGrid(navigation, 4, 568);
     await selectWorkspacePanel(page, 'titles');
     await page.reload();
     await toggle.waitFor();
     await page.evaluate(() => document.fonts.ready);
-    assert.deepEqual(await safeBox(toggle), middle, 'reloading restores the saved position');
+    assert.deepEqual(await safeBox(toggle), topDock, 'reloading restores the snapped position');
     await toggle.tap();
     await page.setViewportSize({ width: 402, height: 440 });
     await verifyNavigationGrid(navigation, 2, 402);
     await safeBox(navigation);
     const resized = await safeBox(toggle);
-    assert(Math.abs(resized.x + resized.width / 2 - 201) <= 2 && Math.abs(resized.y + resized.height / 2 - 234) <= 2);
+    assert(Math.abs(resized.x + resized.width / 2 - 203) <= 2 && Math.abs(resized.y - insets.top - 12) <= 1);
     await page.setViewportSize({ width: 900, height: 720 });
     await toggle.waitFor({ state: 'hidden' });
     await verifyNavigationGrid(navigation, 4, 900);
@@ -1438,9 +1495,14 @@ async function verifyMateRecordActions(page: Page) {
     assert.deepEqual((await workspace(page, 'jp')).state, { ...jpBefore.state, scores: remainingScores });
     assert.deepEqual(await workspace(page), cnBefore);
 
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await switcher.getByRole('button', { name: '国服', exact: true }).click();
     await page.waitForURL(url => url.searchParams.get('region') === 'cn');
     await switcher.getByRole('button', { name: '国服', exact: true, pressed: true }).waitFor();
+    assert.equal(await page.locator('.region-transition').count(), 0, 'reduced motion skips the transition overlay');
+    assert.equal(await page.locator('.app-shell').evaluate(el => el.getAnimations({ subtree: true }).length), 0,
+      'reduced motion skips region animations');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     const cnRow = await chartRow(page);
     await cnRow.getByText(formatScore(cnBefore.state.scores[key].score), { exact: true }).waitFor();
     assert.equal(await cnRow.getByRole('button', { name: /^(修改分数|删除)$/ }).count(), 0);
@@ -1472,9 +1534,41 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   }
 
   await cn.and(switcher.getByRole('button', { pressed: true })).waitFor();
-  await jp.click();
-  await page.waitForURL(url => url.searchParams.get('region') === 'jp');
+  const allowCatalog = Promise.withResolvers<void>();
+  await page.route('**/api/catalog?region=jp', async route => {
+    await allowCatalog.promise;
+    await route.continue();
+  }, { times: 1 });
+  const wordmark = page.locator('.brand-wordmark');
+  const transition = page.locator('.region-transition');
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  const before = await wordmark.boundingBox();
+  try {
+    await jp.click();
+    await page.waitForURL(url => url.searchParams.get('region') === 'jp');
+    await page.getByRole('status').filter({ hasText: '正在读取本地数据…' }).waitFor();
+    assert.equal(await transition.getAttribute('data-region'), 'jp');
+    assert(await transition.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return box.left === 0 && box.top === 0 && box.width === innerWidth && box.height === innerHeight
+        && getComputedStyle(el).backdropFilter.includes('blur(');
+    }), 'the destination blur covers the viewport while its catalog loads');
+    const mark = transition.locator('img.region-mark');
+    assert(await mark.evaluate(async (el: HTMLImageElement) => {
+      await el.decode();
+      const { left, top, right, bottom } = el.getBoundingClientRect();
+      return right > left && bottom > top && left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight;
+    }), 'the destination mark fits inside the viewport');
+    assert.deepEqual(await wordmark.boundingBox(), before, 'the wordmark stays in place while the next catalog loads');
+    assert.equal(await page.locator('.workspace-main').count(), 0, 'no previous scores during a slow region change');
+    assert(!await page.locator('.catalog-stamp time').isVisible(), 'no date from the previous catalog');
+  } finally {
+    allowCatalog.resolve();
+  }
+  await page.locator('.workspace-main').waitFor();
+  await transition.waitFor({ state: 'detached' });
   await jp.and(switcher.getByRole('button', { pressed: true })).waitFor();
+  assert.deepEqual(await wordmark.boundingBox(), before, 'entering the next region keeps the header aligned');
   await verifyHeaderBrand(page, jpCatalog.date);
   assert.deepEqual((await workspace(page, 'jp')).state.scores, {});
 
@@ -2139,7 +2233,7 @@ try {
   await verifyRegionSwitch(phone, running.origin);
   await verifyFloatingNavigation(phone);
   assert.deepEqual(mobile.unexpected, []);
-  console.log('PASS: touch dragging preserves navigation placement and keeps menus usable at all corners and on short screens');
+  console.log('PASS: navigation shrinks on drag, restores on cancel, snaps to all four edges and keeps menus usable after resize and reload');
   console.log('PASS: all 30 B30 preview cards, scores and Ratings fit in the viewport on desktop and phone without scrolling, including landscape');
   console.log('PASS: the iPhone safe area keeps the header, B30 panel, navigation, settings, and footer accessible');
   console.log('PASS: the wordmark and header accent align with the region and date row; navigation works on desktop and mobile');
