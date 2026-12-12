@@ -18,6 +18,7 @@ import { workspaceRegion } from "./core/regions";
 import { useWorkspace } from "./components/useWorkspace";
 import { useCoverDownload } from "./components/useCoverDownload";
 import { useSourceSync } from "./components/SourceSyncControls";
+import { SyncNotice } from "./components/SyncNotice";
 import { WorkspaceNavigation, workspacePanelId, type WorkspacePanel } from "./components/WorkspaceNavigation";
 import { WorkspaceSettings } from "./components/WorkspaceSettings";
 import { B30Section, type B30ImageMode } from "./components/B30Section";
@@ -80,8 +81,6 @@ function App({ initial, initialNotice }: AppProps) {
   const sourceSync = useSourceSync((result) => {
     if (!result.workspace) throw new Error("同步未返回已保存的工作区，请更新本地服务后重试。");
     workspace.apply(result.workspace);
-    setNotice({ kind: result.report.invalidEntries + result.report.unknownCharts > 0 ? "warning" : "success",
-      text: `${SCORE_SOURCE_LABELS[result.source]}同步完成：${sourceReportText(result.report)}` });
   });
 
   const scoreActionsBusy = dataActionsBusy || sourceSync.busy;
@@ -289,6 +288,7 @@ function App({ initial, initialNotice }: AppProps) {
         )}
 
         {!settingsOpen && notice && <div className={`toast ${notice.kind}`} role="status">{notice.text}</div>}
+        {sourceSync.outcome && <SyncNotice key={sourceSync.outcome.source} outcome={sourceSync.outcome} onDismiss={sourceSync.dismissOutcome} />}
 
         <main className="workspace-main">
           <B30Section id={workspacePanelId("b30")} active={activePanel === "b30"} data={b30}

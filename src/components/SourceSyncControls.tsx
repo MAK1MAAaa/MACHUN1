@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createSyncClient } from "../core/syncClient";
-import type { ExternalScoreSource } from "../core/sources";
+import type { ExternalScoreSource, SourceImportReport } from "../core/sources";
 import { SYNC_SOURCE, SYNC_SOURCES, type ConnectionStatus, type SourceConnection, type SyncResult } from "../syncTypes";
 
 type PendingOperation = "bind" | "sync" | "unbind";
+export type SyncOutcome = { source: ExternalScoreSource } & ({ report: SourceImportReport } | { error: string });
 
 function initialConnections() {
   return Object.fromEntries(SYNC_SOURCES.map(source => [source, {
@@ -29,6 +30,8 @@ export function useSourceSync(onSynced: (result: SyncResult) => void, enabled = 
   const [serviceError, setServiceError] = useState<string | null>(null);
   const [loading, setLoading] = useState(enabled);
   const [errors, setErrors] = useState<Partial<Record<ExternalScoreSource, string>>>({});
+  const [outcome, setOutcome] = useState<SyncOutcome | null>(null);
+  const dismissOutcome = useCallback(() => setOutcome(null), []);
   const operations = useRef<Partial<Record<ExternalScoreSource, PendingOperation>>>({});
   const revisions = useRef({ munet: 0, rin: 0, otogame: 0, lxns: 0 });
   const listRevision = useRef(0);
@@ -90,9 +93,11 @@ export function useSourceSync(onSynced: (result: SyncResult) => void, enabled = 
     setErrors(current => ({ ...current, [source]: undefined }));
     try {
       if (operation === "sync") {
+        setOutcome(current => current?.source === source ? null : current);
         const result = await client.sync(source);
         if (started !== revisions.current[source]) return false;
         syncedCallback.current(result);
+        setOutcome({ source, report: result.report });
         setConnections(current => ({ ...current, [source]: result.connection }));
       } else {
         const next = operation === "bind" ? await client.bind(token, source) : await client.unbind(source);
@@ -103,7 +108,9 @@ export function useSourceSync(onSynced: (result: SyncResult) => void, enabled = 
       return true;
     } catch (error) {
       if (started === revisions.current[source]) {
-        setErrors(current => ({ ...current, [source]: errorText(error) }));
+        const message = errorText(error);
+        setErrors(current => ({ ...current, [source]: message }));
+        if (operation === "sync") setOutcome({ source, error: message });
       }
       return false;
     } finally {
@@ -116,7 +123,7 @@ export function useSourceSync(onSynced: (result: SyncResult) => void, enabled = 
     }
   };
 
-  return { connections, pending, serviceError, loading, errors, refresh, run, busy };
+  return { connections, pending, serviceError, loading, errors, refresh, run, busy, outcome, dismissOutcome };
 }
 
 type SourceSyncController = ReturnType<typeof useSourceSync>;
@@ -132,6 +139,7 @@ export function SourceSyncControls({ source, controller }: { source: ExternalSco
   const showToken = usesToken && (!connection.bound || connection.status === "auth_required" || editingToken);
   const canUnbind = connection.bound || running || Boolean(operation) || connection.status !== "unbound";
   const error = controller.errors[source] ?? connection.error;
+  const errorInNotice = controller.outcome?.source === source && "error" in controller.outcome && controller.outcome.error === error;
   const status = operation === "unbind" ? "正在清除绑定"
     : operation === "sync" ? "正在同步"
     : operation === "bind" ? "正在建立绑定"
@@ -181,6 +189,6 @@ export function SourceSyncControls({ source, controller }: { source: ExternalSco
       <span>最近成功：{connection.lastSuccessAt ? new Date(connection.lastSuccessAt).toLocaleString("zh-CN") : "尚未同步"}</span>
       {connection.lastAttemptAt && <span>最近尝试：{new Date(connection.lastAttemptAt).toLocaleString("zh-CN")}</span>}
     </div>
-    {error && <p className="source-sync-error" role="alert">{error}</p>}
+    {error && <p className="source-sync-error" role={errorInNotice ? undefined : "alert"}>{error}</p>}
   </div>;
 }

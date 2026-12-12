@@ -401,6 +401,42 @@ async function verifyIphoneSafeArea(page: Page) {
     const settings = await openSettings(page);
     const dialog = await settings.boundingBox();
     assert(dialog && dialog.y >= top && dialog.y + dialog.height <= height - bottom, 'settings fits between the safe areas');
+    const sync = settings.getByRole('button', { name: '同步成绩', exact: true });
+    const notice = page.locator('.sync-notice');
+    await sync.click();
+    await notice.getByText('成绩无变化', { exact: true }).waitFor();
+    const banner = await notice.boundingBox();
+    const x = 402 / 2;
+    assert(banner && Math.abs(banner.x + banner.width / 2 - x) <= 1 && banner.y >= top && banner.y <= top + 12,
+      'sync feedback is centered at the top of the safe area');
+    const y = banner.y + banner.height / 2;
+    const swipe = async (dx: number) => {
+      const time = Date.now() / 1000;
+      await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }], timestamp: time });
+      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx, y }], timestamp: time + 0.05 });
+      await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: time + 0.08 });
+    };
+    await swipe(12);
+    await notice.evaluate(async element => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await Promise.all(element.getAnimations().map(animation => animation.finished));
+    });
+    const returned = await notice.boundingBox();
+    assert(returned && Math.abs(returned.x + returned.width / 2 - x) <= 1, 'a small movement springs back');
+    await swipe(-42);
+    await notice.waitFor({ state: 'hidden', timeout: 1_000 });
+    assert(await settings.isVisible(), 'dismissing sync feedback keeps settings open');
+
+    const failure = '暂时无法同步，请稍后重试。';
+    await page.route('**/api/sources/lxns/sync', route => route.fulfill({
+      status: 503, json: { code: 'SERVICE_ERROR', error: failure },
+    }), { times: 1 });
+    await sync.click();
+    await notice.getByRole('alert').getByText(failure, { exact: true }).waitFor();
+    await swipe(110);
+    await notice.waitFor({ state: 'hidden', timeout: 1_000 });
+    assert(await settings.isVisible(), 'swiping right dismisses the error without closing settings');
+    await settings.getByText(failure, { exact: true }).waitFor();
     await closeSettings(settings);
 
     await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
@@ -871,7 +907,12 @@ async function verifyMateSourceImports(page: Page) {
       sync.click(),
     ]);
     assert(syncResponse.ok());
-    await settings.getByText(/MuNET同步完成/).waitFor();
+    const notice = settings.locator('.sync-notice');
+    await notice.getByText('MuNET 同步完成', { exact: true }).waitFor();
+    await notice.getByText('新增 0 条 · 更新 1 条', { exact: true }).waitFor();
+    assert(await notice.evaluate(element => element.scrollWidth <= element.clientWidth
+      && element.getBoundingClientRect().right <= window.innerWidth), 'sync feedback fits at 320px');
+    await notice.getByRole('button', { name: '关闭同步提示' }).click();
     assert.equal((await workspace(page, 'jp')).state.scores[key]?.score, browserSyncScore);
     assert.equal((await workspace(page, 'jp')).state.scores[key]?.source, 'munet');
     assert.deepEqual(await workspace(page), cnBefore);
@@ -905,7 +946,9 @@ async function verifyMateSourceImports(page: Page) {
       sync.click(),
     ]);
     assert(lxnsSync.ok());
-    await settings.getByText(/国服同步完成/).waitFor();
+    await notice.getByText('国服 同步完成', { exact: true }).waitFor();
+    await notice.getByText('新增 1 条 · 更新 0 条', { exact: true }).waitFor();
+    await notice.getByRole('button', { name: '关闭同步提示' }).click();
     const synced = (await lxnsSync.json() as SyncResult).records.find(record => chartKey(record) === jpLxnsKey);
     assert.equal(synced?.constant, jpLxnsChart.constant);
     assert.equal(synced.rating, calculateChartRating(jpLxnsScore, jpLxnsChart.constant));
@@ -1935,7 +1978,11 @@ try {
   lxnsNickname = '落雪改名玩家';
   await syncSettings.getByRole('button', { name: '同步成绩', exact: true }).click();
   await syncSettings.getByText(lxnsNickname, { exact: true }).waitFor();
+  const syncNotice = page.locator('.sync-notice');
+  await syncNotice.getByRole('status').getByText('新增 0 条 · 更新 1 条', { exact: true }).waitFor();
   await closeSettings(syncSettings);
+  await syncNotice.waitFor();
+  await syncNotice.waitFor({ state: 'hidden', timeout: 3_000 });
   await selectWorkspacePanel(page, 'records');
   assert.equal(await page.getByRole('searchbox', { name: '搜索' }).inputValue(), chart.title);
   await row.getByText(formatScore(1_006_000), { exact: true }).waitFor();
