@@ -1,8 +1,9 @@
 import type { CatalogChart, ScoreAchievements, ScoreSource, SingleRating } from "../types";
 import { B30_SIZE, chartKey, compareRatings, getB30, isRankedScore, rankScores, type RankedScore } from "./b30";
 import { SCORE_SOURCE_LABELS } from "./sources";
-import { scoreGrade } from "./rating";
-import { CHAIN_LABELS, CLEAR_LABELS, COMBO_DESCRIPTIONS, mergeScoreAchievements } from "./scoreAchievements";
+import { mergeScoreAchievements } from "./scoreAchievements";
+import { BADGE_COLORS, scoreBadges, type ScoreBadge } from "./scoreBadges";
+import { drawFourPointStar, gradientFill } from "./exportCanvas";
 import { drawExportBrand } from "./exportBrand";
 import { coverImageUrl } from "./coverUrls";
 import { GAME_VERSION_ORDER } from "./recordsView";
@@ -237,7 +238,7 @@ function titleLines(
   return lines.slice(0, maxLines);
 }
 
-function loadImage(url: string, timeoutMs = 15_000): Promise<HTMLImageElement | null> {
+function loadImage(url: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const image = new Image();
     const finish = (result: HTMLImageElement | null) => {
@@ -249,7 +250,7 @@ function loadImage(url: string, timeoutMs = 15_000): Promise<HTMLImageElement | 
     const timeout = window.setTimeout(() => {
       finish(null);
       image.src = "";
-    }, timeoutMs);
+    }, 15_000);
     image.crossOrigin = "anonymous";
     image.decoding = "async";
     image.onload = () => finish(image.naturalWidth > 0 && image.naturalHeight > 0 ? image : null);
@@ -305,55 +306,39 @@ function drawCover(
   context.restore();
 }
 
-const RESULT_BADGE_URLS = import.meta.glob<string>("../assets/chunithm-badges/*.png", {
-  eager: true, query: "?url", import: "default",
-});
-
-function lampBadgeKey(slot: B30ExportSlot): string {
-  return slot.combo ? `combo-${slot.combo}` : slot.clear ? `clear-${slot.clear}` : "";
-}
-
-function gradeBadgeKey(grade: string): string {
-  return `rank-${grade.toLowerCase().replace("+", "plus")}`;
-}
-
-async function loadResultBadges(slots: readonly (B30ExportSlot | null)[]): Promise<Map<string, HTMLImageElement | null>> {
-  const keys = new Set(slots.flatMap(slot => slot ? [lampBadgeKey(slot), gradeBadgeKey(scoreGrade(slot.score))] : []));
-  const badges = new Map<string, HTMLImageElement | null>();
-  await Promise.all(Array.from(keys, async key => {
-    const url = RESULT_BADGE_URLS[`../assets/chunithm-badges/${key}.png`];
-    if (url) badges.set(key, await loadImage(url, 3_000));
-  }));
-  return badges;
-}
-
 function drawCardBadge(
   context: CanvasRenderingContext2D,
-  label: string,
-  image: HTMLImageElement | null | undefined,
-  centerX: number,
-  centerY: number,
+  badge: ScoreBadge,
+  x: number,
+  y: number,
   width: number,
+  height: number,
 ): void {
-  if (image) {
-    const scale = Math.min((width - 12) / image.naturalWidth, 33 / image.naturalHeight);
-    const imageWidth = image.naturalWidth * scale;
-    const imageHeight = image.naturalHeight * scale;
-    context.drawImage(image, centerX - imageWidth / 2, centerY - imageHeight / 2, imageWidth, imageHeight);
-    return;
+  const { color, borderColor, background } = BADGE_COLORS[badge.kind];
+  context.save();
+  roundedRect(context, x, y, width, height, height / 4);
+  context.fillStyle = typeof background === "string" ? background : gradientFill(context, background, x, y, width, height);
+  context.fill();
+  context.lineWidth = height / 18;
+  context.strokeStyle = borderColor;
+  context.stroke();
+  if (badge.kind === "ajc") {
+    drawFourPointStar(context, x + 12, y + 7, 5, 1.6, "rgba(255, 255, 255, 0.92)");
+    drawFourPointStar(context, x + width - 12, y + height - 7, 5, 1.6, "rgba(255, 255, 255, 0.92)");
+    drawFourPointStar(context, x + width - 16, y + 6, 3.5, 1.1, "rgba(255, 255, 255, 0.78)");
   }
-  context.font = '900 14px "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", sans-serif';
-  context.fillStyle = "#475569";
+  context.font = `800 ${Math.round(height * 0.62)}px "JetBrains Mono", ui-monospace, "PingFang SC", monospace`;
+  context.fillStyle = color;
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.fillText(label, centerX, centerY, width - 12);
+  context.fillText(badge.label, x + width / 2, y + height / 2, width - 10);
+  context.restore();
 }
 
 function drawFilledCard(
   context: CanvasRenderingContext2D,
   slot: B30ExportSlot,
   image: HTMLImageElement | null | undefined,
-  badges: ReadonlyMap<string, HTMLImageElement | null>,
   x: number,
   y: number,
   width: number,
@@ -381,6 +366,7 @@ function drawFilledCard(
   context.fillStyle = "#e2e8f0";
   context.fillRect(x, y + height - 39, width, 1);
 
+  const { grade, lamp, chain } = scoreBadges(slot);
   const sourceLabel = SCORE_SOURCE_LABELS[slot.source];
   context.font = '800 10px "Plus Jakarta Sans", "PingFang SC", sans-serif';
   const sourceWidth = context.measureText(sourceLabel).width + 16;
@@ -393,10 +379,7 @@ function drawFilledCard(
   context.textAlign = "left";
   context.fillStyle = "#ffffff";
   context.fillText(sourceLabel, x + 16, y + 19);
-  if (slot.fullChain) {
-    context.font = '800 10px "Plus Jakarta Sans", "PingFang SC", sans-serif';
-    context.fillText(CHAIN_LABELS[slot.fullChain], x + sourceWidth + 24, y + 19);
-  }
+  if (chain) drawCardBadge(context, chain, x + sourceWidth + 16, y + 6, 80, 18);
   context.font = '900 15px "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace';
   context.textAlign = "right";
   context.fillText(`#${String(slot.rank).padStart(2, "0")}`, x + width - 10, y + 20);
@@ -427,14 +410,10 @@ function drawFilledCard(
   context.textAlign = "right";
   context.fillText(`Rating: ${slot.rating.toFixed(4)}`, x + width - 12, y + 133);
 
-  const badgeWidth = contentWidth / 2;
-  const badgeCenterY = y + height - 39 / 2;
-  context.fillStyle = "#e2e8f0";
-  context.fillRect(contentX + badgeWidth - 0.5, badgeCenterY - 11, 1, 22);
-  const lampLabel = slot.combo ? COMBO_DESCRIPTIONS[slot.combo] : slot.clear ? CLEAR_LABELS[slot.clear] : "—";
-  const grade = scoreGrade(slot.score);
-  drawCardBadge(context, lampLabel, badges.get(lampBadgeKey(slot)), contentX + badgeWidth / 2, badgeCenterY, badgeWidth);
-  drawCardBadge(context, grade, badges.get(gradeBadgeKey(grade)), contentX + badgeWidth * 1.5, badgeCenterY, badgeWidth);
+  const badgeWidth = (contentWidth - 8) / 2;
+  const badgeY = y + height - 33;
+  drawCardBadge(context, grade, contentX, badgeY, badgeWidth, 27);
+  drawCardBadge(context, lamp ?? { kind: "grade", label: "—" }, contentX + badgeWidth + 8, badgeY, badgeWidth, 27);
   context.restore();
   roundedRect(context, x, y, width, height, 12);
   context.strokeStyle = "rgba(15, 23, 42, 0.14)";
@@ -523,10 +502,7 @@ export async function generateB30Png(data: B30ExportV3 | B30CandidatesExport | A
 
   const context = canvas.getContext("2d");
   if (!context) throw new Error("当前浏览器不支持 Canvas 图片导出");
-  const [covers, badges] = await Promise.all([
-    loadCoverImages(slots.flatMap(slot => (slot?.coverUrl ? [slot.coverUrl] : []))),
-    loadResultBadges(slots),
-  ]);
+  const covers = await loadCoverImages(slots.flatMap(slot => (slot?.coverUrl ? [slot.coverUrl] : [])));
 
   const canvasBg = context.createLinearGradient(0, 0, width, height);
   canvasBg.addColorStop(0, "#f6f8ff");
@@ -606,7 +582,7 @@ export async function generateB30Png(data: B30ExportV3 | B30CandidatesExport | A
       ? b50OldTop + row * (cardHeight + rowGap)
       : b50NewTop + Math.floor((index - 30) / columns) * (cardHeight + rowGap)
       : headerHeight + row * (cardHeight + rowGap) + (index >= B30_SIZE ? candidateGap : 0);
-    if (slot) drawFilledCard(context, slot, covers.get(slot.coverUrl), badges, x, y, cardWidth, cardHeight);
+    if (slot) drawFilledCard(context, slot, covers.get(slot.coverUrl), x, y, cardWidth, cardHeight);
     else drawEmptyCard(context, isB50 && index >= 30 ? index - 30 + 1 : index + 1, x, y, cardWidth, cardHeight);
   });
 

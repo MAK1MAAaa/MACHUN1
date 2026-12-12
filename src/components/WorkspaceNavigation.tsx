@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import "./WorkspaceNavigation.css";
 
 const PANELS = [
@@ -12,6 +12,55 @@ export type WorkspacePanel = (typeof PANELS)[number]["id"];
 
 export function workspacePanelId(panel: WorkspacePanel): string {
   return `workspace-panel-${panel}`;
+}
+
+function panelIndex(panel: WorkspacePanel) {
+  return PANELS.findIndex(item => item.id === panel);
+}
+
+export function useWorkspacePanels() {
+  const mainRef = useRef<HTMLElement>(null);
+  const [selectedPanel, selectPanel] = useState<WorkspacePanel>("b30");
+  const [{ activePanel, direction }, setVisible] = useState<{
+    activePanel: WorkspacePanel;
+    direction?: "forward" | "backward";
+  }>({ activePanel: "b30" });
+
+  // The indicator follows the latest click while the previous panel is still visible.
+  useLayoutEffect(() => {
+    const main = mainRef.current;
+    if (!main || selectedPanel === activePanel) return;
+    const forward = panelIndex(selectedPanel) > panelIndex(activePanel);
+    const showPanel = () => setVisible({ activePanel: selectedPanel, direction: forward ? "forward" : "backward" });
+    if (!main.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      showPanel();
+      return;
+    }
+    // Keep the card surface still. The outgoing content picks up from its current
+    // pose even when the user changes direction halfway through an entrance.
+    const parts = main.querySelectorAll<HTMLElement>(
+      ":scope > :not([hidden]) :is(.b30-toolbar, .b30-preview, .workspace-section-header, .workspace-section-content)",
+    );
+    const exits = Array.from(parts, part => part.animate(
+      { opacity: 0.16, transform: `translateX(${forward ? -10 : 10}px)` },
+      { duration: 110, easing: "cubic-bezier(0.4, 0, 0.8, 0.56)", fill: "forwards", id: "panel-depart" },
+    ));
+    if (!exits.length) {
+      showPanel();
+      return;
+    }
+    exits[0].onfinish = showPanel;
+    return () => {
+      exits[0].onfinish = null;
+      exits.forEach(animation => animation.cancel());
+    };
+  }, [activePanel, selectedPanel]);
+
+  useLayoutEffect(() => {
+    if (direction) window.scrollTo({ top: 0, behavior: "instant" });
+  }, [activePanel, direction]);
+
+  return { mainRef, selectedPanel, activePanel, selectPanel, direction };
 }
 
 const POSITION_KEY = "machun1-navigation-position";
@@ -136,7 +185,7 @@ export function WorkspaceNavigation({ activePanel, onSelect }: {
 
   // Fractions of the available travel keep the button in bounds after rotation or a safe-area change.
   const placement = {
-    "--nav-index": PANELS.findIndex(panel => panel.id === activePanel),
+    "--nav-index": panelIndex(activePanel),
     "--nav-ratio-x": position.x,
     "--nav-ratio-y": position.y,
     "--nav-above": `${position.y}fr`,

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { chartKey } from "../core/b30";
 import { catalog } from "../core/catalog";
 import { coverImageUrl } from "../core/coverUrls";
@@ -40,6 +40,8 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
   const coverRevision = useContext(CoverRevisionContext);
   const [filters, setFilters] = useState<RecordsFilters>({ ...EMPTY_RECORDS_FILTERS });
   const [requestedPage, setRequestedPage] = useState(1);
+  const results = useRef<HTMLDivElement>(null);
+  const pageDirection = useRef(0);
   const [filtersExpanded, setFiltersExpanded] = useState(false);
   const options = useMemo(() => getRecordsFilterOptions(catalog), [catalog]);
   const recordedSources = useMemo(() => new Set(Object.values(scores).map(record => record.source)), [scores]);
@@ -59,6 +61,25 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
   const actions = region === "jp" ? scoreActions : undefined;
   const activeFilterCount = [filters.difficulty, filters.level, filters.constant, filters.genre, filters.version, filters.source]
     .filter(Boolean).length + Number(filters.includeUnplayed);
+
+  function changePage(page: number) {
+    pageDirection.current = Math.sign(page - pagination.page);
+    setRequestedPage(page);
+  }
+
+  useLayoutEffect(() => {
+    // Filtering and score updates can also change the page, without a navigation gesture.
+    const direction = pageDirection.current;
+    pageDirection.current = 0;
+    if (!direction || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Move the scroll container so the table's horizontal scroll range stays constant.
+    const arrival = results.current?.animate?.([
+      { opacity: 0.16, transform: `translateX(${direction * 16}px)` },
+      { opacity: 1, transform: "none" },
+    ], { duration: 245, easing: "cubic-bezier(0.18, 0.82, 0.22, 1)", id: "records-page" });
+    return () => arrival?.cancel();
+  }, [pagination.page]);
+
   useEffect(() => {
     // Score or catalog updates can reduce the number of matching pages.
     setRequestedPage((page) => Math.min(page, pagination.pageCount));
@@ -170,7 +191,7 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
         {renderSortButton("score", "分数")}
         {renderSortButton("rating", "Rating")}
       </div>
-      <div className="record-table-wrap">
+      <div className="record-table-wrap" ref={results}>
         <table className="record-table records-catalog-table">
           <caption className="records-sr-only">按曲库条件筛选的谱面</caption>
           <colgroup>
@@ -258,23 +279,23 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
       <nav className="records-pagination" aria-label="成绩分页">
         <span className="records-page-status records-sr-only" aria-live="polite">第 {pagination.page} / {pagination.pageCount} 页</span>
         <div className="records-page-controls">
-          <button type="button" aria-label="首页" title="首页" disabled={pagination.page === 1} onClick={() => setRequestedPage(1)}>
+          <button type="button" aria-label="首页" title="首页" disabled={pagination.page === 1} onClick={() => changePage(1)}>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5v10m9-10-5 5 5 5" /></svg>
           </button>
-          <button type="button" aria-label="上一页" title="上一页" disabled={pagination.page === 1} onClick={() => setRequestedPage(pagination.page - 1)}>
+          <button type="button" aria-label="上一页" title="上一页" disabled={pagination.page === 1} onClick={() => changePage(pagination.page - 1)}>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12.5 5-5 5 5 5" /></svg>
           </button>
           <label className="records-page-jump">
             <span className="records-sr-only">跳转页码</span>
-            <select aria-label="跳转页码" value={pagination.page} onChange={(event) => setRequestedPage(Number(event.target.value))}>
+            <select aria-label="跳转页码" value={pagination.page} onChange={(event) => changePage(Number(event.target.value))}>
               {Array.from({ length: pagination.pageCount }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}
             </select>
             <span className="records-page-total" aria-hidden="true">/{pagination.pageCount}</span>
           </label>
-          <button type="button" aria-label="下一页" title="下一页" disabled={pagination.page === pagination.pageCount} onClick={() => setRequestedPage(pagination.page + 1)}>
+          <button type="button" aria-label="下一页" title="下一页" disabled={pagination.page === pagination.pageCount} onClick={() => changePage(pagination.page + 1)}>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7.5 5 5 5-5 5" /></svg>
           </button>
-          <button type="button" aria-label="末页" title="末页" disabled={pagination.page === pagination.pageCount} onClick={() => setRequestedPage(pagination.pageCount)}>
+          <button type="button" aria-label="末页" title="末页" disabled={pagination.page === pagination.pageCount} onClick={() => changePage(pagination.pageCount)}>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15 5v10M6 5l5 5-5 5" /></svg>
           </button>
         </div>

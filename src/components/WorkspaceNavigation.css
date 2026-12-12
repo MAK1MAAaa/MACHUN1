@@ -53,9 +53,17 @@
     border-radius: var(--radius-sm);
     background: var(--primary-fill);
     box-shadow: 0 3px 8px #353cc42b;
-    transition: translate 260ms var(--ease-out);
+    transition: translate 320ms cubic-bezier(0.22, 0.82, 0.25, 1);
   }
-  .workspace-navigation-panel button[aria-current] { color: #fff; }
+  .workspace-navigation-panel button[aria-current] {
+    color: #fff;
+    transition-delay: 50ms;
+  }
+  .workspace-navigation-panel button[aria-current] svg { animation: nav-icon-in 330ms var(--ease-out); }
+  @keyframes nav-icon-in {
+    0% { scale: 0.84; }
+    55% { scale: 1.12; }
+  }
 }
 
 .workspace-navigation svg {
@@ -178,6 +186,30 @@
   @keyframes menu-in { from { opacity: 0; transform: scale(0.94); } }
 
   .workspace-navigation[data-expanded="true"] .workspace-navigation-panel { display: block; }
+  @supports (transition-behavior: allow-discrete) {
+    .workspace-navigation-panel {
+      animation: none;
+      opacity: 0;
+      transform: scale(0.9);
+      pointer-events: none;
+    }
+    /* Only collapse toward the toggle when focus returns there, never on a viewport resize. */
+    .workspace-navigation-toggle:focus + .workspace-navigation-panel {
+      transition: opacity 120ms ease-in, transform 150ms ease-in, display 150ms allow-discrete;
+    }
+    .workspace-navigation[data-expanded="true"] .workspace-navigation-panel {
+      pointer-events: auto;
+      opacity: 1;
+      transform: scale(1);
+      transition: opacity 140ms ease-out, transform 250ms cubic-bezier(0.18, 0.86, 0.28, 1.12), display 250ms allow-discrete;
+    }
+    @starting-style {
+      .workspace-navigation[data-expanded="true"] .workspace-navigation-panel {
+        opacity: 0;
+        transform: scale(0.88);
+      }
+    }
+  }
   .workspace-navigation-panel ul { grid-template-columns: minmax(0, 1fr); }
   .workspace-navigation-panel button {
     min-height: 44px;

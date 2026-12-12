@@ -1,16 +1,23 @@
-import { scoreGrade } from "../core/rating";
-import { CHAIN_LABELS, CLEAR_LABELS, COMBO_DESCRIPTIONS, COMBO_LABELS } from "../core/scoreAchievements";
+import { COMBO_DESCRIPTIONS } from "../core/scoreAchievements";
+import { BADGE_COLORS, scoreBadges, type ScoreBadge } from "../core/scoreBadges";
 import type { SingleRating } from "../types";
 import "./ScoreBadges.css";
 
+function Badge({ badge, className, title }: { badge: ScoreBadge; className: string; title: string }) {
+  const { color, borderColor, background } = BADGE_COLORS[badge.kind];
+  const fill = typeof background === "string" ? background : `linear-gradient(110deg, ${background.join(", ")})`;
+  return <span className={`score-badge ${className}`} title={title}
+    style={{ color, borderColor, background: fill }}>{badge.label}</span>;
+}
+
 export function ScoreBadges({ record }: { record: Pick<SingleRating, "score" | "combo" | "fullChain" | "clear"> }) {
-  const grade = scoreGrade(record.score);
+  const { grade, lamp, chain } = scoreBadges(record);
   return (
     <span className="score-badges" aria-label="评级与达成标记">
-      <span className={`score-badge score-grade${record.score >= 1_000_000 ? " score-grade-high" : ""}`} title={`评级 ${grade}`}>{grade}</span>
-      {record.combo && <span className={`score-badge score-combo-${record.combo}`} title={COMBO_DESCRIPTIONS[record.combo]}>{COMBO_LABELS[record.combo]}</span>}
-      {!record.combo && record.clear && <span className={`score-badge score-clear-${record.clear}`} title={`通关状态 ${CLEAR_LABELS[record.clear]}`}>{CLEAR_LABELS[record.clear]}</span>}
-      {record.fullChain && <span className={`score-badge score-chain-${record.fullChain}`} title={CHAIN_LABELS[record.fullChain]}>{CHAIN_LABELS[record.fullChain]}</span>}
+      <Badge badge={grade} className={grade.kind === "high" ? "score-grade score-grade-high" : "score-grade"} title={`评级 ${grade.label}`} />
+      {lamp && <Badge badge={lamp} className={`score-${record.combo ? "combo" : "clear"}-${lamp.kind}`}
+        title={record.combo ? COMBO_DESCRIPTIONS[record.combo] : `通关状态 ${lamp.label}`} />}
+      {chain && <Badge badge={chain} className={`score-chain-${chain.kind}`} title={chain.label} />}
     </span>
   );
 }

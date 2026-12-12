@@ -328,6 +328,12 @@ async function selectWorkspacePanel(page: Page, panel: WorkspacePanel) {
   assert.equal(await item.getAttribute('aria-controls'), `workspace-panel-${panel}`);
   await item.click();
   await page.getByRole('heading', { name: panelNames[panel], exact: true }).waitFor();
+  // Layout assertions compare boxes across frames, so wait for the panel to settle.
+  await page.locator(`#workspace-panel-${panel}`).evaluate(async element => {
+    const arrivals = element.getAnimations({ subtree: true })
+      .filter(animation => animation instanceof CSSAnimation && animation.animationName === 'panel-arrive');
+    await Promise.allSettled(arrivals.map(animation => animation.finished));
+  });
   assert.deepEqual(
     await page.locator('[id^="workspace-panel-"]:visible').evaluateAll(panels => panels.map(panel => panel.id)),
     [`workspace-panel-${panel}`],
@@ -338,6 +344,48 @@ async function selectWorkspacePanel(page: Page, panel: WorkspacePanel) {
   } else {
     const current = await item.getAttribute('aria-current');
     assert(current && current !== 'false');
+  }
+}
+
+async function verifyWorkspaceMotion(page: Page) {
+  const main = page.locator('.workspace-main');
+  const interrupted = await main.evaluate(async element => {
+    const records = document.querySelector<HTMLButtonElement>('[aria-controls="workspace-panel-records"]')!;
+    const titles = document.querySelector<HTMLButtonElement>('[aria-controls="workspace-panel-titles"]')!;
+    records.click();
+    await Promise.resolve();
+    const departure = element.getAnimations({ subtree: true }).find(animation => animation.id === 'panel-depart');
+    titles.click();
+    await Promise.resolve();
+    return departure?.playState === 'idle';
+  });
+  assert(interrupted, 'a second navigation cancels the pending departure');
+  await page.locator('#workspace-panel-titles:visible').waitFor();
+  assert.equal(await main.getAttribute('data-direction'), 'forward');
+  await selectWorkspacePanel(page, 'records');
+  assert.equal(await main.getAttribute('data-direction'), 'backward');
+  assert.equal(await main.evaluate(element => element.inert), false);
+
+  await page.getByRole('button', { name: '显示未游玩谱面' }).click();
+  const changePage = (name: string) => page.getByRole('button', { name, exact: true }).evaluate(async button => {
+    const results = document.querySelector('.records-browser .record-table-wrap')!;
+    (button as HTMLButtonElement).click();
+    await Promise.resolve();
+    return results.getAnimations().length;
+  });
+  const pageNumber = page.getByRole('combobox', { name: '跳转页码' });
+  assert.equal(await changePage('下一页'), 1);
+  assert.equal(await pageNumber.inputValue(), '2');
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.equal(await changePage('首页'), 0);
+    assert.equal(await pageNumber.inputValue(), '1');
+    await page.getByRole('button', { name: '清除筛选', exact: true }).click();
+    await selectWorkspacePanel(page, 'b30');
+    assert.equal(await main.evaluate(element => element.getAnimations({ subtree: true }).length), 0,
+      'reduced motion skips panel transitions');
+  } finally {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
   }
 }
 
@@ -746,24 +794,17 @@ async function verifyImageNickname(page: Page, nickname: string) {
   const filledSlots = await page.getByRole('list', { name: 'B30 分表预览', exact: true }).getByRole('button').count();
   const canvas = await page.evaluateHandle(() => {
     const labels: string[] = [];
-    let badgeCount = 0;
+    let grades = 0;
     const prototype = CanvasRenderingContext2D.prototype;
     const fillText = prototype.fillText;
-    const drawImage = prototype.drawImage;
     prototype.fillText = new Proxy(fillText, {
       apply(target, context, args: Parameters<CanvasRenderingContext2D['fillText']>) {
         Reflect.apply(target, context, args);
         labels.push(args[0]);
+        if (context.textAlign === 'center' && /^(?:S{1,3}\+?|A{1,3}|B{1,3}|C|D)$/.test(args[0])) grades++;
       },
     });
-    prototype.drawImage = new Proxy(drawImage, {
-      apply(target, context, args) {
-        Reflect.apply(target, context, args);
-        const [image] = args;
-        if (image instanceof HTMLImageElement && image.naturalWidth === 64 && image.naturalHeight === 18) badgeCount++;
-      },
-    });
-    return { labels, badgeCount() { return badgeCount; }, restore() { prototype.fillText = fillText; prototype.drawImage = drawImage; } };
+    return { labels, gradeCount() { return grades; }, restore() { prototype.fillText = fillText; } };
   });
   try {
     const exports = await openB30Exports(page);
@@ -777,8 +818,7 @@ async function verifyImageNickname(page: Page, nickname: string) {
       return png.naturalWidth > 0;
     }));
     assert(await canvas.evaluate(({ labels }, name) => labels.includes(name), nickname), `expected B30 PNG to show ${nickname}`);
-    const badgeCount = await canvas.evaluate(audit => audit.badgeCount());
-    assert(badgeCount >= filledSlots && badgeCount <= filledSlots * 2, `unexpected result badge count for ${filledSlots} scores: ${badgeCount}`);
+    assert.equal(await canvas.evaluate(audit => audit.gradeCount()), filledSlots, 'each filled B30 slot has a text grade');
     await preview.getByRole('button', { name: '关闭图片预览', exact: true }).click();
   } finally {
     await canvas.evaluate(({ restore }) => restore());
@@ -2157,6 +2197,7 @@ try {
   const page = await desktop.newPage();
   const { unexpected } = await openWorkspace(page, running.origin);
   await verifyResponsiveHeaderLayout(page);
+  await verifyWorkspaceMotion(page);
   await verifyWorkspacePanelSpacing(page);
   const migrated = await workspace(page);
   assert(migrated.legacyMigrated);
@@ -2297,6 +2338,7 @@ try {
   console.log('PASS: the wordmark and header accent align with the region and date row; navigation works on desktop and mobile');
   console.log('PASS: the catalog stamp shows only the region switcher and the current region’s catalog date side by side');
   console.log('PASS: desktop and floating mobile navigation switch one panel at a time, preserve filters and generated results, and keep downloads and syncing in Settings');
+  console.log('PASS: panel transitions follow the latest selection and respect reduced motion, including records pagination');
   console.log('PASS: desktop records filters and actions share equal grid columns at 1024px, 1180px, 1440px and 1536px');
   console.log('PASS: expanded records filters align their bottom actions with both columns at 390px and 859px');
   console.log('PASS: the desktop records table uses equal metadata columns and a compact score column, shrinks the song column first, and scrolls to its right edge');

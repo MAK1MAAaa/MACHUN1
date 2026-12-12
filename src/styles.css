@@ -299,7 +299,51 @@ main { padding: 24px 0 28px; }
 .workspace-main { padding-block-start: 12px; }
 .workspace-main :is(.records-section, .constant-table-section) { margin-top: 0; }
 .workspace-main > [hidden] { display: none; }
-.workspace-main > :not([hidden]) { animation: fade-in var(--motion-base) var(--ease-out); }
+.workspace-main:not([data-direction]) > :not([hidden]) { animation: fade-in var(--motion-base) var(--ease-out); }
+
+.workspace-main[data-direction] {
+  --panel-shift: clamp(18px, 4vw, 36px);
+  --panel-ease: cubic-bezier(0.18, 0.82, 0.22, 1);
+}
+.workspace-main[data-direction="backward"] { --panel-shift: clamp(-36px, -4vw, -18px); }
+.workspace-main[data-direction] :is(.b30-toolbar, .workspace-section-header) {
+  --travel: 0.6;
+  position: relative;
+  /* Keep the export dropdown above the preview's rank labels during the slide. */
+  z-index: 3;
+  animation: panel-arrive 260ms var(--panel-ease) backwards;
+}
+.workspace-main[data-direction] :is(.b30-toolbar, .workspace-section-header)::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: auto 0 0;
+  height: 2px;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent, var(--prism-violet), var(--prism-sky), transparent) no-repeat;
+  background-size: 52% 100%;
+  animation: panel-accent 480ms ease-in-out;
+}
+.workspace-main[data-direction="backward"] :is(.b30-toolbar, .workspace-section-header)::after {
+  animation-direction: reverse;
+}
+.workspace-main[data-direction] :is(.records-filters, .constant-table-filters) {
+  --travel: 0.8;
+  animation: panel-arrive 285ms var(--panel-ease) 22ms backwards;
+}
+.workspace-main[data-direction] :is(.b30-preview, .records-mobile-sort, .record-table-wrap, .records-pagination, .constant-table-results) {
+  animation: panel-arrive 330ms var(--panel-ease) 42ms backwards;
+}
+
+@keyframes panel-arrive {
+  from { opacity: 0.16; transform: translateX(calc(var(--panel-shift) * var(--travel, 1))); }
+  58% { opacity: 1; }
+}
+@keyframes panel-accent {
+  from { background-position: 195% 50%; }
+  50% { opacity: 0.55; }
+  to { background-position: -95% 50%; }
+}
 
 @keyframes fade-in { from { opacity: 0; } }
 

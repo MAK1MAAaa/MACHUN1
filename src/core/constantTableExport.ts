@@ -13,6 +13,7 @@ import {
   type ConstantTableFilters,
   type ConstantTableGroup,
 } from "./constantTable";
+import { drawFourPointStar, gradientFill } from "./exportCanvas";
 import { scoreGrade } from "./rating";
 import { catalog } from "./catalog";
 import { getAvailableChartConstants } from "./recordsView";
@@ -123,19 +124,6 @@ function cover(context: CanvasRenderingContext2D, entry: ConstantTableEntry, ima
   }
 }
 
-function gradientFill(
-  context: CanvasRenderingContext2D,
-  colors: readonly string[],
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-): CanvasGradient {
-  const gradient = context.createLinearGradient(x, y, x + width, y + height);
-  colors.forEach((color, index) => gradient.addColorStop(index / (colors.length - 1), color));
-  return gradient;
-}
-
 function scoreLayerBackground(context: CanvasRenderingContext2D, entry: ConstantTableEntry, x: number, y: number, width: number, height: number): string | CanvasGradient {
   const style = CONSTANT_TABLE_SCORE_STYLES[constantTableScoreTier(entry.record)];
   return style.gradient ? gradientFill(context, style.gradient, x, y, width, height) : style.background;
@@ -148,28 +136,6 @@ function lampLayerBackground(context: CanvasRenderingContext2D, entry: ConstantT
   if (lamp === "ajc") return gradientFill(context, CONSTANT_TABLE_AJC_COLORS, x, y, width, height);
   if (lamp === "unplayed") return "#f1f5f9";
   return "#ffffff";
-}
-
-function drawFourPointStar(
-  context: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  outerR: number,
-  innerR: number,
-  fill: string,
-): void {
-  context.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const angle = (Math.PI / 4) * i - Math.PI / 2;
-    const radius = i % 2 === 0 ? outerR : innerR;
-    const px = cx + Math.cos(angle) * radius;
-    const py = cy + Math.sin(angle) * radius;
-    if (i === 0) context.moveTo(px, py);
-    else context.lineTo(px, py);
-  }
-  context.closePath();
-  context.fillStyle = fill;
-  context.fill();
 }
 
 function drawSparkles(

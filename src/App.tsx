@@ -20,7 +20,7 @@ import { useWorkspace } from "./components/useWorkspace";
 import { useCoverDownload } from "./components/useCoverDownload";
 import { useSourceSync } from "./components/SourceSyncControls";
 import { SyncNotice } from "./components/SyncNotice";
-import { WorkspaceNavigation, workspacePanelId, type WorkspacePanel } from "./components/WorkspaceNavigation";
+import { WorkspaceNavigation, workspacePanelId, useWorkspacePanels } from "./components/WorkspaceNavigation";
 import { WorkspaceSettings } from "./components/WorkspaceSettings";
 import { B30Section, type B30ImageMode } from "./components/B30Section";
 import { DeleteScoreDialog } from "./components/DeleteScoreDialog";
@@ -58,7 +58,7 @@ function App({ initial, initialNotice }: AppProps) {
   const { destination, switchRegion } = useRegionTransition();
   const workspace = useWorkspace(initial);
   const localState = workspace.snapshot.state;
-  const [activePanel, setActivePanel] = useState<WorkspacePanel>("b30");
+  const { mainRef, activePanel, selectedPanel, selectPanel, direction } = useWorkspacePanels();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(initialNotice ? { kind: "warning", text: initialNotice } : null);
   const covers = useCoverDownload(setNotice);
@@ -238,17 +238,11 @@ function App({ initial, initialNotice }: AppProps) {
     setNotice({ kind: "success", text: result.notice ?? "成绩已删除" });
   };
 
-  const selectPanel = (panel: WorkspacePanel) => {
-    if (panel === activePanel) return;
-    setActivePanel(panel);
-    window.scrollTo({ top: 0, behavior: "instant" });
-  };
-
   return (<CoverRevisionContext.Provider value={covers.revision}>
     <div className="app-shell" inert={!!destination}>
       <div className={activePanel === "b30" ? "workspace-b30-view" : undefined}>
         <WorkspaceHeader disabled={dataActionsBusy || sourceSync.busy} destination={destination} onSelect={switchRegion}>
-          <WorkspaceNavigation activePanel={activePanel} onSelect={selectPanel} />
+          <WorkspaceNavigation activePanel={selectedPanel} onSelect={selectPanel} />
           <div className="site-header-settings">
             <WorkspaceSettings region={workspaceRegion} covers={covers} sourceSync={sourceSync} onOpenChange={setSettingsOpen}
               exportNickname={{ value: workspace.snapshot.exportNickname, busy: dataActionsBusy, save: saveExportNickname }}
@@ -276,7 +270,7 @@ function App({ initial, initialNotice }: AppProps) {
         {!settingsOpen && notice && <div className={`toast ${notice.kind}`} role="status">{notice.text}</div>}
         {sourceSync.outcome && <SyncNotice key={sourceSync.outcome.source} outcome={sourceSync.outcome} onDismiss={sourceSync.dismissOutcome} />}
 
-        <main className="workspace-main">
+        <main ref={mainRef} className="workspace-main" data-direction={direction} inert={selectedPanel !== activePanel}>
           <B30Section id={workspacePanelId("b30")} active={activePanel === "b30"} data={b30}
             exporting={exportingImage} exportDisabled={imageExportDisabled}
             onExport={mode => { void exportB30Image(mode); }}
