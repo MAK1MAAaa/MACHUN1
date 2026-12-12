@@ -296,10 +296,32 @@ footer,
 }
 
 main { padding: 24px 0 28px; }
-.workspace-main { padding-block-start: 12px; }
+.workspace-main { padding-block-start: 12px; isolation: isolate; }
 .workspace-main :is(.records-section, .constant-table-section) { margin-top: 0; }
 .workspace-main > [hidden] { display: none; }
-.workspace-main > :not([hidden]) { animation: fade-in var(--motion-base) var(--ease-out); }
+.workspace-main:not([data-direction]) > :not([hidden]) { animation: fade-in var(--motion-base) var(--ease-out); }
+
+.workspace-main > [hidden][inert] {
+  display: block;
+  position: fixed;
+  overflow: hidden;
+  z-index: 1;
+  pointer-events: none;
+}
+.workspace-main > .b30-section[hidden][inert] { display: flex; }
+.workspace-main[data-direction] { --panel-shift: 8px; }
+.workspace-main[data-direction="backward"] { --panel-shift: -8px; }
+.workspace-main[data-direction] > :not([hidden]) {
+  animation: panel-arrive 300ms var(--ease-out);
+}
+/* The panel enters as one surface. Don't replay the 30 separate cover fades. */
+.workspace-main[data-direction] .b30-preview-slot { animation: none; }
+.workspace-main .b30-toolbar { position: relative; z-index: 3; }
+
+@keyframes panel-arrive {
+  from { opacity: 0.45; transform: translateX(var(--panel-shift)); }
+  65% { opacity: 1; }
+}
 
 @keyframes fade-in { from { opacity: 0; } }
 

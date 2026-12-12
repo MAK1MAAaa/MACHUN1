@@ -17,7 +17,7 @@ pnpm start
 
 ### iPhone
 
-`machun1` 1.0.1 支持 iOS 17 及以上。可从 GitHub Releases 下载未签名 IPA，也可在安装了 Xcode 的 Mac 上运行 `pnpm ios:ipa` 自行构建。真机安装需要签名，请自行选择适合设备的安装方式。[下载 1.0.1](https://github.com/MAK1MAAaa/MACHUN1/releases/tag/v1.0.1) · [本地构建](docs/local.md#ios-build)
+`machun1` 1.0.2 支持 iOS 17 及以上。可从 GitHub Releases 下载未签名 IPA，也可在安装了 Xcode 的 Mac 上运行 `pnpm ios:ipa` 自行构建。真机安装需要签名，请自行选择适合设备的安装方式。[下载 1.0.2](https://github.com/MAK1MAAaa/MACHUN1/releases/tag/v1.0.2) · [本地构建](docs/local.md#ios-build)
 
 ## 工作台
 

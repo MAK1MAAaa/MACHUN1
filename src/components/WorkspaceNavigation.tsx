@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import "./WorkspaceNavigation.css";
 
 const PANELS = [
@@ -12,6 +12,61 @@ export type WorkspacePanel = (typeof PANELS)[number]["id"];
 
 export function workspacePanelId(panel: WorkspacePanel): string {
   return `workspace-panel-${panel}`;
+}
+
+function panelIndex(panel: WorkspacePanel) {
+  return PANELS.findIndex(item => item.id === panel);
+}
+
+export function useWorkspacePanels() {
+  const [{ activePanel, direction }, setView] = useState<{
+    activePanel: WorkspacePanel;
+    direction?: "forward" | "backward";
+  }>({ activePanel: "b30" });
+  const outgoing = useRef<{ panel: HTMLElement; bounds: DOMRect; height: number } | null>(null);
+
+  function selectPanel(panel: WorkspacePanel) {
+    if (panel === activePanel) return;
+    const current = document.getElementById(workspacePanelId(activePanel));
+    if (current?.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      // Measure before the swap so WebKit need not lay out the new page twice.
+      const bounds = current.getBoundingClientRect();
+      const height = Math.min(window.innerHeight, bounds.bottom) - Math.max(0, bounds.top);
+      if (height > 0) outgoing.current = { panel: current, bounds, height };
+    }
+    if (window.scrollY) window.scrollTo({ top: 0, behavior: "instant" });
+    setView({ activePanel: panel, direction: panelIndex(panel) > panelIndex(activePanel) ? "forward" : "backward" });
+  }
+
+  useLayoutEffect(() => {
+    const exit = outgoing.current;
+    outgoing.current = null;
+    if (!exit) return;
+
+    // Freeze only the visible slice of the old list while the destination returns to the top.
+    const { panel, bounds, height } = exit;
+    panel.inert = true;
+    panel.style.inset = `${Math.max(0, bounds.top)}px auto auto ${bounds.left}px`;
+    panel.style.width = bounds.width + "px";
+    panel.style.height = height + "px";
+    if (bounds.top < 0) panel.scrollTop = -bounds.top;
+    const departure = panel.animate([
+      { opacity: 1, filter: "blur(0px)" },
+      { opacity: 0, filter: "blur(4px)" },
+    ], { duration: 190, easing: "cubic-bezier(0.32, 0, 0.22, 1)", fill: "forwards", id: "panel-depart" });
+    function clear() {
+      departure.onfinish = null;
+      departure.cancel();
+      panel.inert = false;
+      panel.style.removeProperty("inset");
+      panel.style.removeProperty("width");
+      panel.style.removeProperty("height");
+    }
+    departure.onfinish = clear;
+    return clear;
+  }, [activePanel]);
+
+  return { activePanel, selectPanel, direction };
 }
 
 const POSITION_KEY = "machun1-navigation-position";
@@ -136,7 +191,7 @@ export function WorkspaceNavigation({ activePanel, onSelect }: {
 
   // Fractions of the available travel keep the button in bounds after rotation or a safe-area change.
   const placement = {
-    "--nav-index": PANELS.findIndex(panel => panel.id === activePanel),
+    "--nav-index": panelIndex(activePanel),
     "--nav-ratio-x": position.x,
     "--nav-ratio-y": position.y,
     "--nav-above": `${position.y}fr`,

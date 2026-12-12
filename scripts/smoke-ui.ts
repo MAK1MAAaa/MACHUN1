@@ -328,6 +328,12 @@ async function selectWorkspacePanel(page: Page, panel: WorkspacePanel) {
   assert.equal(await item.getAttribute('aria-controls'), `workspace-panel-${panel}`);
   await item.click();
   await page.getByRole('heading', { name: panelNames[panel], exact: true }).waitFor();
+  // Layout assertions compare boxes across frames, so wait for the panel to settle.
+  await page.locator(`#workspace-panel-${panel}`).evaluate(async element => {
+    const arrivals = element.getAnimations({ subtree: true })
+      .filter(animation => animation instanceof CSSAnimation && animation.animationName === 'panel-arrive');
+    await Promise.allSettled(arrivals.map(animation => animation.finished));
+  });
   assert.deepEqual(
     await page.locator('[id^="workspace-panel-"]:visible').evaluateAll(panels => panels.map(panel => panel.id)),
     [`workspace-panel-${panel}`],
@@ -338,6 +344,64 @@ async function selectWorkspacePanel(page: Page, panel: WorkspacePanel) {
   } else {
     const current = await item.getAttribute('aria-current');
     assert(current && current !== 'false');
+  }
+}
+
+async function verifyWorkspaceMotion(page: Page) {
+  const main = page.locator('.workspace-main');
+  const interrupted = await main.evaluate(async element => {
+    const records = document.querySelector<HTMLButtonElement>('[aria-controls="workspace-panel-records"]')!;
+    const titles = document.querySelector<HTMLButtonElement>('[aria-controls="workspace-panel-titles"]')!;
+    records.click();
+    await Promise.resolve();
+    const departure = element.getAnimations({ subtree: true }).find(animation => animation.id === 'panel-depart');
+    const incoming = element.querySelector<HTMLElement>('#workspace-panel-records')!;
+    const previous = element.querySelector<HTMLElement>('#workspace-panel-b30')!;
+    const simultaneous = !incoming.hidden && !incoming.inert && previous.inert && previous.hidden
+      && incoming.getBoundingClientRect().width > 0 && previous.getBoundingClientRect().width > 0;
+    titles.click();
+    await Promise.resolve();
+    return simultaneous && departure?.playState === 'idle' && !previous.inert && !previous.getClientRects().length;
+  });
+  assert(interrupted, 'navigation shows the destination immediately and cancels an interrupted exit');
+  await page.locator('#workspace-panel-titles:visible').waitFor();
+  assert.equal(await main.getAttribute('data-direction'), 'forward');
+  await selectWorkspacePanel(page, 'records');
+  assert.equal(await main.getAttribute('data-direction'), 'backward');
+  assert.equal(await main.evaluate(element => element.inert), false);
+
+  await page.getByRole('button', { name: '显示未游玩谱面' }).click();
+  const retainedPosition = await page.locator('#workspace-panel-records').evaluate(async panel => {
+    window.scrollTo({ top: 360, behavior: 'instant' });
+    const row = panel.querySelector('tbody tr')!;
+    const before = row.getBoundingClientRect().top;
+    const scrolled = window.scrollY > 0;
+    document.querySelector<HTMLButtonElement>('[aria-controls="workspace-panel-titles"]')!.click();
+    await Promise.resolve();
+    return scrolled && window.scrollY === 0 && panel.inert && panel.offsetHeight <= innerHeight
+      && Math.abs(row.getBoundingClientRect().top - before) < 1;
+  });
+  assert(retainedPosition, 'the outgoing list stays in place while the new panel opens at the top');
+  await selectWorkspacePanel(page, 'records');
+  const changePage = (name: string) => page.getByRole('button', { name, exact: true }).evaluate(async button => {
+    const results = document.querySelector('.records-browser .record-table-wrap')!;
+    (button as HTMLButtonElement).click();
+    await Promise.resolve();
+    return results.getAnimations().length;
+  });
+  const pageNumber = page.getByRole('combobox', { name: '跳转页码' });
+  assert.equal(await changePage('下一页'), 1);
+  assert.equal(await pageNumber.inputValue(), '2');
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.equal(await changePage('首页'), 0);
+    assert.equal(await pageNumber.inputValue(), '1');
+    await page.getByRole('button', { name: '清除筛选', exact: true }).click();
+    await selectWorkspacePanel(page, 'b30');
+    assert.equal(await main.evaluate(element => element.getAnimations({ subtree: true }).length), 0,
+      'reduced motion skips panel transitions');
+  } finally {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
   }
 }
 
@@ -2157,6 +2221,7 @@ try {
   const page = await desktop.newPage();
   const { unexpected } = await openWorkspace(page, running.origin);
   await verifyResponsiveHeaderLayout(page);
+  await verifyWorkspaceMotion(page);
   await verifyWorkspacePanelSpacing(page);
   const migrated = await workspace(page);
   assert(migrated.legacyMigrated);
@@ -2297,6 +2362,7 @@ try {
   console.log('PASS: the wordmark and header accent align with the region and date row; navigation works on desktop and mobile');
   console.log('PASS: the catalog stamp shows only the region switcher and the current region’s catalog date side by side');
   console.log('PASS: desktop and floating mobile navigation switch one panel at a time, preserve filters and generated results, and keep downloads and syncing in Settings');
+  console.log('PASS: panel transitions follow the latest selection and respect reduced motion, including records pagination');
   console.log('PASS: desktop records filters and actions share equal grid columns at 1024px, 1180px, 1440px and 1536px');
   console.log('PASS: expanded records filters align their bottom actions with both columns at 390px and 859px');
   console.log('PASS: the desktop records table uses equal metadata columns and a compact score column, shrinks the song column first, and scrolls to its right edge');
