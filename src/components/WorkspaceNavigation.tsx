@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import "./WorkspaceNavigation.css";
 
 const PANELS = [
@@ -14,15 +14,81 @@ export function workspacePanelId(panel: WorkspacePanel): string {
   return `workspace-panel-${panel}`;
 }
 
+const POSITION_KEY = "machun1-navigation-position";
+type Position = { x: number; y: number };
+type Drag = {
+  id: number;
+  start: Position;
+  origin: Position;
+  range: Position;
+  movedTo?: Position;
+};
+
+function clamp(value: number) {
+  return Math.max(0, Math.min(1, value));
+}
+
+function loadPosition(): Position {
+  try {
+    const saved = JSON.parse(localStorage.getItem(POSITION_KEY) ?? "null");
+    if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) return { x: clamp(saved.x), y: clamp(saved.y) };
+  } catch { /* Storage may be unavailable in a web view. */ }
+  return { x: 1, y: 1 };
+}
+
 export function WorkspaceNavigation({ activePanel, onSelect }: {
   activePanel: WorkspacePanel;
   onSelect: (panel: WorkspacePanel) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [position, setPosition] = useState(loadPosition);
+  const drag = useRef<Drag | null>(null);
+  const skipClick = useRef(false);
   const listId = useId();
   const navigation = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const currentItem = useRef<HTMLButtonElement>(null);
+
+  function startDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (!event.isPrimary || event.button !== 0 || drag.current || !navigation.current) return;
+    const area = navigation.current.getBoundingClientRect();
+    const button = event.currentTarget.getBoundingClientRect();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    skipClick.current = false;
+    drag.current = {
+      id: event.pointerId,
+      start: { x: event.clientX, y: event.clientY },
+      origin: position,
+      range: { x: Math.max(1, area.width - button.width), y: Math.max(1, area.height - button.height) },
+    };
+  }
+
+  function moveDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    const active = drag.current;
+    if (active?.id !== event.pointerId) return;
+    const dx = event.clientX - active.start.x;
+    const dy = event.clientY - active.start.y;
+    if (!active.movedTo && Math.hypot(dx, dy) < 6) return;
+    active.movedTo = {
+      x: clamp(active.origin.x + dx / active.range.x),
+      y: clamp(active.origin.y + dy / active.range.y),
+    };
+    setPosition(active.movedTo);
+  }
+
+  function endDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    const active = drag.current;
+    if (active?.id !== event.pointerId) return;
+    drag.current = null;
+    if (!active.movedTo) return;
+    skipClick.current = true;
+    if (event.type !== "pointerup") {
+      setPosition(active.origin);
+      return;
+    }
+    try { localStorage.setItem(POSITION_KEY, JSON.stringify(active.movedTo)); }
+    catch { /* Keep the position for the current page. */ }
+  }
 
   useEffect(() => {
     if (!expanded) return;
@@ -52,14 +118,28 @@ export function WorkspaceNavigation({ activePanel, onSelect }: {
     };
   }, [expanded]);
 
+  // Fractions of the available travel keep the button in bounds after rotation or a safe-area change.
+  const placement = {
+    "--nav-x": `${position.x * 100}%`,
+    "--nav-above": `${position.y}fr`,
+    "--nav-below": `${1 - position.y}fr`,
+  } as CSSProperties;
+
   return <div ref={navigation} className="workspace-navigation" data-expanded={expanded}
+    style={placement} data-open-below={position.y < 0.5}
     onBlur={(event) => {
       if (expanded && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) {
         setExpanded(false);
       }
     }}>
     <button ref={toggle} type="button" className="workspace-navigation-toggle" aria-expanded={expanded} aria-controls={listId}
-      onClick={() => setExpanded(value => !value)}>
+      onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag}
+      onPointerCancel={endDrag} onLostPointerCapture={endDrag}
+      onClick={event => {
+        // Pointer capture can deliver a click after a drag. Keyboard activation has no click count.
+        if (!skipClick.current || event.detail === 0) setExpanded(value => !value);
+        skipClick.current = false;
+      }}>
       <svg viewBox="0 0 20 20" aria-hidden="true">
         <path d={expanded ? "M5 5l10 10M15 5L5 15" : "M4 4h4v4H4zm8 0h4v4h-4zm0 8h4v4h-4zm-8 0h4v4H4z"} />
       </svg>
