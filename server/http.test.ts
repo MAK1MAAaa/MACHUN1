@@ -218,6 +218,12 @@ describe("local HTTP boundary", () => {
       ...post, method: "DELETE", headers: { ...writeHeaders, "Content-Length": "2" },
     })).status).toBe(200);
     expect(browserManager.unbind).toHaveBeenCalledExactlyOnceWith("munet");
+    const b50 = { ...post, body: '{"mode":"b50"}' };
+    expect((await send("/api/sources/munet/sync?region=jp", b50)).status).toBe(400);
+    expect((await send("/api/sources/otogame/bind?region=jp", b50)).status).toBe(400);
+    expect((await send("/api/sources/otogame/sync?region=jp", { ...post, body: '{"mode":"b50","extra":true}' })).status).toBe(400);
+    expect((await send("/api/sources/otogame/sync?region=jp", b50)).status).toBe(200);
+    expect(browserManager.sync).toHaveBeenLastCalledWith("otogame", "b50");
   });
 
   it("binds and synchronizes LXNS against the JP catalog and keeps CN separate", async () => {

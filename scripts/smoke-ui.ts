@@ -1133,7 +1133,10 @@ async function verifyMateSourceImports(page: Page) {
     for (const { source, title, button, target, score, payload } of fixtures) {
       await selectSource(title);
       assert(await bind.isVisible());
-      assert(await sync.isDisabled());
+      if (source === 'otogame') {
+        assert(await card.getByRole('button', { name: '同步 B50', exact: true }).isDisabled());
+        assert(await card.getByRole('button', { name: '同步全部', exact: true }).isDisabled());
+      } else assert(await sync.isDisabled());
       const result = await importFile(button, { name: `${source}.json`, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload)) });
       assert.equal(result.state.scores[target]?.score, score);
       assert.equal(result.state.scores[target]?.source, source);

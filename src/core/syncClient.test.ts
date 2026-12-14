@@ -35,6 +35,23 @@ describe("local source sync client", () => {
     expect(JSON.stringify(fetcher.mock.calls[1])).not.toContain("example-token");
   });
 
+  it("requests Otogame B50 only for an explicit B50 sync and keeps full sync as the default", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => response({ source: "otogame" }));
+    const client = createSyncClient(fetcher);
+    await client.sync("otogame", "b50");
+    await client.sync("otogame");
+    expect(fetcher.mock.calls).toEqual([
+      ["/api/sources/otogame/sync", expect.objectContaining({ method: "POST", body: '{"mode":"b50"}' })],
+      ["/api/sources/otogame/sync", expect.objectContaining({ method: "POST", body: "{}" })],
+    ]);
+  });
+
+  it.each(["munet", "rin", "lxns"] as const)("rejects B50 mode for %s before sending a request", async source => {
+    const fetcher = vi.fn<typeof fetch>();
+    await expect(createSyncClient(fetcher).sync(source, "b50")).rejects.toMatchObject({ code: "invalid_mode" });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it("rejects an empty token before sending a request", async () => {
     const fetcher = vi.fn<typeof fetch>();
     await expect(createSyncClient(fetcher).bind("  ")).rejects.toMatchObject({ code: "token_required" });

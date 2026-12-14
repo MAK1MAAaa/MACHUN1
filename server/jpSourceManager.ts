@@ -214,7 +214,8 @@ export class JpSourceManager {
     }, binding);
   }
 
-  async sync(source: BrowserSource): Promise<SyncResult> {
+  async sync(source: BrowserSource, mode?: "b50"): Promise<SyncResult> {
+    if (mode && source !== "otogame") throw new SyncError("INVALID_REQUEST", "该来源不支持同步 B50。", 400);
     const slot = this.slot(source);
     const binding = slot.saved.binding;
     if (!binding) throw new SyncError("NOT_BOUND", "请先绑定该来源。", 409);
@@ -241,7 +242,7 @@ export class JpSourceManager {
         }
         payload = await provider.fetchScores(session, binding.identity, progress => {
           if (slot.operation === operation && !signal.aborted) slot.connection.progress = structuredClone(progress);
-        });
+        }, mode);
       } finally {
         delete slot.connection.progress;
         await session.context.close().catch(() => undefined);

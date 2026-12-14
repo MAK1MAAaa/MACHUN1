@@ -5,6 +5,7 @@ import type { ScoreAchievements } from "../../src/types";
 import { mergeScoreAchievements, readScoreAchievements } from "../../src/core/scoreAchievements";
 
 const ORIGIN = "https://u.otogame.net";
+const RATING_PATH = "game/chunithm/rating";
 const STORAGE_KEYS = ["TOKEN", "ID_TOKEN", "REFRESH_TOKEN", "USER_INFO"] as const;
 type StorageKey = typeof STORAGE_KEYS[number];
 type StoredValue = { value?: unknown; time?: number; expire?: number | null };
@@ -215,17 +216,20 @@ class OtogameApi {
       if (status >= 300 && status < 400) {
         throw new SyncError("UPSTREAM_REDIRECT", "大饼接口发生重定向，已停止同步，请重新登录。");
       }
-      if (status === 401) throw authRequired();
       if (status === 429 && gameRequest && data === undefined) {
         throw new GameRateLimit(response.headers()["retry-after"]);
       }
+      // The rating endpoint can report the plan restriction in a non-2xx envelope.
+      const envelope = path === RATING_PATH || (status >= 200 && status < 300)
+        ? object(await response.json().catch(() => null)) : undefined;
+      if (path === RATING_PATH && envelope?.code === "charge-03") {
+        throw new SyncError("B50_UNAVAILABLE", "大饼的 B50 需要帝企鹅权限，可使用「同步全部」读取游玩历史。", 403);
+      }
+      if (status === 401) throw authRequired();
       if (status < 200 || status >= 300) throw new SyncError("UPSTREAM_ERROR", `大饼请求失败（HTTP ${status}）。`);
       if (gameRequest && status !== 200 && status !== 201 && status !== 204) {
         throw new SyncError("UPSTREAM_ERROR", `大饼成绩请求尚未完成（HTTP ${status}）。`);
       }
-      let body: unknown;
-      try { body = await response.json(); } catch { throw invalidResponse(); }
-      const envelope = object(body);
       if (!envelope || !("data" in envelope)) throw invalidResponse();
       // The official game transport accepts HTTP 200/201/204 and returns data regardless
       // of envelope.code. Only the separate Aime transport uses code === 0 for success.
@@ -309,9 +313,30 @@ class OtogameApi {
 }
 
 interface ScoreCandidate extends ScoreAchievements {
+  musicId?: string;
   music: { name: string };
   difficulty: number;
   score: number;
+}
+
+async function collectB50(api: OtogameApi): Promise<ScoreCandidate[]> {
+  const data = object(await api.get(RATING_PATH, "ID_TOKEN"));
+  const base = data?.baseRatingList;
+  const recent = data?.newRatingList;
+  if (!Array.isArray(base) || !Array.isArray(recent) || base.length > 30 || recent.length > 20) throw invalidResponse();
+  // The same response also includes two lists of runners-up, which are not part of B50.
+  return [...base, ...recent].map(value => {
+    const record = object(value);
+    const music = object(record?.music);
+    const musicId = identifier(music?.musicId ?? record?.musicId);
+    const name = typeof music?.name === "string" ? music.name.trim() : "";
+    const difficulty = record?.difficulty;
+    const score = record?.score;
+    if (!record || (!musicId && !name)
+      || typeof difficulty !== "number" || !Number.isInteger(difficulty) || difficulty < 0 || difficulty > 4
+      || typeof score !== "number" || !Number.isInteger(score) || score < 0 || score > 1_010_000) throw invalidResponse();
+    return { ...(musicId ? { musicId } : {}), music: { name }, difficulty, score, ...readScoreAchievements(record, score) };
+  });
 }
 
 function readPage(value: unknown, page: number): { entries: unknown[]; totalPage: number; total: number } {
@@ -431,13 +456,13 @@ export const otogameProvider: BrowserProvider = {
       api.dispose();
     }
   },
-  async fetchScores(session, identity, reportProgress?: ProgressReporter) {
+  async fetchScores(session, identity, reportProgress, mode) {
     const api = new OtogameApi(session, reportProgress);
     try {
       await api.restore();
       requireIdentity(await api.identify(), identity);
       await api.renewCardToken();
-      const scores = await collectHistory(api);
+      const scores = mode === "b50" ? await collectB50(api) : await collectHistory(api);
       requireIdentity(await api.identify(), identity);
       return scores;
     } finally {

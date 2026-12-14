@@ -7,7 +7,7 @@ import type { CoverCache } from "./coverCache";
 import type { SourceManager } from "./manager";
 import { safeError } from "./manager";
 import type { JpSourceManager } from "./jpSourceManager";
-import { SyncError } from "./provider";
+import { portalSyncMode, SyncError } from "./provider";
 import type { WorkspaceRepository } from "./workspace";
 import type { CatalogSnapshot } from "../src/accountTypes";
 
@@ -150,14 +150,14 @@ export function createAppServer(options: HttpOptions) {
       write();
       const input = await body(request);
       if (browserSource && browserManager) {
-        if (Object.keys(input).length) throw new SyncError("INVALID_REQUEST", "网页登录操作无需参数。", 400);
+        const mode = portalSyncMode(browserSource, action, input);
         const manager = await browserManager();
         if (action === "bind") {
           json(response, 202, { connection: await manager.bind(browserSource) });
         } else if (action === "binding") {
           json(response, 200, { connection: await manager.unbind(browserSource) });
         } else {
-          json(response, 200, await manager.sync(browserSource));
+          json(response, 200, await manager.sync(browserSource, mode));
         }
         return;
       }

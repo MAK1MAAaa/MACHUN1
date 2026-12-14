@@ -45,6 +45,7 @@ function createTestPhone() {
         case 'portal.unbind':
           portalIdentities.delete(source);
           return { ok: true, value: true };
+        case 'portal.syncB50':
         case 'portal.sync': {
           const failure = portalErrors.get(source);
           return failure ? { ok: false, ...failure } : { ok: true, value: portalScores.get(source) };
@@ -376,6 +377,22 @@ describe('iOS JP browser sources', () => {
     rin: { userMusicDetailList: [detail] },
     otogame: { data: { old_rating_list: [{ song_id: songId, difficulty: 'MAS', score, full_combo: 'alljustice' }] } },
   };
+
+  it('merges an Oto B50 update while retaining prior achievements and scores outside the list', async () => {
+    const phone = createTestPhone();
+    phone.portalIdentities.set('otogame', identity);
+    const jp = createIosApiFetch(phone.bridgeFor('jp'), 'jp');
+    const client = createSyncClient(jp);
+    phone.portalScores.set('otogame', [detail, { musicId: songId, level: 2, scoreMax: 999_999 }]);
+    await client.sync('otogame');
+    phone.portalScores.set('otogame', [{ musicId: songId, difficulty: 3, score: 1_009_000 }]);
+    const result = await client.sync('otogame', 'b50');
+    expect(phone.portalRequests).toContainEqual({ operation: 'portal.syncB50', params: { source: 'otogame' } });
+    expect(result.workspace?.state.scores[key]).toMatchObject({ source: 'otogame', score: 1_009_000, combo: 'aj' });
+    expect(result.workspace?.state.scores[`${songId}:EXP`]?.score).toBe(999_999);
+    expect(result.report).toMatchObject({ updatedScores: 1, importedScores: 0 });
+    expect((await jp('/api/sources/rin/sync', { method: 'POST', body: '{"mode":"b50"}' })).status).toBe(400);
+  });
 
   it.each(BROWSER_SOURCES)('binds, syncs, restores and unlinks %s without writing into CN', async source => {
     const phone = createTestPhone();

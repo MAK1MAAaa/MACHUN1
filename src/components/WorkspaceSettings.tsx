@@ -258,7 +258,9 @@ export function WorkspaceSettings({ region, covers, sourceSync, exportNickname, 
       </ol> : <ol className="source-help-steps">
         <li>点击「绑定账号」，在打开的网页中完成登录。</li>
         {isIosApp() && <li>登录后，轻点「确认绑定」。</li>}
-        <li>设置中显示已绑定后，点击「同步成绩」。</li>
+        {source === "otogame"
+          ? <li>「同步 B50」只读取 B30 和 N20，需帝企鹅权限。「同步全部」读取完整游玩历史。</li>
+          : <li>设置中显示已绑定后，点击「同步成绩」。</li>}
       </ol>}
       <dl className="source-help-details">
         <div>

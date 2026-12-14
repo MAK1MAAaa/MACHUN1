@@ -4,13 +4,14 @@ import { describe, expect, it, vi } from "vitest";
 import { SourceSyncControls, type useSourceSync } from "./SourceSyncControls";
 import { SYNC_SOURCES, type SourceConnection } from "../syncTypes";
 
-function render(overrides: Partial<SourceConnection> = {}, source: SourceConnection["source"] = "lxns") {
+function render(overrides: Partial<SourceConnection> = {}, source: SourceConnection["source"] = "lxns",
+  pending: ReturnType<typeof useSourceSync>["pending"] = {}) {
   const connections = Object.fromEntries(SYNC_SOURCES.map(id => [id, {
     source: id, status: "unbound", bound: false, identity: null,
     lastAttemptAt: null, lastSuccessAt: null, error: null, ...(id === source ? overrides : {}),
   } satisfies SourceConnection])) as Record<SourceConnection["source"], SourceConnection>;
   const controller: ReturnType<typeof useSourceSync> = {
-    connections, pending: {}, errors: {}, serviceError: null, loading: false, busy: false,
+    connections, pending, errors: {}, serviceError: null, loading: false, busy: false,
     refresh: vi.fn(), run: vi.fn(), outcome: null, dismissOutcome: vi.fn(),
   };
   return renderToStaticMarkup(createElement(SourceSyncControls, { source, controller }));
@@ -58,15 +59,29 @@ describe("LXNS sync controls", () => {
 describe("JP browser sync controls", () => {
   it.each(["munet", "rin", "otogame"] as const)("offers browser binding for %s and allows cancelling login", source => {
     const unbound = render({}, source);
+    const syncLabels = source === "otogame" ? ["同步全部", "同步 B50"] : ["同步成绩"];
     expect(unbound).not.toContain('type="password"');
     expect(button(unbound, "绑定账号")).toMatch(/^<button(?![^>]*disabled)/);
-    expect(button(unbound, "同步成绩")).toContain("disabled");
+    for (const label of syncLabels) expect(button(unbound, label)).toContain("disabled");
     const binding = render({ status: "binding" }, source);
     expect(binding).toContain("等待网页登录");
     expect(button(binding, "取消绑定")).toMatch(/^<button(?![^>]*disabled)/);
     const bound = render({ status: "ready", bound: true }, source);
-    for (const label of ["重新登录", "同步成绩", "解绑"]) {
+    if (source !== "otogame") expect(bound).not.toContain("同步 B50");
+    for (const label of ["重新登录", ...syncLabels, "解绑"]) {
       expect(button(bound, label)).toMatch(/^<button(?![^>]*disabled)/);
+    }
+  });
+
+  it("blocks both Otogame modes when reauthentication is required or either sync is pending", () => {
+    const expired = render({ bound: true, status: "auth_required" }, "otogame");
+    expect(button(expired, "同步全部")).toContain("disabled");
+    expect(button(expired, "同步 B50")).toContain("disabled");
+    for (const otogame of ["sync", "b50"] as const) {
+      const html = render({ bound: true, status: "ready" }, "otogame", { otogame });
+      expect(button(html, otogame === "sync" ? "同步 B50" : "同步全部")).toContain("disabled");
+      expect(button(html, otogame === "sync" ? "正在同步" : "正在同步 B50")).toContain("disabled");
+      expect(button(html, "解绑")).toContain("disabled");
     }
   });
 });

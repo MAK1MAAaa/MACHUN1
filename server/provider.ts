@@ -43,7 +43,16 @@ export interface BrowserProvider {
   source: BrowserSource;
   loginUrl: string;
   identify(session: ProviderSession): Promise<SourceIdentity>;
-  fetchScores(session: ProviderSession, identity: SourceIdentity, onProgress?: (progress: SyncProgress) => void): Promise<unknown>;
+  fetchScores(session: ProviderSession, identity: SourceIdentity, onProgress?: (progress: SyncProgress) => void, mode?: "b50"): Promise<unknown>;
+}
+
+export function portalSyncMode(source: BrowserSource, action: string, input: unknown): "b50" | undefined {
+  if (input && typeof input === "object" && !Array.isArray(input)) {
+    const keys = Object.keys(input);
+    if (!keys.length) return;
+    if (source === "otogame" && action === "sync" && keys.length === 1 && "mode" in input && input.mode === "b50") return "b50";
+  }
+  throw new SyncError("INVALID_REQUEST", "网页登录操作参数无效。", 400);
 }
 
 export class SyncError extends Error {

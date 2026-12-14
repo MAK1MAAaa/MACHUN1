@@ -284,6 +284,11 @@
 .workspace-source-settings .source-card.munet { --source-accent: var(--purple); }
 .workspace-source-settings .source-card.rin { --source-accent: var(--cyan); }
 .workspace-source-settings .source-card.otogame { --source-accent: var(--olive); }
+.workspace-source-settings .otogame .source-sync-actions button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 8px;
+}
 .workspace-source-settings .source-card-heading h3 {
   display: flex;
   align-items: center;

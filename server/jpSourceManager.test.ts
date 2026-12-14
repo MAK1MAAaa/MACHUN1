@@ -60,6 +60,16 @@ async function setup(bindTimeoutMs = 1000) {
 }
 
 describe("JP portal source manager", () => {
+  it("writes Oto B50 through the same high-score merger and restricts that mode to Oto", async () => {
+    const { manager, key, fetchScores } = await setup();
+    await expect(manager.sync("rin", "b50")).rejects.toMatchObject({ code: "INVALID_REQUEST" });
+    await manager.bind("otogame");
+    await vi.waitFor(() => expect(manager.connections().find(c => c.source === "otogame")?.status).toBe("ready"));
+    const result = await manager.sync("otogame", "b50");
+    expect(fetchScores).toHaveBeenCalledWith(expect.anything(), identity, expect.any(Function), "b50");
+    expect(result.workspace?.state.scores[key]).toMatchObject({ score: 1_008_500, source: "otogame" });
+  });
+
   it("identifies the account only after login returns to the source portal and reopens the isolated profile after restart", async () => {
     const { manager, options, store, identify, launcher, mergeSync, workspace, waitForBinding, key } = await setup();
     const browser = createSession("https://login.example.test/authorize");

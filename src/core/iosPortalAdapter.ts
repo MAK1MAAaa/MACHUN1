@@ -81,10 +81,11 @@ async function runIosPortal(source: unknown, action: unknown, identity: unknown)
     if (action === "identify") {
       return { ok: true, value: await provider.identify(portalSession(origin)) };
     }
-    if (action !== "scores" || !isIdentity(identity)) {
+    const b50 = source === "otogame" && action === "b50";
+    if ((!b50 && action !== "scores") || !isIdentity(identity)) {
       throw new SyncError("INVALID_REQUEST", "成绩来源请求无效。", 400);
     }
-    return { ok: true, value: await provider.fetchScores(portalSession(origin), identity) };
+    return { ok: true, value: await provider.fetchScores(portalSession(origin), identity, undefined, b50 ? "b50" : undefined) };
   } catch (error) {
     // Browser errors may contain request URLs and credentials.
     return error instanceof SyncError

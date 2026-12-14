@@ -1,4 +1,4 @@
-import { SyncError } from '../../server/provider';
+import { portalSyncMode, SyncError } from '../../server/provider';
 import { LxnsProvider } from '../../server/providers/lxns';
 import type { WorkspaceSnapshot, WorkspaceResult } from '../accountTypes';
 import { BROWSER_SOURCES, SYNC_SOURCE, type SourceConnection, type SyncResult } from '../syncTypes';
@@ -205,12 +205,10 @@ export function createIosApiFetch(call: typeof callIos = callIos, region: Worksp
         if ((action === 'binding' ? 'DELETE' : 'POST') !== method) {
           throw new SyncError('METHOD_NOT_ALLOWED', '不支持该请求方法。', 405);
         }
-        if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length) {
-          throw new SyncError('INVALID_REQUEST', '网页登录操作无需参数。', 400);
-        }
+        const mode = portalSyncMode(browserSource, action, body);
         if (action === 'bind') result = { connection: await browserSources.bind(browserSource) };
         else if (action === 'binding') result = { connection: await browserSources.unbind(browserSource) };
-        else result = await browserSources.sync(browserSource);
+        else result = await browserSources.sync(browserSource, mode);
         init?.signal?.throwIfAborted();
         return new Response(JSON.stringify(result), {
           status: action === 'bind' ? 202 : 200, headers: { 'Content-Type': 'application/json' },
