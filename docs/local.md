@@ -57,7 +57,7 @@ pnpm dev
 
 脚本按 `v0.9.0` 的日服 MATE 快照筛选谱面，排除 MATE PLUS 新增谱面。若本地缺少该标签，可运行 `node scripts/build-chart-preview.mjs --catalog /path/to/catalog.json` 指定同一快照。脚本逐张校验压缩结果，在 `.cache/chart-preview/` 生成索引 `index.json` 和分块压缩包 `charts.bin`。`audit.json` 单独记录跳过、缺失及物量差异，现有曲库保持不变。
 
-打开歌曲详情，点击相应难度的「谱面预览」。仅当前区服有对应谱面且本地包中有数据时显示入口。左右滑动翻段，上下滑动移动小节，双指缩放，点按小节编号可直接跳转。点按音符可查看类型、时间和轨道。格式参考 [chuni-chart-rs](https://github.com/watagashi-uni/chuni-chart-rs)。
+打开歌曲详情，点击相应难度的「谱面预览」。仅当前区服有对应谱面且本地包中有数据时显示入口。每次打开都从第 0 小节（00:00）开始，保留首个音符前的空白小节。左右滑动翻段，上下滑动移动小节，双指缩放，点按小节编号可直接跳转。点按音符可查看类型、时间和轨道。格式参考 [chuni-chart-rs](https://github.com/watagashi-uni/chuni-chart-rs)。
 
 点击镜像左侧的播放图标，从当前小节进入动态预览。播放画面固定为 16:9，横竖屏切换时等比缩放。点按画面可暂停或继续，拖动进度条可定位，左右键可逐小节跳转。切回静态谱面时保留位置。
 

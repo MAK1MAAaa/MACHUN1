@@ -35,7 +35,7 @@ export function ChartPreviewDialog({ title, coverUrl, charts, initial, index, on
   const range = index.get(chartKey(selected))!;
   const [result, setResult] = useState<{ range: PreviewRange; data?: PreviewChart }>();
   const [attempt, setAttempt] = useState(0);
-  const [start, setStart] = useState<number>();
+  const [start, setStart] = useState(0);
   const [mirror, setMirror] = useState(false);
   const [bars, setBars] = useState(3);
   const [playback, setPlayback] = useState(false);
@@ -83,7 +83,7 @@ export function ChartPreviewDialog({ title, coverUrl, charts, initial, index, on
   const columns = Math.min(6, Math.max(size.width < 276 ? 1 : 2, Math.round(size.width / 205)));
   const count = columns * bars;
   const limit = chart ? Math.max(0, chart.measures.length - count) : 0;
-  const first = clamp(start ?? chart?.measures.findIndex(measure => measure.density > 0) ?? 0, limit);
+  const first = clamp(start, limit);
   const last = chart ? Math.min(first + count, chart.measures.length) - 1 : 0;
   const firstTick = chart?.measures[first].start ?? 0;
 

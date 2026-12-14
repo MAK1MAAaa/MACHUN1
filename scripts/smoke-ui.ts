@@ -2211,7 +2211,7 @@ async function verifyChartPreview(page: Page) {
   await page.route('**/api/covers/**', route => route.fulfill({ contentType: 'image/jpeg', body: coverJpeg }));
   const block = gzipSync(encodeChart({
     resolution: 384, bpmDef: [120, 120, 120, 120], metDef: [4, 4], total: 3, finalTick: 384 * 16,
-    rows: [['TAP', 0, 0, 4], ['HLD', 960, 4, 4, 384], ['AUL', 1344, 4, 4, 'HLD']],
+    rows: [['TAP', 768, 0, 4], ['HLD', 960, 4, 4, 384], ['AUL', 1344, 4, 4, 'HLD']],
   }));
   const ranges: string[] = [];
   await page.route('**/chart-preview/index.json', route => route.fulfill({
@@ -2244,6 +2244,10 @@ async function verifyChartPreview(page: Page) {
   const dialog = page.getByRole('dialog', { name: `${chart.title} 谱面预览` });
   const canvas = dialog.locator('.chart-preview-stage canvas');
   await canvas.waitFor();
+  const position = dialog.getByRole('slider', { name: '谱面进度' });
+  assert.equal(await position.inputValue(), '0', 'opening a chart keeps the two empty measures before the first note');
+  assert(await button('上一段').isDisabled());
+  assert.equal(await dialog.locator('.chart-preview-timeline span').first().textContent(), '00:00');
   const jacket = dialog.locator('.chart-preview-cover img');
   await verifyCloseButton(button('关闭谱面预览'));
   const originalCover = await page.locator('.song-details-cover img').getAttribute('src');
@@ -2259,8 +2263,10 @@ async function verifyChartPreview(page: Page) {
   await dialog.getByRole('button', { name: /^EXP / }).click();
   await canvas.waitFor();
   assert.match((await canvas.getAttribute('aria-label'))!, /EXP 小节/);
+  const selectedMeasure = await position.inputValue();
   await button('播放谱面').click();
   await button('暂停').click();
+  assert.equal(await dialog.locator('.chart-player-measure').textContent(), '#' + selectedMeasure.padStart(3, '0'));
   for (const [width, height] of [[335, 735], [844, 390], [1180, 735], [1440, 900], [390, 844]]) {
     await page.setViewportSize({ width, height });
     await verifyCloseButton(button('关闭谱面预览'));
@@ -2313,9 +2319,13 @@ async function verifyChartPreview(page: Page) {
   await button('暂停').waitFor();
   assert.equal(await dialog.getByRole('combobox', { name: '挡板' }).inputValue(), '5');
   assert.deepEqual(ranges, [`bytes=0-${block.length - 1}`, `bytes=${block.length}-${block.length * 2 - 1}`]);
+  await progress.press('End');
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
   assert(await button('关闭歌曲详情').isVisible());
+  await button('预览 MAS 谱面').click();
+  assert.equal(await position.inputValue(), '0', 'reopening a preview starts at the beginning');
+  await button('关闭谱面预览').tap();
   await button('关闭歌曲详情').tap();
   await button('设置').tap();
   await verifyCloseButton(button('关闭设置'));
