@@ -65,6 +65,8 @@ pnpm start
 
 日服网页登录在 iPhone 上需要在登录后轻点「确认绑定」。网页版使用本机 Chrome 或 `pnpm browser:install` 安装的 Chromium。[绑定及导入步骤](docs/usage.md#sync)
 
+**大饼（OtoGame）的「同步 B50」需要帝企鹅权限**，只读取旧曲 B30 和新曲 N20。没有该权限时，可选择「同步全部」读取游玩历史，或导入大饼 JSON 文件。
+
 网页版默认将国服与日服数据分别保存到 `.machun.local/` 和 `.machun.local/jp/` 下的 SQLite 数据库。iPhone 独立保存应用数据，落雪 Token 由 Keychain 保存。[备份与恢复](docs/local.md#restore-data)
 
 ## 开发与文档
