@@ -96,22 +96,6 @@
   width: 100%;
   max-width: 100%;
   margin-top: 16px;
-  scrollbar-color: var(--muted-light) var(--surface-2);
-}
-@supports selector(::-webkit-scrollbar) {
-  .records-browser .record-table-wrap {
-    /* Non-auto values take precedence over the custom scrollbar styles. */
-    scrollbar-width: auto;
-    scrollbar-color: auto;
-  }
-  .records-browser .record-table-wrap::-webkit-scrollbar { height: 12px; }
-  .records-browser .record-table-wrap::-webkit-scrollbar-track { background: var(--surface-2); }
-  .records-browser .record-table-wrap::-webkit-scrollbar-thumb {
-    border: 2px solid var(--surface-2);
-    border-radius: 999px;
-    background: var(--muted-light);
-  }
-  .records-browser .record-table-wrap::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 }
 .records-browser .record-table {
   --records-song-min-width: 260px;

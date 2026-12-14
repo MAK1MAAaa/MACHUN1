@@ -592,6 +592,7 @@ async function verifyIphoneSafeArea(page: Page) {
     const settings = await openSettings(page);
     const dialog = await settings.boundingBox();
     assert(dialog && dialog.y >= top && dialog.y + dialog.height <= height - bottom, 'settings fits between the safe areas');
+    assert.equal(await settings.locator('.workspace-settings-content').evaluate(el => getComputedStyle(el).scrollbarWidth), 'none');
     const sync = settings.getByRole('button', { name: '同步成绩', exact: true });
     const notice = page.locator('.sync-notice');
     await sync.click();
@@ -631,6 +632,7 @@ async function verifyIphoneSafeArea(page: Page) {
     await closeSettings(settings);
 
     await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarWidth), 'none');
     const footer = await page.locator('footer p').boundingBox();
     assert(footer && footer.y >= top && footer.y + footer.height <= height - bottom, 'the footer can scroll above the home indicator');
   } finally {
@@ -1328,32 +1330,25 @@ async function verifyRecordsTableWidth(page: Page) {
       assert.equal(size.columns.length, wide.columns.length);
       assert(size.columns.slice(1).every((value, index) => Math.abs(value - wide.columns[index + 1]) <= 1),
         'narrowing the table should preserve every column after the song column');
-      assert(size.overflow > 0 && size.trackHeight >= 1, 'an overflowing records table must render a horizontal scrollbar');
+      assert(size.overflow > 0 && size.trackHeight === 0, 'the overflowing table must not reserve a scrollbar track');
     }
-    const track = await scroller.evaluate((element, trackHeight) => {
+    const visibleRight = await scroller.evaluate(element => {
       element.scrollLeft = 0;
       element.scrollIntoView({ block: 'end', behavior: 'instant' });
-      const box = element.getBoundingClientRect();
-      const visibleRight = box.left + element.clientLeft + element.clientWidth;
-      return {
-        y: box.top + element.clientTop + element.clientHeight + trackHeight / 2,
-        thumb: visibleRight - element.clientWidth / 2,
-        visibleRight,
-      };
-    }, narrow.trackHeight);
+      return element.getBoundingClientRect().left + element.clientLeft + element.clientWidth;
+    });
     const beforeScroll = await measureSongColumn();
-    await page.mouse.move(track.thumb, track.y);
-    await page.mouse.down();
-    try { await page.mouse.move(track.visibleRight - 4, track.y, { steps: 4 }); }
-    finally { await page.mouse.up(); }
+    await scroller.hover();
+    await page.mouse.wheel(narrow.overflow + 1, 0);
+    await page.waitForFunction(el => el.scrollLeft >= el.scrollWidth - el.clientWidth - 1, await scroller.elementHandle());
     const scroll = await scroller.evaluate(element => ({
       offset: element.scrollLeft,
       songRight: element.querySelector('td.records-song-cell')!.getBoundingClientRect().right,
       scoreLeft: element.querySelector('td.records-score-cell')!.getBoundingClientRect().left,
       ratingRight: element.querySelector('td.records-rating-cell')!.getBoundingClientRect().right,
     }));
-    assert(scroll.offset > 0 && scroll.scoreLeft >= scroll.songRight - 1 && scroll.ratingRight <= track.visibleRight + 1,
-      'dragging the records scrollbar must reveal both score columns beside the pinned song column');
+    assert(scroll.offset > 0 && scroll.scoreLeft >= scroll.songRight - 1 && scroll.ratingRight <= visibleRight + 1,
+      'horizontal scrolling must reveal both score columns beside the pinned song column');
     const afterScroll = await measureSongColumn();
     assert(afterScroll.every(({ left, visible }, index) => visible && Math.abs(left - beforeScroll[index].left) <= 1),
       'the song header, cell, cover and title must stay visible and fixed on the left while scrolling');
@@ -1887,6 +1882,7 @@ async function verifyNewSongDetails(page: Page) {
 async function verifySongDetailsCardLayout(page: Page, details: Locator) {
   const viewport = page.viewportSize();
   assert(viewport);
+  assert.equal(await details.evaluate(el => getComputedStyle(el).scrollbarWidth), 'none');
   const viewports = viewport.width < 600 ? [viewport, { width: 476, height: 736 }, { width: 320, height: 568 }] : [viewport];
   try {
     for (const size of viewports) {

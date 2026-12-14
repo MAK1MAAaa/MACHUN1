@@ -319,6 +319,8 @@ private final class PortalSession: NSObject, WKNavigationDelegate, WKUIDelegate 
     private func add(_ browser: WKWebView) {
         browser.navigationDelegate = self
         browser.uiDelegate = self
+        browser.scrollView.showsVerticalScrollIndicator = false
+        browser.scrollView.showsHorizontalScrollIndicator = false
         browser.allowsBackForwardNavigationGestures = interactive
         webViews.append(browser)
         showLast()
