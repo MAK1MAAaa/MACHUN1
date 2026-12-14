@@ -165,7 +165,8 @@
     grid-row: 1;
     align-self: end;
     margin-bottom: 8px;
-    width: min(11rem, 100%);
+    width: max-content;
+    max-width: 100%;
     max-height: calc(100% - 8px);
     overflow: auto;
     overscroll-behavior: contain;
@@ -217,20 +218,18 @@
   .workspace-navigation-panel button {
     min-height: 44px;
     justify-content: flex-start;
-    padding-inline: 12px;
+    padding-inline: 8px;
   }
   .workspace-navigation[data-side="right"] .workspace-navigation-panel button { flex-direction: row-reverse; }
   .workspace-navigation-panel button[aria-current] { color: var(--cyan); background: var(--cyan-soft); }
 
   /* A centered toggle needs 48px plus room for the menu and its gap on either side. */
   @container floating-nav (max-height: 468px) {
-    .workspace-navigation-panel { width: min(18rem, 100%); }
     .workspace-navigation-panel ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .workspace-navigation-panel button { justify-content: center; padding-inline: 4px; }
   }
 
   @container floating-nav (max-height: 276px) and (min-width: 440px) {
-    .workspace-navigation-panel { width: min(30rem, 100%); }
     .workspace-navigation-panel ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
 }
