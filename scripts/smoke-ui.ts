@@ -2196,6 +2196,7 @@ async function verifyTitleProgress(page: Page) {
 
 async function verifyChartPreview(page: Page) {
   // Synthetic notes keep this test independent of the private MATE files.
+  await page.route('**/api/covers/**', route => route.fulfill({ contentType: 'image/jpeg', body: coverJpeg }));
   const block = gzipSync(encodeChart({
     resolution: 384, bpmDef: [120, 120, 120, 120], metDef: [4, 4], total: 3, finalTick: 384 * 16,
     rows: [['TAP', 0, 0, 4], ['HLD', 960, 4, 4, 384], ['AUL', 1344, 4, 4, 'HLD']],
@@ -2225,6 +2226,11 @@ async function verifyChartPreview(page: Page) {
   const dialog = page.getByRole('dialog', { name: `${chart.title} 谱面预览` });
   const canvas = dialog.locator('.chart-preview-stage canvas');
   await canvas.waitFor();
+  const jacket = dialog.locator('.chart-preview-cover img');
+  const originalCover = await page.locator('.song-details-cover img').getAttribute('src');
+  assert(originalCover?.startsWith(coverPath));
+  assert.equal(await jacket.getAttribute('src'), originalCover);
+  await jacket.evaluate((image: HTMLImageElement) => image.decode());
   await button('下一段').click();
   assert.match((await canvas.getAttribute('aria-label'))!, /MAS 小节 6 至 11/);
   await button('镜像').click();
@@ -2234,6 +2240,56 @@ async function verifyChartPreview(page: Page) {
   await dialog.getByRole('button', { name: /^EXP / }).click();
   await canvas.waitFor();
   assert.match((await canvas.getAttribute('aria-label'))!, /EXP 小节/);
+  await button('播放谱面').click();
+  await button('暂停').click();
+  for (const [width, height] of [[335, 735], [844, 390], [1180, 735], [1440, 900], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    const coverBox = await jacket.boundingBox();
+    assert(coverBox && coverBox.width > 30 && Math.abs(coverBox.width - coverBox.height) < 1);
+    assert.equal(await jacket.getAttribute('src'), originalCover, 'switching difficulty and mode keeps the song cover');
+    const settings = await dialog.locator('.chart-player-options').boundingBox();
+    const screen = await dialog.locator('.chart-player-viewport').boundingBox();
+    assert(settings && screen);
+    assert(width > height ? settings.x >= screen.x + screen.width - 1 : settings.y >= screen.y + screen.height - 1,
+      'settings should sit beside the picture on wide screens and below it on phones');
+    const layers = await canvas.evaluateAll(nodes => nodes.map(node => {
+      const layer = node as HTMLCanvasElement;
+      const rect = layer.getBoundingClientRect();
+      const viewport = layer.closest('.chart-player-viewport')!.getBoundingClientRect();
+      return {
+        width: rect.width, height: rect.height, pixels: [layer.width, layer.height],
+        available: Math.min(viewport.width, viewport.height * 16 / 9),
+        clipped: rect.left < viewport.left - 1 || rect.top < viewport.top - 1 ||
+          rect.right > viewport.right + 1 || rect.bottom > viewport.bottom + 1,
+      };
+    }));
+    assert.equal(layers.length, 2);
+    assert.deepEqual(layers[0], layers[1], 'lane and note layers must remain aligned');
+    const layer = layers[0];
+    assert(layer.height > 100 && Math.abs(layer.width - layer.available) < 1 && !layer.clipped);
+    assert(Math.abs(layer.width * 9 / 16 - layer.height) < 1, 'playback must fit at 16:9');
+    assert.equal(layer.pixels[0] * 9, layer.pixels[1] * 16);
+  }
+  const progress = dialog.getByRole('slider', { name: '播放进度' });
+  await progress.press('Home');
+  await button('下一小节').click();
+  assert.equal(await progress.inputValue(), '2');
+  await dialog.getByRole('combobox', { name: '流速' }).selectOption('6.75');
+  await dialog.getByRole('combobox', { name: '挡板' }).selectOption('5');
+  await dialog.getByRole('combobox', { name: '播放倍速' }).selectOption('0.5');
+  assert.equal(await progress.inputValue(), '2', 'display options must not seek the playback clock');
+  assert.equal(await button('镜像').getAttribute('aria-pressed'), 'true');
+  await button('播放').click();
+  await page.waitForFunction(() => Number(document.querySelector<HTMLInputElement>('[aria-label="播放进度"]')?.value) > 2.05);
+  await button('暂停').click();
+  await button('上一小节').click();
+  await button('返回静态谱面').click();
+  assert.match((await canvas.getAttribute('aria-label'))!, /EXP 小节 0 至/);
+  await button('播放谱面').click();
+  await progress.press('End');
+  await button('重新播放').click();
+  await button('暂停').waitFor();
+  assert.equal(await dialog.getByRole('combobox', { name: '挡板' }).inputValue(), '5');
   assert.deepEqual(ranges, [`bytes=0-${block.length - 1}`, `bytes=${block.length}-${block.length * 2 - 1}`]);
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });

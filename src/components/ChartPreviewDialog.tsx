@@ -5,10 +5,13 @@ import { loadPreview, type PreviewIndex, type PreviewRange } from "../core/chart
 import type { SongChartDetail } from "../core/songDetails";
 import { DIFFICULTIES } from "../types";
 import { clock, noteAt, paintScore, paintTimeline, type NoteHit } from "./chartCanvas";
+import { ChartPlayer, type PlaybackCursor, type PlaybackSettings } from "./ChartPlayer";
+import { flickStripe, noteColors } from "./chartNoteColors";
 import "./ChartPreviewDialog.css";
 
 interface PreviewProps {
   title: string;
+  coverUrl: string | undefined;
   charts: SongChartDetail[];
   initial: SongChartDetail;
   index: PreviewIndex;
@@ -25,7 +28,7 @@ function distance(points: Map<number, Pointer>) {
 const clamp = (value: number, limit: number) => Math.min(limit, Math.max(0, value));
 const pad = (value: number) => String(value).padStart(3, "0");
 
-export function ChartPreviewDialog({ title, charts, initial, index, onClose }: PreviewProps) {
+export function ChartPreviewDialog({ title, coverUrl, charts, initial, index, onClose }: PreviewProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [selected, setSelected] = useState(initial);
   const range = index.get(chartKey(selected))!;
@@ -34,6 +37,10 @@ export function ChartPreviewDialog({ title, charts, initial, index, onClose }: P
   const [start, setStart] = useState<number>();
   const [mirror, setMirror] = useState(false);
   const [bars, setBars] = useState(3);
+  const [playback, setPlayback] = useState(false);
+  const [playbackBpm, setPlaybackBpm] = useState(0);
+  const [settings, setSettings] = useState<PlaybackSettings>({ speed: 8.5, wall: 0, rate: 1 });
+  const cursor = useRef<PlaybackCursor>({ seconds: 0, measure: -1, playing: false });
   const chart = result?.range === range ? result.data : undefined;
 
   useLayoutEffect(() => {
@@ -63,14 +70,14 @@ export function ChartPreviewDialog({ title, charts, initial, index, onClose }: P
   const wheel = useRef({ last: 0, delta: 0 });
 
   useLayoutEffect(() => {
-    if (!chart) return;
+    if (!chart || playback) return;
     const canvas = stage.current!;
     const update = () => setSize({ width: canvas.clientWidth, height: canvas.clientHeight });
     const observer = new ResizeObserver(update);
     update();
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, [chart]);
+  }, [chart, playback]);
 
   const columns = Math.min(6, Math.max(size.width < 276 ? 1 : 2, Math.round(size.width / 205)));
   const count = columns * bars;
@@ -81,11 +88,27 @@ export function ChartPreviewDialog({ title, charts, initial, index, onClose }: P
 
   useLayoutEffect(() => {
     setTooltip(undefined);
-    if (!chart || !size.width || !size.height) return;
+    if (!chart || playback || !size.width || !size.height) return;
     const view = { first, columns, bars, mirror };
     hits.current = paintScore(stage.current!, chart, view);
     paintTimeline(graph.current!, chart, view);
-  }, [chart, first, columns, bars, mirror, size]);
+  }, [chart, first, columns, bars, mirror, size, playback]);
+
+  function togglePlayback() {
+    if (!chart) return;
+    if (playback) {
+      setStart(cursor.current.measure);
+    } else {
+      if (cursor.current.measure !== first || cursor.current.seconds >= secondsAt(chart, chart.finalTick)) {
+        cursor.current.seconds = secondsAt(chart, firstTick);
+      }
+      cursor.current.playing = true;
+      setEditing(false);
+      points.current.clear();
+      pinch.current = null;
+    }
+    setPlayback(!playback);
+  }
 
   function jump(to: number) {
     setStart(clamp(Math.round(to), limit));
@@ -99,7 +122,9 @@ export function ChartPreviewDialog({ title, charts, initial, index, onClose }: P
   }
 
   function keyDown(event: KeyboardEvent) {
-    if (!chart || event.target instanceof HTMLInputElement || event.altKey || event.metaKey || event.ctrlKey) return;
+    if (!chart || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement ||
+      event.altKey || event.metaKey || event.ctrlKey) return;
+    if (playback && event.key.toLowerCase() !== "m") return;
     switch (event.key) {
       case "ArrowLeft": case "PageUp": jump(first - count); break;
       case "ArrowRight": case "PageDown": jump(first + count); break;
@@ -154,8 +179,24 @@ export function ChartPreviewDialog({ title, charts, initial, index, onClose }: P
     if (!points.current.size) pinch.current = null;
   }
 
+  const modeControls = <>
+    <button type="button" className="chart-preview-mode" aria-label={playback ? "返回静态谱面" : "播放谱面"}
+      title={playback ? "返回静态谱面" : "播放谱面"} onClick={togglePlayback}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        {playback ? <path d="M3 5h7m5 0h6M3 12h3m5 0h7M3 19h9m5 0h4" /> :
+          <><rect x="2" y="4" width="20" height="16" rx="4" /><path fill="currentColor" stroke="none" d="M10 8v8l6-4z" /></>}
+      </svg>
+      <span>{playback ? "静态谱面" : "播放谱面"}</span>
+    </button>
+    <button type="button" className="chart-preview-mirror" aria-label="镜像" aria-pressed={mirror} onClick={() => setMirror(!mirror)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v5m0 3v3m0 3v4M8 6v12H2zm8 0v12h6z"/></svg>
+      <span>镜像</span>
+    </button>
+  </>;
+
   return (
     <dialog ref={dialog} className="chart-preview-dialog" aria-label={`${title} 谱面预览`}
+      data-playback={playback && !!chart}
       onKeyDown={keyDown}
       onCancel={event => { event.preventDefault(); event.stopPropagation(); onClose(); }}
       onClick={event => {
@@ -165,16 +206,13 @@ export function ChartPreviewDialog({ title, charts, initial, index, onClose }: P
       }}>
       <header className="chart-preview-header">
         <div className="chart-preview-identity">
-          <svg className="chart-preview-mark" viewBox="0 0 48 48" aria-hidden="true">
-            {Array.from({ length: 11 }, (_, i) => (
-              <path key={i} d={`M-2 ${9 + i * 2.8} C14 ${-10 + i * 4} 20 ${55 - i * 3.5} 50 ${26 + i * 1.1}`}
-                fill="none" stroke={i < 5 ? "#9ae8ff" : "#f6dbff"} strokeWidth="0.8" />
-            ))}
-          </svg>
+          <span className="cover-image chart-preview-cover" aria-hidden="true">
+            {coverUrl && <img key={coverUrl} src={coverUrl} alt="" onError={event => { event.currentTarget.style.opacity = "0"; }} />}
+          </span>
           <div>
             <h2 title={title}>{title}</h2>
             <div className="chart-preview-stats">
-              {chart && <><b>{Number(tempoAt(chart, firstTick).bpm.toFixed(2))}</b> BPM
+              {chart && <><b>{Number((playback ? playbackBpm : tempoAt(chart, firstTick).bpm).toFixed(2))}</b> BPM
                 <span>·</span> <b>{chart.total.toLocaleString("en-US")}</b> NOTES</>}
             </div>
           </div>
@@ -184,7 +222,11 @@ export function ChartPreviewDialog({ title, charts, initial, index, onClose }: P
             const row = charts.find(c => c.difficulty === difficulty);
             return row && <button key={difficulty} type="button" data-difficulty={difficulty}
               aria-pressed={selected.difficulty === difficulty}
-              onClick={() => { setSelected(row); setEditing(false); }}>
+              onClick={() => {
+                if (!playback && selected !== row) cursor.current.measure = -1;
+                setSelected(row);
+                setEditing(false);
+              }}>
               {difficulty} {row.constant?.toFixed(1) ?? row.level}
             </button>;
           })}
@@ -194,7 +236,10 @@ export function ChartPreviewDialog({ title, charts, initial, index, onClose }: P
         </button>
       </header>
 
-      {chart ? <>
+      {chart && playback ? (
+        <ChartPlayer chart={chart} mirror={mirror} cursor={cursor} settings={settings}
+          onSettings={setSettings} onTempo={setPlaybackBpm}>{modeControls}</ChartPlayer>
+      ) : chart ? <>
         <div className="chart-preview-board">
           <div className="chart-preview-stage">
             <canvas ref={stage} tabIndex={0} aria-label={`${title} ${selected.difficulty} 小节 ${first} 至 ${last}${mirror ? " 镜像" : ""}`}
@@ -212,7 +257,8 @@ export function ChartPreviewDialog({ title, charts, initial, index, onClose }: P
             {tooltip && <output className="chart-preview-tip" style={{ left: tooltip.x, top: tooltip.y }}>{tooltip.text}</output>}
           </div>
           <div className="chart-preview-legend" aria-hidden="true">
-            {["TAP", "EX", "HOLD", "SLIDE", "AIR", "FLICK"].map(key => <span key={key}>{key}</span>)}
+            {(["TAP", "EX", "HOLD", "SLIDE", "AIR", "FLICK"] as const).map(key =>
+              <span key={key}><i data-note={key} style={{ backgroundColor: key === "FLICK" ? flickStripe : noteColors[key] }} />{key}</span>)}
           </div>
         </div>
 
@@ -243,15 +289,12 @@ export function ChartPreviewDialog({ title, charts, initial, index, onClose }: P
                 setEditing(false);
               }} /> :
               <button type="button" className="chart-preview-range" aria-label={`定位小节，当前 ${first} 至 ${last}`}
-                onClick={() => setEditing(true)}>#{pad(first)} – {pad(last)}</button>}
+                onClick={() => setEditing(true)}>#{pad(first)}<span> – {pad(last)}</span></button>}
             <button type="button" disabled={first === limit} aria-label="下一段" onClick={() => jump(first + count)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
             </button>
           </div>
-          <button type="button" className="chart-preview-mirror" aria-label="镜像" aria-pressed={mirror} onClick={() => setMirror(!mirror)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v5m0 3v3m0 3v4M8 6v12H2zm8 0v12h6z"/></svg>
-            <span>镜像</span>
-          </button>
+          {modeControls}
           <div className="chart-preview-zoom">
             <button type="button" disabled={bars === 6} aria-label="缩小" onClick={() => zoom(bars + 1)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>

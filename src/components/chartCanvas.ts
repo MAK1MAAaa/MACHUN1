@@ -1,4 +1,5 @@
 import { secondsAt, type PreviewChart, type PreviewNote, type PreviewPath } from "../core/chartPreview";
+import { airPath, flickStripe, noteColors, noteTone } from "./chartNoteColors";
 
 export interface ScoreView {
   first: number;
@@ -87,7 +88,7 @@ function line(g: CanvasRenderingContext2D, x: number, y: number, u: number, v: n
 function ribbon(g: CanvasRenderingContext2D, p: PreviewPath, unit: number, x: number, y: number, u: number, v: number) {
   if (p.kind === "ACTION" || p.kind === "CRUSH") {
     const start = x + unit * p.width / 2, finish = u + unit * p.endWidth / 2;
-    line(g, start, y, finish, v, "#e08bf6ac", unit * (p.kind === "CRUSH" ? 0.44 : 0.68));
+    line(g, start, y, finish, v, p.kind === "CRUSH" ? noteColors.CRUSH : airPath, unit * (p.kind === "CRUSH" ? 0.44 : 0.68));
     line(g, start, y, finish, v, "#fee4ffcc", 1.2);
     return;
   }
@@ -99,26 +100,21 @@ function ribbon(g: CanvasRenderingContext2D, p: PreviewPath, unit: number, x: nu
   g.lineTo(endRight, v - 0.2);
   g.lineTo(right, y + 0.2);
   g.closePath();
-  g.fillStyle = hold ? "#ff912abd" : "#2083e6b8";
+  g.fillStyle = hold ? "#ffd52fd4" : "#36bcf5bc";
   g.fill();
-  const stroke = hold ? "#ffc663" : "#4fc5fc";
+  const stroke = hold ? "#ffec87" : "#75eeff";
   line(g, x + 1, y, u + 1, v, stroke);
   line(g, right, y, endRight, v, stroke);
   if (!hold) line(g, (x + right + 1) / 2, y, (u + endRight + 1) / 2, v, "#88eaff", 1.6);
 }
 
-const colors = {
-  TAP: "#ff5573", EX: "#ffdc50", HOLD: "#ffa34d", SLIDE: "#40b5ff",
-  FLICK: "#bfa9ff", MINE: "#8793a6", ACTION: "#e99cff", CRUSH: "#ffd2ff",
-};
-
 function drawNote(g: CanvasRenderingContext2D, note: PreviewNote, x: number, y: number, width: number,
   size: number, mirror: boolean): { label: string; y: number } {
   const { kind, edge, critical } = note;
+  const tone = noteTone(note);
   const mid = x + width / 2;
-  if (kind === "AIR" || kind === "AUL" || kind === "AUR" || kind === "ADL" || kind === "ADR" || kind === "ADW"
-    || (kind === "ACTION" && edge === "head")) {
-    const down = kind.startsWith("AD");
+  if (tone === "AIR" || tone === "DOWN") {
+    const down = tone === "DOWN";
     const direction = (kind.endsWith("L") ? -1 : kind.endsWith("R") && kind !== "AIR" ? 1 : 0) * (mirror ? -1 : 1);
     const h = Math.max(8, Math.min(size * 1.55, 15)), half = Math.min(width * 0.4, h * 1.35);
     const base = y - size * 0.5 - 1;
@@ -133,7 +129,7 @@ function drawNote(g: CanvasRenderingContext2D, note: PreviewNote, x: number, y: 
     g.lineTo(half, h / 2);
     g.lineTo(0, h * 0.13);
     g.closePath();
-    g.fillStyle = down ? "#ff88bd" : "#6af2a4";
+    g.fillStyle = noteColors[tone];
     g.fill();
     line(g, -half, 0, 0, -h / 2, "#fff", 1.15);
     line(g, 0, -h / 2, half, 0, "#fff", 1.15);
@@ -147,13 +143,16 @@ function drawNote(g: CanvasRenderingContext2D, note: PreviewNote, x: number, y: 
   const top = y - height / 2;
   g.beginPath();
   g.roundRect(x + 0.65, top, Math.max(1, width - 1.3), height, 1.7);
-  g.fillStyle = critical ? colors.EX : colors[kind];
+  g.fillStyle = noteColors[tone];
   g.fill();
   g.strokeStyle = "#0b1025";
   g.lineWidth = 1;
   g.stroke();
   line(g, x + 2, top + 1.3, x + width - 2, top + 1.3, "#ffffffdf", 1);
-  if (kind === "FLICK" || kind === "MINE") {
+  if (kind === "FLICK") {
+    line(g, x + 1, y, x + width - 1, y, "#0a86af", height * 0.53);
+    line(g, x + 1, y, x + width - 1, y, flickStripe, height * 0.32);
+  } else if (kind === "MINE") {
     for (let i = -1; i <= 1; i++) {
       const cx = mid + i * Math.min(5, width / 4);
       line(g, cx - 1, y + height * 0.28, cx + 1, y - height * 0.27, "#6044a6", 1.5);

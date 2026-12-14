@@ -57,7 +57,11 @@ pnpm dev
 
 脚本按 `v0.9.0` 的日服 MATE 快照筛选谱面，排除 MATE PLUS 新增谱面。若本地缺少该标签，可运行 `node scripts/build-chart-preview.mjs --catalog /path/to/catalog.json` 指定同一快照。脚本逐张校验压缩结果，在 `.cache/chart-preview/` 生成索引 `index.json` 和分块压缩包 `charts.bin`。`audit.json` 单独记录跳过、缺失及物量差异，现有曲库保持不变。
 
-打开歌曲详情，点击相应难度的「谱面预览」。仅当前区服有对应谱面且本地包中有数据时显示入口。左右滑动翻段，上下滑动移动小节，双指缩放，点按小节编号可直接跳转。点按音符可查看类型、时间和轨道。静态谱面按拍号划分小节，按变速计算时间，不播放音乐或模拟游戏内的滚速特效。格式参考 [chuni-chart-rs](https://github.com/watagashi-uni/chuni-chart-rs)。
+打开歌曲详情，点击相应难度的「谱面预览」。仅当前区服有对应谱面且本地包中有数据时显示入口。左右滑动翻段，上下滑动移动小节，双指缩放，点按小节编号可直接跳转。点按音符可查看类型、时间和轨道。格式参考 [chuni-chart-rs](https://github.com/watagashi-uni/chuni-chart-rs)。
+
+点击镜像左侧的播放图标，从当前小节进入动态预览。播放画面固定为 16:9，横竖屏切换时等比缩放。点按画面可暂停或继续，拖动进度条可定位，左右键可逐小节跳转。切回静态谱面时保留位置。
+
+播放倍速控制时间推进，流速只调整音符提前出现的时间，挡板从轨道远端开始遮挡。[流速档位](https://info-chunithm.sega.jp/1098/)与[挡板档位](https://chunithm.org/basic/settings/)沿用常见设置。音符配色参考[官方玩法示意](https://chunithm.sega.com/play/)和[社区音符说明](https://wikiwiki.jp/chunithmwiki/ゲームシステム1)。Demo 按实际 BPM 变速和拍号计时，颜色、透视与下落距离为近似模拟，未包含歌曲音频或谱面特殊滚速效果。
 
 开发服务器直接读取本地包。常规构建默认排除谱面。个人使用时，可运行 `MACHUN_CHART_PREVIEW=1 pnpm start` 或 `MACHUN_CHART_PREVIEW=1 pnpm ios:ipa` 将索引和压缩包加入本地构建。请勿提交原始文件，未经授权请勿分发谱面包或内含谱面的构建产物。
 

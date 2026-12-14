@@ -176,7 +176,7 @@ export function SongDetailsDialog({ region, chart, charts, scores, aliases, pers
           {aliasNotice && <p role="status">{aliasNotice}</p>}
         </form>}
       </section>
-      {index && preview && <ChartPreviewDialog title={chart.title} charts={available}
+      {index && preview && <ChartPreviewDialog title={chart.title} coverUrl={coverUrl} charts={available}
         initial={preview} index={index} onClose={() => setPreview(undefined)} />}
     </dialog>
   );
