@@ -85,8 +85,8 @@ function clamp(value: number) {
 }
 
 function snapToEdge({ area, button, grip }: Drag, clientX: number, clientY: number): Position {
-  // Pick the closest edge in pixels using the circle's centre, then fit the restored pill.
-  const x = clientX - area.left + (0.5 - grip.x) * button.height;
+  // Compare distances in pixels before normalizing the available travel.
+  const x = clientX - area.left + (0.5 - grip.x) * button.width;
   const y = clientY - area.top + (0.5 - grip.y) * button.height;
   const left = clamp((x - button.width / 2) / Math.max(1, area.width - button.width));
   const top = clamp((y - button.height / 2) / Math.max(1, area.height - button.height));
@@ -141,7 +141,7 @@ export function WorkspaceNavigation({ activePanel, onSelect }: {
       setExpanded(false);
       setMotion("dragging");
     }
-    // Keep the grab point under the finger as the label contracts, without measuring each frame.
+    // Keep the grab point under the finger without measuring each frame.
     const { style } = event.currentTarget;
     style.setProperty("--drag-x", `${event.clientX - active.area.left}px - ${active.grip.x * 100}%`);
     style.setProperty("--drag-y", `${event.clientY - active.area.top}px - ${active.grip.y * 100}%`);
@@ -190,6 +190,8 @@ export function WorkspaceNavigation({ activePanel, onSelect }: {
   }, [expanded]);
 
   // Fractions of the available travel keep the button in bounds after rotation or a safe-area change.
+  const edge = position.x === 0 ? "left" : position.x === 1 ? "right"
+    : position.y === 0 ? "top" : position.y === 1 ? "bottom" : undefined;
   const placement = {
     "--nav-index": panelIndex(activePanel),
     "--nav-ratio-x": position.x,
@@ -199,14 +201,14 @@ export function WorkspaceNavigation({ activePanel, onSelect }: {
   } as CSSProperties;
 
   return <div ref={navigation} className="workspace-navigation" data-expanded={expanded}
-    style={placement} data-open-below={position.y < 0.5}
+    style={placement} data-open-below={position.y < 0.5} data-side={position.x < 0.5 ? "left" : "right"}
     onBlur={(event) => {
       if (expanded && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) {
         setExpanded(false);
       }
     }}>
     <button ref={toggle} type="button" className="workspace-navigation-toggle" aria-expanded={expanded} aria-controls={listId}
-      aria-label="导航" data-motion={motion}
+      aria-label="导航" data-motion={motion} data-edge={edge}
       onAnimationEnd={event => {
         if (event.target === event.currentTarget && motion === "settling") setMotion("idle");
       }}
@@ -220,7 +222,6 @@ export function WorkspaceNavigation({ activePanel, onSelect }: {
       <svg viewBox="0 0 20 20" aria-hidden="true">
         <path d={expanded ? "M5 5l10 10M15 5L5 15" : "M4 4h4v4H4zm8 0h4v4h-4zm0 8h4v4h-4zm-8 0h4v4H4z"} />
       </svg>
-      <span>导航</span>
     </button>
     <nav id={listId} className="workspace-navigation-panel" aria-label="工作台导航">
       <ul>

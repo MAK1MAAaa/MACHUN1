@@ -299,12 +299,11 @@ function App({ initial, initialNotice }: AppProps) {
             <TitleSection region={workspaceRegion} scores={localState.scores} onOpenSong={setSelectedSong} />
           </div>
         </main>
+        <footer>
+          <span>UNOFFICIAL FAN TOOL</span>
+          <p>{isChina ? "曲库和定数来自落雪，曲绘来自 OTOGE DB。" : "曲库数据来自 CHUNITHM 官方与 OTOGE DB。"}</p>
+        </footer>
       </div>
-
-      <footer>
-        <span>UNOFFICIAL FAN TOOL</span>
-        <p>{isChina ? "曲库和定数来自落雪，曲绘来自 OTOGE DB。" : "曲库数据来自 CHUNITHM 官方与 OTOGE DB。"}</p>
-      </footer>
 
       {selectedSong && <SongDetailsDialog
         region={workspaceRegion}

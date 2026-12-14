@@ -467,6 +467,7 @@ async function closeSettings(settings: Locator) {
 
 async function verifyFloatingNavigation(page: Page) {
   const toggle = page.getByRole('button', { name: '导航', exact: true });
+  const icon = toggle.locator('svg');
   const navigation = workspaceNavigation(page);
   const session = await page.context().newCDPSession(page);
   const insets = { top: 62, right: 12, bottom: 34, left: 16 };
@@ -485,6 +486,8 @@ async function verifyFloatingNavigation(page: Page) {
       throw new Error('navigation should settle immediately with reduced motion');
     }
     await Promise.allSettled(animations.map(animation => animation.finished));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await Promise.allSettled(el.getAnimations({ subtree: true }).map(animation => animation.finished));
   });
   const startTouch = async () => {
     const start = await safeBox(toggle);
@@ -499,7 +502,9 @@ async function verifyFloatingNavigation(page: Page) {
     await settleToggle();
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false', 'drag does not open navigation');
     const button = await safeBox(toggle);
-    assert(button.width > button.height, 'release restores the pill');
+    const face = await safeBox(icon);
+    assert(button.width === 48 && button.height === 48, 'the circular toggle keeps a 48px touch target');
+    assert(Math.abs(face.width - face.height) < 1 && face.width < button.width, 'the icon contracts when docked');
     return button;
   };
   const dragAndOpen = async (x: number, y: number) => {
@@ -508,8 +513,18 @@ async function verifyFloatingNavigation(page: Page) {
     const button = await releaseDrag();
     await toggle.tap();
     await navigation.waitFor();
+    await settleToggle();
     const menu = await safeBox(navigation);
     assert.deepEqual(await toggle.boundingBox(), button, 'opening the menu does not move the toggle');
+    assert.equal((await safeBox(icon)).width, button.width, 'opening restores the full circle');
+    const onLeft = button.x + button.width / 2 < page.viewportSize()!.width / 2;
+    assert(await navigation.getByRole('button').evaluateAll((items, onLeft) => items.every(item => {
+      const graphic = item.querySelector('svg')!.getBoundingClientRect();
+      const label = document.createRange();
+      label.selectNodeContents(item.lastChild!);
+      const text = label.getBoundingClientRect();
+      return onLeft ? text.left > graphic.right : text.right < graphic.left;
+    }), onLeft), 'menu text faces the centre of the screen');
     assert(await navigation.evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'all four entries fit');
     assert(menu.y + menu.height <= button.y || menu.y >= button.y + button.height
       || menu.x + menu.width <= button.x || menu.x >= button.x + button.width,
@@ -520,7 +535,8 @@ async function verifyFloatingNavigation(page: Page) {
     await page.setViewportSize({ width: 402, height: 874 });
     await session.send('Emulation.setSafeAreaInsetsOverride', { insets });
     const initial = await safeBox(toggle);
-    assert(Math.abs(402 - insets.right - initial.x - initial.width - 12) <= 1);
+    assert.equal(await toggle.textContent(), '', 'the floating toggle is icon-only');
+    assert(Math.abs(402 - insets.right - initial.x - initial.width) <= 1);
     assert(Math.abs(874 - insets.bottom - initial.y - initial.height - 12) <= 1);
     const point = await startTouch();
     await moveTouch(point.x - 2, point.y - 2);
@@ -535,17 +551,17 @@ async function verifyFloatingNavigation(page: Page) {
     await moveTouch(182, 351);
     await settleToggle();
     const circle = await safeBox(toggle);
-    assert(Math.abs(circle.width - 48) <= 1 && Math.abs(circle.height - 48) <= 1, 'drag shrinks the toggle to 48×48');
+    assert.equal((await safeBox(icon)).width, 48, 'dragging restores the full circle');
     assert(Math.abs(circle.x + circle.width / 2 - 182) <= 2 && Math.abs(circle.y + circle.height / 2 - 351) <= 2,
       'the compact toggle follows the touch point');
     assert.deepEqual(await releaseDrag('touchCancel'), initial, 'cancelling restores the previous position');
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
     for (const [x, y, expectedX, expectedY] of [
-      [120, 180, insets.left + 12, 180 - initial.height / 2],
+      [120, 180, insets.left, 180 - initial.height / 2],
       [279, 464, initial.x, 464 - initial.height / 2],
-      [171, 145, 171 - initial.width / 2, insets.top + 12],
-      [228, 739, 228 - initial.width / 2, initial.y],
+      [171, 145, 171 - initial.width / 2, insets.top],
+      [228, 739, 228 - initial.width / 2, 874 - insets.bottom - initial.height],
     ]) {
       await startTouch();
       await moveTouch(x, y);
@@ -565,7 +581,7 @@ async function verifyFloatingNavigation(page: Page) {
     await page.setViewportSize({ width: 568, height: 320 });
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
     const topDock = await dragAndOpen(286, 150);
-    assert(Math.abs(topDock.x + topDock.width / 2 - 286) <= 2 && Math.abs(topDock.y - insets.top - 12) <= 1);
+    assert(Math.abs(topDock.x + topDock.width / 2 - 286) <= 2 && Math.abs(topDock.y - insets.top) <= 1);
     await verifyNavigationGrid(navigation, 4, 568);
     await selectWorkspacePanel(page, 'titles');
     await page.reload();
@@ -577,7 +593,7 @@ async function verifyFloatingNavigation(page: Page) {
     await verifyNavigationGrid(navigation, 2, 402);
     await safeBox(navigation);
     const resized = await safeBox(toggle);
-    assert(Math.abs(resized.x + resized.width / 2 - 203) <= 2 && Math.abs(resized.y - insets.top - 12) <= 1);
+    assert(Math.abs(resized.x + resized.width / 2 - 203) <= 2 && Math.abs(resized.y - insets.top) <= 1);
     await page.setViewportSize({ width: 900, height: 720 });
     await toggle.waitFor({ state: 'hidden' });
     await verifyNavigationGrid(navigation, 4, 900);
@@ -648,10 +664,9 @@ async function verifyIphoneSafeArea(page: Page) {
     await settings.getByText(failure, { exact: true }).waitFor();
     await closeSettings(settings);
 
-    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarWidth), 'none');
     const footer = await page.locator('footer p').boundingBox();
-    assert(footer && footer.y >= top && footer.y + footer.height <= height - bottom, 'the footer can scroll above the home indicator');
+    assert(footer && footer.y >= top && footer.y + footer.height <= height - bottom, 'the footer fits above the home indicator');
   } finally {
     await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 0, bottom: 0, left: 0 } });
     await session.detach();
@@ -785,6 +800,8 @@ async function verifyB30Preview(page: Page, origin: string, viewports: ReadonlyA
           return nav.left >= box.right || nav.right <= box.left || nav.top >= box.bottom || nav.bottom <= box.top;
         }),
         noScrollToView: window.scrollX === 0 && window.scrollY === 0
+          && document.documentElement.scrollHeight <= viewportHeight + 1
+          && document.querySelector('footer p')!.getBoundingClientRect().bottom <= viewportHeight - bottom + 1
           && grid.scrollWidth <= grid.clientWidth && grid.scrollHeight <= grid.clientHeight,
       };
     }, { top, bottom, minCover });
@@ -2357,7 +2374,7 @@ try {
   const previewDesktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await verifyB30Preview(previewDesktop, running.origin, [[1440, 900], [1366, 768], [1280, 720], [859, 736], [768, 600]], true);
   const previewPhone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  await verifyB30Preview(previewPhone, running.origin, [[430, 932], [390, 844], [386, 736], [360, 640], [320, 568], [320, 480], [844, 390], [568, 320]], false);
+  await verifyB30Preview(previewPhone, running.origin, [[430, 932], [390, 844], [386, 736], [376, 735], [360, 640], [320, 568], [320, 480], [844, 390], [568, 320]], false);
 
   const desktop = await browser.newContext({ baseURL: running.origin, viewport: { width: 1440, height: 900 } });
   await desktop.addInitScript(({ storageKey, snapshot }) => localStorage.setItem(storageKey, JSON.stringify(snapshot)), { storageKey: STORAGE_KEY, snapshot: legacy });
@@ -2499,8 +2516,8 @@ try {
   await verifyRegionSwitch(phone, running.origin);
   await verifyFloatingNavigation(phone);
   assert.deepEqual(mobile.unexpected, []);
-  console.log('PASS: navigation shrinks on drag, restores on cancel, snaps to all four edges and keeps menus usable after resize and reload');
-  console.log('PASS: all 30 B30 preview cards, scores and Ratings fit in the viewport on desktop and phone without scrolling, including landscape');
+  console.log('PASS: circular navigation tucks against all four edges, shows inward-facing labels and stays usable after resize and reload');
+  console.log('PASS: all 30 B30 preview cards, scores, Ratings and footer fit without scrolling on desktop and phone, including landscape');
   console.log('PASS: the iPhone safe area keeps the header, B30 panel, navigation, settings, and footer accessible');
   console.log('PASS: the wordmark and header accent align with the region and date row; navigation works on desktop and mobile');
   console.log('PASS: the catalog stamp shows only the region switcher and the current region’s catalog date side by side');
