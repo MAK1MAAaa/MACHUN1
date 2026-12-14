@@ -3,4 +3,5 @@ export interface CoverDownloadStatus {
   total: number;
   cached: number;
   failed: number;
+  retryAt?: number;
 }

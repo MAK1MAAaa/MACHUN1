@@ -15,6 +15,7 @@ final class MachunCoverStore {
     private var state = "idle"
     private var batch: Task<Void, Never>?
     private var inFlight: [String: Task<Data, Error>] = [:]
+    private var retryAt = Date.distantPast
 
     init(directory: URL) {
         self.directory = directory
@@ -30,12 +31,14 @@ final class MachunCoverStore {
     }
 
     func status(filenames: Set<String>) -> [String: Any] {
-        [
+        var result: [String: Any] = [
             "state": state,
             "total": filenames.count,
             "cached": filenames.intersection(cached).count,
             "failed": filenames.intersection(failed).count,
         ]
+        if retryAt > Date() { result["retryAt"] = retryAt.timeIntervalSince1970 * 1000 }
+        return result
     }
 
     func start(filenames: Set<String>) -> [String: Any] {
@@ -70,7 +73,7 @@ final class MachunCoverStore {
     private func downloadImage(_ filename: String) async throws -> Data {
         var request = URLRequest(url: source.appendingPathComponent(filename))
         request.setValue(mimeType, forHTTPHeaderField: "Accept")
-        let response = try await client.fetch(request)
+        let response = try await fetchImage(request)
         guard response.status == 200, response.mimeType == mimeType, isCoverImage(response.data) else {
             throw MachunServiceError("曲绘不可用或响应格式无效。")
         }
@@ -79,6 +82,29 @@ final class MachunCoverStore {
         cached.insert(filename)
         failed.remove(filename)
         return response.data
+    }
+
+    private func retryDeadline(_ header: String?) -> Date {
+        let value = header?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if let seconds = Int(value), seconds > 0 { return Date().addingTimeInterval(TimeInterval(seconds)) }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "EEE',' dd MMM yyyy HH':'mm':'ss zzz"
+        if let deadline = formatter.date(from: value), deadline > Date() { return deadline }
+        return Date().addingTimeInterval(60)
+    }
+
+    private func fetchImage(_ request: URLRequest) async throws -> MachunHTTPResponse {
+        for _ in 0..<2 {
+            while retryAt > Date() {
+                try await Task.sleep(for: .seconds(min(retryAt.timeIntervalSinceNow, 60)))
+            }
+            let response = try await client.fetch(request)
+            if response.status != 429 { return response }
+            retryAt = max(retryAt, retryDeadline(response.retryAfter))
+        }
+        throw MachunServiceError("曲绘下载已限流，请稍后重试。")
     }
 
     private func downloadAll(_ filenames: [String]) async {

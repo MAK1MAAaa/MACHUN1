@@ -21,6 +21,45 @@ async function setup() {
 }
 
 describe("cover cache", () => {
+  it("pauses the entire host on 429, keeps local reads available and resumes the same image", async () => {
+    const directory = await setup();
+    await mkdir(directory);
+    await writeFile(join(directory, "3.jpg"), jpeg);
+    const charts = [1, 2, 3].map(id => ({ id: String(id), coverUrl: url(`track${id}.jpg`) }));
+    const starts: number[] = [];
+    const fetcher = vi.fn<typeof fetch>(async () => {
+      starts.push(Date.now());
+      return starts.length === 1 ? new Response("", { status: 429, headers: { "Retry-After": "1" } }) : new Response(jpeg);
+    });
+    const cache = new CoverCache(directory, charts, fetcher);
+    caches.push(cache);
+    const first = cache.image("track1.jpg");
+    await vi.waitFor(async () => expect((await cache.status()).retryAt).toBeGreaterThanOrEqual(starts[0] + 1000));
+    const deadline = (await cache.status()).retryAt!;
+    await cache.start();
+    await expect(cache.image("track3.jpg")).resolves.toEqual(Buffer.from(jpeg));
+    expect(fetcher).toHaveBeenCalledOnce();
+    await Promise.all([first, cache.image("track2.jpg")]);
+    expect(starts).toHaveLength(3);
+    expect(starts.slice(1).every(at => at >= deadline)).toBe(true);
+    await vi.waitFor(async () => expect(await cache.status()).toEqual({ state: "complete", total: 3, cached: 3, failed: 0 }));
+  });
+
+  it.each([null, "broken", new Date(Date.now() + 120_000).toUTCString()])(
+    "honors Retry-After %s, uses a safe fallback and interrupts the wait on close", async header => {
+      const cache = new CoverCache(await setup(), [{ id: "1", coverUrl: url("track.jpg") }], async () =>
+        new Response("", { status: 429, headers: header ? { "Retry-After": header } : undefined }));
+      caches.push(cache);
+      const before = Date.now();
+      await cache.start();
+      await vi.waitFor(async () => {
+        const until = (await cache.status()).retryAt;
+        if (header?.endsWith("GMT")) expect(until).toBe(Date.parse(header));
+        else expect(until).toBeGreaterThanOrEqual(before + 60_000);
+      });
+      await cache.close();
+    });
+
   it("joins preview, export and batch reads in flight and retries cleanly after a failure", async () => {
     const directory = await setup();
     let release!: (value: Response) => void;
