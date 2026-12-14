@@ -228,6 +228,32 @@
   font-weight: 600;
 }
 
+.song-details-preview-row {
+  display: flex;
+  clear: both;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 5px;
+}
+.song-details-preview-row .song-details-designer { min-width: 0; margin-top: 0; }
+.song-details-preview {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  border: 0;
+  border-radius: 9px;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: color-mix(in srgb, var(--chart-accent) 78%, var(--text));
+  background: color-mix(in srgb, var(--chart-accent) 9%, var(--surface-solid));
+}
+.song-details-preview svg { width: 15px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.song-details-preview:is(:hover, :focus-visible) { color: #fff; background: var(--chart-accent); }
+
 .song-details-aliases {
   margin-top: 22px;
   padding-top: 18px;

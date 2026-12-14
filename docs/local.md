@@ -46,6 +46,21 @@ pnpm build
 
 浏览器验证使用 Playwright Chromium。执行 `pnpm browser:install` 后运行 `pnpm test:browser`。
 
+## 本地离线谱面预览
+
+将自备的 C2S 放在项目根目录的 `filtered_music/musicNNNN/NNNN_02.c2s`，其中 `NNNN` 是补足四位的曲目 ID，后缀 `02`、`03`、`04` 分别对应 EXP、MAS、ULT。
+
+```bash
+pnpm charts:build
+pnpm dev
+```
+
+脚本按 `v0.9.0` 的日服 MATE 快照筛选谱面，排除 MATE PLUS 新增谱面。若本地缺少该标签，可运行 `node scripts/build-chart-preview.mjs --catalog /path/to/catalog.json` 指定同一快照。脚本逐张校验压缩结果，在 `.cache/chart-preview/` 生成索引 `index.json` 和分块压缩包 `charts.bin`。`audit.json` 单独记录跳过、缺失及物量差异，现有曲库保持不变。
+
+打开歌曲详情，点击相应难度的「谱面预览」。仅当前区服有对应谱面且本地包中有数据时显示入口。左右滑动翻段，上下滑动移动小节，双指缩放，点按小节编号可直接跳转。点按音符可查看类型、时间和轨道。静态谱面按拍号划分小节，按变速计算时间，不播放音乐或模拟游戏内的滚速特效。格式参考 [chuni-chart-rs](https://github.com/watagashi-uni/chuni-chart-rs)。
+
+开发服务器直接读取本地包。常规构建默认排除谱面。个人使用时，可运行 `MACHUN_CHART_PREVIEW=1 pnpm start` 或 `MACHUN_CHART_PREVIEW=1 pnpm ios:ipa` 将索引和压缩包加入本地构建。请勿提交原始文件，未经授权请勿分发谱面包或内含谱面的构建产物。
+
 <a id="ios-build"></a>
 
 ## 构建 iPhone 应用

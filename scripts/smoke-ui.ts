@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { chromium, type Browser, type Locator, type Page } from 'playwright';
 import { CoverCache } from '../server/coverCache';
 import { loadLocalCatalog, openLocalDatabase } from '../server/db/sqlite';
@@ -16,6 +17,7 @@ import type { WorkspaceResult, WorkspaceSnapshot } from '../src/accountTypes';
 import { B30_SIZE, chartKey } from '../src/core/b30';
 import { CATALOG_GAME_VERSION } from '../src/core/catalog';
 import { catalogCoverFilename } from '../src/core/catalogCoverFilename';
+import { encodeChart } from '../src/core/chartCodec';
 import { calculateChartRating, calculateRating, formatScore } from '../src/core/rating';
 import { STORAGE_KEY } from '../src/core/storage';
 import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SyncResult } from '../src/syncTypes';
@@ -2192,6 +2194,52 @@ async function verifyTitleProgress(page: Page) {
   await assertBundledTitleImage(titles.getByRole('img', { name: 'Tribute of ORIGIN PLUS', exact: true }), 8758);
 }
 
+async function verifyChartPreview(page: Page) {
+  // Synthetic notes keep this test independent of the private MATE files.
+  const block = gzipSync(encodeChart({
+    resolution: 384, bpmDef: [120, 120, 120, 120], metDef: [4, 4], total: 3, finalTick: 384 * 16,
+    rows: [['TAP', 0, 0, 4], ['HLD', 960, 4, 4, 384], ['AUL', 1344, 4, 4, 'HLD']],
+  }));
+  const ranges: string[] = [];
+  await page.route('**/chart-preview/index.json', route => route.fulfill({
+    json: { version: 1, entries: { [key]: [0, block.length], [`${chart.id}:EXP`]: [block.length, block.length] } },
+  }));
+  await page.route('**/chart-preview/charts.bin', route => {
+    const range = route.request().headers().range;
+    ranges.push(range);
+    return route.fulfill({
+      status: 206, body: block, headers: { 'Content-Range': `${range.replace('=', ' ')}/${block.length * 2}` },
+    });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await selectWorkspacePanel(page, 'records');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  if (await button('展开筛选').isVisible()) await button('展开筛选').click();
+  await button('显示未游玩谱面').click();
+  await page.getByRole('searchbox', { name: '搜索' }).fill(chart.title);
+  await button(`查看歌曲详情：${chart.title}`).first().click();
+  await button('预览 MAS 谱面').waitFor();
+  assert.equal(await button('预览 ULT 谱面').count(), 0);
+  assert.equal(ranges.length, 0);
+  await button('预览 MAS 谱面').click();
+  const dialog = page.getByRole('dialog', { name: `${chart.title} 谱面预览` });
+  const canvas = dialog.locator('.chart-preview-stage canvas');
+  await canvas.waitFor();
+  await button('下一段').click();
+  assert.match((await canvas.getAttribute('aria-label'))!, /MAS 小节 6 至 11/);
+  await button('镜像').click();
+  assert.equal(await button('镜像').getAttribute('aria-pressed'), 'true');
+  await button('放大').click();
+  assert.equal(await button('重置缩放').textContent(), '150%');
+  await dialog.getByRole('button', { name: /^EXP / }).click();
+  await canvas.waitFor();
+  assert.match((await canvas.getAttribute('aria-label'))!, /EXP 小节/);
+  assert.deepEqual(ranges, [`bytes=0-${block.length - 1}`, `bytes=${block.length}-${block.length * 2 - 1}`]);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  assert(await button('关闭歌曲详情').isVisible());
+}
+
 try {
   running = await startServer();
   browser = await chromium.launch({
@@ -2202,6 +2250,7 @@ try {
   const clean = await browser.newPage({ baseURL: running.origin });
   const cleanStart = await openWorkspace(clean, running.origin);
   assert.equal((await workspace(clean)).legacyMigrated, false, 'an empty browser must not consume the legacy migration');
+  await verifyChartPreview(clean);
   assert.deepEqual(cleanStart.unexpected, []);
   await clean.close();
 

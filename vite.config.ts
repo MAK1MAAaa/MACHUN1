@@ -1,11 +1,15 @@
 import { realpathSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { normalizePath } from "vite";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import { serveChartPreview } from "./server/chartPreviewAssets";
 import { localEnvironment, runtimeConfig } from "./server/config";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
+const chartDirectory = join(root, ".cache", "chart-preview");
 const { port: apiPort, dataDirectory } = runtimeConfig(localEnvironment(root), root, ["--dev"]);
 const privateDirectories = new Set([dataDirectory]);
 try {
@@ -19,6 +23,21 @@ const privateFiles = [...privateDirectories].map(directory =>
 export default defineConfig({
   plugins: [
     react(),
+    {
+      name: "local-chart-preview",
+      configureServer(server) {
+        server.middlewares.use("/chart-preview", (request, response, next) => {
+          const path = "/chart-preview" + request.url?.split("?")[0];
+          void serveChartPreview(request, response, chartDirectory, path).catch(next);
+        });
+      },
+      async generateBundle() {
+        if (process.env.MACHUN_CHART_PREVIEW !== "1") return;
+        for (const file of ["index.json", "charts.bin"]) {
+          this.emitFile({ type: "asset", fileName: `chart-preview/${file}`, source: await readFile(join(chartDirectory, file)) });
+        }
+      },
+    },
     {
       name: "preserve-entry-render-blocking",
       apply: "build",
@@ -37,7 +56,10 @@ export default defineConfig({
     strictPort: true,
     cors: false,
     fs: {
-      deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.machun.local/**", "**/cover-cache/**", ...privateFiles],
+      deny: [
+        ".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.machun.local/**", "**/cover-cache/**",
+        "**/.cache/**", "**/filtered_music/**", "**/*.c2s", "**/chart-preview/**", ...privateFiles,
+      ],
     },
     proxy: {
       "/api": { target: `http://127.0.0.1:${apiPort}` },

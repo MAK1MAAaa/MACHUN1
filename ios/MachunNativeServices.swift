@@ -84,9 +84,39 @@ final class MachunNativeServices {
             }
             let requested = Set(filenames)
             return operation == "covers.status" ? covers.status(filenames: requested) : covers.start(filenames: requested)
+        case "chartPreview.index":
+            let index = chartDirectory.appendingPathComponent("index.json")
+            guard FileManager.default.isReadableFile(atPath: index.path),
+                  FileManager.default.isReadableFile(atPath: chartDirectory.appendingPathComponent("charts.bin").path) else {
+                return ["version": 1, "entries": [:]] as [String: Any]
+            }
+            return try JSONSerialization.jsonObject(with: Data(contentsOf: index))
+        case "chartPreview.read":
+            return try chartBytes(params)
         default:
             throw MachunServiceError("该操作在当前版本不可用。")
         }
+    }
+
+    private var chartDirectory: URL {
+        Bundle.main.bundleURL.appendingPathComponent("www/chart-preview", isDirectory: true)
+    }
+
+    private func chartBytes(_ params: [String: Any]) throws -> String {
+        func integer(_ key: String) -> Int? {
+            guard let value = params[key] as? NSNumber, CFGetTypeID(value) != CFBooleanGetTypeID() else { return nil }
+            return value as? Int
+        }
+        let invalidRange = MachunServiceError("谱面读取范围无效。")
+        guard let offset = integer("offset"), offset >= 0, let length = integer("length"),
+              (1...1_048_576).contains(length) else { throw invalidRange }
+        let file = try FileHandle(forReadingFrom: chartDirectory.appendingPathComponent("charts.bin"))
+        defer { try? file.close() }
+        let size = try file.seekToEnd()
+        guard UInt64(offset) <= size, UInt64(length) <= size - UInt64(offset) else { throw invalidRange }
+        try file.seek(toOffset: UInt64(offset))
+        guard let bytes = try file.read(upToCount: length), bytes.count == length else { throw invalidRange }
+        return bytes.base64EncodedString()
     }
 
     private func storage(for region: MachunWorkspaceRegion) throws -> MachunSQLiteStore {

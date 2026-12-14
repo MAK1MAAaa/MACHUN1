@@ -1,5 +1,6 @@
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { chartKey } from "../core/b30";
+import { previewIndex, type PreviewIndex } from "../core/chartPreviewStore";
 import { getChartReleaseDate } from "../core/chartReleaseDates";
 import { coverImageUrl } from "../core/coverUrls";
 import { formatScore } from "../core/rating";
@@ -8,6 +9,7 @@ import type { WorkspaceRegion } from "../core/regions";
 import type { SongChartDetail } from "../core/songDetails";
 import { DIFFICULTIES, type CatalogChart, type SingleRating } from "../types";
 import { ScoreBadges } from "./ScoreBadges";
+import { ChartPreviewDialog } from "./ChartPreviewDialog";
 import { CoverRevisionContext } from "./coverRevision";
 import "./SongDetailsDialog.css";
 
@@ -29,15 +31,21 @@ export function SongDetailsDialog({ region, chart, charts, scores, aliases, pers
   const [aliasText, setAliasText] = useState(personalAliases.join("\n"));
   const [saving, setSaving] = useState(false);
   const [aliasNotice, setAliasNotice] = useState<string | null>(null);
+  const [index, setIndex] = useState<PreviewIndex>();
+  const [preview, setPreview] = useState<SongChartDetail>();
+  const available = charts.filter(row => row.id === chart.id && index?.has(chartKey(row)));
   const uniqueAliases = [...new Set(aliases.map((alias) => alias.trim()).filter(Boolean))];
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     const previousOverflow = document.body.style.overflow;
+    let active = true;
+    void previewIndex().then(value => { if (active) setIndex(value); });
     if (!dialog.open) dialog.showModal();
     document.body.style.overflow = "hidden";
     return () => {
+      active = false;
       if (dialog.open) dialog.close();
       document.body.style.overflow = previousOverflow;
     };
@@ -109,6 +117,7 @@ export function SongDetailsDialog({ region, chart, charts, scores, aliases, pers
       <ul className="song-details-charts" aria-label="谱面等级、定数、成绩、上线日期与谱师">
         {DIFFICULTIES.map((difficulty) => {
           const songChart = charts.find((candidate) => candidate.id === chart.id && candidate.difficulty === difficulty);
+          const hasPreview = songChart && available.includes(songChart);
           const record = scores[chartKey({ id: chart.id, difficulty })];
           const level = songChart ? getChartLevel(songChart) : null;
           const releaseDate = songChart ? getChartReleaseDate(songChart) : null;
@@ -128,9 +137,20 @@ export function SongDetailsDialog({ region, chart, charts, scores, aliases, pers
                   上线日期 {releaseDate ? <time dateTime={releaseDate}>{releaseDate}</time> : "—"}
                 </span>}
                 {songChart && (difficulty === "EXP" || difficulty === "MAS" || difficulty === "ULT") && (
-                  <div className="song-details-designer">
-                    <span>谱师</span>
-                    <bdi>{songChart.noteDesigner ?? "暂未收录"}</bdi>
+                  <div className={hasPreview ? "song-details-preview-row" : undefined}>
+                    <div className="song-details-designer">
+                      <span>谱师</span>
+                      <bdi>{songChart.noteDesigner ?? "暂未收录"}</bdi>
+                    </div>
+                    {hasPreview && (
+                      <button type="button" className="song-details-preview" aria-label={`预览 ${difficulty} 谱面`}
+                        onClick={() => setPreview(songChart)}>
+                        <svg viewBox="0 0 16 16" aria-hidden="true">
+                          <path d="M2 3h5m3 0h4M2 8h2m3 0h5M2 13h6m3 0h3" />
+                        </svg>
+                        谱面预览
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -156,6 +176,8 @@ export function SongDetailsDialog({ region, chart, charts, scores, aliases, pers
           {aliasNotice && <p role="status">{aliasNotice}</p>}
         </form>}
       </section>
+      {index && preview && <ChartPreviewDialog title={chart.title} charts={available}
+        initial={preview} index={index} onClose={() => setPreview(undefined)} />}
     </dialog>
   );
 }

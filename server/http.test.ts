@@ -3,6 +3,7 @@ import { request as httpRequest, type Server } from "node:http";
 import { mkdtemp, mkdir, readFile, readdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { gzipSync, gunzipSync } from "node:zlib";
 import { createAppServer, type HttpBrowserManager, type HttpManager, type HttpOptions } from "./http";
 import { SyncError } from "./provider";
 import { loadLocalCatalog, openLocalDatabase } from "./db/sqlite";
@@ -65,7 +66,7 @@ async function setup(options: Partial<HttpOptions> = {}) {
     request.on("error", reject);
     request.end(options.body);
   });
-  return { manager, send, port, catalog };
+  return { manager, send, port, catalog, dist };
 }
 
 const writeHeaders = { "Content-Type": "application/json", "X-Machun-Request": "1" };
@@ -294,6 +295,48 @@ describe("local HTTP boundary", () => {
     const logo = await send("/assets/mate-logo.webp");
     expect(logo).toMatchObject({ status: 200, text: "webp-test-asset" });
     expect(logo.headers["content-type"]).toBe("image/webp");
+  });
+
+  it("only exposes the preview index and the requested compressed chart bytes", async () => {
+    const { send, port, dist } = await setup();
+    const dir = join(dist, "chart-preview");
+    const indexPath = "/chart-preview/index.json";
+    const packPath = "/chart-preview/charts.bin";
+    const missing = await send(indexPath);
+    expect(missing.status).toBe(200);
+    expect(JSON.parse(missing.text)).toEqual({ version: 1, entries: {} });
+    expect((await send(packPath, { headers: { Range: "bytes=0-1" } })).status).toBe(404);
+    await mkdir(dir);
+    const first = gzipSync("first");
+    const second = gzipSync("second");
+    const size = first.length + second.length;
+    const index = { version: 1, entries: { "1:MAS": [first.length, second.length] } };
+    await writeFile(join(dir, "index.json"), JSON.stringify(index));
+    await writeFile(join(dir, "charts.bin"), Buffer.concat([first, second]));
+    await writeFile(join(dir, "audit.json"), "private");
+    const manifest = await send(indexPath);
+    expect(JSON.parse(manifest.text)).toEqual(index);
+    expect(manifest.headers["cache-control"]).toBe("no-store");
+    const response = await fetch(`http://127.0.0.1:${port}${packPath}`, {
+      headers: { Range: `bytes=${first.length}-${size - 1}` },
+    });
+    expect(response.status).toBe(206);
+    expect(response.headers.get("content-range")).toBe(`bytes ${first.length}-${size - 1}/${size}`);
+    expect(response.headers.get("content-length")).toBe(String(second.length));
+    expect(response.headers.get("content-encoding")).toBeNull();
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(gunzipSync(Buffer.from(await response.arrayBuffer())).toString()).toBe("second");
+    expect((await send("/chart-preview/audit.json")).status).toBe(404);
+    expect((await send(indexPath, { headers: { "Sec-Fetch-Site": "cross-site" } })).status).toBe(403);
+    expect((await send(packPath, { method: "POST" })).status).toBe(405);
+    expect((await send(packPath)).status).toBe(416);
+    for (const range of ["bytes=-1", "bytes=1-", "bytes=2-1", "bytes=0-2,4-6", `bytes=0-${size}`, "bytes=1-1.5"]) {
+      expect(await send(packPath, { headers: { Range: range } })).toMatchObject({
+        status: 416, text: "", headers: { "content-range": `bytes */${size}` },
+      });
+    }
+    await writeFile(join(dir, "charts.bin"), Buffer.alloc(1024 * 1024 + 1));
+    expect((await send(packPath, { headers: { Range: "bytes=0-1048576" } })).status).toBe(416);
   });
 
   it("shares JP jacket URLs, downloads and cached images across regions", async () => {
