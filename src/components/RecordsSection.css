@@ -75,13 +75,12 @@
 }
 .records-unplayed-toggle:hover:not(:disabled),
 .records-reset:hover {
-  border-color: var(--cyan);
   color: var(--cyan);
   background: var(--surface-hover);
 }
 .records-unplayed-toggle[aria-pressed="true"] {
   background: var(--cyan);
-  border-color: var(--cyan);
+  border-color: transparent;
   color: #ffffff;
 }
 .records-unplayed-toggle[aria-pressed="true"]:hover:not(:disabled) {
@@ -223,7 +222,6 @@
 .records-column-sort svg[data-direction="ascending"] path:first-child,
 .records-column-sort svg[data-direction="descending"] path:last-child { transform: scaleX(0.33); }
 .records-column-sort[aria-pressed="true"] { color: var(--cyan); }
-.records-column-sort:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .records-browser .records-score-cell .records-column-sort { margin-left: -4px; }
 
 .records-mobile-sort { display: none; }
@@ -308,11 +306,6 @@
   color: var(--muted);
   font: 700 0.76rem var(--font-numeric);
   white-space: nowrap;
-}
-.records-page-controls button:focus-visible,
-.records-page-jump select:focus-visible {
-  outline: 2px solid var(--cyan);
-  outline-offset: 2px;
 }
 .records-sr-only {
   position: absolute;

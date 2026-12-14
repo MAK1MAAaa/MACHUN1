@@ -68,21 +68,6 @@
   overflow: hidden;
 }
 
-.sync-notice button {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  color: var(--muted);
-  background: transparent;
-}
-
-.sync-notice button svg { width: 20px; height: 20px; }
-.sync-notice button:hover { color: var(--text); background: var(--surface-2); }
-
 @keyframes sync-notice-in {
   from { opacity: 0; scale: 0.96; }
 }

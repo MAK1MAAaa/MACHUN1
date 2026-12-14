@@ -438,6 +438,21 @@ async function verifyWorkspacePanelSpacing(page: Page) {
   }
 }
 
+async function verifyCloseButton(button: Locator) {
+  const sizes = await button.evaluate(element => {
+    const icon = element.querySelector('svg')!;
+    const outer = element.getBoundingClientRect();
+    const inner = icon.getBoundingClientRect();
+    const style = getComputedStyle(icon);
+    return {
+      button: [element.offsetWidth, element.offsetHeight], icon: [style.width, style.height],
+      centered: Math.abs(outer.left + outer.right - inner.left - inner.right) <= 1
+        && Math.abs(outer.top + outer.bottom - inner.top - inner.bottom) <= 1,
+    };
+  });
+  assert.deepEqual(sizes, { button: [44, 44], icon: ['20px', '20px'], centered: true });
+}
+
 async function openSettings(page: Page) {
   await page.getByRole('button', { name: '设置', exact: true }).click();
   const settings = page.getByRole('dialog', { name: '设置', exact: true });
@@ -847,6 +862,7 @@ async function verifyImageNickname(page: Page, nickname: string) {
     assert(await canvas.evaluate(({ labels }, name) => labels.includes(name), nickname), `expected B30 PNG to show ${nickname}`);
     const badgeCount = await canvas.evaluate(audit => audit.badgeCount());
     assert(badgeCount >= filledSlots && badgeCount <= filledSlots * 2, `unexpected result badge count for ${filledSlots} scores: ${badgeCount}`);
+    await verifyCloseButton(preview.getByRole('button', { name: '关闭图片预览' }));
     await preview.getByRole('button', { name: '关闭图片预览', exact: true }).click();
   } finally {
     await canvas.evaluate(({ restore }) => restore());
@@ -1127,6 +1143,7 @@ async function verifyMateSourceImports(page: Page) {
     await notice.getByText('新增 0 条 · 更新 1 条', { exact: true }).waitFor();
     assert(await notice.evaluate(element => element.scrollWidth <= element.clientWidth
       && element.getBoundingClientRect().right <= window.innerWidth), 'sync feedback fits at 320px');
+    await verifyCloseButton(notice.getByRole('button', { name: '关闭同步提示' }));
     await notice.getByRole('button', { name: '关闭同步提示' }).click();
     assert.equal((await workspace(page, 'jp')).state.scores[key]?.score, browserSyncScore);
     assert.equal((await workspace(page, 'jp')).state.scores[key]?.source, 'munet');
@@ -1842,12 +1859,7 @@ async function verifyOpenSongDetails(page: Page) {
   await details.waitFor();
   assert.deepEqual(await details.locator('.song-details-designer bdi').allTextContents(),
     ['じゃこレモン', 'そらいろカリン（アルバイト）', 'ポコポコヘルメット団']);
-  const close = details.getByRole('button', { name: '关闭歌曲详情', exact: true });
-  const buttonBox = await close.boundingBox();
-  const iconBox = await close.locator('svg').boundingBox();
-  assert(buttonBox && iconBox);
-  assert(Math.abs(buttonBox.x + buttonBox.width / 2 - iconBox.x - iconBox.width / 2) <= 0.5);
-  assert(Math.abs(buttonBox.y + buttonBox.height / 2 - iconBox.y - iconBox.height / 2) <= 0.5);
+  await verifyCloseButton(details.getByRole('button', { name: '关闭歌曲详情', exact: true }));
   for (const [index, difficulty] of DIFFICULTIES.entries()) {
     const row = details.locator(`.song-details-${difficulty.toLowerCase()}`);
     const score = row.locator(`[aria-label="${difficulty} 成绩"]`);
@@ -2217,7 +2229,13 @@ async function verifyChartPreview(page: Page) {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   if (await button('展开筛选').isVisible()) await button('展开筛选').click();
   await button('显示未游玩谱面').click();
-  await page.getByRole('searchbox', { name: '搜索' }).fill(chart.title);
+  const search = page.getByRole('searchbox', { name: '搜索' });
+  await search.tap();
+  assert.deepEqual(await search.evaluate(element => {
+    const style = getComputedStyle(element);
+    return [style.outlineStyle, style.boxShadow];
+  }), ['none', 'none'], 'touching a search field does not add a focus halo');
+  await search.fill(chart.title);
   await button(`查看歌曲详情：${chart.title}`).first().click();
   await button('预览 MAS 谱面').waitFor();
   assert.equal(await button('预览 ULT 谱面').count(), 0);
@@ -2227,6 +2245,7 @@ async function verifyChartPreview(page: Page) {
   const canvas = dialog.locator('.chart-preview-stage canvas');
   await canvas.waitFor();
   const jacket = dialog.locator('.chart-preview-cover img');
+  await verifyCloseButton(button('关闭谱面预览'));
   const originalCover = await page.locator('.song-details-cover img').getAttribute('src');
   assert(originalCover?.startsWith(coverPath));
   assert.equal(await jacket.getAttribute('src'), originalCover);
@@ -2244,6 +2263,7 @@ async function verifyChartPreview(page: Page) {
   await button('暂停').click();
   for (const [width, height] of [[335, 735], [844, 390], [1180, 735], [1440, 900], [390, 844]]) {
     await page.setViewportSize({ width, height });
+    await verifyCloseButton(button('关闭谱面预览'));
     const coverBox = await jacket.boundingBox();
     assert(coverBox && coverBox.width > 30 && Math.abs(coverBox.width - coverBox.height) < 1);
     assert.equal(await jacket.getAttribute('src'), originalCover, 'switching difficulty and mode keeps the song cover');
@@ -2271,6 +2291,8 @@ async function verifyChartPreview(page: Page) {
     assert.equal(layer.pixels[0] * 9, layer.pixels[1] * 16);
   }
   const progress = dialog.getByRole('slider', { name: '播放进度' });
+  await progress.tap();
+  assert.equal(await progress.evaluate(el => getComputedStyle(el.parentElement!).outlineStyle), 'none');
   await progress.press('Home');
   await button('下一小节').click();
   assert.equal(await progress.inputValue(), '2');
@@ -2294,6 +2316,18 @@ async function verifyChartPreview(page: Page) {
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
   assert(await button('关闭歌曲详情').isVisible());
+  await button('关闭歌曲详情').tap();
+  await button('设置').tap();
+  await verifyCloseButton(button('关闭设置'));
+  assert.equal(await button('关闭设置').evaluate(el => getComputedStyle(el).outlineStyle), 'none');
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineWidth), '2px',
+    'keyboard navigation still shows the focus position after a tap');
+  await button('查看国服落雪同步帮助').tap();
+  await verifyCloseButton(button('关闭帮助'));
+  assert.equal(await button('关闭帮助').evaluate(el => getComputedStyle(el).outlineStyle), 'none');
+  await button('关闭帮助').tap();
+  await button('关闭设置').tap();
 }
 
 try {
@@ -2303,7 +2337,7 @@ try {
     args: ['--host-resolver-rules=MAP assets2.lxns.net ~NOTFOUND, MAP otoge-db.net ~NOTFOUND'],
     ignoreDefaultArgs: ['--hide-scrollbars'],
   });
-  const clean = await browser.newPage({ baseURL: running.origin });
+  const clean = await browser.newPage({ baseURL: running.origin, hasTouch: true });
   const cleanStart = await openWorkspace(clean, running.origin);
   assert.equal((await workspace(clean)).legacyMigrated, false, 'an empty browser must not consume the legacy migration');
   await verifyChartPreview(clean);

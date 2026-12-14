@@ -10,6 +10,12 @@ import "./workspace.css";
 
 if (isIosApp()) document.documentElement.classList.add("machun-ios");
 
+// WebKit can keep focus-visible on a field or a dialog button after a tap.
+document.addEventListener("pointerdown", () => document.documentElement.classList.remove("keyboard-nav"), true);
+document.addEventListener("keydown", event => {
+  if (event.key === "Tab" || event.key.startsWith("Arrow")) document.documentElement.classList.add("keyboard-nav");
+}, true);
+
 const root = createRoot(document.getElementById("root")!);
 const render = () => root.render(
   <StrictMode>

@@ -23,7 +23,7 @@
   height: fit-content;
   max-height: var(--preview-height);
 }
-.chart-preview-dialog button {
+.chart-preview-dialog button:where(:not(.close-button)) {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -88,7 +88,6 @@
 }
 .chart-preview-stats b { color: var(--text-secondary); font-family: var(--font-numeric); }
 .chart-preview-stats span { margin: 0 2px; color: #9faac6; }
-.chart-preview-dialog .chart-preview-close { border-radius: 50%; }
 .chart-preview-switch, .chart-preview-zoom {
   display: flex;
   border-radius: 12px;
@@ -136,7 +135,7 @@
   height: 100%;
   inset: 0;
 }
-.chart-preview-stage canvas { touch-action: none; outline-offset: -3px; cursor: crosshair; }
+.chart-preview-stage canvas { --focus-color: white; touch-action: none; outline-offset: -3px; cursor: crosshair; }
 .chart-preview-tip {
   position: absolute;
   pointer-events: none;
@@ -178,7 +177,7 @@
 }
 .chart-preview-timeline span:first-child { color: var(--cyan); }
 .chart-preview-timeline > div { height: 40px; border-radius: 6px; }
-.chart-preview-timeline > div:focus-within { outline: 2px solid var(--cyan); }
+.keyboard-nav .chart-preview-timeline > div:has(input:focus-visible) { outline: 2px solid var(--focus-color); }
 .chart-preview-timeline input { opacity: 0; cursor: ew-resize; margin: 0; }
 .chart-preview-controls, .chart-preview-pager {
   display: flex;

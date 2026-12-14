@@ -16,6 +16,7 @@
 }
 .chart-player .chart-preview-stage canvas { cursor: pointer; touch-action: manipulation; }
 .chart-player-options {
+  --focus-color: white;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -53,7 +54,6 @@
 }
 .chart-player-options select { min-width: 68px; }
 .chart-player-options label:last-child select { min-width: 88px; }
-.chart-player-options select:focus-visible { outline: 2px solid #abe5ff; }
 .chart-player-rate {
   margin-right: auto;
   height: var(--control-size);
@@ -129,6 +129,7 @@
   .chart-preview-dialog[data-playback="true"] .chart-preview-switch { grid-area: 2 / 1 / auto / -1; }
   .chart-preview-dialog[data-playback="true"] .chart-preview-switch button { min-width: 0; font-size: 0.75rem; }
   .chart-player-options {
+    --focus-color: inherit;
     grid-area: 2 / 2;
     align-self: center;
     display: grid;
@@ -158,7 +159,6 @@
     color-scheme: light;
   }
   .chart-player-options select:hover { border-color: var(--line-strong); }
-  .chart-player-options select:focus-visible { outline-color: var(--cyan); }
   .chart-preview-dialog .chart-player-controls {
     grid-area: 3 / 2 / 5;
     display: grid;

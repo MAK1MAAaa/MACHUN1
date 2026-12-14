@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { SCORE_SOURCE_LABELS } from "../core/sources";
+import { CloseButton } from "./CloseButton";
 import type { SyncOutcome } from "./SourceSyncControls";
 import "./SyncNotice.css";
 
@@ -83,11 +84,7 @@ export function SyncNotice({ outcome, onDismiss }: { outcome: SyncOutcome; onDis
         <span>{detail}</span>
         {issues && <span className="sync-notice-issues">{issues}</span>}
       </div>
-      <button type="button" aria-label="关闭同步提示" onClick={onDismiss}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-          <path d="m6 6 12 12M18 6 6 18" />
-        </svg>
-      </button>
+      <CloseButton label="关闭同步提示" onClick={onDismiss} />
     </div>,
     host,
   );

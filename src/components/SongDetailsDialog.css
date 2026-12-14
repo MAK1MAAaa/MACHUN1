@@ -19,22 +19,7 @@
   position: absolute;
   top: 18px;
   right: 18px;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  color: var(--text-secondary);
-  background: var(--surface-2);
 }
-.song-details-close:hover {
-  background: var(--cyan-soft);
-  border-color: rgba(79, 70, 229, 0.25);
-  color: var(--cyan);
-}
-.song-details-close:focus-visible { outline-color: var(--cyan); }
 
 .song-details-heading {
   display: flex;
@@ -296,12 +281,6 @@
   background: var(--surface-hover);
   color: var(--text);
   font-size: 0.86rem;
-  transition: border-color var(--motion-fast), box-shadow var(--motion-fast);
-}
-.personal-alias-form textarea:focus {
-  outline: none;
-  border-color: var(--cyan);
-  box-shadow: 0 0 0 3px var(--cyan-soft);
 }
 .personal-alias-form button {
   justify-self: start;
@@ -315,7 +294,6 @@
   font-weight: 700;
 }
 .personal-alias-form button:hover:not(:disabled) {
-  border-color: var(--cyan);
   background: var(--cyan);
   color: #ffffff;
 }

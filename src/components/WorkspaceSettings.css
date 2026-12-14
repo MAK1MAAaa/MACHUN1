@@ -1,5 +1,4 @@
 .workspace-settings-trigger,
-.workspace-settings-close,
 .account-data-toolbar button {
   min-height: 44px;
   border: 1px solid var(--line);
@@ -20,8 +19,7 @@
   white-space: nowrap;
 }
 
-.workspace-settings-trigger svg,
-.workspace-settings-close svg {
+.workspace-settings-trigger svg {
   width: 19px;
   height: 19px;
   flex: none;
@@ -32,10 +30,8 @@
 .workspace-settings-trigger svg { transition: transform var(--motion-base) var(--ease-out); }
 .workspace-settings-trigger:active svg { transform: rotate(-12deg); }
 
-.workspace-settings-close:hover,
 .account-data-toolbar button:hover:not(:disabled) {
   color: var(--cyan);
-  border-color: var(--cyan);
   background: var(--cyan-soft);
 }
 
@@ -72,16 +68,6 @@
   font-size: 1.32rem;
   font-weight: 800;
   letter-spacing: -0.03em;
-}
-
-.workspace-settings-close {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  padding: 0;
-  border-radius: 50%;
-  border-color: transparent;
-  background: var(--surface-2);
 }
 
 .workspace-settings-content {
@@ -271,7 +257,7 @@
   transform: translateY(-1px) rotate(45deg);
 }
 
-.workspace-source-picker:hover { border-color: var(--cyan); }
+.workspace-source-picker:hover { background-color: var(--surface-2); }
 .workspace-source-options button[aria-pressed="false"]:hover { background: var(--surface-2); }
 
 .workspace-source-settings .source-card {

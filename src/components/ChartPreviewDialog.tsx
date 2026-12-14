@@ -6,6 +6,7 @@ import type { SongChartDetail } from "../core/songDetails";
 import { DIFFICULTIES } from "../types";
 import { clock, noteAt, paintScore, paintTimeline, type NoteHit } from "./chartCanvas";
 import { ChartPlayer, type PlaybackCursor, type PlaybackSettings } from "./ChartPlayer";
+import { CloseButton } from "./CloseButton";
 import { flickStripe, noteColors } from "./chartNoteColors";
 import "./ChartPreviewDialog.css";
 
@@ -231,9 +232,7 @@ export function ChartPreviewDialog({ title, coverUrl, charts, initial, index, on
             </button>;
           })}
         </div>
-        <button type="button" autoFocus className="chart-preview-close" aria-label="关闭谱面预览" onClick={onClose}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-        </button>
+        <CloseButton autoFocus className="chart-preview-close" label="关闭谱面预览" onClick={onClose} />
       </header>
 
       {chart && playback ? (

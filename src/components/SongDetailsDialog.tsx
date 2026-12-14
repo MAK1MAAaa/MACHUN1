@@ -10,6 +10,7 @@ import type { SongChartDetail } from "../core/songDetails";
 import { DIFFICULTIES, type CatalogChart, type SingleRating } from "../types";
 import { ScoreBadges } from "./ScoreBadges";
 import { ChartPreviewDialog } from "./ChartPreviewDialog";
+import { CloseButton } from "./CloseButton";
 import { CoverRevisionContext } from "./coverRevision";
 import "./SongDetailsDialog.css";
 
@@ -70,12 +71,7 @@ export function SongDetailsDialog({ region, chart, charts, scores, aliases, pers
         }
       }}
     >
-      <button type="button" className="song-details-close" aria-label="关闭歌曲详情" onClick={closeDialog} autoFocus>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
-          <path d="M6 6l12 12M18 6 6 18" />
-        </svg>
-      </button>
+      <CloseButton className="song-details-close" label="关闭歌曲详情" onClick={closeDialog} autoFocus />
 
       <header className="song-details-heading">
         <span className="cover-image song-details-cover" aria-hidden="true">
