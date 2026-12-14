@@ -7,6 +7,7 @@ import {
   type ScoreSource,
   type SingleRating,
 } from "../types";
+import lxnsCatalog from "../data/catalog-sources.json";
 import { calculateChartRating } from "./rating";
 import { upsertHighScore } from "./storage";
 import { mergeScoreAchievements, readScoreAchievements } from "./scoreAchievements";
@@ -31,6 +32,7 @@ export interface SourceImportReport {
 }
 
 const SCORE_FIELDS = ["score", "score_max", "scoreMax"] as const;
+const RETIRED_LXNS_CHARTS = new Set(lxnsCatalog.retiredChartKeys);
 const ID_FIELDS = ["song_id", "songId", "music_id", "musicId", "id"] as const;
 const DIFFICULTY_FIELDS = ["difficulty", "level_index", "levelIndex", "level", "diff"] as const;
 const TITLE_FIELDS = ["song_name", "songName", "music_name", "musicName", "title", "name"] as const;
@@ -193,7 +195,8 @@ export function importSourcePayload(
     const chart = (id ? charts.get(`${id}:${difficulty}`) : undefined)
       ?? (title ? titleIndex.get(`${normalizeTitle(title)}:${difficulty}`) : undefined);
     if (!chart) {
-      report.unknownCharts += 1;
+      // LXNS keeps historical scores. Only skip known removals after checking the target region.
+      if (source !== "lxns" || !RETIRED_LXNS_CHARTS.has(`${id}:${difficulty}`)) report.unknownCharts += 1;
       continue;
     }
     const key = `${chart.id}:${chart.difficulty}`;
