@@ -32,20 +32,18 @@ pnpm start
 
 ## 曲库版本
 
-当前内置曲库截止 **2026 年 12 月 10 日**，国服和日服页眉均显示 `2026.12.10`。
+两服曲目收录至 **2026 年 12 月 10 日**，页眉均显示 `2026.12.10`。日服定数、谱师署名、BPM 和物量于 12 月 14 日复核。
 
 | 区服 | 游戏版本 | 曲目 | 谱面 |
 | --- | --- | ---: | ---: |
 | 国服 | 中二节奏 2027 | 1,428 | 5,803 |
 | 日服 | CHUNITHM MATE PLUS | 1,713 | 6,966 |
 
-以下 4 张日服紫谱的定数仍为 ChuniSupport 暂定值。工作台保留官方等级，定数留空，暂不计入 Rating。[国服快照](src/data/catalog-sources.json) · [日服快照](src/data/jp/catalog-sources.json) · [ChuniSupport 曲库](https://chunisupport.net/songs)
+日服紫谱《sweet treasure》和《からくりピエロ》的定数已分别确认为 12.5 和 12.0。以下 2 张紫谱仍使用官方等级，定数留空，暂不计入 Rating。[国服快照](src/data/catalog-sources.json) · [日服快照](src/data/jp/catalog-sources.json) · [ChuniSupport 曲库](https://chunisupport.net/songs)
 
 | 曲目 | 官方等级 | 暂定定数 |
 | --- | --- | ---: |
 | Choose!!! | 11+ | 11.5 |
-| sweet treasure | 12+ | 12.5 |
-| からくりピエロ | 12 | 12.0 |
 | 言ノ葉遊戯 | 12 | 12.0 |
 
 ## 界面预览

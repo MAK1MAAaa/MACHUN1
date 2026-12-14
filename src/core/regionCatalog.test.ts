@@ -57,4 +57,19 @@ describe('region catalogs', () => {
     expect(catalogByKey.get('3078:ULT')?.constant).toBe(15.6);
     expect(catalogByKey.has('2586:ULT')).toBe(false);
   });
+
+  it('keeps the JP audit consistent with confirmed, provisional and supplemented constants', () => {
+    const { charts } = getRegionCatalog('jp');
+    const audit = jpSources.constantAudit;
+    const unresolved = charts.filter(c => c.constant === null).map(c => `${c.id}:${c.difficulty}`);
+    expect(unresolved.sort()).toEqual([...audit.unresolvedKeys].sort());
+    expect(unresolved).toEqual(['160:MAS', '3003:MAS']);
+    expect(audit.unknown).toBe(unresolved.length);
+    expect(audit.support + audit.previous + audit.supplement + audit.unknown).toBe(charts.length);
+    installCatalogSnapshot(getRegionCatalog('jp'));
+    expect(catalogByKey.get('2990:MAS')?.constant).toBe(12.5);
+    expect(catalogByKey.get('278:MAS')?.constant).toBe(12);
+    expect(catalogByKey.get('321:MAS')?.constant).toBe(13.7);
+    expect(catalogByKey.get('3195:EXP')).toMatchObject({ noteDesigner: 'みぞれヤナギ', bpm: 200, notes: { total: 1961 } });
+  });
 });
