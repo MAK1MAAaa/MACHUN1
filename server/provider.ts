@@ -24,6 +24,8 @@ interface ProviderResponse {
 }
 
 export interface ProviderSession {
+  /** Present only while polling a manual login. Check before sending a credential, including after renewal. */
+  checkLoginCredentials?(...parts: (string | undefined)[]): void;
   page: {
     url(): string;
     evaluate<Argument, Result>(fn: (argument: Argument) => Result | Promise<Result>, argument: Argument): Promise<Result>;

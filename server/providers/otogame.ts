@@ -171,6 +171,7 @@ class OtogameApi {
   }
 
   private async raw(path: string, token?: string, data?: JsonObject, rateLimitRetries = { count: 0 }): Promise<unknown> {
+    this.session.checkLoginCredentials?.(this.token("TOKEN"), this.token("REFRESH_TOKEN"));
     const gameGet = path.startsWith("game/") && data === undefined;
     for (;;) {
       if (this.abort.signal.aborted) throw cancelled();

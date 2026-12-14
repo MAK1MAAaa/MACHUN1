@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import type { WorkspaceResult } from "../src/accountTypes";
 import { importSourcePayload } from "../src/core/sources";
@@ -149,6 +150,8 @@ export class JpSourceManager {
   private async waitForIdentity(session: BrowserSession, provider: BrowserProvider, signal: AbortSignal): Promise<SourceIdentity> {
     const origin = new URL(provider.loginUrl).origin;
     const deadline = Date.now() + (this.options.bindTimeoutMs ?? 5 * 60_000);
+    const rejected = new Set<string>();
+    const unchanged = new Error("Waiting for new login credentials");
     let transientFailures = 0;
     while (Date.now() < deadline) {
       signal.throwIfAborted();
@@ -158,13 +161,24 @@ export class JpSourceManager {
       const portal = pages.findLast(page => isPortalPage(page.url(), origin));
       if (portal) {
         session.page = portal;
+        // A single verification may renew credentials or check multiple endpoints.
+        // Only remember hashes, scoped to this binding, after a definitive rejection.
+        const attempted = new Set<string>();
         try {
-          const identity = await provider.identify(session);
+          const identity = await provider.identify({
+            ...session,
+            checkLoginCredentials(...parts) {
+              const digest = createHash("sha256").update(JSON.stringify(parts)).digest("hex");
+              if (rejected.has(digest)) throw unchanged;
+              attempted.add(digest);
+            },
+          });
           if (Date.now() < deadline) return identity;
           break;
         } catch (error) {
           signal.throwIfAborted();
-          if (error instanceof SyncError && error.code === "AUTH_REQUIRED") {
+          if (error === unchanged || (error instanceof SyncError && error.code === "AUTH_REQUIRED")) {
+            for (const digest of attempted) rejected.add(digest);
             transientFailures = 0;
           } else {
             if (error instanceof SyncError && error.code !== "NETWORK_ERROR" && error.code !== "UPSTREAM_UNAVAILABLE") throw error;
