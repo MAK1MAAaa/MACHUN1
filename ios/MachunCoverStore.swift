@@ -6,6 +6,8 @@ final class MachunCoverStore {
     private static let maximumBytes = 5 * 1024 * 1024
     private static let parallelDownloads = 2
     private static let requestSpacing: TimeInterval = 0.35
+    private static let failureThreshold = 5
+    private static let cooldown: TimeInterval = 60
 
     private let directory: URL
     private let source = URL(string: "https://otoge-db.net/chunithm/jacket/")!
@@ -18,6 +20,7 @@ final class MachunCoverStore {
     private var inFlight: [String: Task<Data, Error>] = [:]
     private var retryAt = Date.distantPast
     private var nextRequestAt = Date.distantPast
+    private var consecutiveFailures = 0
     private var active = 0
     private var waiting: [CheckedContinuation<Void, Never>] = []
 
@@ -78,9 +81,6 @@ final class MachunCoverStore {
         var request = URLRequest(url: source.appendingPathComponent(filename))
         request.setValue(mimeType, forHTTPHeaderField: "Accept")
         let response = try await fetchImage(request)
-        guard response.status == 200, response.mimeType == mimeType, isCoverImage(response.data) else {
-            throw MachunServiceError("曲绘不可用或响应格式无效。")
-        }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try response.data.write(to: directory.appendingPathComponent(filename), options: .atomic)
         cached.insert(filename)
@@ -96,7 +96,15 @@ final class MachunCoverStore {
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
         formatter.dateFormat = "EEE',' dd MMM yyyy HH':'mm':'ss zzz"
         if let deadline = formatter.date(from: value), deadline > Date() { return deadline }
-        return Date().addingTimeInterval(60)
+        return Date().addingTimeInterval(Self.cooldown)
+    }
+
+    private func recordFailure() {
+        consecutiveFailures += 1
+        if consecutiveFailures >= Self.failureThreshold {
+            retryAt = max(retryAt, Date().addingTimeInterval(Self.cooldown))
+            consecutiveFailures = 0
+        }
     }
 
     private func fetchImage(_ request: URLRequest) async throws -> MachunHTTPResponse {
@@ -116,9 +124,22 @@ final class MachunCoverStore {
                 try await Task.sleep(for: .seconds(min(delay, 60)))
             }
             nextRequestAt = Date().addingTimeInterval(Self.requestSpacing)
-            let response = try await client.fetch(request)
-            if response.status != 429 { return response }
-            retryAt = max(retryAt, retryDeadline(response.retryAfter))
+            do {
+                let response = try await client.fetch(request)
+                if response.status == 429 {
+                    retryAt = max(retryAt, retryDeadline(response.retryAfter))
+                    recordFailure()
+                    continue
+                }
+                guard response.status == 200, response.mimeType == mimeType, isCoverImage(response.data) else {
+                    throw MachunServiceError("曲绘不可用或响应格式无效。")
+                }
+                consecutiveFailures = 0
+                return response
+            } catch {
+                if !Task.isCancelled { recordFailure() }
+                throw error
+            }
         }
         throw MachunServiceError("曲绘下载已限流，请稍后重试。")
     }

@@ -11,13 +11,15 @@ import { SyncError } from "./provider";
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
 const COVER_WORKERS = 2;
 const REQUEST_SPACING_MS = 350;
+const FAILURE_THRESHOLD = 5;
+const COOLDOWN_MS = 60_000;
 const DOWNLOAD_TIMEOUT_MS = 15_000;
 
 function retryDeadline(value: string | null): number {
   const now = Date.now();
   const header = value?.trim() ?? "";
   const at = /^\d+$/.test(header) ? now + Number(header) * 1000 : Date.parse(header);
-  return Number.isFinite(at) && at > now ? at : now + 60_000;
+  return Number.isFinite(at) && at > now ? at : now + COOLDOWN_MS;
 }
 
 class CoverRateLimit extends Error {
@@ -81,6 +83,7 @@ export class CoverCache {
   // Both regions and all three entry points share the same jacket host.
   private retryAt = 0;
   private nextRequestAt = 0;
+  private consecutiveFailures = 0;
   private active = 0;
   private readonly waiting: Array<() => void> = [];
 
@@ -276,8 +279,14 @@ export class CoverCache {
       }
       this.nextRequestAt = Date.now() + REQUEST_SPACING_MS;
       try {
-        return await downloadCover(this.fetcher, url, signal);
+        const data = await downloadCover(this.fetcher, url, signal);
+        this.consecutiveFailures = 0;
+        return data;
       } catch (error) {
+        if (!signal.aborted && ++this.consecutiveFailures >= FAILURE_THRESHOLD) {
+          this.retryAt = Math.max(this.retryAt, Date.now() + COOLDOWN_MS);
+          this.consecutiveFailures = 0;
+        }
         if (!(error instanceof CoverRateLimit)) throw error;
         this.retryAt = Math.max(this.retryAt, error.until);
         if (attempt >= 1) throw new SyncError("RATE_LIMITED", "曲绘下载已限流，请稍后重试。", 429);

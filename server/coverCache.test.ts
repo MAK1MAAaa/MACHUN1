@@ -21,6 +21,26 @@ async function setup() {
 }
 
 describe("cover cache", () => {
+  it("pauses a failing host after five consecutive errors, resetting the count on a valid image", async () => {
+    const charts = Array.from({ length: 8 }, (_, i) => ({ id: String(i), coverUrl: url(`${i}-track.jpg`) }));
+    let calls = 0;
+    const cache = new CoverCache(await setup(), charts, async () => {
+      if (++calls === 2) return new Response(jpeg);
+      if (calls % 2) throw new Error("offline");
+      return new Response("temporary failure", { status: 503 });
+    });
+    caches.push(cache);
+    await cache.start();
+    await vi.waitFor(async () => {
+      const status = await cache.status();
+      expect(status).toMatchObject({ state: "downloading", cached: 1, failed: 6 });
+      expect(status.retryAt).toBeGreaterThan(Date.now() + 58_000);
+    }, { timeout: 4000 });
+    await new Promise(resolve => setTimeout(resolve, 400));
+    expect(calls).toBe(7);
+    await cache.close();
+  });
+
   it("limits all foreground and batch misses together to two in flight and three starts per second", async () => {
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
