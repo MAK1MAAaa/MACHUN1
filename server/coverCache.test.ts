@@ -21,6 +21,35 @@ async function setup() {
 }
 
 describe("cover cache", () => {
+  it("limits all foreground and batch misses together to two in flight and three starts per second", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const charts = [1, 2, 3, 4].map(id => ({ id: String(id), coverUrl: url(`track${id}.jpg`) }));
+    const starts: number[] = [];
+    let active = 0, peak = 0;
+    const cache = new CoverCache(await setup(), charts, async () => {
+      starts.push(Date.now());
+      peak = Math.max(peak, ++active);
+      await gate;
+      active--;
+      return new Response(jpeg);
+    });
+    caches.push(cache);
+    const preview = cache.image("track3.jpg");
+    const exported = cache.image("track4.jpg");
+    await cache.start();
+    try {
+      await vi.waitFor(() => expect(starts).toHaveLength(2));
+      await new Promise(resolve => setTimeout(resolve, 400));
+      expect(starts).toHaveLength(2);
+    } finally { release(); }
+    await Promise.all([preview, exported]);
+    await vi.waitFor(async () => expect(await cache.status()).toMatchObject({ state: "complete", cached: 4 }));
+    expect(peak).toBe(2);
+    expect(starts).toHaveLength(4);
+    expect(starts.slice(1).every((at, index) => at - starts[index] >= 340)).toBe(true);
+  });
+
   it("pauses the entire host on 429, keeps local reads available and resumes the same image", async () => {
     const directory = await setup();
     await mkdir(directory);

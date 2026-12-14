@@ -4,7 +4,8 @@ import ImageIO
 @MainActor
 final class MachunCoverStore {
     private static let maximumBytes = 5 * 1024 * 1024
-    private static let parallelDownloads = 4
+    private static let parallelDownloads = 2
+    private static let requestSpacing: TimeInterval = 0.35
 
     private let directory: URL
     private let source = URL(string: "https://otoge-db.net/chunithm/jacket/")!
@@ -16,6 +17,9 @@ final class MachunCoverStore {
     private var batch: Task<Void, Never>?
     private var inFlight: [String: Task<Data, Error>] = [:]
     private var retryAt = Date.distantPast
+    private var nextRequestAt = Date.distantPast
+    private var active = 0
+    private var waiting: [CheckedContinuation<Void, Never>] = []
 
     init(directory: URL) {
         self.directory = directory
@@ -96,10 +100,22 @@ final class MachunCoverStore {
     }
 
     private func fetchImage(_ request: URLRequest) async throws -> MachunHTTPResponse {
+        if active < Self.parallelDownloads {
+            active += 1
+        } else {
+            await withCheckedContinuation { waiting.append($0) }
+        }
+        defer {
+            if waiting.isEmpty { active -= 1 }
+            else { waiting.removeFirst().resume() }
+        }
         for _ in 0..<2 {
-            while retryAt > Date() {
-                try await Task.sleep(for: .seconds(min(retryAt.timeIntervalSinceNow, 60)))
+            while true {
+                let delay = max(nextRequestAt, retryAt).timeIntervalSinceNow
+                if delay <= 0 { break }
+                try await Task.sleep(for: .seconds(min(delay, 60)))
             }
+            nextRequestAt = Date().addingTimeInterval(Self.requestSpacing)
             let response = try await client.fetch(request)
             if response.status != 429 { return response }
             retryAt = max(retryAt, retryDeadline(response.retryAfter))

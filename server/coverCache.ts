@@ -9,7 +9,8 @@ import type { CatalogChart } from "../src/types";
 import { SyncError } from "./provider";
 
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
-const COVER_WORKERS = 4;
+const COVER_WORKERS = 2;
+const REQUEST_SPACING_MS = 350;
 const DOWNLOAD_TIMEOUT_MS = 15_000;
 
 function retryDeadline(value: string | null): number {
@@ -79,6 +80,9 @@ export class CoverCache {
   private readonly shutdown = new AbortController();
   // Both regions and all three entry points share the same jacket host.
   private retryAt = 0;
+  private nextRequestAt = 0;
+  private active = 0;
+  private readonly waiting: Array<() => void> = [];
 
   constructor(private readonly directory: string, charts: readonly Pick<CatalogChart, "id" | "coverUrl">[], private readonly fetcher = fetch) {
     for (const { id, coverUrl } of charts) {
@@ -250,11 +254,27 @@ export class CoverCache {
 
   private async fetchImage(url: string): Promise<Buffer> {
     const { signal } = this.shutdown;
+    // Limit cache misses only. A released slot is handed directly to the next caller.
+    if (this.active < COVER_WORKERS) this.active++;
+    else await new Promise<void>(resolve => this.waiting.push(resolve));
+    try {
+      return await this.fetchWithRetry(url, signal);
+    } finally {
+      const resume = this.waiting.shift();
+      if (resume) resume();
+      else this.active--;
+    }
+  }
+
+  private async fetchWithRetry(url: string, signal: AbortSignal): Promise<Buffer> {
     for (let attempt = 0; ; attempt++) {
-      while (this.retryAt > Date.now()) {
-        await sleep(Math.min(this.retryAt - Date.now(), 60_000), undefined, { signal });
+      for (;;) {
+        signal.throwIfAborted();
+        const delay = Math.max(this.nextRequestAt, this.retryAt) - Date.now();
+        if (delay <= 0) break;
+        await sleep(Math.min(delay, 60_000), undefined, { signal });
       }
-      signal.throwIfAborted();
+      this.nextRequestAt = Date.now() + REQUEST_SPACING_MS;
       try {
         return await downloadCover(this.fetcher, url, signal);
       } catch (error) {
