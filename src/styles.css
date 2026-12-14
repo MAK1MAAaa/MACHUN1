@@ -68,8 +68,9 @@
   --motion-base: 220ms;
 }
 
-* { box-sizing: border-box; }
-html { scroll-behavior: smooth; scrollbar-gutter: stable; }
+* { box-sizing: border-box; scrollbar-width: none; }
+::-webkit-scrollbar { display: none; width: 0; height: 0; }
+html { scroll-behavior: smooth; }
 
 body {
   margin: 0;
@@ -100,10 +101,6 @@ button, a {
 ::selection {
   color: #ffffff;
   background: var(--cyan);
-}
-* {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
 }
 
 /* Cover Image */

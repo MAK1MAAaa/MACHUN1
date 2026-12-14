@@ -109,6 +109,7 @@ it('identifies Otogame and syncs history for the bound main card', async () => {
     '/api/aime/card': reply([{ id: 7, is_main: true }]),
     '/api/aime/token/id': reply({ id_token: 'current-card-token' }),
     '/api/game/chunithm/playlog': reply({ data: [play], pagination: { page: 1, total_page: 1, total: 1 } }),
+    '/api/game/chunithm/rating': reply({ base_rating_list: [play], new_rating_list: [], next_rating_list: [play] }),
   });
   const bound = await adapter.run('otogame', 'identify', null);
   expect(bound).toEqual({ ok: true, value: { id: '42', cardId: '7', label: 'Player · 主卡 7' } });
@@ -118,4 +119,10 @@ it('identifies Otogame and syncs history for the bound main card', async () => {
   const history = fetch.mock.calls.filter(([endpoint]) => endpoint.pathname === '/api/game/chunithm/playlog');
   expect(history).toHaveLength(2);
   expect(history[0][1]).toMatchObject({ headers: { Authorization: 'Bearer current-card-token' } });
+  fetch.mockClear();
+  await expect(adapter.run('otogame', 'b50', bound.value)).resolves.toEqual({
+    ok: true, value: [{ musicId: '100', music: { name: 'A Song' }, difficulty: 3, score: 1_005_000 }],
+  });
+  expect(fetch.mock.calls.map(([url]) => url.pathname).filter(path => path.startsWith('/api/game/')))
+    .toEqual(['/api/game/chunithm/rating']);
 });

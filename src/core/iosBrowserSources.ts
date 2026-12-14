@@ -36,7 +36,7 @@ export function createIosBrowserSources(
   let loading: Promise<Map<BrowserSource, Slot>> | undefined;
   let historyWrites: Promise<unknown> = Promise.resolve();
 
-  async function portal<T>(action: 'identity' | 'bind' | 'cancel' | 'unbind' | 'sync', source: BrowserSource): Promise<T> {
+  async function portal<T>(action: 'identity' | 'bind' | 'cancel' | 'unbind' | 'sync' | 'syncB50', source: BrowserSource): Promise<T> {
     let reply: PortalReply<T>;
     try {
       reply = await call<PortalReply<T>>(`portal.${action}`, { source });
@@ -132,14 +132,14 @@ export function createIosBrowserSources(
         return structuredClone(slot.connection);
       });
     },
-    async sync(source: BrowserSource): Promise<SyncResult> {
+    async sync(source: BrowserSource, mode?: 'b50'): Promise<SyncResult> {
       const slot = (await slots()).get(source)!;
       const identity = slot.connection.identity;
       if (!identity) throw new SyncError('NOT_BOUND', '请先绑定该来源。', 409);
       if (slot.connection.status === 'auth_required') throw new SyncError('AUTH_REQUIRED', '请重新登录该来源。', 401);
       const task = operate(slot, 'sync', async () => {
         await remember(slot.connection).catch(() => undefined);
-        const payload = await portal<unknown>('sync', source);
+        const payload = await portal<unknown>(mode === 'b50' ? 'syncB50' : 'sync', source);
         const currentIdentity = await portal<SourceIdentity | null>('identity', source);
         if (!currentIdentity) throw new SyncError('AUTH_REQUIRED', '请重新登录该来源。', 401);
         requireIdentity(currentIdentity, identity);

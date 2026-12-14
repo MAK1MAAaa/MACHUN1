@@ -30,10 +30,10 @@
   "constantSource": "https://api.chunisupport.net/internal/songs",
   "constantSourceGuide": "https://docs.chunisupport.net/api/songs/",
   "constantSourceRevision": {
-    "updated_at": "2026-12-10T19:07:23+09:00",
-    "revision": 1117
+    "updated_at": "2026-12-14T09:04:15+09:00",
+    "revision": 1624
   },
-  "constantSourceSha256": "89bb066c42035d9de160cf87ac5b9f1bef9156adfcc53d95e2357c0316604074",
+  "constantSourceSha256": "8239923333c9019004758a34a9aaf27568cbb948dddafc5c24ee03e2fec881b7",
   "constantSupplementPolicy": "优先采用 ChuniSupport 已确认且符合世嘉标级的定数。截图仅补录曲目、难度、改动前定数和当前标级均可核对的精确数值。其余谱面在标级匹配时沿用旧定数，未确认的新增或改级谱面记为 null。",
   "constantSupplement": {
     "source": "用户提供的 MATE PLUS 升降格截图",
@@ -42,12 +42,28 @@
       "122:MAS": "https://docs.google.com/spreadsheets/d/1xiRmrbR_IJ_RfqcLmAW3Q0m75lL6W7xtkMC5OOtp844/edit?gid=1700582700"
     },
     "confirmedByChuniSupport": [
-      "2987:MAS",
+      "2296:MAS",
       "2356:MAS",
+      "2987:MAS",
+      "99:ULT",
+      "618:EXP",
       "982:EXP",
+      "2515:MAS",
+      "2750:MAS",
       "1013:MAS",
+      "122:MAS",
+      "2233:EXP",
+      "2913:MAS",
+      "2203:MAS",
       "177:MAS",
-      "2295:EXP"
+      "989:MAS",
+      "2295:EXP",
+      "2661:MAS",
+      "2813:MAS",
+      "47:MAS",
+      "1058:EXP",
+      "698:MAS",
+      "710:MAS"
     ],
     "values": {
       "2296:MAS": 14.7,
@@ -77,17 +93,15 @@
     }
   },
   "constantAudit": {
-    "verifiedOn": "2026-12-10",
-    "support": 5097,
-    "supplement": 18,
-    "previous": 1847,
-    "unknown": 4,
-    "changedConfirmed": 52,
-    "changedFromPrevious": 70,
+    "verifiedOn": "2026-12-14",
+    "support": 5597,
+    "supplement": 2,
+    "previous": 1365,
+    "unknown": 2,
+    "changedConfirmed": 70,
+    "changedFromPrevious": 72,
     "unresolvedKeys": [
       "3003:MAS",
-      "2990:MAS",
-      "278:MAS",
       "160:MAS"
     ],
     "carriedForwardFrom": "2026-12-05"
@@ -209,7 +223,7 @@
       "BAS": 0,
       "ADV": 0,
       "EXP": 0,
-      "MAS": 4,
+      "MAS": 2,
       "ULT": 0
     },
     "additionalPublishedKeys": [
@@ -276,50 +290,44 @@
       "2675"
     ],
     "addedCharts": 109,
-    "removedCharts": 101,
-    "pendingCoverSongIds": [],
-    "bundledCoverSongIds": [
-      "3115",
-      "3116",
-      "3099",
-      "3100",
-      "3101",
-      "3187",
-      "3102",
-      "3103",
-      "3104",
-      "3105",
-      "3188",
-      "3106",
-      "3107",
-      "3119",
-      "3120",
-      "3121",
-      "3122",
-      "3096",
-      "3108",
-      "3131",
-      "3097",
-      "3109",
-      "3110",
-      "3111",
-      "3112",
-      "3195",
-      "3114"
-    ]
+    "removedCharts": 101
   },
   "noteDesignerSource": {
     "songsUrl": "https://static.chunisupport.net/v1/songs.json",
-    "sha256": "0ccc1e0b91ea3684ed72eb4af61940f1d7f3506210548d7e311f5b1b8fb67375",
+    "sha256": "88b50bae05a6001b9ce662c6ad56ce214ae9255a0da2552f412f7fa3901a8e40",
     "missing": [
-      "3116:EXP",
       "3109:EXP",
       "3110:EXP",
       "3111:EXP",
-      "3111:MAS",
-      "3195:EXP",
       "3114:EXP",
       "3114:MAS"
     ]
+  },
+  "matePlusMetadata": {
+    "source": "https://api.chunisupport.net/internal/songs",
+    "revision": 1624,
+    "verifiedOn": "2026-12-14",
+    "missingBpmSongIds": [
+      "3099",
+      "3111",
+      "3114"
+    ],
+    "missingNoteTotals": [
+      "3109:BAS",
+      "3109:ADV",
+      "3109:EXP",
+      "3110:EXP",
+      "3111:EXP",
+      "3112:EXP",
+      "3114:EXP"
+    ]
+  },
+  "matePlusCoverSource": {
+    "checkedAt": "2026-12-14",
+    "commit": "4405d79d4a35d559fb15555b761dfe1f6f9a09c0",
+    "committedAt": "2026-12-11T06:49:02Z",
+    "snapshot": "https://raw.githubusercontent.com/zvuc/otoge-db/4405d79d4a35d559fb15555b761dfe1f6f9a09c0/chunithm/data/music-ex.json",
+    "sha256": "ec3ecbad95a0691706d6cede5cdedc78b373e878a040eaa23e5baa5d58f72f88",
+    "songs": 27
   }
 }

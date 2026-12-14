@@ -7,7 +7,7 @@ import type { CoverCache } from "./coverCache";
 import type { SourceManager } from "./manager";
 import { safeError } from "./manager";
 import type { JpSourceManager } from "./jpSourceManager";
-import { SyncError } from "./provider";
+import { portalSyncMode, SyncError } from "./provider";
 import type { WorkspaceRepository } from "./workspace";
 import type { CatalogSnapshot } from "../src/accountTypes";
 
@@ -22,7 +22,7 @@ interface RegionServices {
 }
 
 export interface HttpOptions extends RegionServices {
-  covers?: Pick<CoverCache, "status" | "start" | "lookup">;
+  covers?: Pick<CoverCache, "status" | "start" | "image">;
   regions?: Partial<Record<WorkspaceRegion, () => RegionServices>>;
   distDirectory?: string;
   additionalOrigins?: string[];
@@ -104,16 +104,13 @@ export function createAppServer(options: HttpOptions) {
         const filename = /^\/api\/covers\/([A-Za-z0-9_-]+\.jpg)$/.exec(path)?.[1];
         if (!filename) throw new SyncError("NOT_FOUND", "封面不存在。", 404);
         if (method !== "GET" && method !== "HEAD") throw new SyncError("METHOD_NOT_ALLOWED", "不支持该请求方法。", 405);
-        const cover = await options.covers.lookup(filename);
-        if (!cover) throw new SyncError("NOT_FOUND", "封面不存在。", 404);
-        const headers = { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
-        if (cover.data) {
-          response.writeHead(200, { ...headers, "Content-Type": "image/jpeg", "Content-Length": cover.data.length, "Cache-Control": "private, max-age=86400" });
-          response.end(method === "HEAD" ? undefined : cover.data);
-        } else {
-          response.writeHead(302, { ...headers, Location: cover.url, "Cache-Control": "no-store" });
-          response.end();
-        }
+        const data = await options.covers.image(filename);
+        if (!data) throw new SyncError("NOT_FOUND", "封面不存在。", 404);
+        response.writeHead(200, {
+          "Content-Type": "image/jpeg", "Content-Length": data.length, "Cache-Control": "private, max-age=86400",
+          "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+        });
+        response.end(method === "HEAD" ? undefined : data);
         return;
       }
       const services = region === DEFAULT_WORKSPACE_REGION ? options : options.regions?.[region]?.();
@@ -153,14 +150,14 @@ export function createAppServer(options: HttpOptions) {
       write();
       const input = await body(request);
       if (browserSource && browserManager) {
-        if (Object.keys(input).length) throw new SyncError("INVALID_REQUEST", "网页登录操作无需参数。", 400);
+        const mode = portalSyncMode(browserSource, action, input);
         const manager = await browserManager();
         if (action === "bind") {
           json(response, 202, { connection: await manager.bind(browserSource) });
         } else if (action === "binding") {
           json(response, 200, { connection: await manager.unbind(browserSource) });
         } else {
-          json(response, 200, await manager.sync(browserSource));
+          json(response, 200, await manager.sync(browserSource, mode));
         }
         return;
       }

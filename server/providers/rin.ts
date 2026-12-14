@@ -67,7 +67,10 @@ async function createClient(session: ProviderSession) {
   }
 
   async function request(path: string): Promise<unknown> {
-    const send = () => requestJson(session, `${PORTAL}${path}`, { headers: headers() });
+    const send = () => {
+      session.checkLoginCredentials?.(account.tokenType, account.accessToken, account.refreshToken);
+      return requestJson(session, `${PORTAL}${path}`, { headers: headers() });
+    };
     let result = await send();
     if (result.status === 401 || statusCode(result.payload) === 94011) {
       await refresh();

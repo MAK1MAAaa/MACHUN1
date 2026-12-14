@@ -4,7 +4,10 @@ import ImageIO
 @MainActor
 final class MachunCoverStore {
     private static let maximumBytes = 5 * 1024 * 1024
-    private static let parallelDownloads = 4
+    private static let parallelDownloads = 2
+    private static let requestSpacing: TimeInterval = 0.35
+    private static let failureThreshold = 5
+    private static let cooldown: TimeInterval = 60
 
     private let directory: URL
     private let source = URL(string: "https://otoge-db.net/chunithm/jacket/")!
@@ -14,6 +17,12 @@ final class MachunCoverStore {
     private var failed = Set<String>()
     private var state = "idle"
     private var batch: Task<Void, Never>?
+    private var inFlight: [String: Task<Data, Error>] = [:]
+    private var retryAt = Date.distantPast
+    private var nextRequestAt = Date.distantPast
+    private var consecutiveFailures = 0
+    private var active = 0
+    private var waiting: [CheckedContinuation<Void, Never>] = []
 
     init(directory: URL) {
         self.directory = directory
@@ -29,12 +38,14 @@ final class MachunCoverStore {
     }
 
     func status(filenames: Set<String>) -> [String: Any] {
-        [
+        var result: [String: Any] = [
             "state": state,
             "total": filenames.count,
             "cached": filenames.intersection(cached).count,
             "failed": filenames.intersection(failed).count,
         ]
+        if retryAt > Date() { result["retryAt"] = retryAt.timeIntervalSince1970 * 1000 }
+        return result
     }
 
     func start(filenames: Set<String>) -> [String: Any] {
@@ -57,24 +68,83 @@ final class MachunCoverStore {
 
     func image(filename: String) async throws -> Data {
         guard supports(filename) else { throw MachunServiceError("曲绘路径无效。") }
+        if let pending = inFlight[filename] { return try await pending.value }
         if let data = cachedImage(filename) { return data }
+        // A disappearing WebKit image must not cancel a concurrent export or batch download.
+        let download = Task { try await downloadImage(filename) }
+        inFlight[filename] = download
+        defer { inFlight[filename] = nil }
+        return try await download.value
+    }
 
+    private func downloadImage(_ filename: String) async throws -> Data {
         var request = URLRequest(url: source.appendingPathComponent(filename))
         request.setValue(mimeType, forHTTPHeaderField: "Accept")
-        let response = try await client.fetch(request)
-        guard response.status == 200, response.mimeType == mimeType, isCoverImage(response.data) else {
-            throw MachunServiceError("曲绘不可用或响应格式无效。")
-        }
+        let response = try await fetchImage(request)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try response.data.write(to: directory.appendingPathComponent(filename), options: .atomic)
+        cached.insert(filename)
+        failed.remove(filename)
         return response.data
     }
 
-    private func downloadAll(_ filenames: [String]) async {
-        do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        } catch {
-            failed.formUnion(filenames)
-            return
+    private func retryDeadline(_ header: String?) -> Date {
+        let value = header?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if let seconds = Int(value), seconds > 0 { return Date().addingTimeInterval(TimeInterval(seconds)) }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "EEE',' dd MMM yyyy HH':'mm':'ss zzz"
+        if let deadline = formatter.date(from: value), deadline > Date() { return deadline }
+        return Date().addingTimeInterval(Self.cooldown)
+    }
+
+    private func recordFailure() {
+        consecutiveFailures += 1
+        if consecutiveFailures >= Self.failureThreshold {
+            retryAt = max(retryAt, Date().addingTimeInterval(Self.cooldown))
+            consecutiveFailures = 0
         }
+    }
+
+    private func fetchImage(_ request: URLRequest) async throws -> MachunHTTPResponse {
+        if active < Self.parallelDownloads {
+            active += 1
+        } else {
+            await withCheckedContinuation { waiting.append($0) }
+        }
+        defer {
+            if waiting.isEmpty { active -= 1 }
+            else { waiting.removeFirst().resume() }
+        }
+        for _ in 0..<2 {
+            while true {
+                let delay = max(nextRequestAt, retryAt).timeIntervalSinceNow
+                if delay <= 0 { break }
+                try await Task.sleep(for: .seconds(min(delay, 60)))
+            }
+            nextRequestAt = Date().addingTimeInterval(Self.requestSpacing)
+            do {
+                let response = try await client.fetch(request)
+                if response.status == 429 {
+                    retryAt = max(retryAt, retryDeadline(response.retryAfter))
+                    recordFailure()
+                    continue
+                }
+                guard response.status == 200, response.mimeType == mimeType, isCoverImage(response.data) else {
+                    throw MachunServiceError("曲绘不可用或响应格式无效。")
+                }
+                consecutiveFailures = 0
+                return response
+            } catch {
+                if !Task.isCancelled { recordFailure() }
+                throw error
+            }
+        }
+        throw MachunServiceError("曲绘下载已限流，请稍后重试。")
+    }
+
+    private func downloadAll(_ filenames: [String]) async {
         await withTaskGroup(of: Void.self) { group in
             var remaining = filenames.makeIterator()
             for _ in 0..<Self.parallelDownloads {
@@ -89,11 +159,7 @@ final class MachunCoverStore {
 
     private func saveImage(_ filename: String) async {
         do {
-            let data = try await image(filename: filename)
-            try Task.checkCancellation()
-            try data.write(to: directory.appendingPathComponent(filename), options: .atomic)
-            cached.insert(filename)
-            failed.remove(filename)
+            _ = try await image(filename: filename)
         } catch {
             if !cached.contains(filename) { failed.insert(filename) }
         }

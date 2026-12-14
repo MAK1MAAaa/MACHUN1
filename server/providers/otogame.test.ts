@@ -45,8 +45,8 @@ function setup(handler?: (path: string, options: RequestOptions) => Reply | unde
   const fetch = vi.fn(async (url: string, options: RequestOptions) => {
     const path = url.slice(`${ORIGIN}/api/`.length);
     if (path.startsWith("game/")) gameRequests.push({ at: Date.now(), url });
-    if (path.startsWith("game/") && !path.startsWith("game/chunithm/playlog?")) {
-      throw new Error(`Unexpected non-history route ${path}`);
+    if (path.startsWith("game/") && !path.startsWith("game/chunithm/playlog?") && path !== "game/chunithm/rating") {
+      throw new Error(`Unexpected game route ${path}`);
     }
     let response = handler?.(path, options);
     if (!response && path === "aime/user/me") response = { data: { user: { net_id: 42, name: "Player" } } };
@@ -81,6 +81,51 @@ function pageReply(entries: unknown[], page = 1, total = entries.length): Reply 
 }
 
 describe("Otogame browser provider", () => {
+  it("reads only B30 and N20 with the verified card, without requesting history or importing runners-up", async () => {
+    const base = { music: { music_id: 2537, name: "GIGA BLAST" }, difficulty: 3, score: 1_007_571, rating: 1710 };
+    const recent = { music: { musicId: "3410", name: "Newest" }, difficulty: 4, score: 1_009_500, is_all_justice: true };
+    const { session, gameRequests, fetch } = setup(path => path === "game/chunithm/rating"
+      ? { data: { base_rating_list: [base], new_rating_list: [recent], next_rating_list: [recent], new_next_rating_list: [base] } }
+      : undefined);
+    await expect(otogameProvider.fetchScores(session, identity, undefined, "b50")).resolves.toEqual([
+      { musicId: "2537", music: { name: "GIGA BLAST" }, difficulty: 3, score: 1_007_571 },
+      { musicId: "3410", music: { name: "Newest" }, difficulty: 4, score: 1_009_500, combo: "aj" },
+    ]);
+    expect(gameRequests.map(item => item.url)).toEqual([`${ORIGIN}/api/game/chunithm/rating`]);
+    expect(fetch).toHaveBeenCalledWith(gameRequests[0].url, expect.objectContaining({
+      method: "GET", headers: expect.objectContaining({ Authorization: "Bearer current-id-secret" }),
+    }));
+  });
+
+  it.each([200, 403])("reports B50 plan restrictions on HTTP %i without falling back to playlogs", async status => {
+    const { session, gameRequests } = setup(path => path === "game/chunithm/rating" ? { code: "charge-03", status } : undefined);
+    await expect(otogameProvider.fetchScores(session, identity, undefined, "b50")).rejects.toMatchObject({
+      code: "B50_UNAVAILABLE", message: expect.stringContaining("帝企鹅"),
+    });
+    expect(gameRequests).toHaveLength(1);
+  });
+
+  it.each([
+    { baseRatingList: [] },
+    { baseRatingList: [], newRatingList: [{ music: { name: "Invalid" }, difficulty: 3, score: 1_010_001 }] },
+    { baseRatingList: [], newRatingList: Array(21).fill(play("overflow", 1)) },
+  ])("rejects malformed B50 responses without using partial scores", async data => {
+    const { session } = setup(path => path === "game/chunithm/rating" ? { data } : undefined);
+    await expect(otogameProvider.fetchScores(session, identity, undefined, "b50")).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+  });
+
+  it("rejects B50 if the main card changes while fetching ratings", async () => {
+    let changed = false;
+    const { session } = setup(path => {
+      if (path === "game/chunithm/rating") {
+        changed = true;
+        return { data: { baseRatingList: [], newRatingList: [] } };
+      }
+      if (path === "aime/card" && changed) return { data: [{ id: 8, is_main: true }] };
+    });
+    await expect(otogameProvider.fetchScores(session, identity, undefined, "b50")).rejects.toMatchObject({ code: "IDENTITY_CHANGED" });
+  });
+
   it("verifies the account and current main card from the API instead of cached USER_INFO", async () => {
     const { session, fetch, storage } = setup();
     await expect(otogameProvider.identify(session)).resolves.toEqual(identity);

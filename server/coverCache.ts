@@ -2,14 +2,29 @@ import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { link, lstat, mkdir, open, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import type { CoverDownloadStatus } from "../src/coverTypes";
 import { catalogCoverFilename } from "../src/core/catalogCoverFilename";
 import type { CatalogChart } from "../src/types";
 import { SyncError } from "./provider";
 
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
-const COVER_WORKERS = 4;
+const COVER_WORKERS = 2;
+const REQUEST_SPACING_MS = 350;
+const FAILURE_THRESHOLD = 5;
+const COOLDOWN_MS = 60_000;
 const DOWNLOAD_TIMEOUT_MS = 15_000;
+
+function retryDeadline(value: string | null): number {
+  const now = Date.now();
+  const header = value?.trim() ?? "";
+  const at = /^\d+$/.test(header) ? now + Number(header) * 1000 : Date.parse(header);
+  return Number.isFinite(at) && at > now ? at : now + COOLDOWN_MS;
+}
+
+class CoverRateLimit extends Error {
+  constructor(readonly until: number) { super("Cover host rate limited"); }
+}
 
 interface CoverSource {
   url: string;
@@ -27,6 +42,10 @@ async function downloadCover(fetcher: typeof fetch, url: string, signal: AbortSi
     redirect: "error",
     signal: AbortSignal.any([signal, AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)]),
   });
+  if (response.status === 429) {
+    void response.body?.cancel().catch(() => undefined);
+    throw new CoverRateLimit(retryDeadline(response.headers.get("Retry-After")));
+  }
   if (!response.ok || !response.body || Number(response.headers.get("content-length")) > MAX_COVER_BYTES) {
     await response.body?.cancel();
     throw new Error("Invalid cover response");
@@ -56,10 +75,17 @@ export class CoverCache {
   private readonly filenames = new Set<string>();
   private readonly cached = new Set<string>();
   private readonly failures = new Set<string>();
+  private readonly inFlight = new Map<string, Promise<Buffer>>();
   private state: CoverDownloadStatus["state"] = "idle";
   private initialScan?: Promise<void>;
   private job?: Promise<void>;
   private readonly shutdown = new AbortController();
+  // Both regions and all three entry points share the same jacket host.
+  private retryAt = 0;
+  private nextRequestAt = 0;
+  private consecutiveFailures = 0;
+  private active = 0;
+  private readonly waiting: Array<() => void> = [];
 
   constructor(private readonly directory: string, charts: readonly Pick<CatalogChart, "id" | "coverUrl">[], private readonly fetcher = fetch) {
     for (const { id, coverUrl } of charts) {
@@ -102,7 +128,8 @@ export class CoverCache {
   }
 
   private snapshot(): CoverDownloadStatus {
-    return { state: this.state, total: this.filenames.size, cached: this.cached.size, failed: this.failures.size };
+    return { state: this.state, total: this.filenames.size, cached: this.cached.size, failed: this.failures.size,
+      ...(this.retryAt > Date.now() ? { retryAt: this.retryAt } : {}) };
   }
 
   async status(): Promise<CoverDownloadStatus> {
@@ -116,7 +143,7 @@ export class CoverCache {
     if (this.job) return this.snapshot();
     this.state = "downloading";
     this.failures.clear();
-    this.job = this.downloadAll(this.shutdown.signal).catch(() => {
+    this.job = this.downloadAll().catch(() => {
       for (const filename of this.filenames) {
         if (!this.cached.has(filename)) this.failures.add(filename);
       }
@@ -131,6 +158,7 @@ export class CoverCache {
     this.shutdown.abort();
     await this.initialScan;
     await this.job;
+    await Promise.allSettled(this.inFlight.values());
   }
 
   async lookup(sourceName: string): Promise<{ url: string; data: Buffer | null } | undefined> {
@@ -177,7 +205,7 @@ export class CoverCache {
       } finally {
         await file.close();
       }
-    } catch { /* An unreadable cover can be served from its original URL. */ }
+    } catch { /* Treat unreadable entries as a cache miss. */ }
     return null;
   }
 
@@ -192,28 +220,87 @@ export class CoverCache {
     await Promise.all(Array.from({ length: COVER_WORKERS }, worker));
   }
 
-  private async downloadAll(signal: AbortSignal): Promise<void> {
+  async image(sourceName: string): Promise<Buffer | undefined> {
+    const source = this.sources.get(sourceName);
+    if (!source) return;
+    const pending = this.inFlight.get(sourceName);
+    if (pending) return pending;
+    const task = this.load(sourceName, source).finally(() => this.inFlight.delete(sourceName));
+    this.inFlight.set(sourceName, task);
+    return task;
+  }
+
+  private async load(sourceName: string, source: CoverSource): Promise<Buffer> {
+    const cover = await this.lookup(sourceName);
+    if (cover?.data && source.filenames.length === 1 && this.cached.has(source.filenames[0])) return cover.data;
+
+    const signal = this.shutdown.signal;
+    signal.throwIfAborted();
     await mkdir(this.directory, { recursive: true, mode: 0o700 });
     if (!(await lstat(this.directory)).isDirectory()) throw new Error("Cover cache must be a directory");
-    await this.forEachSource(async (sourceName, { url, filenames }) => {
-      let download: Promise<Buffer> | undefined;
-      for (const filename of filenames) {
-        if (signal.aborted) return;
-        try {
-          if (await this.read(filename)) continue;
-          download ??= this.readLegacy(sourceName).then(data => data ?? downloadCover(this.fetcher, url, signal));
-          const data = await download;
-          signal.throwIfAborted();
-          const temporary = join(this.directory, `.${filename}.${randomUUID()}.tmp`);
-          try {
-            await writeFile(temporary, data, { flag: "wx", mode: 0o600 });
-            if (!(await this.read(filename))) await rename(temporary, join(this.directory, filename));
-          } finally {
-            await rm(temporary, { force: true });
-          }
-          this.cached.add(filename);
-        } catch {
-          if (!signal.aborted && !this.cached.has(filename)) this.failures.add(filename);
+    const data = cover?.data ?? await this.fetchImage(source.url);
+    signal.throwIfAborted();
+    for (const filename of source.filenames) {
+      if (await this.read(filename)) continue;
+      const temporary = join(this.directory, `.${filename}.${randomUUID()}.tmp`);
+      try {
+        await writeFile(temporary, data, { flag: "wx", mode: 0o600 });
+        if (!(await this.read(filename))) await rename(temporary, join(this.directory, filename));
+        this.cached.add(filename);
+        this.failures.delete(filename);
+      } finally {
+        await rm(temporary, { force: true });
+      }
+    }
+    return data;
+  }
+
+  private async fetchImage(url: string): Promise<Buffer> {
+    const { signal } = this.shutdown;
+    // Limit cache misses only. A released slot is handed directly to the next caller.
+    if (this.active < COVER_WORKERS) this.active++;
+    else await new Promise<void>(resolve => this.waiting.push(resolve));
+    try {
+      return await this.fetchWithRetry(url, signal);
+    } finally {
+      const resume = this.waiting.shift();
+      if (resume) resume();
+      else this.active--;
+    }
+  }
+
+  private async fetchWithRetry(url: string, signal: AbortSignal): Promise<Buffer> {
+    for (let attempt = 0; ; attempt++) {
+      for (;;) {
+        signal.throwIfAborted();
+        const delay = Math.max(this.nextRequestAt, this.retryAt) - Date.now();
+        if (delay <= 0) break;
+        await sleep(Math.min(delay, 60_000), undefined, { signal });
+      }
+      this.nextRequestAt = Date.now() + REQUEST_SPACING_MS;
+      try {
+        const data = await downloadCover(this.fetcher, url, signal);
+        this.consecutiveFailures = 0;
+        return data;
+      } catch (error) {
+        if (!signal.aborted && ++this.consecutiveFailures >= FAILURE_THRESHOLD) {
+          this.retryAt = Math.max(this.retryAt, Date.now() + COOLDOWN_MS);
+          this.consecutiveFailures = 0;
+        }
+        if (!(error instanceof CoverRateLimit)) throw error;
+        this.retryAt = Math.max(this.retryAt, error.until);
+        if (attempt >= 1) throw new SyncError("RATE_LIMITED", "曲绘下载已限流，请稍后重试。", 429);
+      }
+    }
+  }
+
+  private async downloadAll(): Promise<void> {
+    await this.forEachSource(async (sourceName, { filenames }) => {
+      try {
+        await this.image(sourceName);
+      } catch {
+        for (const filename of filenames) {
+          if (!this.shutdown.signal.aborted && !this.cached.has(filename)) this.failures.add(filename);
         }
       }
     });

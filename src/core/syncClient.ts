@@ -63,8 +63,11 @@ export function createSyncClient(fetcher: typeof fetch = fetch, signal?: () => A
         `/${source}/bind`, "POST", source === SYNC_SOURCE ? { token: normalized } : {},
       )).connection;
     },
-    sync(source: ExternalScoreSource = SYNC_SOURCE): Promise<SyncResult> {
-      return request<SyncResult>(`/${source}/sync`, "POST");
+    async sync(source: ExternalScoreSource = SYNC_SOURCE, mode?: "b50"): Promise<SyncResult> {
+      if (mode !== undefined && (mode !== "b50" || source !== "otogame")) {
+        throw new SyncClientError("invalid_mode", "该来源不支持此同步模式。");
+      }
+      return request<SyncResult>(`/${source}/sync`, "POST", mode ? { mode } : {});
     },
     async unbind(source: ExternalScoreSource = SYNC_SOURCE): Promise<SourceConnection> {
       return (await request<{ connection: SourceConnection }>(`/${source}/binding`, "DELETE")).connection;

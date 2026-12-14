@@ -254,6 +254,7 @@ struct MachunHTTPResponse: Sendable {
     let data: Data
     let status: Int
     let mimeType: String?
+    var retryAfter: String?
 }
 
 actor MachunHTTPClient {
@@ -277,6 +278,11 @@ actor MachunHTTPClient {
 
     func fetch(_ request: URLRequest) async throws -> MachunHTTPResponse {
         let (bytes, response) = try await session.bytes(for: request)
+        if let http = response as? HTTPURLResponse, http.statusCode == 429 {
+            bytes.task.cancel()
+            return MachunHTTPResponse(data: Data(), status: 429, mimeType: http.mimeType,
+                                      retryAfter: http.value(forHTTPHeaderField: "Retry-After"))
+        }
         guard let http = response as? HTTPURLResponse, http.expectedContentLength <= Int64(limit) else {
             bytes.task.cancel()
             throw MachunServiceError("网络响应无效或超出大小限制。")

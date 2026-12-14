@@ -13,7 +13,6 @@
   color: var(--text);
   background: linear-gradient(var(--surface-hover), var(--surface-solid) 180px);
   box-shadow: var(--shadow-modal);
-  scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
 }
 
 .song-details-close {

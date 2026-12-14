@@ -21,6 +21,123 @@ async function setup() {
 }
 
 describe("cover cache", () => {
+  it("pauses a failing host after five consecutive errors, resetting the count on a valid image", async () => {
+    const charts = Array.from({ length: 8 }, (_, i) => ({ id: String(i), coverUrl: url(`${i}-track.jpg`) }));
+    let calls = 0;
+    const cache = new CoverCache(await setup(), charts, async () => {
+      if (++calls === 2) return new Response(jpeg);
+      if (calls % 2) throw new Error("offline");
+      return new Response("temporary failure", { status: 503 });
+    });
+    caches.push(cache);
+    await cache.start();
+    await vi.waitFor(async () => {
+      const status = await cache.status();
+      expect(status).toMatchObject({ state: "downloading", cached: 1, failed: 6 });
+      expect(status.retryAt).toBeGreaterThan(Date.now() + 58_000);
+    }, { timeout: 4000 });
+    await new Promise(resolve => setTimeout(resolve, 400));
+    expect(calls).toBe(7);
+    await cache.close();
+  });
+
+  it("limits all foreground and batch misses together to two in flight and three starts per second", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const charts = [1, 2, 3, 4].map(id => ({ id: String(id), coverUrl: url(`track${id}.jpg`) }));
+    const starts: number[] = [];
+    let active = 0, peak = 0;
+    const cache = new CoverCache(await setup(), charts, async () => {
+      starts.push(Date.now());
+      peak = Math.max(peak, ++active);
+      await gate;
+      active--;
+      return new Response(jpeg);
+    });
+    caches.push(cache);
+    const preview = cache.image("track3.jpg");
+    const exported = cache.image("track4.jpg");
+    await cache.start();
+    try {
+      await vi.waitFor(() => expect(starts).toHaveLength(2));
+      await new Promise(resolve => setTimeout(resolve, 400));
+      expect(starts).toHaveLength(2);
+    } finally { release(); }
+    await Promise.all([preview, exported]);
+    await vi.waitFor(async () => expect(await cache.status()).toMatchObject({ state: "complete", cached: 4 }));
+    expect(peak).toBe(2);
+    expect(starts).toHaveLength(4);
+    expect(starts.slice(1).every((at, index) => at - starts[index] >= 340)).toBe(true);
+  });
+
+  it("pauses the entire host on 429, keeps local reads available and resumes the same image", async () => {
+    const directory = await setup();
+    await mkdir(directory);
+    await writeFile(join(directory, "3.jpg"), jpeg);
+    const charts = [1, 2, 3].map(id => ({ id: String(id), coverUrl: url(`track${id}.jpg`) }));
+    const starts: number[] = [];
+    const fetcher = vi.fn<typeof fetch>(async () => {
+      starts.push(Date.now());
+      return starts.length === 1 ? new Response("", { status: 429, headers: { "Retry-After": "1" } }) : new Response(jpeg);
+    });
+    const cache = new CoverCache(directory, charts, fetcher);
+    caches.push(cache);
+    const first = cache.image("track1.jpg");
+    await vi.waitFor(async () => expect((await cache.status()).retryAt).toBeGreaterThanOrEqual(starts[0] + 1000));
+    const deadline = (await cache.status()).retryAt!;
+    await cache.start();
+    await expect(cache.image("track3.jpg")).resolves.toEqual(Buffer.from(jpeg));
+    expect(fetcher).toHaveBeenCalledOnce();
+    await Promise.all([first, cache.image("track2.jpg")]);
+    expect(starts).toHaveLength(3);
+    expect(starts.slice(1).every(at => at >= deadline)).toBe(true);
+    await vi.waitFor(async () => expect(await cache.status()).toEqual({ state: "complete", total: 3, cached: 3, failed: 0 }));
+  });
+
+  it.each([null, "broken", new Date(Date.now() + 120_000).toUTCString()])(
+    "honors Retry-After %s, uses a safe fallback and interrupts the wait on close", async header => {
+      const cache = new CoverCache(await setup(), [{ id: "1", coverUrl: url("track.jpg") }], async () =>
+        new Response("", { status: 429, headers: header ? { "Retry-After": header } : undefined }));
+      caches.push(cache);
+      const before = Date.now();
+      await cache.start();
+      await vi.waitFor(async () => {
+        const until = (await cache.status()).retryAt;
+        if (header?.endsWith("GMT")) expect(until).toBe(Date.parse(header));
+        else expect(until).toBeGreaterThanOrEqual(before + 60_000);
+      });
+      await cache.close();
+    });
+
+  it("joins preview, export and batch reads in flight and retries cleanly after a failure", async () => {
+    const directory = await setup();
+    let release!: (value: Response) => void;
+    const gate = new Promise<Response>(resolve => { release = resolve; });
+    const fetcher = vi.fn<typeof fetch>().mockImplementationOnce(() => gate)
+      .mockImplementation(async () => new Response(jpeg));
+    const charts = [{ id: "111", coverUrl: url("shared.jpg") }, { id: "112", coverUrl: url("shared.jpg") }];
+    const cache = new CoverCache(directory, charts, fetcher);
+    caches.push(cache);
+    const preview = cache.image("shared.jpg");
+    const exported = cache.image("shared.jpg");
+    await cache.start();
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledOnce());
+    release(new Response("not a JPEG"));
+    await expect(preview).rejects.toThrow();
+    await expect(exported).rejects.toThrow();
+    await vi.waitFor(async () => expect(await cache.status()).toMatchObject({ state: "complete", failed: 2 }));
+    expect(fetcher).toHaveBeenCalledOnce();
+    const [a, b] = await Promise.all([cache.image("shared.jpg"), cache.image("shared.jpg")]);
+    expect(a).toEqual(Buffer.from(jpeg));
+    expect(b).toEqual(a);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(await cache.status()).toMatchObject({ cached: 2, failed: 0 });
+    const restarted = new CoverCache(directory, charts, fetcher);
+    caches.push(restarted);
+    await expect(restarted.image("shared.jpg")).resolves.toEqual(a);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
   it("stores one file per song ID and shares requests for duplicate source URLs", async () => {
     const directory = await setup();
     const charts = [

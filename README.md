@@ -17,11 +17,11 @@ pnpm start
 
 ### iPhone
 
-`machun1` 1.0.2 支持 iOS 17 及以上。可从 GitHub Releases 下载未签名 IPA，也可在安装了 Xcode 的 Mac 上运行 `pnpm ios:ipa` 自行构建。真机安装需要签名，请自行选择适合设备的安装方式。[下载 1.0.2](https://github.com/MAK1MAAaa/MACHUN1/releases/tag/v1.0.2) · [本地构建](docs/local.md#ios-build)
+`machun1` 1.0.3 支持 iOS 17 及以上。可从 GitHub Releases 下载未签名 IPA，也可在安装了 Xcode 的 Mac 上运行 `pnpm ios:ipa` 自行构建。真机安装需要签名，请自行选择适合设备的安装方式。[下载 1.0.3](https://github.com/MAK1MAAaa/MACHUN1/releases/tag/v1.0.3) · [本地构建](docs/local.md#ios-build)
 
 ## 工作台
 
-页眉可切换国服和日服，窄屏用右下角的「导航」切换板块。两服各自保存成绩、个人别名和来源绑定，共用曲绘缓存。27 首日服 MATE PLUS 新曲的封面随应用打包。
+页眉可切换国服和日服，窄屏用右下角的「导航」切换板块。两服各自保存成绩、个人别名和来源绑定，共用 OTOGE DB 曲绘缓存。浏览和导出时自动缓存封面，也可在设置中选择「下载封面」批量补齐。
 
 | 板块 | 用途 |
 | --- | --- |
@@ -32,20 +32,18 @@ pnpm start
 
 ## 曲库版本
 
-当前内置曲库截止 **2026 年 12 月 10 日**，国服和日服页眉均显示 `2026.12.10`。
+两服曲目收录至 **2026 年 12 月 10 日**，页眉均显示 `2026.12.10`。日服定数、谱师署名、BPM 和物量于 12 月 14 日复核。
 
 | 区服 | 游戏版本 | 曲目 | 谱面 |
 | --- | --- | ---: | ---: |
 | 国服 | 中二节奏 2027 | 1,428 | 5,803 |
 | 日服 | CHUNITHM MATE PLUS | 1,713 | 6,966 |
 
-以下 4 张日服紫谱的定数仍为 ChuniSupport 暂定值。工作台保留官方等级，定数留空，暂不计入 Rating。[国服快照](src/data/catalog-sources.json) · [日服快照](src/data/jp/catalog-sources.json) · [ChuniSupport 曲库](https://chunisupport.net/songs)
+日服紫谱《sweet treasure》和《からくりピエロ》的定数已分别确认为 12.5 和 12.0。以下 2 张紫谱仍使用官方等级，定数留空，暂不计入 Rating。[国服快照](src/data/catalog-sources.json) · [日服快照](src/data/jp/catalog-sources.json) · [ChuniSupport 曲库](https://chunisupport.net/songs)
 
 | 曲目 | 官方等级 | 暂定定数 |
 | --- | --- | ---: |
 | Choose!!! | 11+ | 11.5 |
-| sweet treasure | 12+ | 12.5 |
-| からくりピエロ | 12 | 12.0 |
 | 言ノ葉遊戯 | 12 | 12.0 |
 
 ## 界面预览
@@ -64,6 +62,8 @@ pnpm start
 | 日服 | 支持落雪、MuNET、Rin服和大饼。后三个来源可网页登录绑定或导入 JSON | 下载封面、编辑个人别名、录入、修改或删除成绩，以及备份或清除成绩和个人别名 |
 
 日服网页登录在 iPhone 上需要在登录后轻点「确认绑定」。网页版使用本机 Chrome 或 `pnpm browser:install` 安装的 Chromium。[绑定及导入步骤](docs/usage.md#sync)
+
+**大饼（OtoGame）的「同步 B50」需要帝企鹅权限**，只读取旧曲 B30 和新曲 N20。没有该权限时，可选择「同步全部」读取游玩历史，或导入大饼 JSON 文件。
 
 网页版默认将国服与日服数据分别保存到 `.machun.local/` 和 `.machun.local/jp/` 下的 SQLite 数据库。iPhone 独立保存应用数据，落雪 Token 由 Keychain 保存。[备份与恢复](docs/local.md#restore-data)
 
@@ -96,7 +96,7 @@ pnpm start
 
 - **落雪查分器（LXNS）** 提供国服曲表、定数、谱师署名和公共别名，个人 API 支持两区服的成绩同步，公开资源也提供了称号牌面。[中二节奏 API 文档](https://maimai.lxns.net/docs/api/chunithm) · [游戏资源](https://maimai.lxns.net/docs/api/chunithm#游戏资源)
 - **OTOGE DB** 提供日服曲库数据和两区服共用的曲绘。[CHUNITHM 曲库](https://otoge-db.net/chunithm/) · [项目仓库](https://github.com/zvuc/otoge-db)
-- **ChuniSupport** 提供日服谱师署名、用于校对的谱面定数及 MATE PLUS 新曲封面。[ChuniSupport](https://chunisupport.net/) · [乐曲与谱面资料](https://docs.chunisupport.net/api/songs/)
+- **ChuniSupport** 提供日服谱面定数、谱师署名、BPM 和物量数据。[ChuniSupport](https://chunisupport.net/) · [乐曲与谱面资料](https://docs.chunisupport.net/api/songs/)
 - **CHUNITHM 官方和 CHUNITHM-NET** 提供用于核对日服曲库的官方曲目清单与配信公告，以及分表图片采用的评级和达成标记素材。[CHUNITHM 官网](https://chunithm.sega.jp/) · [素材记录](src/assets/README.md)
 - **MuNET、Rin服和大饼（OtoGame）** 提供日服玩家的成绩记录，工作台可读取绑定账号的成绩或导入对应来源的文件。[MuNET](https://portal.mumur.net/) · [Rin服](https://portal.naominet.live/) · [大饼](https://u.otogame.net/)
 - **React、TypeScript、Vite、Fuse.js、Playwright 和 Vitest** 支撑界面、搜索、构建与自动化测试。[项目依赖](package.json)

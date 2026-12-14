@@ -117,7 +117,9 @@ final class MachunPortalSources {
                 try await unbind(source)
                 result = true
             case "portal.sync":
-                result = try await sync(source)
+                result = try await sync(source, b50: false)
+            case "portal.syncB50" where source == .otogame:
+                result = try await sync(source, b50: true)
             default:
                 throw PortalFailure(code: "NOT_FOUND", message: "该来源操作不可用。")
             }
@@ -244,7 +246,7 @@ final class MachunPortalSources {
         UserDefaults.standard.removeObject(forKey: Self.preferencePrefix + source.rawValue)
     }
 
-    private func sync(_ source: PortalSource) async throws -> Any {
+    private func sync(_ source: PortalSource, b50: Bool) async throws -> Any {
         guard let saved = binding(for: source) else { throw PortalFailure.sessionExpired }
         guard let presenter else { throw PortalFailure.unavailable }
         guard login?.source != source, busy.insert(source).inserted else { throw PortalFailure.busy }
@@ -256,7 +258,7 @@ final class MachunPortalSources {
             session.mount(in: presenter.view)
             try await session.openForSync()
         }
-        return try await session.readScores(for: saved.identity)
+        return try await session.readScores(for: saved.identity, b50: b50)
     }
 }
 
@@ -317,6 +319,8 @@ private final class PortalSession: NSObject, WKNavigationDelegate, WKUIDelegate 
     private func add(_ browser: WKWebView) {
         browser.navigationDelegate = self
         browser.uiDelegate = self
+        browser.scrollView.showsVerticalScrollIndicator = false
+        browser.scrollView.showsHorizontalScrollIndicator = false
         browser.allowsBackForwardNavigationGestures = interactive
         webViews.append(browser)
         showLast()
@@ -384,8 +388,8 @@ private final class PortalSession: NSObject, WKNavigationDelegate, WKUIDelegate 
         return (identity, browser)
     }
 
-    func readScores(for identity: PortalIdentity) async throws -> Any {
-        let (value, _) = try await run(action: "scores", identity: identity)
+    func readScores(for identity: PortalIdentity, b50: Bool) async throws -> Any {
+        let (value, _) = try await run(action: b50 ? "b50" : "scores", identity: identity)
         return value
     }
 

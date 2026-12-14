@@ -3,7 +3,7 @@ import { createSyncClient } from "../core/syncClient";
 import type { ExternalScoreSource, SourceImportReport } from "../core/sources";
 import { SYNC_SOURCE, SYNC_SOURCES, type ConnectionStatus, type SourceConnection, type SyncResult } from "../syncTypes";
 
-type PendingOperation = "bind" | "sync" | "unbind";
+type PendingOperation = "bind" | "sync" | "b50" | "unbind";
 export type SyncOutcome = { source: ExternalScoreSource } & ({ report: SourceImportReport } | { error: string });
 
 function initialConnections() {
@@ -86,15 +86,16 @@ export function useSourceSync(onSynced: (result: SyncResult) => void, enabled = 
     const connection = connections[source];
     if (!enabled || operations.current[source] || connection.status === "syncing") return false;
     if (connection.status === "binding" && (operation !== "unbind" || source === SYNC_SOURCE)) return false;
-    if (operation === "sync" && (!connection.bound || connection.status === "auth_required")) return false;
+    const syncing = operation === "sync" || operation === "b50";
+    if (syncing && (loading || !connection.bound || connection.status === "auth_required")) return false;
     operations.current[source] = operation;
     const started = ++revisions.current[source];
     setPending(current => ({ ...current, [source]: operation }));
     setErrors(current => ({ ...current, [source]: undefined }));
     try {
-      if (operation === "sync") {
+      if (syncing) {
         setOutcome(current => current?.source === source ? null : current);
-        const result = await client.sync(source);
+        const result = await client.sync(source, operation === "b50" ? "b50" : undefined);
         if (started !== revisions.current[source]) return false;
         syncedCallback.current(result);
         setOutcome({ source, report: result.report });
@@ -110,7 +111,7 @@ export function useSourceSync(onSynced: (result: SyncResult) => void, enabled = 
       if (started === revisions.current[source]) {
         const message = errorText(error);
         setErrors(current => ({ ...current, [source]: message }));
-        if (operation === "sync") setOutcome({ source, error: message });
+        if (syncing) setOutcome({ source, error: message });
       }
       return false;
     } finally {
@@ -134,13 +135,16 @@ export function SourceSyncControls({ source, controller }: { source: ExternalSco
   const connection = controller.connections[source];
   const operation = controller.pending[source];
   const usesToken = source === SYNC_SOURCE;
+  const isOtogame = source === "otogame";
   const running = connection.status === "binding" || connection.status === "syncing";
   const busy = Boolean(operation) || running;
+  const syncDisabled = busy || controller.loading || !connection.bound || connection.status === "auth_required";
   const showToken = usesToken && (!connection.bound || connection.status === "auth_required" || editingToken);
   const canUnbind = connection.bound || running || Boolean(operation) || connection.status !== "unbound";
   const error = controller.errors[source] ?? connection.error;
   const errorInNotice = controller.outcome?.source === source && "error" in controller.outcome && controller.outcome.error === error;
   const status = operation === "unbind" ? "正在清除绑定"
+    : operation === "b50" ? "正在同步 B50"
     : operation === "sync" ? "正在同步"
     : operation === "bind" ? "正在建立绑定"
     : usesToken && connection.status === "binding" ? "正在验证 Token"
@@ -157,6 +161,16 @@ export function SourceSyncControls({ source, controller }: { source: ExternalSco
     }
   };
 
+  const bindButton = <button type="button" disabled={busy || controller.loading || (showToken && !token.trim())} onClick={() => { void bind(); }}>
+    {usesToken ? (showToken ? "保存 Token" : "更换 Token")
+      : connection.bound || connection.status === "auth_required" ? "重新登录" : "绑定账号"}
+  </button>;
+  const unbindButton = canUnbind && <button type="button" className="source-unbind-button"
+    disabled={Boolean(operation) || controller.loading || connection.status === "syncing" || (usesToken && running)}
+    onClick={async () => {
+      if (await controller.run(source, "unbind")) { setToken(""); setEditingToken(false); }
+    }}>{!usesToken && connection.status === "binding" ? "取消绑定" : "解绑"}</button>;
+
   return <div className="source-sync-controls">
     <div className="source-connection-heading">
       <span className={`source-connection-status ${connection.status}`} role="status">{controller.loading ? "正在读取绑定" : status}</span>
@@ -171,19 +185,15 @@ export function SourceSyncControls({ source, controller }: { source: ExternalSco
       已读取 {connection.progress.completedPages} 页。
       {connection.progress.retryAt && `下次尝试 ${new Date(connection.progress.retryAt).toLocaleTimeString("zh-CN", { hour12: false })}`}
     </p>}
+    {isOtogame && <div className="source-actions source-sync-actions">{bindButton}{unbindButton}</div>}
     <div className="source-actions source-sync-actions">
-      <button type="button" disabled={busy || controller.loading || (showToken && !token.trim())} onClick={() => { void bind(); }}>
-        {usesToken ? (showToken ? "保存 Token" : "更换 Token")
-          : connection.bound || connection.status === "auth_required" ? "重新登录" : "绑定账号"}
+      {!isOtogame && bindButton}
+      <button type="button" className="primary" disabled={syncDisabled} onClick={() => { void controller.run(source, "sync"); }}>
+        {operation === "sync" || (!isOtogame && connection.status === "syncing") ? "正在同步" : isOtogame ? "同步全部" : "同步成绩"}
       </button>
-      <button type="button" className="primary" disabled={busy || controller.loading || !connection.bound || connection.status === "auth_required"} onClick={() => { void controller.run(source, "sync"); }}>
-        {operation === "sync" || connection.status === "syncing" ? "正在同步" : "同步成绩"}
-      </button>
-      {canUnbind && <button type="button" className="source-unbind-button"
-        disabled={Boolean(operation) || controller.loading || connection.status === "syncing" || (usesToken && running)}
-        onClick={async () => {
-          if (await controller.run(source, "unbind")) { setToken(""); setEditingToken(false); }
-        }}>{!usesToken && connection.status === "binding" ? "取消绑定" : "解绑"}</button>}
+      {isOtogame ? <button type="button" disabled={syncDisabled} onClick={() => { void controller.run(source, "b50"); }}>
+        {operation === "b50" ? "正在同步 B50" : "同步 B50"}
+      </button> : unbindButton}
     </div>
     <div className="source-sync-history">
       <span>最近成功：{connection.lastSuccessAt ? new Date(connection.lastSuccessAt).toLocaleString("zh-CN") : "尚未同步"}</span>

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DIFFICULTIES, type CatalogChart } from "../types";
 import { EMPTY_STATE, parseLocalState } from "./storage";
 import { createB30Export } from "./b30Export";
+import { getRegionCatalog } from "./regionCatalog";
 import { importSourceFile, importSourceJson, importSourcePayload, type ExternalScoreSource } from "./sources";
 
 const charts: CatalogChart[] = [
@@ -41,6 +42,23 @@ function lowerScorePayload(source: ExternalScoreSource, score = 1_005_000): unkn
 }
 
 describe("external score sources", () => {
+  it("skips only verified retired LXNS charts while keeping playable JP charts and genuine warnings", () => {
+    const cn = new Map(getRegionCatalog("cn").charts.map(c => [`${c.id}:${c.difficulty}`, c]));
+    const jp = new Map(getRegionCatalog("jp").charts.map(c => [`${c.id}:${c.difficulty}`, c]));
+    const rows = [[2823, 3], [2341, 3], [2823, 2], [2494, 2]].map(([id, level_index]) => ({ id, level_index, score: 1_000_000 }));
+    const skipped = importSourcePayload(rows, "lxns", EMPTY_STATE, cn);
+    expect(skipped.state).toEqual(EMPTY_STATE);
+    expect(skipped.report).toMatchObject({ parsedScores: 4, skippedScores: 4, unknownCharts: 0, invalidEntries: 0 });
+    const mixed = importSourceJson(JSON.stringify([...rows,
+      { id: 3, level_index: 3, score: 1_000_000 },
+      { id: 2823, level_index: 4, score: 1_000_000 },
+      { id: 999999, level_index: 3, score: 1_000_000 },
+    ]), "lxns", EMPTY_STATE, cn);
+    expect(mixed.report).toMatchObject({ importedScores: 1, skippedScores: 4, unknownCharts: 2 });
+    expect(importSourcePayload(rows, "rin", EMPTY_STATE, cn).report.unknownCharts).toBe(4);
+    expect(importSourcePayload(rows, "lxns", EMPTY_STATE, jp).state.scores).toHaveProperty("2823:MAS");
+  });
+
   it.each([1_000_000, 1_005_000, 1_009_000])("only replaces a MuNET score when national-server score %i is higher", (score) => {
     const current = importSourcePayload({ userMusicDetailList: [
       { musicId: 100, level: 3, scoreMax: 1_005_000 },

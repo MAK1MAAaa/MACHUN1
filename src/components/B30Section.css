@@ -306,12 +306,13 @@
     --score-size: clamp(8px, 17.5cqi, 13px);
     --rating-size: clamp(8px, 16.75cqi, 12.5px);
     --metrics-height: calc(var(--score-size) + 2px + var(--rating-size));
+    --metrics-inset: 2px;
     --art-gap: clamp(2px, 3.75cqb, 4px);
     grid-template: auto auto / minmax(0, 1fr);
     place-content: center;
     justify-items: center;
     gap: var(--art-gap);
-    padding: 0 0 1px;
+    padding: 0 0 var(--metrics-inset);
     border: 0;
     border-radius: 8px;
     background: transparent;
@@ -320,8 +321,8 @@
   }
   .b30-preview-cover,
   .b30-preview-empty .b30-preview-rank {
-    /* Reserve both numeric lines and 1px for subpixel rounding before sizing the square. */
-    inline-size: min(100cqi, 100cqb - var(--metrics-height) - var(--art-gap) - 1px);
+    /* Keep JetBrains Mono's ink below the baseline inside the slot at fractional sizes. */
+    inline-size: min(100cqi, 100cqb - var(--metrics-height) - var(--art-gap) - var(--metrics-inset));
     border-radius: clamp(5px, 9cqb, 10px);
   }
   .b30-preview-rank {

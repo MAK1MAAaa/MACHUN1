@@ -51,11 +51,18 @@ describe('国服曲库生成', () => {
     expect(before.releaseDates).toHaveProperty('6:MAS', '2022-09-08');
 
     for (const songs of [[nextSong], [nextSong, { ...song, disabled: true }]]) {
-      const result = refreshCatalog({ ...snapshot, songs }, aliases, '2024-01-25', 24000);
+      const result = refreshCatalog({ ...snapshot, songs }, aliases, '2024-01-25', 24000, Object.keys(before.releaseDates));
       expect(result.charts.map(chart => chart.id)).toEqual(['7', '7']);
       expect(result.releaseDates).toEqual({ '7:MAS': '2022-09-08', '7:ULT': '2024-01-25' });
       expect(result.metadata.coverage.disabledCharts).toBe(songs.length === 1 ? 0 : 2);
+      expect(result.metadata.retiredChartKeys).toEqual(['6:MAS', '6:ULT']);
     }
+  });
+
+  it('累积停用谱面，并在复活或配信日调整后移出下架记录', () => {
+    const songs = [song, { ...song, id: 7, disabled: true }];
+    const result = refreshCatalog({ ...snapshot, songs }, aliases, '2024-01-24', 24000, ['6:MAS', '6:ULT', '8:EXP']);
+    expect(result.metadata.retiredChartKeys).toEqual(['7:MAS', '8:EXP']);
   });
 
   it('拒绝重复谱面和未知游戏版本', () => {
