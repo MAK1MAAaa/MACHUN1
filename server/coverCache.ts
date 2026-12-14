@@ -116,7 +116,7 @@ export class CoverCache {
     if (this.job) return this.snapshot();
     this.state = "downloading";
     this.failures.clear();
-    this.job = this.downloadAll(this.shutdown.signal).catch(() => {
+    this.job = this.downloadAll().catch(() => {
       for (const filename of this.filenames) {
         if (!this.cached.has(filename)) this.failures.add(filename);
       }
@@ -177,7 +177,7 @@ export class CoverCache {
       } finally {
         await file.close();
       }
-    } catch { /* An unreadable cover can be served from its original URL. */ }
+    } catch { /* Treat unreadable entries as a cache miss. */ }
     return null;
   }
 
@@ -192,28 +192,40 @@ export class CoverCache {
     await Promise.all(Array.from({ length: COVER_WORKERS }, worker));
   }
 
-  private async downloadAll(signal: AbortSignal): Promise<void> {
+  async image(sourceName: string): Promise<Buffer | undefined> {
+    const source = this.sources.get(sourceName);
+    if (!source) return;
+    const cover = await this.lookup(sourceName);
+    if (cover?.data && source.filenames.length === 1 && this.cached.has(source.filenames[0])) return cover.data;
+
+    const signal = this.shutdown.signal;
+    signal.throwIfAborted();
     await mkdir(this.directory, { recursive: true, mode: 0o700 });
     if (!(await lstat(this.directory)).isDirectory()) throw new Error("Cover cache must be a directory");
-    await this.forEachSource(async (sourceName, { url, filenames }) => {
-      let download: Promise<Buffer> | undefined;
-      for (const filename of filenames) {
-        if (signal.aborted) return;
-        try {
-          if (await this.read(filename)) continue;
-          download ??= this.readLegacy(sourceName).then(data => data ?? downloadCover(this.fetcher, url, signal));
-          const data = await download;
-          signal.throwIfAborted();
-          const temporary = join(this.directory, `.${filename}.${randomUUID()}.tmp`);
-          try {
-            await writeFile(temporary, data, { flag: "wx", mode: 0o600 });
-            if (!(await this.read(filename))) await rename(temporary, join(this.directory, filename));
-          } finally {
-            await rm(temporary, { force: true });
-          }
-          this.cached.add(filename);
-        } catch {
-          if (!signal.aborted && !this.cached.has(filename)) this.failures.add(filename);
+    const data = cover?.data ?? await downloadCover(this.fetcher, source.url, signal);
+    signal.throwIfAborted();
+    for (const filename of source.filenames) {
+      if (await this.read(filename)) continue;
+      const temporary = join(this.directory, `.${filename}.${randomUUID()}.tmp`);
+      try {
+        await writeFile(temporary, data, { flag: "wx", mode: 0o600 });
+        if (!(await this.read(filename))) await rename(temporary, join(this.directory, filename));
+        this.cached.add(filename);
+        this.failures.delete(filename);
+      } finally {
+        await rm(temporary, { force: true });
+      }
+    }
+    return data;
+  }
+
+  private async downloadAll(): Promise<void> {
+    await this.forEachSource(async (sourceName, { filenames }) => {
+      try {
+        await this.image(sourceName);
+      } catch {
+        for (const filename of filenames) {
+          if (!this.shutdown.signal.aborted && !this.cached.has(filename)) this.failures.add(filename);
         }
       }
     });

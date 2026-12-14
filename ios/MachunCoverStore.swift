@@ -65,16 +65,14 @@ final class MachunCoverStore {
         guard response.status == 200, response.mimeType == mimeType, isCoverImage(response.data) else {
             throw MachunServiceError("曲绘不可用或响应格式无效。")
         }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try response.data.write(to: directory.appendingPathComponent(filename), options: .atomic)
+        cached.insert(filename)
+        failed.remove(filename)
         return response.data
     }
 
     private func downloadAll(_ filenames: [String]) async {
-        do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        } catch {
-            failed.formUnion(filenames)
-            return
-        }
         await withTaskGroup(of: Void.self) { group in
             var remaining = filenames.makeIterator()
             for _ in 0..<Self.parallelDownloads {
@@ -89,11 +87,7 @@ final class MachunCoverStore {
 
     private func saveImage(_ filename: String) async {
         do {
-            let data = try await image(filename: filename)
-            try Task.checkCancellation()
-            try data.write(to: directory.appendingPathComponent(filename), options: .atomic)
-            cached.insert(filename)
-            failed.remove(filename)
+            _ = try await image(filename: filename)
         } catch {
             if !cached.contains(filename) { failed.insert(filename) }
         }

@@ -296,13 +296,15 @@ describe("local HTTP boundary", () => {
     const coverDirectory = join(directory, "cover-cache");
     const coverUrl = "https://otoge-db.net/chunithm/jacket/jacket.jpg";
     const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0xff, 0xd9]);
-    const covers = new CoverCache(coverDirectory, [{ id: "2746", coverUrl }], async () => new Response(jpeg));
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(jpeg));
+    const covers = new CoverCache(coverDirectory, [{ id: "2746", coverUrl }], fetcher);
     const { send } = await setup({ covers });
     try {
       expect(await send("/api/covers/jacket.jpg")).toMatchObject({
-        status: 302, headers: { location: coverUrl, "cache-control": "no-store" },
+        status: 200, text: Buffer.from(jpeg).toString(), headers: { "content-type": "image/jpeg" },
       });
-      expect((await send("/api/covers/jacket.jpg?region=jp")).headers.location).toBe(coverUrl);
+      expect(await readFile(join(coverDirectory, "2746.jpg"))).toEqual(Buffer.from(jpeg));
+      expect((await send("/api/covers/jacket.jpg?region=jp")).status).toBe(200);
       expect((await send("/api/covers/other.jpg")).status).toBe(404);
       expect((await send("/api/covers/2746.png")).status).toBe(404);
       expect((await send("/api/covers/download", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status).toBe(403);
@@ -320,6 +322,7 @@ describe("local HTTP boundary", () => {
         },
       });
       expect(await send("/api/covers/jacket.jpg", { method: "HEAD" })).toMatchObject({ status: 200, text: "" });
+      expect(fetcher).toHaveBeenCalledTimes(1);
     } finally {
       await covers.close();
     }
