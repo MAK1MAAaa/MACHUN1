@@ -123,7 +123,7 @@ describe('iOS workspace', () => {
 
     const [cnStatus, jpStatus, cnStart, jpStart] = phone.coverRequests;
     expect(jpStatus).toMatchObject({
-      operation: 'covers.status', params: { filenames: expect.arrayContaining(['9ed72f77163e7346.jpg', '2274030518738fc8.jpg']) },
+      operation: 'covers.status', params: { filenames: expect.arrayContaining(['9ed72f77163e7346.jpg', '2274030518738fc8.jpg', '17909b3112f26d0a.jpg']) },
     });
     expect(Object.keys(jpStatus.params)).toEqual(['filenames']);
     expect(cnStatus).toEqual(jpStatus);
