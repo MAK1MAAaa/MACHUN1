@@ -852,14 +852,28 @@ async function verifyImageNickname(page: Page, nickname: string) {
 
 async function verifyCoverDownload(page: Page, image: Locator) {
   await image.scrollIntoViewIfNeeded();
-  allowCoverDownload.resolve();
-  await image.evaluate(element => (element as HTMLImageElement).decode());
-  assert.deepEqual(await readFile(coverFile), coverJpeg);
   const settings = await openSettings(page);
   await settings.getByRole('button', { name: '下载封面' }).click();
+  const progress = settings.getByRole('button', { name: '下载中 0/1' });
+  await progress.waitFor();
+  assert(await progress.isDisabled());
+  const resumed = await page.context().newPage();
+  const jpUrl = new URL(page.url());
+  jpUrl.searchParams.set('region', 'jp');
+  await resumed.goto(jpUrl.toString());
+  const resumedSettings = await openSettings(resumed);
+  const resumedProgress = resumedSettings.getByRole('button', { name: '下载中 0/1' });
+  await resumedProgress.waitFor();
+  assert(await resumedProgress.isDisabled());
+
+  const localResponse = page.waitForResponse(response => new URL(response.url()).pathname === coverPath && response.status() === 200);
+  allowCoverDownload.resolve();
   await settings.getByText('封面下载完成，已保存 1/1 张。').waitFor();
+  await resumedSettings.getByText('封面下载完成，已保存 1/1 张。').waitFor();
+  await resumed.close();
   await closeSettings(settings);
-  const downloaded = await page.request.get(coverPath, { maxRedirects: 0 });
+  assert.deepEqual(await readFile(coverFile), coverJpeg);
+  const downloaded = await localResponse;
   assert.equal(downloaded.headers()['content-type'], 'image/jpeg');
   assert.deepEqual(await downloaded.body(), coverJpeg);
   assert(await image.evaluate(async element => {

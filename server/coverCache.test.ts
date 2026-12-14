@@ -21,6 +21,35 @@ async function setup() {
 }
 
 describe("cover cache", () => {
+  it("joins preview, export and batch reads in flight and retries cleanly after a failure", async () => {
+    const directory = await setup();
+    let release!: (value: Response) => void;
+    const gate = new Promise<Response>(resolve => { release = resolve; });
+    const fetcher = vi.fn<typeof fetch>().mockImplementationOnce(() => gate)
+      .mockImplementation(async () => new Response(jpeg));
+    const charts = [{ id: "111", coverUrl: url("shared.jpg") }, { id: "112", coverUrl: url("shared.jpg") }];
+    const cache = new CoverCache(directory, charts, fetcher);
+    caches.push(cache);
+    const preview = cache.image("shared.jpg");
+    const exported = cache.image("shared.jpg");
+    await cache.start();
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledOnce());
+    release(new Response("not a JPEG"));
+    await expect(preview).rejects.toThrow();
+    await expect(exported).rejects.toThrow();
+    await vi.waitFor(async () => expect(await cache.status()).toMatchObject({ state: "complete", failed: 2 }));
+    expect(fetcher).toHaveBeenCalledOnce();
+    const [a, b] = await Promise.all([cache.image("shared.jpg"), cache.image("shared.jpg")]);
+    expect(a).toEqual(Buffer.from(jpeg));
+    expect(b).toEqual(a);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(await cache.status()).toMatchObject({ cached: 2, failed: 0 });
+    const restarted = new CoverCache(directory, charts, fetcher);
+    caches.push(restarted);
+    await expect(restarted.image("shared.jpg")).resolves.toEqual(a);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
   it("stores one file per song ID and shares requests for duplicate source URLs", async () => {
     const directory = await setup();
     const charts = [

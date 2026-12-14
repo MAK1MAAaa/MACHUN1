@@ -14,6 +14,7 @@ final class MachunCoverStore {
     private var failed = Set<String>()
     private var state = "idle"
     private var batch: Task<Void, Never>?
+    private var inFlight: [String: Task<Data, Error>] = [:]
 
     init(directory: URL) {
         self.directory = directory
@@ -57,8 +58,16 @@ final class MachunCoverStore {
 
     func image(filename: String) async throws -> Data {
         guard supports(filename) else { throw MachunServiceError("曲绘路径无效。") }
+        if let pending = inFlight[filename] { return try await pending.value }
         if let data = cachedImage(filename) { return data }
+        // A disappearing WebKit image must not cancel a concurrent export or batch download.
+        let download = Task { try await downloadImage(filename) }
+        inFlight[filename] = download
+        defer { inFlight[filename] = nil }
+        return try await download.value
+    }
 
+    private func downloadImage(_ filename: String) async throws -> Data {
         var request = URLRequest(url: source.appendingPathComponent(filename))
         request.setValue(mimeType, forHTTPHeaderField: "Accept")
         let response = try await client.fetch(request)

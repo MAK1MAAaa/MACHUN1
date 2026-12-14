@@ -56,6 +56,7 @@ export class CoverCache {
   private readonly filenames = new Set<string>();
   private readonly cached = new Set<string>();
   private readonly failures = new Set<string>();
+  private readonly inFlight = new Map<string, Promise<Buffer>>();
   private state: CoverDownloadStatus["state"] = "idle";
   private initialScan?: Promise<void>;
   private job?: Promise<void>;
@@ -131,6 +132,7 @@ export class CoverCache {
     this.shutdown.abort();
     await this.initialScan;
     await this.job;
+    await Promise.allSettled(this.inFlight.values());
   }
 
   async lookup(sourceName: string): Promise<{ url: string; data: Buffer | null } | undefined> {
@@ -195,6 +197,14 @@ export class CoverCache {
   async image(sourceName: string): Promise<Buffer | undefined> {
     const source = this.sources.get(sourceName);
     if (!source) return;
+    const pending = this.inFlight.get(sourceName);
+    if (pending) return pending;
+    const task = this.load(sourceName, source).finally(() => this.inFlight.delete(sourceName));
+    this.inFlight.set(sourceName, task);
+    return task;
+  }
+
+  private async load(sourceName: string, source: CoverSource): Promise<Buffer> {
     const cover = await this.lookup(sourceName);
     if (cover?.data && source.filenames.length === 1 && this.cached.has(source.filenames[0])) return cover.data;
 
