@@ -2355,7 +2355,8 @@ async function verifyChartPreview(page: Page) {
     resolution: 384, bpmDef: [120, 120, 240, 80], metDef: [4, 4], total: 4, finalTick: 384 * 16,
     rows: [['SFL', 384, 384, 0.5], ['ALD', 384, 7, 2, 0, 1, 384, 7, 2, 1, 'VLT'],
       ['TAP', 768, 0, 4], ['HLD', 960, 4, 4, 384], ['AUL', 1344, 4, 4, 'HLD'],
-      ['BPM', 384 * 4 + 48, 80], ['BPM', 384 * 5 + 48, 240], ['BPM', 384 * 6 + 48, 120],
+      ['BPM', 384 * 4 + 48, 80], ['SFL', 384 * 4 + 48, 384, 2],
+      ['BPM', 384 * 5 + 48, 240], ['BPM', 384 * 6 + 48, 120],
       ['SFL', 384 * 9, 384 * 2, 0], ['TAP', 384 * 16, 0, 16]],
   }));
   const ranges: string[] = [];
@@ -2490,18 +2491,29 @@ async function verifyChartPreview(page: Page) {
   assert.equal(await progress.evaluate(el => getComputedStyle(el.parentElement!).outlineStyle), 'none');
   await progress.press('Home');
   const cue = dialog.locator('.chart-player-bpm');
+  const directions = () => dialog.locator('.chart-player-cue[data-visible]').evaluateAll(
+    nodes => nodes.map(el => [el.getAttribute('data-kind'), el.getAttribute('data-direction')]));
   assert.equal(await cue.textContent(), 'BPM120→ 80');
   for (let i = 0; i < 4; i++) await button('下一小节').click();
+  assert.deepEqual(await directions(), [], 'jumping over earlier speed changes does not trigger a pulse');
   await button('播放').click();
   await cue.getByText('80', { exact: true }).waitFor();
+  assert.deepEqual(await directions(), [['tempo', 'down'], ['scroll', 'up']]);
   await button('暂停').click();
+  assert.deepEqual(await directions(), []);
   assert.equal(await cue.textContent(), 'BPM80→ 240', 'a mid-bar tempo change immediately updates the cue');
+  await progress.fill('11.05');
+  await button('播放').click();
+  await cue.getByText('240', { exact: true }).waitFor();
+  assert.deepEqual(await directions(), [['tempo', 'up'], ['scroll', 'down']]);
+  await button('暂停').click();
   await progress.press('Home');
   await button('下一小节').click();
   assert.equal(await progress.inputValue(), '2');
   assert.equal(await cue.textContent(), 'BPM120→ 80', 'seeking back restores the previous tempo');
   await bpm.click();
   assert.equal(await cue.count(), 0);
+  assert.equal(await dialog.locator('.chart-player-cue[data-kind="tempo"]').count(), 0);
   await bpm.click();
   assert.equal(await cue.textContent(), 'BPM120→ 80');
   assert.equal(await dialog.locator('.chart-player-velocity').textContent(), '×0.5');
@@ -2511,6 +2523,7 @@ async function verifyChartPreview(page: Page) {
   const slowed = await frame();
   await scroll.click();
   assert.equal(await dialog.locator('.chart-player-velocity').count(), 0);
+  assert.equal(await dialog.locator('.chart-player-cue[data-kind="scroll"]').count(), 0);
   assert((await frame()) !== slowed, 'changing scroll speed redraws a paused chart');
   await scroll.click();
   assert((await frame()) === slowed, 'the same paused frame can be restored without seeking');

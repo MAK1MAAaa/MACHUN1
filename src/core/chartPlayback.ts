@@ -17,6 +17,28 @@ export function playbackTime(transport: Transport, now: number, duration: number
   return Math.min(duration, Math.max(0, transport.from + elapsed * transport.rate));
 }
 
+// Some charts ramp the BPM or alternate speeds every few milliseconds. Show
+// one sustained cue and sample its net direction on the display clock.
+export function makeChangeCue() {
+  let previous: number | undefined, baseline = 0;
+  let nextSample = 0, expires = 0;
+  let direction: "up" | "down" | null = null;
+  return (value: number, now: number) => {
+    if (previous === undefined) baseline = value;
+    else if (previous !== value) expires = now + 540;
+    previous = value;
+    if (now >= expires) {
+      direction = null;
+      baseline = value;
+    } else if (now >= nextSample && value !== baseline) {
+      direction = value > baseline ? "up" : "down";
+      nextSample = now + 320;
+      baseline = value;
+    }
+    return direction;
+  };
+}
+
 export { after } from "./chartPreview";
 
 interface PlaybackPath extends PreviewPath {

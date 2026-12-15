@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { after, hitDuration, makePlayback, playbackTime, scrollSpeeds, type Transport } from "../core/chartPlayback";
+import { after, hitDuration, makeChangeCue, makePlayback, playbackTime, scrollSpeeds, type Transport } from "../core/chartPlayback";
 import type { PreviewChart } from "../core/chartPreview";
 import { formatSpeed } from "../core/chartScroll";
 import { clock } from "./chartCanvas";
@@ -38,12 +38,39 @@ const speeds = scrollSpeeds.map(s => <option key={s} value={s}>{s === 20 ? "SONI
 const walls = Array.from({ length: 17 }, (_, n) => <option key={n} value={n}>{n}</option>);
 const rates = [0.25, 0.5, 0.75, 1, 1.25, 1.5].map(r => <option key={r} value={r}>{r}×</option>);
 
+function ChangeCue({ kind, ref }: { kind: "tempo" | "scroll"; ref: RefObject<HTMLDivElement | null> }) {
+  return <div className="chart-player-cue" data-kind={kind} ref={ref} aria-hidden="true">
+    <span>
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 10 10 4l7 6M3 17l7-6 7 6" />
+      </svg>
+      {kind === "tempo" ? "BPM" : <><b>加速</b><b>减速</b></>}
+    </span>
+  </div>;
+}
+
+function bindChangeCue(element: HTMLDivElement | null) {
+  if (!element) return;
+  const sample = makeChangeCue();
+  let previous: ReturnType<typeof sample> = null;
+  element.removeAttribute("data-visible");
+  return (value: number, now: number) => {
+    const direction = sample(value, now);
+    if (previous === direction) return;
+    if (direction) element.dataset.direction = direction;
+    element.toggleAttribute("data-visible", !!direction);
+    previous = direction;
+  };
+}
+
 export function ChartPlayer({ chart, mirror, scroll, showBpm, cursor, settings, onSettings, onTempo, children }: Props) {
   const data = useMemo(() => makePlayback(chart, scroll), [chart, scroll]);
   const { duration, measures } = data;
   const { speed, wall, rate } = settings;
   const background = useRef<HTMLCanvasElement>(null);
   const foreground = useRef<HTMLCanvasElement>(null);
+  const tempoCue = useRef<HTMLDivElement>(null);
+  const scrollCue = useRef<HTMLDivElement>(null);
   const slider = useRef<HTMLInputElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLDivElement>(null);
@@ -135,6 +162,10 @@ export function ChartPlayer({ chart, mirror, scroll, showBpm, cursor, settings, 
   }, [duration, transport]);
 
   useLayoutEffect(() => {
+    // A seek, replay or setting change starts with the current values as the
+    // baseline. A paused frame never replays changes from a skipped section.
+    const updateTempoCue = bindChangeCue(tempoCue.current);
+    const updateScrollCue = bindChangeCue(scrollCue.current);
     let frame = 0, lastDraw = -Infinity, lastTempo = -1, lastSpeed = NaN, wasLocal = false;
     let lastBar = -1, lastSecond = -1, lastInput = -Infinity;
     function draw(timestamp = performance.now()) {
@@ -152,10 +183,12 @@ export function ChartPlayer({ chart, mirror, scroll, showBpm, cursor, settings, 
       cursor.current.measure = Math.max(0, after(measures, current) - 1);
       cursor.current.playing = playing && current < duration;
       const tempo = after(data.tempos, current) - 1;
+      if (cursor.current.playing) updateTempoCue?.(chart.tempos[tempo].bpm, now);
       // Short forced scroll changes can start and finish between progress updates.
       if (velocity.current) {
         const curve = data.profiles.displayCurve(current);
         const multiplier = curve.speedAt(current);
+        if (cursor.current.playing) updateScrollCue?.(multiplier, now);
         const local = curve !== data.profiles.base;
         if (multiplier !== lastSpeed || wasLocal !== local) {
           velocity.current.textContent = (local ? "局部 " : "") + formatSpeed(multiplier);
@@ -190,7 +223,7 @@ export function ChartPlayer({ chart, mirror, scroll, showBpm, cursor, settings, 
     }
     tick();
     return () => cancelAnimationFrame(frame);
-  }, [chart, data, cursor, duration, measures, transport, playing, rate, mirror, speed, onTempo]);
+  }, [chart, data, cursor, duration, measures, transport, playing, rate, mirror, speed, onTempo, showBpm]);
 
   const fraction = transport.from / duration;
   return <>
@@ -198,6 +231,8 @@ export function ChartPlayer({ chart, mirror, scroll, showBpm, cursor, settings, 
       <div className="chart-player-viewport">
         <div className="chart-preview-stage" onClick={toggle}>
           <canvas ref={background} aria-hidden="true" />
+          {showBpm && <ChangeCue kind="tempo" ref={tempoCue} />}
+          {scroll && <ChangeCue kind="scroll" ref={scrollCue} />}
           <canvas ref={foreground} aria-label="谱面播放画面" />
           {showBpm && <div className="chart-player-bpm">
             <span>BPM</span>

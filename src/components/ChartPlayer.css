@@ -15,6 +15,64 @@
   aspect-ratio: 16 / 9;
 }
 .chart-player .chart-preview-stage canvas { cursor: pointer; touch-action: manipulation; }
+
+/* Between the scenery and note canvases, with the center of the field clear. */
+.chart-player-cue {
+  --origin: 0%;
+  --tint: 255 87 156;
+  --travel: 16%;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 230ms ease-out;
+  background: radial-gradient(ellipse 68% 67% at 50% 50%, transparent 52%, rgb(var(--tint) / 0.32));
+}
+.chart-player-cue[data-kind="scroll"] { --origin: 100%; --tint: 255 162 52; }
+.chart-player-cue[data-direction="down"] { --travel: -16%; --tint: 159 115 255; }
+.chart-player-cue[data-kind="scroll"][data-direction="down"] { --tint: 33 207 255; }
+.chart-player-cue[data-visible] { opacity: 1; transition-duration: 85ms; }
+.chart-player-cue::before {
+  content: "";
+  position: absolute;
+  inset: -24% 0;
+  transform: translateY(calc(-1 * var(--travel)));
+  background: radial-gradient(ellipse 37% 43% at var(--origin) 50%, rgb(var(--tint) / 0.62), transparent);
+}
+.chart-player-cue span {
+  position: absolute;
+  top: 34%;
+  left: 3%;
+  width: 16%;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 0.17em;
+  color: white;
+  font: 850 clamp(11px, 3.2cqw, 24px)/1.1 var(--font-sans);
+  text-shadow: 0 1px 4px #0b103a, 0 0 12px rgb(var(--tint));
+}
+.chart-player-cue[data-kind="scroll"] span { left: auto; right: 3%; }
+.chart-player-cue svg { width: 1.25em; color: rgb(var(--tint)); }
+.chart-player-cue[data-direction="down"] svg { transform: rotate(180deg); order: 1; }
+.chart-player-cue[data-direction="up"] b:last-child,
+.chart-player-cue[data-direction="down"] b:first-of-type { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .chart-player-cue[data-visible]::before { animation: chart-cue-sweep 590ms ease-out both; }
+  .chart-player-cue[data-visible] svg { animation: chart-cue-step 410ms ease-out both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chart-player-cue, .chart-player-cue::before { background: none; }
+}
+@keyframes chart-cue-sweep {
+  from { transform: translateY(var(--travel)); }
+}
+@keyframes chart-cue-step {
+  from { translate: 0 var(--travel); }
+  to { translate: 0 0; }
+}
+
 .chart-player-options {
   --focus-color: white;
   display: flex;

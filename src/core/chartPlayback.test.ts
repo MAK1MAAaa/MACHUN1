@@ -1,8 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { after, approachTime, collectHits, makePlayback, playbackTime, projectedDepth, scrollSpeeds, wallDepth } from "./chartPlayback";
+import { after, approachTime, collectHits, makeChangeCue, makePlayback, playbackTime, projectedDepth, scrollSpeeds, wallDepth } from "./chartPlayback";
 import { prepareChart } from "./chartPreview";
 
 describe("谱面播放", () => {
+  it("独立显示 BPM 与滚速相反的变化，停止和恢复也能判断方向", () => {
+    const tempo = makeChangeCue(), scroll = makeChangeCue();
+    expect([tempo(176, 0), scroll(1, 0)]).toEqual([null, null]);
+    expect([tempo(220, 20), scroll(0, 20)]).toEqual(["up", "down"]);
+    expect([tempo(220, 800), scroll(0, 800)]).toEqual([null, null]);
+    expect([tempo(170, 820), scroll(1, 820)]).toEqual(["down", "up"]);
+  });
+
+  it("密集变速合并为持续提示，按真实时间更新净方向并消退", () => {
+    const cue = makeChangeCue();
+    cue(1, 0);
+    expect(cue(2, 10)).toBe("up");
+    for (let ms = 20; ms <= 300; ms += 10) {
+      expect(cue(ms % 20 ? 1 : 0, ms)).toBe("up");
+    }
+    expect(cue(0, 350)).toBe("down");
+    expect(cue(0, 750)).toBe("down");
+    expect(cue(0, 900)).toBeNull();
+  });
+
   it("变速切开的表演线保留指定色，透明线仍保留判定，零间隔不产生打击", () => {
     const chart = prepareChart({
       resolution: 384, bpmDef: [150, 150, 150, 150], metDef: [4, 4], total: 3, finalTick: 768,
