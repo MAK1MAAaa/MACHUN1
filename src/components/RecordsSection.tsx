@@ -118,7 +118,7 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
     [filters, pagination.page, filtersExpanded]);
   const actions = region === "jp" ? scoreActions : undefined;
   const activeFilterCount = [filters.difficulty, filters.level, filters.constant, filters.genre, filters.version, filters.source]
-    .filter(Boolean).length + Number(filters.includeUnplayed);
+    .filter(Boolean).length + Number(!filters.source && !filters.includeUnplayed);
 
   function changePage(page: number) {
     pageDirection.current = Math.sign(page - pagination.page);
@@ -256,7 +256,7 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
             <button
               type="button"
               className="records-unplayed-toggle"
-              aria-pressed={filters.includeUnplayed}
+              aria-pressed={!filters.source && filters.includeUnplayed}
               disabled={filters.source !== ""}
               title={filters.source ? "选择全部来源后可显示未游玩谱面" : undefined}
               onClick={() => changeFilter("includeUnplayed", !filters.includeUnplayed)}
@@ -402,7 +402,7 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
               </td>}
             </tr>
           ))}
-          {tableRows.length === 0 && <tr><td colSpan={actions ? 10 : 9} className="table-empty">暂无匹配谱面，可调整筛选或显示未游玩谱面</td></tr>}
+          {tableRows.length === 0 && <tr><td colSpan={actions ? 10 : 9} className="table-empty">暂无匹配谱面</td></tr>}
         </tbody>
       </table>
     );

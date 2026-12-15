@@ -372,7 +372,8 @@ async function verifyWorkspaceMotion(page: Page) {
   assert.equal(await main.getAttribute('data-direction'), 'backward');
   assert.equal(await main.evaluate(element => element.inert), false);
 
-  await page.getByRole('button', { name: '显示未游玩谱面' }).click();
+  const unplayed = page.getByRole('button', { name: '显示未游玩谱面' });
+  assert.equal(await unplayed.getAttribute('aria-pressed'), 'true');
   const retainedPosition = await page.locator('#workspace-panel-records').evaluate(async panel => {
     window.scrollTo({ top: 360, behavior: 'instant' });
     const row = panel.querySelector('tbody tr')!;
@@ -398,7 +399,11 @@ async function verifyWorkspaceMotion(page: Page) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     assert.equal(await changePage('首页'), 0);
     assert.equal(await pageNumber.inputValue(), '1');
+    await unplayed.click();
+    assert.equal(await pageNumber.locator('option').count(), 1, 'only the migrated score remains');
     await page.getByRole('button', { name: '清除筛选', exact: true }).click();
+    assert.equal(await unplayed.getAttribute('aria-pressed'), 'true');
+    assert(await page.getByRole('button', { name: '下一页', exact: true }).isEnabled());
     await selectWorkspacePanel(page, 'b30');
     assert.equal(await main.evaluate(element => element.getAnimations({ subtree: true }).length), 0,
       'reduced motion skips panel transitions');
@@ -1254,6 +1259,8 @@ async function verifyMateSourceImports(page: Page) {
     const difficulty = panel.getByLabel('难度', { exact: true });
     const version = panel.getByLabel('版本', { exact: true });
     const source = panel.getByLabel('成绩来源', { exact: true });
+    const unplayed = panel.getByRole('button', { name: '显示未游玩谱面', exact: true });
+    await unplayed.click();
     await difficulty.selectOption('MAS');
     await version.selectOption('MATE PLUS');
     await source.selectOption('otogame');
@@ -1263,6 +1270,8 @@ async function verifyMateSourceImports(page: Page) {
     assert.equal(await difficulty.inputValue(), 'MAS');
     assert.equal(await version.inputValue(), '', 'JP-only version returns to all versions');
     assert.equal(await source.inputValue(), '', 'JP-only source returns to all sources');
+    assert(await unplayed.isEnabled());
+    assert.equal(await unplayed.getAttribute('aria-pressed'), 'false', 'the explicit played-only choice survives region switches');
     await panel.locator('.records-catalog-table tbody .records-score-value').first().waitFor();
   } finally {
     await page.setViewportSize(viewport);
@@ -1831,7 +1840,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   const showFilters = page.getByRole('button', { name: '展开筛选', exact: true });
   if (await showFilters.isVisible()) await showFilters.click();
   await verifyMobileRecordsFilterLayout(page);
-  await page.getByRole('button', { name: '显示未游玩谱面' }).click();
+  assert.equal(await page.getByRole('button', { name: '显示未游玩谱面' }).getAttribute('aria-pressed'), 'true');
   const row = await chartRow(page, jpChart);
   async function enterScore(target: Locator, score: number) {
     await target.getByRole('button', { name: '录入分数' }).click();
@@ -1992,6 +2001,15 @@ async function verifySongDetailsCardLayout(page: Page, details: Locator) {
     for (const size of viewports) {
       if (size !== viewport) await page.setViewportSize(size);
       await page.evaluate(async () => { await document.fonts.ready; });
+      const aligned = await details.locator('.song-details-metadata > div').evaluateAll(cells =>
+        cells.length === 3 && cells.every(cell => {
+          const icon = cell.querySelector('dt svg')!.getBoundingClientRect();
+          const value = document.createRange();
+          value.selectNodeContents(cell.querySelector('dd')!);
+          return Math.abs(icon.left - value.getBoundingClientRect().left) <= 1
+            && icon.left - cell.getBoundingClientRect().left <= 20 && cell.scrollWidth <= cell.clientWidth + 1;
+        }));
+      assert(aligned, `song metadata is left aligned in each column at ${size.width}px`);
       const layout = await details.locator('.song-details-chart').evaluateAll(cards => cards.map(card => {
         const bounds = card.getBoundingClientRect();
         const summary = card.querySelector('.song-details-chart-summary')!.getBoundingClientRect();
@@ -2322,7 +2340,7 @@ async function verifyChartPreview(page: Page) {
   await selectWorkspacePanel(page, 'records');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   if (await button('展开筛选').isVisible()) await button('展开筛选').click();
-  await button('显示未游玩谱面').click();
+  assert.equal(await button('显示未游玩谱面').getAttribute('aria-pressed'), 'true');
   const search = page.getByRole('searchbox', { name: '搜索' });
   const tiles = page.locator('button.record-tile');
   await tiles.last().waitFor();
@@ -2544,7 +2562,6 @@ try {
   const row = await chartRow(page);
   await verifyDesktopRecordsFilterLayout(page);
   await verifyRecordsTableWidth(page);
-  await page.getByRole('button', { name: '显示未游玩谱面' }).click();
   await row.getByText('未游玩', { exact: true }).first().waitFor();
   assert.equal(await row.getByRole('button', { name: '录入分数', exact: true }).count(), 0);
   const sourceFilter = page.getByRole('combobox', { name: '成绩来源', exact: true });

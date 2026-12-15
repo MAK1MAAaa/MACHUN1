@@ -45,7 +45,7 @@ export const EMPTY_RECORDS_FILTERS: RecordsFilters = {
   constant: "",
   genre: "",
   version: "",
-  includeUnplayed: false,
+  includeUnplayed: true,
   source: "",
   sort: "rating-descending",
 };

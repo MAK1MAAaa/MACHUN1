@@ -28,7 +28,7 @@
 截图使用演示成绩。手机上可以拖动圆形导航按钮，松手后自动贴边。切换国服与日服时会停留在当前页面，只有目标服缺少的筛选项会恢复默认值。
 
 - **BEST 30** · 查看单曲和平均 Rating，导出 B30、AJ B30、B30 + 候选 20 或 B50 图片。B50 按区服当前版本划分旧曲 30 和新曲 20。
-- **全部成绩** · 用曲名、别名或 ID 搜索。手机按分数或 Rating 排序时，曲绘下方显示对应数值。点按曲绘展开成绩卡，再点曲名查看谱师、定数和上线日期。
+- **全部成绩** · 默认包含未游玩谱面，可用曲名、中文别名、罗马字、英文名或 ID 搜索。手机按分数或 Rating 排序时，曲绘下方显示对应数值。点按曲绘展开成绩卡，再点曲名查看谱师、定数和上线日期。
 - **定数表** · 按难度、等级、定数、分类和版本筛选。可单独导出封面，也可叠加成绩和达成标记。
 - **称号** · 按版本和难度查看 SPIRIT、TRIBUTE、LEGEND 的完成进度，找出尚未达标的谱面。
 
@@ -118,6 +118,7 @@ pnpm start
 感谢以下项目的维护者与贡献者。
 
 - [落雪查分器（LXNS）](https://maimai.lxns.net/docs/api/chunithm) 提供国服曲库、定数、谱师、公共别名、称号牌面及两服个人成绩接口。
+- [chuni-penguin](https://github.com/beer-psi/chuni-penguin) 及曲名整理者 lomotos10、Tukkun 提供罗马字和英文曲名参考，中文社区别名也参考了 [ChunithmUtil](https://github.com/AmethystTim/ChunithmUtil)。
 - [ChuniSupport](https://docs.chunisupport.net/api/songs/) 提供日服定数、谱师、BPM 和物量资料。[OTOGE DB](https://github.com/zvuc/otoge-db) 提供日服曲库资料及两服共用的曲绘。
 - [MuNET](https://portal.mumur.net/)、[Rin服](https://portal.naominet.live/) 和[大饼（OtoGame）](https://u.otogame.net/) 为日服玩家提供成绩记录与导入来源。
 - [CHUNITHM 官方](https://chunithm.sega.jp/) 提供曲目清单和配信公告。[CHUNITHM-NET](https://new.chunithm-net.com/chuni-mobile/) 提供分表使用的评级与达成标记素材。

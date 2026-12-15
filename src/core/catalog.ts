@@ -2,9 +2,11 @@ import catalogData from "../data/catalog.json";
 import sources from "../data/catalog-sources.json";
 import jpCatalogData from "../data/jp/catalog.json";
 import archivedJpCovers from "../data/jp/archived-covers.json";
+import songAliases from "../data/song-aliases.json";
 import type { CatalogSnapshot } from "../accountTypes";
 import { isDifficulty, type CatalogChart } from "../types";
 import { installChartReleaseDates } from "./chartReleaseDates";
+import { normalizeSearchText } from "./search";
 
 export let CATALOG_DATE = sources.date;
 export let CATALOG_VERSION = sources.version;
@@ -68,10 +70,28 @@ export function validateCatalog(value: unknown): CatalogChart[] {
   });
 }
 
-export const bundledJpCatalog = validateCatalog(jpCatalogData);
+const aliasesById: Record<string, { title: string; aliases: string[] }> = songAliases;
+
+function loadBundledCatalog(data: unknown): CatalogChart[] {
+  // Each region has its own original nicknames, shared by all difficulties of a song.
+  const merged = new Map<string, string[]>();
+  return validateCatalog(data).map(chart => {
+    const extra = aliasesById[chart.id];
+    if (!extra || extra.title !== chart.title) return chart;
+    let nickname = merged.get(chart.id);
+    if (!nickname) {
+      const known = new Set(chart.nickname.map(normalizeSearchText));
+      nickname = chart.nickname.concat(extra.aliases.filter(alias => !known.has(normalizeSearchText(alias))));
+      merged.set(chart.id, nickname);
+    }
+    return { ...chart, nickname };
+  });
+}
+
+export const bundledJpCatalog = loadBundledCatalog(jpCatalogData);
 const coverBySongId = new Map<string, string>(Object.entries(archivedJpCovers));
 for (const { id, coverUrl } of bundledJpCatalog) coverBySongId.set(id, coverUrl);
-export const bundledCnCatalog = validateCatalog(catalogData).map(chart => ({
+export const bundledCnCatalog = loadBundledCatalog(catalogData).map(chart => ({
   ...chart,
   coverUrl: coverBySongId.get(chart.id) ?? "",
 }));
