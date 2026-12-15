@@ -53,7 +53,7 @@ export function restoreRecordsFilters(charts: readonly CatalogChart[], sources: 
     constant: saved.constant || "",
     query: typeof saved.query === "string" ? saved.query : "",
     source: saved.source && sources.includes(saved.source) ? saved.source : "",
-    includeUnplayed: saved.includeUnplayed === true,
+    includeUnplayed: typeof saved.includeUnplayed === "boolean" ? saved.includeUnplayed : EMPTY_RECORDS_FILTERS.includeUnplayed,
     sort: sort === "rating-ascending" || sort === "score-ascending" || sort === "score-descending" ? sort : EMPTY_RECORDS_FILTERS.sort,
   });
 }

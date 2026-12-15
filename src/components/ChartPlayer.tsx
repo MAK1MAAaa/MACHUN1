@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { after, makePlayback, playbackTime, scrollSpeeds, type Transport } from "../core/chartPlayback";
 import type { PreviewChart } from "../core/chartPreview";
+import { formatSpeed } from "../core/chartScroll";
 import { clock } from "./chartCanvas";
 import { createPlayfield } from "./chartPlayfield";
 import "./ChartPlayer.css";
@@ -20,6 +21,7 @@ export interface PlaybackSettings {
 interface Props {
   chart: PreviewChart;
   mirror: boolean;
+  scroll: boolean;
   cursor: RefObject<PlaybackCursor>;
   settings: PlaybackSettings;
   onSettings: (value: PlaybackSettings) => void;
@@ -31,12 +33,15 @@ const speeds = scrollSpeeds.map(s => <option key={s} value={s}>{s === 20 ? "SONI
 const walls = Array.from({ length: 17 }, (_, n) => <option key={n} value={n}>{n}</option>);
 const rates = [0.25, 0.5, 0.75, 1, 1.25, 1.5].map(r => <option key={r} value={r}>{r}×</option>);
 
-export function ChartPlayer({ chart, mirror, cursor, settings, onSettings, onTempo, children }: Props) {
-  const data = useMemo(() => makePlayback(chart), [chart]);
+export function ChartPlayer({ chart, mirror, scroll, cursor, settings, onSettings, onTempo, children }: Props) {
+  const data = useMemo(() => makePlayback(chart, scroll), [chart, scroll]);
   const { duration, measures } = data;
   const { speed, wall, rate } = settings;
   const background = useRef<HTMLCanvasElement>(null);
   const foreground = useRef<HTMLCanvasElement>(null);
+  const slider = useRef<HTMLInputElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const thumb = useRef<HTMLDivElement>(null);
   const playButton = useRef<HTMLButtonElement>(null);
   const [transport, setTransport] = useState<Transport>(() => ({
     from: Math.min(duration, cursor.current.seconds),
@@ -47,6 +52,7 @@ export function ChartPlayer({ chart, mirror, cursor, settings, onSettings, onTem
   const playing = transport.since !== null;
   const ended = time >= duration;
   const action = ended ? "重新播放" : playing ? "暂停" : "播放";
+  const velocity = useRef<HTMLDivElement>(null);
 
   // Re-anchor only on transport changes. Changing the wall, mirror or scroll speed
   // never changes media time, even when the browser drops frames.
@@ -75,7 +81,9 @@ export function ChartPlayer({ chart, mirror, cursor, settings, onSettings, onTem
       if (event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLSelectElement ||
           event.target instanceof HTMLInputElement) return;
       switch (event.key) {
-        case " ": toggle(); break;
+        case " ":
+          if (event.target instanceof HTMLElement && event.target.getAttribute("role") === "switch") return;
+          toggle(); break;
         case "ArrowLeft": step(-1); break;
         case "ArrowRight": step(1); break;
         case "Home": move(0); break;
@@ -108,12 +116,27 @@ export function ChartPlayer({ chart, mirror, cursor, settings, onSettings, onTem
     return () => observer.disconnect();
   }, [data, wall]);
 
+  // Both transforms run on the display timeline. Anchor them to the same
+  // clock as the notes, including after a seek or playback rate change.
   useLayoutEffect(() => {
-    let frame = 0, lastUpdate = -Infinity, lastTempo = -1;
-    function draw() {
-      const now = performance.now();
+    if (transport.since === null) return;
+    const options = { duration: duration * 1000 / transport.rate, fill: "both" } as const;
+    const fill = track.current!.animate({ transform: ["scaleX(0)", "scaleX(1)"] }, options);
+    const dot = thumb.current!.animate({ transform: ["translateX(-100%)", "translateX(0%)"] }, options);
+    fill.startTime = dot.startTime = transport.since - transport.from * 1000 / transport.rate;
+    return () => { fill.cancel(); dot.cancel(); };
+  }, [duration, transport]);
+
+  useLayoutEffect(() => {
+    let frame = 0, lastDraw = -Infinity, lastTempo = -1, lastSpeed = NaN, wasLocal = false;
+    let lastBar = -1, lastSecond = -1, lastInput = -Infinity;
+    function draw(timestamp = performance.now()) {
+      // Use the display's frame clock rather than the time this callback
+      // happens to run. A resize may already have painted a newer frame.
+      const now = Math.max(lastDraw, timestamp);
+      lastDraw = now;
       const current = playbackTime(transport, now, duration);
-      painter.current?.(current, speed, mirror);
+      painter.current?.(current, speed, mirror, playing && current < duration ? transport.from : Infinity, rate);
       cursor.current.seconds = current;
       cursor.current.measure = Math.max(0, after(measures, current) - 1);
       cursor.current.playing = playing && current < duration;
@@ -122,27 +145,49 @@ export function ChartPlayer({ chart, mirror, cursor, settings, onSettings, onTem
         onTempo(chart.tempos[tempo].bpm);
         lastTempo = tempo;
       }
-      if (now - lastUpdate >= 80 || current >= duration) {
+      // Short forced scroll changes can start and finish between progress updates.
+      if (velocity.current) {
+        const curve = data.profiles.displayCurve(current);
+        const multiplier = curve.speedAt(current);
+        const local = curve !== data.profiles.base;
+        if (multiplier !== lastSpeed || wasLocal !== local) {
+          velocity.current.textContent = (local ? "局部 " : "") + formatSpeed(multiplier);
+          velocity.current.dataset.active = String(multiplier !== 1);
+          lastSpeed = multiplier;
+          wasLocal = local;
+        }
+      }
+      // The transparent range handles input only. Avoid re-laying it out
+      // at frame rate while the visible playhead moves independently.
+      if (now - lastInput >= 80 || current >= duration) {
+        slider.current!.value = String(current);
+        lastInput = now;
+      }
+      const second = Math.floor(current);
+      if (second !== lastSecond || cursor.current.measure !== lastBar || current >= duration) {
+        lastSecond = second;
+        lastBar = cursor.current.measure;
         setTime(current);
-        lastUpdate = now;
       }
       if (playing && current >= duration) setTransport({ from: duration, since: null, rate });
     }
     render.current = draw;
-    function tick() {
-      draw();
+    function tick(timestamp?: number) {
+      draw(timestamp);
       if (cursor.current.playing) frame = requestAnimationFrame(tick);
     }
     tick();
     return () => cancelAnimationFrame(frame);
   }, [chart, data, cursor, duration, measures, transport, playing, rate, mirror, speed, onTempo]);
 
+  const fraction = transport.from / duration;
   return <>
     <div className="chart-preview-board chart-player">
       <div className="chart-player-viewport">
         <div className="chart-preview-stage" onClick={toggle}>
           <canvas ref={background} aria-hidden="true" />
           <canvas ref={foreground} aria-label="谱面播放画面" />
+          {scroll && <div className="chart-player-velocity" ref={velocity} />}
         </div>
       </div>
       <div className="chart-player-options">
@@ -178,9 +223,10 @@ export function ChartPlayer({ chart, mirror, cursor, settings, onSettings, onTem
     <div className="chart-preview-timeline chart-player-progress">
       <span>{clock(time)}</span>
       <div>
-        <div className="chart-player-track" style={{ width: `${100 * time / duration}%` }} />
-        <input type="range" min="0" max={duration} step="any" value={time} aria-label="播放进度"
-          aria-valuetext={clock(time, true)} onChange={e => move(e.currentTarget.valueAsNumber)} />
+        <div className="chart-player-track" ref={track} style={{ transform: `scaleX(${fraction})` }} />
+        <div className="chart-player-thumb" ref={thumb} style={{ transform: `translateX(${100 * (fraction - 1)}%)` }} />
+        <input type="range" ref={slider} min="0" max={duration} step="any" defaultValue={transport.from} aria-label="播放进度"
+          aria-valuetext={clock(time, !playing)} onChange={e => move(e.currentTarget.valueAsNumber)} />
       </div>
       <span>{clock(duration)}</span>
     </div>

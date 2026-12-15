@@ -28,6 +28,7 @@ import { WorkspaceSection } from "./WorkspaceSection";
 import { CoverRevisionContext } from "./coverRevision";
 import "./RecordsSection.css";
 
+const TILE_PAGE_SIZE = 20;
 const tileLayout = typeof window !== "undefined" ? window.matchMedia("(max-width: 900px)") : null;
 const wideTiles = typeof window !== "undefined" ? window.matchMedia("(min-width: 660px)") : null;
 
@@ -86,7 +87,7 @@ export interface RecordsSectionProps extends RegionViewProps<"records"> {
 
 export function RecordsSection({ region, scores, nicknameOverrides, scoreActions, onOpenSong, disabled, initialView, viewRef }: RecordsSectionProps) {
   const columns = useSyncExternalStore(watchTileLayout, tileColumns, () => 0);
-  const [selection, setSelection] = useState<{ key: string; above: boolean } | null>(null);
+  const [selection, setSelection] = useState<string | null>(null);
   const anchor = useRef<{ tile: HTMLButtonElement; top: number } | null>(null);
   const details = useRef<HTMLDivElement>(null);
   const recordedSources = useMemo(() => new Set(Object.values(scores).map(record => record.source)), [scores]);
@@ -113,12 +114,14 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
     () => buildRecordsRows(catalog, scores, nicknameOverrides, filters),
     [scores, nicknameOverrides, filters],
   );
-  const pagination = paginateRecords(rows, requestedPage, columns ? 20 : undefined);
+  const pagination = paginateRecords(rows, requestedPage, columns ? TILE_PAGE_SIZE : undefined);
+  const selectedIndex = selection === null ? -1 : pagination.rows.findIndex(row => chartKey(row.chart) === selection);
+  const expandAbove = selectedIndex >= TILE_PAGE_SIZE / 2;
   useImperativeHandle(viewRef, () => ({ panel: "records" as const, filters, page: pagination.page, filtersExpanded }),
     [filters, pagination.page, filtersExpanded]);
   const actions = region === "jp" ? scoreActions : undefined;
   const activeFilterCount = [filters.difficulty, filters.level, filters.constant, filters.genre, filters.version, filters.source]
-    .filter(Boolean).length + Number(filters.includeUnplayed);
+    .filter(Boolean).length + Number(!filters.source && !filters.includeUnplayed);
 
   function changePage(page: number) {
     pageDirection.current = Math.sign(page - pagination.page);
@@ -127,11 +130,8 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
   }
 
   function toggleTile(key: string, tile: HTMLButtonElement) {
-    const { top, height } = tile.getBoundingClientRect();
-    const viewport = window.visualViewport;
-    const midpoint = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) / 2;
-    anchor.current = { tile, top };
-    setSelection(selection?.key === key ? null : { key, above: top + height / 2 >= midpoint });
+    anchor.current = { tile, top: tile.getBoundingClientRect().top };
+    setSelection(selection === key ? null : key);
   }
 
   useLayoutEffect(() => {
@@ -256,7 +256,7 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
             <button
               type="button"
               className="records-unplayed-toggle"
-              aria-pressed={filters.includeUnplayed}
+              aria-pressed={!filters.source && filters.includeUnplayed}
               disabled={filters.source !== ""}
               title={filters.source ? "选择全部来源后可显示未游玩谱面" : undefined}
               onClick={() => changeFilter("includeUnplayed", !filters.includeUnplayed)}
@@ -273,21 +273,21 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
         {columns > 0 && pagination.rows.length > 0
           ? <div className="record-tiles" role="group" aria-label="成绩列表"
             style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-            data-placement={selection?.above ? "above" : "below"} onKeyDown={event => {
+            data-placement={expandAbove ? "above" : "below"} onKeyDown={event => {
               if (event.key !== "Escape" || !selection) return;
               const tile = event.currentTarget.querySelector<HTMLButtonElement>('.record-tile[aria-expanded="true"]');
               if (!tile) return;
               tile.focus({ preventScroll: true });
-              toggleTile(selection.key, tile);
+              toggleTile(selection, tile);
             }}>
               {pagination.rows.map((row, index) => {
                 const key = chartKey(row.chart);
-                const expanded = key === selection?.key;
+                const expanded = index === selectedIndex;
                 return <Fragment key={key}>
                   <RecordTile row={row} showRating={Boolean(sortDirection("rating"))} expanded={expanded}
                     onToggle={tile => toggleTile(key, tile)} />
                   {expanded && <div id="record-tile-details" className="record-tile-details" ref={details}
-                    style={{ gridRowStart: Math.floor(index / columns) + (selection.above ? 1 : 2) }}>
+                    style={{ gridRowStart: Math.floor(index / columns) + (expandAbove ? 1 : 2) }}>
                     {renderTable([row])}
                   </div>}
                 </Fragment>;
@@ -402,7 +402,7 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
               </td>}
             </tr>
           ))}
-          {tableRows.length === 0 && <tr><td colSpan={actions ? 10 : 9} className="table-empty">暂无匹配谱面，可调整筛选或显示未游玩谱面</td></tr>}
+          {tableRows.length === 0 && <tr><td colSpan={actions ? 10 : 9} className="table-empty">暂无匹配谱面</td></tr>}
         </tbody>
       </table>
     );

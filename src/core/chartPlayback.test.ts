@@ -1,8 +1,69 @@
 import { describe, expect, it } from "vitest";
-import { after, approachTime, makePlayback, playbackTime, projectedDepth, scrollSpeeds, wallDepth } from "./chartPlayback";
+import { after, approachTime, collectHits, makePlayback, playbackTime, projectedDepth, scrollSpeeds, wallDepth } from "./chartPlayback";
 import { prepareChart } from "./chartPreview";
 
 describe("谱面播放", () => {
+  it("最后一拍的和弦能完整触发，播放按结尾拍号和 BPM 延长一小节", () => {
+    const chart = prepareChart({
+      resolution: 384, bpmDef: [120, 120, 240, 120], metDef: [4, 4], total: 2, finalTick: 480,
+      rows: [["MET", 384, 8, 3], ["BPM", 384, 240], ["TAP", 480, 0, 4], ["FLK", 480, 12, 4, "L"]],
+    });
+    const data = makePlayback(chart);
+    expect(data.noteTimes[1]).toBe(2.25);
+    expect(data.duration).toBe(2.625);
+    expect([...data.measures]).toEqual([0, 2, 2.375]);
+    expect(data.beats.slice(-3)).toEqual([2.25, 2.375, 2.5]);
+    expect(chart.measures).toHaveLength(2);
+    expect(chart.finalTick).toBe(480);
+    const keys = new Int32Array(16);
+    collectHits(keys, data, playbackTime({ from: 2, since: 0, rate: 1 }, 270, data.duration), 2, 1);
+    expect([keys[0], keys[15]]).toEqual([0, 1]);
+    collectHits(keys, data, data.duration, 2, 1);
+    expect(keys.every(i => i === -1)).toBe(true);
+  });
+
+  it("最后一音处的极短变拍也给最高倍速留出完整的打击光效", () => {
+    const data = makePlayback(prepareChart({
+      resolution: 384, bpmDef: [120, 120, 120, 120], metDef: [4, 4], total: 1, finalTick: 384,
+      rows: [["MET", 384, 384, 1], ["TAP", 384, 4, 4]],
+    }));
+    expect(data.duration - 2).toBeGreaterThan(0.13 * 1.5);
+    expect(data.duration - 2).toBeLessThan(0.5);
+  });
+
+  it("同轨叠键只保留最近一次打击，忽略地雷、出界音符和滑条释放", () => {
+    const data = makePlayback(prepareChart({
+      resolution: 384, bpmDef: [120, 120, 120, 120], metDef: [4, 4], total: 6, finalTick: 384,
+      rows: [
+        ["SLD", 0, 4, 4, 192, 4, 4], ["TAP", 180, 8, 8], ["TAP", 192, -5, 4],
+        ["TAP", 192, -2, 4], ["MNE", 192, 2, 4], ["TAP", 192, 14, 4], ["AIR", 192, 14, 4, "TAP"],
+      ],
+    }));
+    const keys = new Int32Array(16);
+    collectHits(keys, data, 1.02, 0, 1);
+    expect([...keys].map(i => data.notes[i]?.tick ?? -1)).toEqual(
+      [192, 192, -1, -1, -1, -1, -1, -1, 180, 180, 180, 180, 180, 180, 192, 192]);
+    expect(keys[14]).toBe(keys[15]);
+    collectHits(keys, data, 1.02, 1.01, 1);
+    expect(keys.every(i => i === -1)).toBe(true);
+  });
+
+  it("暂停和跳转不补闪，慢放时闪光仍按实际经过的时间消退", () => {
+    const data = makePlayback(prepareChart({
+      resolution: 384, bpmDef: [120, 120, 120, 120], metDef: [4, 4], total: 1, finalTick: 384,
+      rows: [["TAP", 192, 0, 16]],
+    }));
+    const keys = new Int32Array(16);
+    collectHits(keys, data, 1, 0, 1);
+    expect(keys.every(i => i === 0)).toBe(true);
+    collectHits(keys, data, 1.01, Infinity, 1);
+    expect(keys.every(i => i === -1)).toBe(true);
+    collectHits(keys, data, 1.05, 0, 0.25);
+    expect(keys.every(i => i === -1)).toBe(true);
+    collectHits(keys, data, 0.95, 0, 1);
+    expect(keys.every(i => i === -1)).toBe(true);
+  });
+
   it("以时间差推进，暂停、丢帧、变更倍速和到达结尾都不会使位置漂移", () => {
     const clock = { from: 3, since: 1000, rate: 1 };
     expect(playbackTime(clock, 900, 6)).toBe(3);
@@ -21,9 +82,9 @@ describe("谱面播放", () => {
         ["TAP", 384, 0, 4], ["TAP", 384, 4, 4], ["HLD", 192, 8, 4, 48], ["HLD", 0, 12, 4, 672],
       ],
     }));
-    expect([...playback.measures]).toEqual([0, 2, 2.5]);
+    expect([...playback.measures]).toEqual([0, 2, 2.5, 3]);
     expect(playback.beats.slice(4, 8)).toEqual([2, 2.125, 2.25, 2.375]);
-    expect(playback.duration).toBe(3);
+    expect(playback.duration).toBe(3.5);
     expect(after(playback.noteTimes, 2) - after(playback.noteTimes, 1.99)).toBe(2);
     expect(after(playback.through, 2)).toBe(0);
     expect(after(playback.through, 2.75)).toBe(2);

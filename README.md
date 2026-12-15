@@ -6,11 +6,12 @@
 
 <p align="center">
   中二节奏国服与 CHUNITHM 日服的本地成绩工作台<br>
-  在浏览器或 iPhone 上同步成绩、查看 Rating、追踪称号进度，导出 B30 和 B50。
+  在浏览器或 iPhone 上同步成绩、查看 Rating、预览谱面、追踪称号进度，导出 B30 和 B50。
 </p>
 
 <p align="center">
   <a href="https://github.com/MAK1MAAaa/MACHUN1/releases/latest"><strong>下载 iPhone 版</strong></a> ·
+  <a href="#chart-preview">离线谱面预览</a> ·
   <a href="#quick-start">运行网页版</a> ·
   <a href="docs/usage.md">使用指南</a> ·
   <a href="https://github.com/MAK1MAAaa/MACHUN1/releases">更新记录</a> ·
@@ -18,6 +19,13 @@
 </p>
 
 ![国服 BEST 30 桌面预览，展示单曲成绩、Rating 和四种分表导出选项](docs/previews/desktop-b30.png)
+
+## v1.0.5 更新
+
+- **读谱辅助** · 静态预览可在左侧显示 `1/4`、`1/16` 等音符间隔，在右侧标出变速区间。点「下一处变速」可直接跳转。
+- **谱面播放** · 可跟随谱面模拟加速、减速、停止和倒退。优化了密集段的绘制和重叠打击特效，最后一次判定后再播放一小节。
+- **曲目搜索** · 国服新增 2,448 条别名，日服新增 2,497 条，涵盖中文俗称、罗马字和英文名。试试用「阿列夫0」查找 *Aleph-0*，或用「Yoru ni Kakeru」查找《夜に駆ける》。
+- **全部成绩** · 默认在已有成绩之后显示未游玩谱面，无需先导入成绩就能查歌、看谱。歌曲详情中的类别、版本和 BPM 分栏左对齐。
 
 ## 界面预览
 
@@ -28,22 +36,31 @@
 截图使用演示成绩。手机上可以拖动圆形导航按钮，松手后自动贴边。切换国服与日服时会停留在当前页面，只有目标服缺少的筛选项会恢复默认值。
 
 - **BEST 30** · 查看单曲和平均 Rating，导出 B30、AJ B30、B30 + 候选 20 或 B50 图片。B50 按区服当前版本划分旧曲 30 和新曲 20。
-- **全部成绩** · 用曲名、别名或 ID 搜索。手机按分数或 Rating 排序时，曲绘下方显示对应数值。点按曲绘展开成绩卡，再点曲名查看谱师、定数和上线日期。
+- **全部成绩** · 用曲名、别名或 ID 搜索。手机上点按曲绘展开成绩卡，再点曲名查看谱师、定数和上线日期。只想看已有成绩时，在筛选中关闭「显示未游玩谱面」。
 - **定数表** · 按难度、等级、定数、分类和版本筛选。可单独导出封面，也可叠加成绩和达成标记。
 - **称号** · 按版本和难度查看 SPIRIT、TRIBUTE、LEGEND 的完成进度，找出尚未达标的谱面。
 
-<details>
-<summary><strong>可选功能 · 离线谱面预览与播放</strong></summary>
+<a id="chart-preview"></a>
 
-有匹配数据时，从歌曲详情点按 EXP、MAS 或 ULT 的「谱面预览」。静态视图支持跳转小节、缩放、镜像和点按音符。切到 16:9 播放视图可调整挡板、流速和播放倍速。
+## 离线谱面预览
 
-![静态预览，按小节分栏展示音符和长条](docs/previews/chart-static.png)
+在「全部成绩」中搜索歌曲，点开曲名，再点对应难度旁的「谱面预览」。只有当前区服与预览包都收录了该谱面，才会显示入口。
 
-![动态预览，右侧显示当前小节、挡板和流速](docs/previews/chart-player.png)
+**含谱面版 IPA** 内置截至日服 MATE 的 **3,536 张谱面**，其中 EXP 1,711 张、MAS 1,711 张、ULT 114 张。两服共用这份数据，暂不含 MATE PLUS 新增谱面及歌曲音频。涉及特殊距离效果（DCM）的 17 张谱面仍可预览，但未模拟该效果。
 
-截图使用模拟音符。公开 IPA 和仓库均不附带谱面文件或歌曲音频。如有获授权的 C2S 文件，可按[本地谱面构建指南](docs/local.md#chart-preview)生成个人版本。
+### 静态读谱
 
-</details>
+预览从第 0 小节开始。可以跳转小节、缩放或镜像，也可以点按音符查看类型、时间和轨道。「音符间隔」和「谱面变速」默认关闭，可单独开启。下图中，*macrocosmos* 的第 83 小节右侧标有「停止」。
+
+![macrocosmos MASTER 静态预览，左侧显示彩色音符间隔，右侧标出变速和停止区间](docs/previews/chart-static.png)
+
+### 动态播放
+
+点「播放谱面」从当前小节开始，点按画面暂停或继续。切回静态视图时保留位置。「音符间隔」仅在静态视图显示。
+
+播放画面固定为 16:9。开启「谱面变速」后，音符会按谱面指定的速度移动，判定时间不变。可用「流速」调整音符提前出现的时间，用「挡板」遮挡轨道远端。想放慢整段练习时，调低「播放倍速」即可。
+
+![Aleph-0 ULTIMA 播放画面，轨道右上角显示当前滚速倍率，右侧可调挡板和流速](docs/previews/chart-player.png)
 
 <a id="quick-start"></a>
 
@@ -51,7 +68,7 @@
 
 ### iPhone
 
-从 [GitHub Releases](https://github.com/MAK1MAAaa/MACHUN1/releases/latest) 下载文件名以 `-unsigned.ipa` 结尾的安装包。支持 **iOS 17 及以上**，主屏幕名称为 `machun1`。安装包未签名，请自行选择适合设备的签名和安装方式。也可以在 Mac 上[使用 Xcode 构建](docs/local.md#ios-build)。
+从 [GitHub Releases](https://github.com/MAK1MAAaa/MACHUN1/releases/latest) 下载文件名含 **`chart-preview`** 的 IPA，安装后即可离线看谱。支持 **iOS 17 及以上**，主屏幕名称为 `machun1`。安装包未签名，请自行选择适合设备的签名和安装方式。也可以在 Mac 上[使用 Xcode 构建](docs/local.md#ios-build)。
 
 ### 本机网页
 
@@ -65,6 +82,8 @@ pnpm start
 ```
 
 打开 [127.0.0.1:4399](http://127.0.0.1:4399/)。服务仅监听本机，按 `Ctrl+C` 停止。[端口与数据目录配置](docs/local.md)
+
+源码仓库不含原始 C2S 文件或预览包。网页版如需看谱，可使用已获授权的谱面文件，按[本地谱面构建指南](docs/local.md#chart-preview)生成预览包。
 
 ### 导入第一份成绩
 
@@ -118,6 +137,7 @@ pnpm start
 感谢以下项目的维护者与贡献者。
 
 - [落雪查分器（LXNS）](https://maimai.lxns.net/docs/api/chunithm) 提供国服曲库、定数、谱师、公共别名、称号牌面及两服个人成绩接口。
+- [chuni-penguin](https://github.com/beer-psi/chuni-penguin) 及曲名整理者 lomotos10、Tukkun 提供罗马字和英文曲名参考，中文社区别名也参考了 [ChunithmUtil](https://github.com/AmethystTim/ChunithmUtil)。
 - [ChuniSupport](https://docs.chunisupport.net/api/songs/) 提供日服定数、谱师、BPM 和物量资料。[OTOGE DB](https://github.com/zvuc/otoge-db) 提供日服曲库资料及两服共用的曲绘。
 - [MuNET](https://portal.mumur.net/)、[Rin服](https://portal.naominet.live/) 和[大饼（OtoGame）](https://u.otogame.net/) 为日服玩家提供成绩记录与导入来源。
 - [CHUNITHM 官方](https://chunithm.sega.jp/) 提供曲目清单和配信公告。[CHUNITHM-NET](https://new.chunithm-net.com/chuni-mobile/) 提供分表使用的评级与达成标记素材。

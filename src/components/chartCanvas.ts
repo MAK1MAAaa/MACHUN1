@@ -1,3 +1,5 @@
+import { formatSpeed } from "../core/chartScroll";
+import { chartIntervals } from "../core/chartIntervals";
 import { secondsAt, type PreviewChart, type PreviewNote, type PreviewPath } from "../core/chartPreview";
 import { airPath, flickStripe, noteColors, noteTone } from "./chartNoteColors";
 
@@ -6,6 +8,8 @@ export interface ScoreView {
   columns: number;
   bars: number;
   mirror: boolean;
+  intervals?: boolean;
+  scroll?: boolean;
 }
 
 export interface NoteHit {
@@ -163,16 +167,41 @@ function drawNote(g: CanvasRenderingContext2D, note: PreviewNote, x: number, y: 
   return { label: (critical ? "EX " : "") + (air ? "AIR " : "") + kind, y };
 }
 
+// Reserve label positions per gutter, including the existing bar numbers.
+// Dense changes still retain their colored rails when text would collide.
+function paintRail(
+  g: CanvasRenderingContext2D, x: number, top: number, bottom: number, gutter: number,
+  label: string, color: string, occupied: number[], local = false,
+) {
+  const mid = (top + bottom) / 2;
+  const side = g.textAlign === "right" ? -1 : 1;
+  const rail = x + side * 2;
+  const inset = Math.min(1, (bottom - top) / 4);
+  if (local) g.setLineDash([3, 2]);
+  line(g, rail, top + inset, rail, bottom - inset, color, 1.75);
+  if (local) g.setLineDash([]);
+  const labelY = [mid, mid + 12, mid - 12].find(pos =>
+    pos >= top && pos <= bottom && occupied.every(other => Math.abs(pos - other) >= 12));
+  if (labelY === undefined) return;
+  g.fillStyle = color;
+  g.fillText(label, x + side * 5, labelY, gutter - 5);
+  occupied.push(labelY);
+}
+
 export function paintScore(canvas: HTMLCanvasElement, chart: PreviewChart, view: ScoreView): NoteHit[] {
   const { g, w, h } = begin(canvas);
   const { first, bars, columns, mirror } = view;
   const hits: NoteHit[] = [];
   if (w < 40 || h < 40) return hits;
   const padding = w < 450 ? 5 : 10, column = (w - 2 * padding) / columns;
-  const gutter = Math.max(23, Math.min(column * 0.16, 36));
-  const width = column - gutter - (column < 170 ? 6 : 10);
+  const baseGutter = Math.max(23, Math.min(column * 0.16, 36));
+  const gutter = view.intervals ? Math.max(column < 160 ? 28 : 31, baseGutter) : baseGutter;
+  const scrolls = view.scroll ? chart.scrollChanges : [];
+  const right = scrolls.length ? Math.max(26, baseGutter + 2) : column < 170 ? 6 : 10;
+  const width = column - gutter - right;
   const unit = width / 16, bottom = h - 17;
   const laneX = (lane: number, lanes: number) => mirror ? 16 - lane - lanes : lane;
+  const runs = view.intervals ? chartIntervals(chart) : [];
   g.textAlign = "right";
   g.textBaseline = "middle";
   g.font = `bold ${column < 160 ? 9 : 10.5}px "JetBrains Mono", monospace`;
@@ -194,7 +223,9 @@ export function paintScore(canvas: HTMLCanvasElement, chart: PreviewChart, view:
       }
       line(g, lx, 0, lx, h, lane % 4 === 0 ? "#8ca5d14f" : "#8398bb21");
     }
+    const barLabels: number[] = [];
     const edge = (tick: number, bar: number) => {
+      barLabels.push(y(tick));
       line(g, x - 4, y(tick), x + width, y(tick), "#a9cae995", 1.15);
       g.fillStyle = "#b8cae1";
       g.fillText(String(bar).padStart(2, "0"), x - 6, y(tick), gutter - 6);
@@ -209,6 +240,24 @@ export function paintScore(canvas: HTMLCanvasElement, chart: PreviewChart, view:
       if ((m.end - m.start) * scale >= 12 || index === 0) edge(m.start, offset + index);
     });
     edge(end, offset + section.length);
+    for (const run of runs) {
+      if (run.end <= start) continue;
+      if (run.start >= end) break;
+      paintRail(g, x, y(Math.min(end, run.end)), y(Math.max(start, run.start)),
+        gutter, run.label, run.color, barLabels);
+    }
+    if (scrolls.length) {
+      const speedLabels: number[] = [];
+      g.textAlign = "left";
+      for (const segment of scrolls) {
+        if (segment.end <= start) continue;
+        if (segment.tick >= end) break;
+        const color = segment.speed <= 0 ? "#ff91ab" : segment.speed > 1 ? "#ffcf75" : "#74deff";
+        paintRail(g, x + width, y(Math.min(end, segment.end)), y(Math.max(start, segment.tick)),
+          right - 2, formatSpeed(segment.speed), color, speedLabels, segment.profile !== 0);
+      }
+      g.textAlign = "right";
+    }
     g.save();
     g.beginPath();
     g.rect(x - 0.5, 0, width + 1, h);
