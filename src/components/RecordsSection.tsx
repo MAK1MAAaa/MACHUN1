@@ -6,6 +6,7 @@ import { coverImageUrl } from "../core/coverUrls";
 import { formatScore, ratingTier } from "../core/rating";
 import type { WorkspaceRegion } from "../core/regions";
 import { restoreRecordsFilters } from "../core/regionView";
+import { AJ_HIGH, AJ_LOW, TOLERANCE_DIFFICULTIES } from "../core/scoreTolerance";
 import {
   buildRecordsRows,
   cycleRecordsSort,
@@ -23,6 +24,8 @@ import {
 import { SCORE_SOURCE_LABELS } from "../core/sources";
 import { DIFFICULTIES, SCORE_SOURCES, type CatalogChart, type SingleRating } from "../types";
 import { ScoreBadges } from "./ScoreBadges";
+import { ScoreToleranceDialog } from "./ScoreToleranceDialog";
+import { ScoreToleranceTable } from "./ScoreToleranceTable";
 import type { RegionViewProps } from "./RegionSwitcher";
 import { WorkspaceSection } from "./WorkspaceSection";
 import { CoverRevisionContext } from "./coverRevision";
@@ -87,6 +90,11 @@ export interface RecordsSectionProps extends RegionViewProps<"records"> {
 
 export function RecordsSection({ region, scores, nicknameOverrides, scoreActions, onOpenSong, disabled, initialView, viewRef }: RecordsSectionProps) {
   const columns = useSyncExternalStore(watchTileLayout, tileColumns, () => 0);
+  const coverRevision = useContext(CoverRevisionContext);
+  const [showTolerance, setShowTolerance] = useState(() => initialView?.showTolerance === true);
+  const [calculator, setCalculator] = useState<CatalogChart>();
+  const toleranceCharts = useMemo(() => catalog.filter(chart => TOLERANCE_DIFFICULTIES.includes(chart.difficulty)), [catalog]);
+  const charts = showTolerance ? toleranceCharts : catalog;
   const [selection, setSelection] = useState<string | null>(null);
   const anchor = useRef<{ tile: HTMLButtonElement; top: number } | null>(null);
   const details = useRef<HTMLDivElement>(null);
@@ -97,31 +105,38 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
       : source === "manual" || source === selected || recordedSources.has(source));
   }
   const [filters, setFilters] = useState<RecordsFilters>(initialView
-    ? () => restoreRecordsFilters(catalog, availableSources(), initialView.filters)
+    ? () => restoreRecordsFilters(charts, availableSources(), initialView.filters)
     : { ...EMPTY_RECORDS_FILTERS });
   const [requestedPage, setRequestedPage] = useState(initialView?.page ?? 1);
   const results = useRef<HTMLDivElement>(null);
   const pageDirection = useRef(0);
   const [filtersExpanded, setFiltersExpanded] = useState(initialView?.filtersExpanded === true);
-  const options = useMemo(() => getRecordsFilterOptions(catalog), [catalog]);
+  const options = useMemo(() => getRecordsFilterOptions(charts), [charts]);
   const sourceOptions = availableSources(filters.source);
-  const levelOptions = useMemo(() => getAvailableChartLevels(catalog, filters.difficulty), [catalog, filters.difficulty]);
+  const levelOptions = useMemo(() => getAvailableChartLevels(charts, filters.difficulty), [charts, filters.difficulty]);
   const constantOptions = useMemo(
-    () => getAvailableChartConstants(catalog, filters),
-    [catalog, filters.difficulty, filters.level, filters.genre, filters.version],
+    () => getAvailableChartConstants(charts, filters),
+    [charts, filters.difficulty, filters.level, filters.genre, filters.version],
   );
   const rows = useMemo(
-    () => buildRecordsRows(catalog, scores, nicknameOverrides, filters),
-    [scores, nicknameOverrides, filters],
+    () => buildRecordsRows(charts, scores, nicknameOverrides, filters, showTolerance ? "chart" : "score"),
+    [charts, scores, nicknameOverrides, filters, showTolerance],
   );
-  const pagination = paginateRecords(rows, requestedPage, columns ? TILE_PAGE_SIZE : undefined);
+  const pagination = paginateRecords(rows, requestedPage, columns && !showTolerance ? TILE_PAGE_SIZE : undefined);
   const selectedIndex = selection === null ? -1 : pagination.rows.findIndex(row => chartKey(row.chart) === selection);
   const expandAbove = selectedIndex >= TILE_PAGE_SIZE / 2;
-  useImperativeHandle(viewRef, () => ({ panel: "records" as const, filters, page: pagination.page, filtersExpanded }),
-    [filters, pagination.page, filtersExpanded]);
+  useImperativeHandle(viewRef, () => ({ panel: "records" as const, filters, page: pagination.page, filtersExpanded, showTolerance }),
+    [filters, pagination.page, filtersExpanded, showTolerance]);
   const actions = region === "jp" ? scoreActions : undefined;
   const activeFilterCount = [filters.difficulty, filters.level, filters.constant, filters.genre, filters.version, filters.source]
     .filter(Boolean).length + Number(!filters.source && !filters.includeUnplayed);
+
+  function toggleTolerance() {
+    if (!showTolerance) setFilters(restoreRecordsFilters(toleranceCharts, sourceOptions, filters));
+    setSelection(null);
+    setRequestedPage(1);
+    setShowTolerance(!showTolerance);
+  }
 
   function changePage(page: number) {
     pageDirection.current = Math.sign(page - pagination.page);
@@ -166,13 +181,13 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
     const invalidLevel = filters.level && !levelOptions.includes(filters.level);
     const invalidConstant = filters.constant && !constantOptions.includes(filters.constant);
     if (!invalidLevel && !invalidConstant) return;
-    setFilters(current => reconcileRecordsChartFilters(catalog, current));
+    setFilters(current => reconcileRecordsChartFilters(charts, current));
     setRequestedPage(1);
-  }, [levelOptions, constantOptions, filters.level, filters.constant]);
+  }, [charts, levelOptions, constantOptions, filters.level, filters.constant]);
 
   function changeFilter<Key extends keyof RecordsFilters>(key: Key, value: RecordsFilters[Key]) {
     setSelection(null);
-    setFilters(current => reconcileRecordsChartFilters(catalog, { ...current, [key]: value }));
+    setFilters(current => reconcileRecordsChartFilters(charts, { ...current, [key]: value }));
     setRequestedPage(1);
   }
 
@@ -204,7 +219,14 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
   }
 
   return (
-    <WorkspaceSection id="records-title" title="全部成绩" className="records-section records-browser">
+    <WorkspaceSection id="records-title" title="全部成绩" className="records-section records-browser" headingAction={
+      <button type="button" className="records-tolerance-toggle" aria-pressed={showTolerance} onClick={toggleTolerance}>
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 4h4M4 2v4m6-2h4M2.5 10.5l3 3m-3 0 3-3M10 11h4m-4 2.5h4" />
+        </svg>
+        容错表
+      </button>
+    }>
       <div className="records-filters" aria-label="成绩筛选">
         <label className="record-search records-filter-search">
           <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6" /><path d="m13 13 4.5 4.5" /></svg>
@@ -229,7 +251,7 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
           <select className="records-filter" aria-label="难度" value={filters.difficulty}
             onChange={(event) => changeFilter("difficulty", event.target.value as RecordsFilters["difficulty"])}>
             <option value="">全部难度</option>
-            {DIFFICULTIES.map((difficulty) => <option key={difficulty} value={difficulty}>{difficulty}</option>)}
+            {(showTolerance ? TOLERANCE_DIFFICULTIES : DIFFICULTIES).map((difficulty) => <option key={difficulty} value={difficulty}>{difficulty}</option>)}
           </select>
           <select className="records-filter" aria-label="等级" value={filters.level} onChange={(event) => changeFilter("level", event.target.value)}>
             <option value="">全部等级</option>
@@ -265,12 +287,16 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
           </div>
         </div>
       </div>
-      <div className="records-mobile-sort" role="group" aria-label="成绩排序" data-sort={filters.sort}>
+      {showTolerance ? <div className="records-tolerance-summary">
+        <span>共 {formatScore(pagination.total)} 张</span>
+        <span>AJ 参考分 <strong>{formatScore(AJ_LOW)}–{formatScore(AJ_HIGH)}</strong></span>
+      </div> : <div className="records-mobile-sort" role="group" aria-label="成绩排序" data-sort={filters.sort}>
         {renderSortButton("score", "分数")}
         {renderSortButton("rating", "Rating")}
-      </div>
-      <div className="record-table-wrap" ref={results}>
-        {columns > 0 && pagination.rows.length > 0
+      </div>}
+      <div className={showTolerance ? "records-tolerance-results" : "record-table-wrap"} ref={results}>
+        {showTolerance ? <ScoreToleranceTable rows={pagination.rows} onOpen={setCalculator} />
+          : columns > 0 && pagination.rows.length > 0
           ? <div className="record-tiles" role="group" aria-label="成绩列表"
             style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
             data-placement={expandAbove ? "above" : "below"} onKeyDown={event => {
@@ -320,6 +346,8 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
           </button>
         </div>
       </nav>
+      {calculator && <ScoreToleranceDialog title={calculator.title} chart={calculator}
+        coverUrl={coverImageUrl(calculator.coverUrl, coverRevision)} onClose={() => setCalculator(undefined)} />}
     </WorkspaceSection>
   );
 

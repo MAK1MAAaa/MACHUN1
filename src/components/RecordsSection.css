@@ -3,6 +3,33 @@
   --records-score-badge-width: 73px;
   min-width: 0;
 }
+.records-tolerance-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 0 12px;
+  height: 38px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--cyan);
+  background: var(--cyan-soft);
+  font-size: 0.83rem;
+  font-weight: 800;
+}
+.records-tolerance-toggle svg { width: 16px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.records-tolerance-toggle[aria-pressed="true"] { background: var(--primary-fill); color: white; }
+.records-tolerance-summary {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 16px 0 10px;
+  color: var(--muted);
+  font-size: clamp(0.69rem, 3vw, 0.81rem);
+  font-weight: 700;
+}
+.records-tolerance-summary strong { font-family: var(--font-numeric); color: var(--cyan); }
 .records-filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));

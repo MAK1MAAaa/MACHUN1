@@ -30,10 +30,10 @@
   "constantSource": "https://api.chunisupport.net/internal/songs",
   "constantSourceGuide": "https://docs.chunisupport.net/api/songs/",
   "constantSourceRevision": {
-    "updated_at": "2026-12-14T09:04:15+09:00",
-    "revision": 1624
+    "updated_at": "2026-12-15T23:14:42+09:00",
+    "revision": 1730
   },
-  "constantSourceSha256": "8239923333c9019004758a34a9aaf27568cbb948dddafc5c24ee03e2fec881b7",
+  "constantSourceSha256": "f3d12755ddc87292f8fb2efa82ca2a626c8e0543926a9bb7edde975c1db340f8",
   "constantSupplementPolicy": "优先采用 ChuniSupport 已确认且符合世嘉标级的定数。截图仅补录曲目、难度、改动前定数和当前标级均可核对的精确数值。其余谱面在标级匹配时沿用旧定数，未确认的新增或改级谱面记为 null。",
   "constantSupplement": {
     "source": "用户提供的 MATE PLUS 升降格截图",
@@ -58,10 +58,12 @@
       "177:MAS",
       "989:MAS",
       "2295:EXP",
+      "321:MAS",
       "2661:MAS",
       "2813:MAS",
       "47:MAS",
       "1058:EXP",
+      "578:MAS",
       "698:MAS",
       "710:MAS"
     ],
@@ -93,12 +95,12 @@
     }
   },
   "constantAudit": {
-    "verifiedOn": "2026-12-14",
-    "support": 5597,
-    "supplement": 2,
-    "previous": 1365,
+    "verifiedOn": "2026-12-15",
+    "support": 5783,
+    "supplement": 0,
+    "previous": 1181,
     "unknown": 2,
-    "changedConfirmed": 70,
+    "changedConfirmed": 72,
     "changedFromPrevious": 72,
     "unresolvedKeys": [
       "3003:MAS",
@@ -312,14 +314,17 @@
       "3111",
       "3114"
     ],
+    "noteTotalSupplement": {
+      "verifiedOn": "2026-12-15",
+      "3110:EXP": "https://wikiwiki.jp/chunithmwiki/冥王",
+      "3114:EXP": "https://wikiwiki.jp/chunithmwiki/十万年の孤独"
+    },
     "missingNoteTotals": [
       "3109:BAS",
       "3109:ADV",
       "3109:EXP",
-      "3110:EXP",
       "3111:EXP",
-      "3112:EXP",
-      "3114:EXP"
+      "3112:EXP"
     ]
   },
   "matePlusCoverSource": {

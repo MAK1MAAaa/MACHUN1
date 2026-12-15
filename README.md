@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/MAK1MAAaa/MACHUN1/releases/latest"><strong>下载 iPhone 版</strong></a> ·
+  <a href="#score-tolerance">容错计算</a> ·
   <a href="#chart-preview">离线看谱</a> ·
   <a href="#playback">播放演示</a> ·
   <a href="#quick-start">快速开始</a> ·
@@ -33,6 +34,22 @@
 - **全部成绩** 支持按曲名、别名或 ID 搜索。手机上的[曲绘网格](docs/previews/mobile-records.png)按分数或 Rating 排序，未游玩谱面排在已有成绩之后。只想看已有成绩时，在筛选中关闭「显示未游玩谱面」。
 - **定数表** 可按难度、等级、定数、分类和版本筛选。导出时可只显示曲绘，也可叠加成绩和达成标记。
 - **称号** 按版本和难度展示 SPIRIT、TRIBUTE、LEGEND 的达成进度，方便查找还差哪些谱面。
+
+<a id="score-tolerance"></a>
+
+## SSS 和 SSS+ 容错计算
+
+在「全部成绩」打开「容错表」，可以搜索、筛选并对比两服的红谱（EXP）、紫谱（MAS）和黑谱（ULT）。点选一张谱面，或从歌曲详情打开「容错计算」，即可查看达到 **SSS（1,007,500）** 和 **SSS+（1,009,000）** 允许的失误数。无需导入成绩或安装谱面包。
+
+| 容错表 | AJ 区间 | 指定小 J |
+| :---: | :---: | :---: |
+| ![对比 Unwelcome School 的红、紫、黑谱](docs/previews/mobile-tolerance.png) | ![黑谱按 AJ 参考分预留 22 至 65 个小 J](docs/previews/mobile-tolerance-aj.png) | ![预留 40 个小 J 后的 ATTACK 和 MISS 组合](docs/previews/mobile-tolerance-mixed.png) |
+
+「AJ 区间」按 1,009,700–1,009,900 估算小 J（JUSTICE）数量。表中「仅 ATTACK」和「仅 MISS」是两种独立情况，**上限不能相加**。两种失误都有时，切换到「指定小 J」，按 MISS 数查「混合容错」。
+
+例如《Unwelcome School》ULT 有 2,173 个判定。预留 40 个小 J，AJ 参考分为 1,009,815。要保住 SSS+，没有 MISS 时最多可以出 3 个 ATTACK，已有 1 个 MISS 时还可以出 1 个 ATTACK。
+
+两服共 6,487 张红、紫、黑谱，其中 6,484 张已收录物量。其余 3 张日服 EXP 可手动输入物量，仅本次计算有效。
 
 <a id="chart-preview"></a>
 
@@ -130,7 +147,7 @@ pnpm start
 | [国服](src/data/catalog-sources.json) | 中二节奏 2027 | 1,428 | 5,803 |
 | [日服](src/data/jp/catalog-sources.json) | CHUNITHM MATE PLUS | 1,713 | 6,966 |
 
-日服以下两张 MASTER 谱面的定数尚未确认。曲库中保留空值，不参与 Rating 计算，表中的暂定值仅供参考。
+截至 2026 年 12 月 15 日，按 [ChuniSupport 核对记录](src/data/jp/catalog-sources.json)，日服已有 5,783 张谱面确认定数，1,181 张沿用上版定数。以下两张 MASTER 谱面的定数仍为空，不参与 Rating 计算，表中的暂定值仅供参考。
 
 | 曲目 | 官方等级 | 暂定值 |
 | --- | --- | ---: |

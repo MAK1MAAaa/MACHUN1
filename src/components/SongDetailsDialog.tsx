@@ -6,9 +6,11 @@ import { coverImageUrl } from "../core/coverUrls";
 import { formatScore } from "../core/rating";
 import { getChartLevel } from "../core/recordsView";
 import type { WorkspaceRegion } from "../core/regions";
+import { TOLERANCE_DIFFICULTIES } from "../core/scoreTolerance";
 import type { SongChartDetail } from "../core/songDetails";
 import { DIFFICULTIES, type CatalogChart, type SingleRating } from "../types";
 import { ScoreBadges } from "./ScoreBadges";
+import { ScoreToleranceDialog } from "./ScoreToleranceDialog";
 import { ChartPreviewDialog } from "./ChartPreviewDialog";
 import { CloseButton } from "./CloseButton";
 import { CoverRevisionContext } from "./coverRevision";
@@ -34,6 +36,7 @@ export function SongDetailsDialog({ region, chart, charts, scores, aliases, pers
   const [aliasNotice, setAliasNotice] = useState<string | null>(null);
   const [index, setIndex] = useState<PreviewIndex>();
   const [preview, setPreview] = useState<SongChartDetail>();
+  const [tolerance, setTolerance] = useState<SongChartDetail>();
   const available = charts.filter(row => row.id === chart.id && index?.has(chartKey(row)));
   const uniqueAliases = [...new Set(aliases.map((alias) => alias.trim()).filter(Boolean))];
 
@@ -132,21 +135,30 @@ export function SongDetailsDialog({ region, chart, charts, scores, aliases, pers
                 {songChart && <span className="song-details-release-date">
                   上线日期 {releaseDate ? <time dateTime={releaseDate}>{releaseDate}</time> : "—"}
                 </span>}
-                {songChart && (difficulty === "EXP" || difficulty === "MAS" || difficulty === "ULT") && (
-                  <div className={hasPreview ? "song-details-preview-row" : undefined}>
+                {songChart && TOLERANCE_DIFFICULTIES.includes(difficulty) && (
+                  <div className="song-details-preview-row">
                     <div className="song-details-designer">
                       <span>谱师</span>
                       <bdi>{songChart.noteDesigner ?? "暂未收录"}</bdi>
                     </div>
-                    {hasPreview && (
-                      <button type="button" className="song-details-preview" aria-label={`预览 ${difficulty} 谱面`}
-                        onClick={() => setPreview(songChart)}>
-                        <svg viewBox="0 0 16 16" aria-hidden="true">
-                          <path d="M2 3h5m3 0h4M2 8h2m3 0h5M2 13h6m3 0h3" />
+                    <div className="song-details-chart-actions">
+                      <button type="button" className="song-details-preview" aria-haspopup="dialog"
+                        aria-label={`${difficulty} 容错计算`} onClick={() => setTolerance(songChart)}>
+                        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                          <path d="M2 4h4M4 2v4m6-2h4M2.5 10.5l3 3m-3 0 3-3M10 11h4m-4 2.5h4" />
                         </svg>
-                        谱面预览
+                        容错计算
                       </button>
-                    )}
+                      {hasPreview && (
+                        <button type="button" className="song-details-preview" aria-label={`预览 ${difficulty} 谱面`}
+                          onClick={() => setPreview(songChart)}>
+                          <svg viewBox="0 0 16 16" aria-hidden="true">
+                            <path d="M2 3h5m3 0h4M2 8h2m3 0h5M2 13h6m3 0h3" />
+                          </svg>
+                          谱面预览
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -172,6 +184,8 @@ export function SongDetailsDialog({ region, chart, charts, scores, aliases, pers
           {aliasNotice && <p role="status">{aliasNotice}</p>}
         </form>}
       </section>
+      {tolerance && <ScoreToleranceDialog title={chart.title} coverUrl={coverUrl} chart={tolerance}
+        onClose={() => setTolerance(undefined)} />}
       {index && preview && <ChartPreviewDialog title={chart.title} coverUrl={coverUrl} charts={available}
         initial={preview} index={index} onClose={() => setPreview(undefined)} />}
     </dialog>

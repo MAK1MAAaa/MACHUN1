@@ -220,6 +220,8 @@
   padding-top: 5px;
 }
 .song-details-preview-row .song-details-designer { min-width: 0; margin-top: 0; }
+.song-details-preview-row:has(button + button) { flex-wrap: wrap; }
+.song-details-chart-actions { display: flex; flex: none; gap: 8px; margin-left: auto; }
 .song-details-preview {
   display: inline-flex;
   flex: none;
@@ -312,6 +314,7 @@
 }
 
 @media (max-width: 360px) {
+  .song-details-chart-actions:has(button + button) svg { display: none; }
   .song-details-chart { column-gap: 6px; padding-inline: 10px; }
   .song-details-chart-summary { gap: 6px; }
   .song-details-constant, .song-details-score { font-size: 1rem; }
