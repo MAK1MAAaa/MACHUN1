@@ -921,9 +921,16 @@ async function verifyCoverDownload(page: Page, image: Locator) {
   assert.equal(coverFetches, 1);
 }
 
+async function expandRecord(page: Page, chartKey: string) {
+  if (page.viewportSize()!.width > 900) return;
+  const tile = page.locator(`button.record-tile[data-chart-key="${chartKey}"]`);
+  if (await tile.getAttribute('aria-expanded') !== 'true') await tile.click();
+}
+
 async function chartRow(page: Page, target = chart) {
   await selectWorkspacePanel(page, 'records');
   await page.getByRole('searchbox', { name: '搜索' }).fill(target.title);
+  await expandRecord(page, chartKey(target));
   return page.getByRole('row').filter({ has: page.getByText(`ID ${target.id}`, { exact: true }) })
     .filter({ has: page.getByText(target.difficulty, { exact: true }) });
 }
@@ -1041,6 +1048,7 @@ async function verifyMateLocalData(page: Page, row: Locator) {
   assert.equal(cover.headers()['content-type'], 'image/jpeg');
   assert.deepEqual(await cover.body(), coverJpeg);
   assert.equal(coverFetches, 1);
+  await expandRecord(page, key);
   const image = row.locator('.record-cover img');
   await image.scrollIntoViewIfNeeded();
   assert.deepEqual(await image.evaluate(async element => {
@@ -1237,6 +1245,7 @@ async function verifyMateSourceImports(page: Page) {
       assert.equal(records[target]?.score, score);
     }
     await closeSettings(settings);
+    await page.setViewportSize({ ...viewport, width: 1180 });
     await selectWorkspacePanel(page, 'records');
     await verifyRecordBadgeWidths(
       page.locator('.records-source-cell .score-source'), ['MuNET', 'Rin服', '大饼', '国服', '神秘游客'],
@@ -1418,14 +1427,27 @@ async function verifyRecordsCardLayout(page: Page) {
   const viewport = page.viewportSize();
   assert(viewport);
   const cards = page.locator('.records-catalog-table tbody tr');
+  const tiles = page.locator('button.record-tile');
   let desktopWidths: number[] | undefined;
   try {
     for (const width of [1440, 900, 859, 761, 760, 402, 320, 319]) {
       await page.setViewportSize({ ...viewport, width });
       await page.evaluate(async () => { await document.fonts.ready; });
       const desktop = width === 1440;
+      if (desktop) {
+        await page.getByRole('columnheader', { name: '歌曲' }).waitFor();
+      } else {
+        await tiles.first().waitFor();
+        assert.equal(await tiles.count(), DIFFICULTIES.length);
+        assert(await tiles.evaluateAll(items => items.every(item => {
+          const cover = item.querySelector('.record-tile-cover')!.getBoundingClientRect();
+          return cover.width > 0 && Math.abs(cover.width - cover.height) <= 1 && item.scrollWidth <= item.clientWidth + 1;
+        })), `record tiles fit with square covers at ${width}px`);
+        await expandRecord(page, `${newSong.id}:ADV`);
+      }
       const badgeWidths = await Promise.all([
-        verifyRecordBadgeWidths(cards.locator('.score-badges .score-badge:visible'), ['S+', 'SSS', 'CLEAR', 'CATASTROPHY', '金 FCHAIN']),
+        verifyRecordBadgeWidths(cards.locator('.score-badges .score-badge:visible'),
+          desktop ? ['S+', 'SSS', 'CLEAR', 'CATASTROPHY', '金 FCHAIN'] : ['S+', 'CATASTROPHY', '金 FCHAIN']),
         verifyRecordBadgeWidths(cards.locator('.records-source-cell .score-source'), ['国服']),
       ]);
       const badgeRows = await cards.locator('.score-badges:visible').evaluateAll((strips, desktop) => strips.map(strip => {
@@ -1456,7 +1478,7 @@ async function verifyRecordsCardLayout(page: Page) {
       const baseline = desktopWidths;
       assert(baseline && badgeWidths.every((badgeWidth, index) => Math.abs(badgeWidth - baseline[index]) <= 1),
         `record badge widths should match the desktop table at ${width}px`);
-      const layout = await cards.evaluateAll(rows => rows.map(row => {
+      const measureCard = () => cards.evaluate(row => {
         const fields = ['song', 'difficulty', 'level', 'constant', 'genre', 'version', 'source', 'score', 'rating'];
         const cells = Object.fromEntries(fields.map(field => [field, row.querySelector(`.records-${field}-cell`)!]));
         const song = row.querySelector('.record-song-info')!.getBoundingClientRect();
@@ -1496,7 +1518,14 @@ async function verifyRecordsCardLayout(page: Page) {
               .every(width => width === '0px');
           }),
         };
-      }));
+      });
+      const layout = [];
+      for (const difficulty of DIFFICULTIES) {
+        await expandRecord(page, `${newSong.id}:${difficulty}`);
+        layout.push(await measureCard());
+      }
+      await page.locator('button.record-tile[aria-expanded="true"]').click();
+      assert.equal(await cards.count(), 0);
       assert.equal(layout.length, DIFFICULTIES.length);
       assert(DIFFICULTIES.every(label => layout.some(card => card.label === label)));
       assert.equal(layout.find(card => card.label === 'ULT')?.constant, newSong.ultConstant);
@@ -1506,15 +1535,18 @@ async function verifyRecordsCardLayout(page: Page) {
     const sort = page.getByRole('group', { name: '成绩排序' });
     const scoreSort = sort.getByRole('button', { name: '按分数排序' });
     const ratingSort = sort.getByRole('button', { name: '按Rating排序' });
-    const ratings = cards.locator('.rating-cell');
+    const ratings = tiles.locator('.record-tile-value.rating-cell');
     const initial = await ratings.allTextContents();
     assert.equal(initial.length, newSong.scores.length);
     assert.deepEqual(initial, [...initial].sort((a, b) => Number(b) - Number(a)));
+    await tiles.first().click();
     for (const direction of [-1, 1]) {
       await scoreSort.click();
+      assert.equal(await cards.count(), 0);
+      assert.equal(await ratings.count(), 0);
       assert.equal(await scoreSort.getAttribute('aria-pressed'), 'true');
       assert.equal(await ratingSort.getAttribute('aria-pressed'), 'false');
-      assert.deepEqual(await cards.locator('.records-score-value').allTextContents(),
+      assert.deepEqual(await tiles.locator('.record-tile-value').allTextContents(),
         [...newSong.scores].sort((a, b) => direction * (a - b)).map(score => formatScore(score)));
     }
     await ratingSort.click();
@@ -1584,6 +1616,7 @@ async function verifyMateRecordActions(page: Page) {
     assert.deepEqual(await workspace(page), cnBefore);
 
     await page.setViewportSize({ ...viewport, width: 390 });
+    await expandRecord(page, key);
     assert(!(await actionsHeading.isVisible()));
     assert(await edit.isVisible() && await remove.isVisible());
     const confirmation = page.getByRole('alertdialog', { name: '删除成绩？', exact: true });
@@ -1757,11 +1790,12 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   await progress.getByText(`0/${sharedTotal}`, { exact: true }).waitFor();
   await trophy.getByRole('img', { name: 'Spirit of ORIGIN', exact: true }).waitFor();
 
-  const row = await chartRow(page, jpChart);
+  await selectWorkspacePanel(page, 'records');
   const showFilters = page.getByRole('button', { name: '展开筛选', exact: true });
   if (await showFilters.isVisible()) await showFilters.click();
   await verifyMobileRecordsFilterLayout(page);
   await page.getByRole('button', { name: '显示未游玩谱面' }).click();
+  const row = await chartRow(page, jpChart);
   async function enterScore(target: Locator, score: number) {
     await target.getByRole('button', { name: '录入分数' }).click();
     const dialog = page.getByRole('dialog', { name: '录入分数' });
@@ -1824,6 +1858,7 @@ async function verifyBasicFilter(page: Page) {
   const constant = section.getByLabel('定数', { exact: true });
   assert.deepEqual(await constant.locator('option').allTextContents(), ['全部定数', basicConstant]);
   await constant.selectOption(basicConstant);
+  await expandRecord(page, basicKey);
   const row = section.getByRole('row').filter({ has: page.getByText(`ID ${basic.id}`, { exact: true }) });
   await row.getByText(formatScore(basicScore), { exact: true }).waitFor();
   assert.equal(await row.locator('[data-label="等级"]').textContent(), basicLevel);
@@ -1898,6 +1933,7 @@ async function verifyNewSongDetails(page: Page) {
   const records = page.getByRole('region', { name: '全部成绩' });
   await records.getByRole('button', { name: '清除筛选', exact: true }).click();
   await records.getByRole('searchbox', { name: '搜索' }).fill(newSong.title);
+  await expandRecord(page, newUltKey);
   const ult = records.getByRole('row').filter({ has: page.getByText(`ID ${newSong.id}`, { exact: true }) })
     .filter({ has: page.getByText('ULT', { exact: true }) });
   await ult.getByText(formatScore(newSong.scores[4]), { exact: true }).waitFor();
@@ -1977,6 +2013,7 @@ async function verifyGroupedRecordsLevels(page: Page) {
   assert.equal(await level.locator('option[value="8+"]').count(), 0);
   await level.selectOption('15');
   await constant.selectOption(newSong.ultConstant);
+  await expandRecord(page, newUltKey);
   const row = records.getByRole('row').filter({ has: page.getByText(`ID ${newSong.id}`, { exact: true }) });
   await row.waitFor();
   assert.equal(await row.locator('[data-label="等级"]').textContent(), '15');
@@ -2247,12 +2284,34 @@ async function verifyChartPreview(page: Page) {
   if (await button('展开筛选').isVisible()) await button('展开筛选').click();
   await button('显示未游玩谱面').click();
   const search = page.getByRole('searchbox', { name: '搜索' });
+  const tiles = page.locator('button.record-tile');
+  await tiles.last().waitFor();
+  assert.equal(await tiles.count(), 20);
+  for (const bottom of [false, true]) {
+    const tile = bottom ? tiles.last() : tiles.first();
+    await tile.evaluate((el, bottom) => el.scrollIntoView({ block: bottom ? 'end' : 'start', behavior: 'instant' }), bottom);
+    const belowMiddle = await tile.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return box.top + box.height / 2 > innerHeight / 2;
+    });
+    assert.equal(belowMiddle, bottom);
+    await tile.click();
+    const card = page.locator('.records-catalog-table tbody tr');
+    await card.waitFor();
+    const detail = await card.boundingBox();
+    const anchor = await tile.boundingBox();
+    assert(detail && anchor && (belowMiddle ? detail.y + detail.height <= anchor.y + 1 : detail.y >= anchor.y + anchor.height - 1),
+      'record details open towards the middle of the screen');
+    await tile.click();
+    await card.waitFor({ state: 'hidden' });
+  }
   await search.tap();
   assert.deepEqual(await search.evaluate(element => {
     const style = getComputedStyle(element);
     return [style.outlineStyle, style.boxShadow];
   }), ['none', 'none'], 'touching a search field does not add a focus halo');
   await search.fill(chart.title);
+  await expandRecord(page, key);
   await button(`查看歌曲详情：${chart.title}`).first().click();
   await button('预览 MAS 谱面').waitFor();
   assert.equal(await button('预览 ULT 谱面').count(), 0);

@@ -284,6 +284,7 @@ describe("record browsing", () => {
     const result = rows(charts, [], { includeUnplayed: true });
     expect(paginateRecords(result, 999)).toMatchObject({ page: 3, pageCount: 3, total: 21 });
     expect(paginateRecords(result, 999).rows).toHaveLength(1);
+    expect(paginateRecords(result, 2, 20)).toEqual({ page: 2, pageCount: 2, total: 21, rows: result.slice(20) });
     expect(paginateRecords(result, -3).page).toBe(1);
     expect(paginateRecords(result, Number.NaN).page).toBe(1);
     expect(paginateRecords([], 2)).toEqual({ rows: [], page: 1, pageCount: 1, total: 0 });
