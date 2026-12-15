@@ -178,14 +178,14 @@ export function buildRecordsRows(
     .sort((left, right) => compareCatalogRows(left, right, filters.sort));
 }
 
-export function paginateRecords(rows: readonly RecordsRow[], requestedPage: number): {
+export function paginateRecords(rows: readonly RecordsRow[], requestedPage: number, pageSize = RECORDS_PAGE_SIZE): {
   rows: RecordsRow[];
   page: number;
   pageCount: number;
   total: number;
 } {
-  const pageCount = Math.max(1, Math.ceil(rows.length / RECORDS_PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
   const page = Number.isFinite(requestedPage) ? Math.min(pageCount, Math.max(1, Math.floor(requestedPage))) : 1;
-  const offset = (page - 1) * RECORDS_PAGE_SIZE;
-  return { rows: rows.slice(offset, offset + RECORDS_PAGE_SIZE), page, pageCount, total: rows.length };
+  const offset = (page - 1) * pageSize;
+  return { rows: rows.slice(offset, offset + pageSize), page, pageCount, total: rows.length };
 }

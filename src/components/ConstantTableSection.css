@@ -39,7 +39,6 @@
   white-space: nowrap;
 }
 :is(.constant-table-show-scores, .constant-table-export):hover:not(:disabled) {
-  border-color: var(--cyan);
   color: var(--cyan);
   background: var(--surface-hover);
 }
@@ -72,15 +71,10 @@
   background: radial-gradient(circle 6px, #fff 95%, transparent) left center / 16px 16px no-repeat #919cb8;
   transition: background-position var(--motion-base) var(--ease-out), background-color var(--motion-fast);
 }
-.constant-table-show-scores[aria-pressed="true"] {
-  border-color: #c9d2ff;
-}
 .constant-table-show-scores[aria-pressed="true"]::before { background-color: var(--cyan); background-position: right center; }
 .constant-table-section button:disabled,
 .constant-table-section select:disabled { opacity: 0.5; }
 .constant-table-section button:disabled { cursor: default; }
-.constant-table-section button:focus-visible,
-.constant-table-section select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
 .constant-table-error {
   margin: 12px 0 0;

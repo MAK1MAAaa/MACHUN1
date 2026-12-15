@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties } from "react";
 import { catalog } from "../core/catalog";
 import { chartKey } from "../core/b30";
 import {
@@ -21,6 +21,8 @@ import { coverImageUrl } from "../core/coverUrls";
 import { createDownloadResource, type DownloadResource } from "../core/fileDelivery";
 import { getAvailableChartConstants, getAvailableChartLevels, getRecordsFilterOptions, resolveChartLevelSelection } from "../core/recordsView";
 import { formatScore, scoreGrade } from "../core/rating";
+import { restoreConstantFilters } from "../core/regionView";
+import type { RegionViewProps } from "./RegionSwitcher";
 import type { CatalogChart, Difficulty, SingleRating } from "../types";
 import { ImageExportDialog } from "./ImageExportDialog";
 import { WorkspaceSection } from "./WorkspaceSection";
@@ -68,19 +70,21 @@ export function ConstantTableCard({ entry, showScores, onOpenSong }: {
   </li>;
 }
 
-export function ConstantTableSection({ scores, onOpenSong, active = true }: {
+export function ConstantTableSection({ scores, onOpenSong, active = true, initialView, viewRef }: RegionViewProps<"constants"> & {
   scores: Record<string, SingleRating>;
   onOpenSong: (chart: CatalogChart) => void;
   active?: boolean;
 }) {
-  const [filters, setFilters] = useState<ConstantTableFilters>(DEFAULT_CONSTANT_TABLE_FILTERS);
-  const [showScores, setShowScores] = useState(false);
+  const confirmedCharts = useMemo(() => catalog.filter(chart => chart.constant !== null), [catalog]);
+  const [filters, setFilters] = useState<ConstantTableFilters>(() => initialView
+    ? restoreConstantFilters(confirmedCharts, initialView.filters) : DEFAULT_CONSTANT_TABLE_FILTERS);
+  const [showScores, setShowScores] = useState(initialView?.showScores === true);
+  useImperativeHandle(viewRef, () => ({ panel: "constants" as const, filters, showScores }), [filters, showScores]);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [imageExport, setImageExport] = useState<{ file: DownloadResource; missingCovers: number; previewAlt: string } | null>(null);
   const imageExportRef = useRef<DownloadResource | null>(null);
   const generation = useRef({ version: 0, running: false });
-  const confirmedCharts = useMemo(() => catalog.filter(chart => chart.constant !== null), [catalog]);
   const options = useMemo(() => getRecordsFilterOptions(confirmedCharts), [confirmedCharts]);
   const levelOptions = useMemo(() => getAvailableChartLevels(confirmedCharts, filters.difficulty), [confirmedCharts, filters.difficulty]);
   const constantOptions = useMemo(() => getAvailableChartConstants(catalog, filters),

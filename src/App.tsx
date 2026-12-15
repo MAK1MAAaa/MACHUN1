@@ -11,7 +11,7 @@ import { CATALOG_VERSION, catalog, catalogByKey } from "./core/catalog";
 import { createB30Export, createB30CandidatesExport, createAjB30Export, createB50Export, generateB30Png } from "./core/b30Export";
 import { createDownloadResource, type DownloadResource } from "./core/fileDelivery";
 import { ImageExportDialog } from "./components/ImageExportDialog";
-import { useRegionTransition } from "./components/RegionSwitcher";
+import { initialRegionView, useRegionTransition } from "./components/RegionSwitcher";
 import { RegionTransition } from "./components/RegionTransition";
 import { WorkspaceHeader } from "./components/WorkspaceHeader";
 import type { WorkspaceSnapshot } from "./accountTypes";
@@ -55,10 +55,10 @@ interface AppProps {
 
 function App({ initial, initialNotice }: AppProps) {
   const isChina = workspaceRegion === "cn";
-  const { destination, switchRegion } = useRegionTransition();
+  const { destination, switchRegion, viewRef } = useRegionTransition();
   const workspace = useWorkspace(initial);
   const localState = workspace.snapshot.state;
-  const { activePanel, selectPanel, direction } = useWorkspacePanels();
+  const { activePanel, selectPanel, direction } = useWorkspacePanels(initialRegionView?.panel);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(initialNotice ? { kind: "warning", text: initialNotice } : null);
   const covers = useCoverDownload(setNotice);
@@ -278,6 +278,8 @@ function App({ initial, initialNotice }: AppProps) {
 
           <div id={workspacePanelId("records")} hidden={activePanel !== "records"}>
             <RecordsSection
+              initialView={initialRegionView?.panel === "records" ? initialRegionView : undefined}
+              viewRef={activePanel === "records" ? viewRef : undefined}
               region={workspaceRegion}
               scores={localState.scores}
               nicknameOverrides={localState.nicknameOverrides}
@@ -293,18 +295,21 @@ function App({ initial, initialNotice }: AppProps) {
             />
           </div>
           <div id={workspacePanelId("constants")} hidden={activePanel !== "constants"}>
-            <ConstantTableSection scores={localState.scores} onOpenSong={setSelectedSong} active={activePanel === "constants"} />
+            <ConstantTableSection scores={localState.scores} onOpenSong={setSelectedSong} active={activePanel === "constants"}
+              initialView={initialRegionView?.panel === "constants" ? initialRegionView : undefined}
+              viewRef={activePanel === "constants" ? viewRef : undefined} />
           </div>
           <div id={workspacePanelId("titles")} hidden={activePanel !== "titles"}>
-            <TitleSection region={workspaceRegion} scores={localState.scores} onOpenSong={setSelectedSong} />
+            <TitleSection region={workspaceRegion} scores={localState.scores} onOpenSong={setSelectedSong}
+              initialView={initialRegionView?.panel === "titles" ? initialRegionView : undefined}
+              viewRef={activePanel === "titles" ? viewRef : undefined} />
           </div>
         </main>
+        <footer>
+          <span>UNOFFICIAL FAN TOOL</span>
+          <p>{isChina ? "曲库和定数来自落雪，曲绘来自 OTOGE DB。" : "曲库数据来自 CHUNITHM 官方与 OTOGE DB。"}</p>
+        </footer>
       </div>
-
-      <footer>
-        <span>UNOFFICIAL FAN TOOL</span>
-        <p>{isChina ? "曲库和定数来自落雪，曲绘来自 OTOGE DB。" : "曲库数据来自 CHUNITHM 官方与 OTOGE DB。"}</p>
-      </footer>
 
       {selectedSong && <SongDetailsDialog
         region={workspaceRegion}

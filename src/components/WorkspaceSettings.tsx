@@ -3,6 +3,7 @@ import { isIosApp } from "../core/iosBridge";
 import type { WorkspaceRegion } from "../core/regions";
 import type { ExternalScoreSource } from "../core/sources";
 import { SYNC_SOURCE, SYNC_SOURCES } from "../syncTypes";
+import { CloseButton } from "./CloseButton";
 import { SourceSyncControls, type useSourceSync } from "./SourceSyncControls";
 import type { useCoverDownload } from "./useCoverDownload";
 import "./WorkspaceSettings.css";
@@ -113,11 +114,7 @@ export function WorkspaceSettings({ region, covers, sourceSync, exportNickname, 
       }}>
       <header className="workspace-settings-heading">
         <h2 id="workspace-settings-title">设置</h2>
-        <button type="button" className="workspace-settings-close" aria-label="关闭设置" onClick={() => settings.current?.close()}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-            <path d="m6 6 12 12M18 6 6 18" />
-          </svg>
-        </button>
+        <CloseButton className="workspace-settings-close" label="关闭设置" onClick={() => settings.current?.close()} />
       </header>
       <div className="workspace-settings-content">
         <section className={`account-data-toolbar${dataActions ? " account-data-toolbar-expanded" : ""}`} aria-labelledby="account-data-title">
@@ -248,7 +245,7 @@ export function WorkspaceSettings({ region, covers, sourceSync, exportNickname, 
       }}>
       <div className="source-help-heading">
         <h2 id="source-help-title">{helpTitle}</h2>
-        <button type="button" aria-label="关闭帮助" onClick={() => help.current?.close()}>关闭</button>
+        <CloseButton label="关闭帮助" onClick={() => help.current?.close()} />
       </div>
       {usesToken ? <ol className="source-help-steps">
         <li>在落雪账号详情中生成个人 API 密钥。</li>

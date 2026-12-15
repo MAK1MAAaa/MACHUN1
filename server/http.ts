@@ -4,6 +4,7 @@ import { extname, resolve, sep } from "node:path";
 import { BROWSER_SOURCES, SYNC_SOURCE } from "../src/syncTypes";
 import { DEFAULT_WORKSPACE_REGION, isWorkspaceRegion, type WorkspaceRegion } from "../src/core/regions";
 import type { CoverCache } from "./coverCache";
+import { serveChartPreview } from "./chartPreviewAssets";
 import type { SourceManager } from "./manager";
 import { safeError } from "./manager";
 import type { JpSourceManager } from "./jpSourceManager";
@@ -187,6 +188,9 @@ export function createAppServer(options: HttpOptions) {
     const file = resolve(root, `.${decoded === "/" ? "/index.html" : decoded}`);
     if (!file.startsWith(`${root}${sep}`) || decoded.split("/").some((part) => part.startsWith("."))) {
       throw new SyncError("NOT_FOUND", "文件不存在。", 404);
+    }
+    if (/^\/+chart-preview(?:\/|$)/i.test(decoded)) {
+      return serveChartPreview(request, response, resolve(root, "chart-preview"), decoded);
     }
     let data: Buffer;
     try {

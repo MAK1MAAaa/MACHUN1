@@ -1,0 +1,170 @@
+import type { ChartRow, RawChart } from "./chartCodec";
+
+type NoteKind = "TAP" | "EX" | "MINE" | "FLICK" | "HOLD" | "SLIDE" | "ACTION" | "CRUSH"
+  | "AIR" | "AUL" | "AUR" | "ADW" | "ADL" | "ADR";
+
+export interface PreviewNote {
+  tick: number;
+  lane: number;
+  width: number;
+  kind: NoteKind;
+  edge?: "head" | "tail";
+  critical?: boolean;
+}
+
+export interface PreviewPath {
+  kind: "HOLD" | "SLIDE" | "ACTION" | "CRUSH";
+  tick: number;
+  lane: number;
+  width: number;
+  end: number;
+  endLane: number;
+  endWidth: number;
+}
+
+interface Tempo { tick: number; bpm: number; seconds: number }
+interface Meter { tick: number; denominator: number; numerator: number }
+export interface Measure {
+  start: number;
+  end: number;
+  beat: number;
+  density: number;
+}
+
+export interface PreviewChart {
+  total: number;
+  resolution: number;
+  finalTick: number;
+  tempos: Tempo[];
+  measures: Measure[];
+  notes: PreviewNote[];
+  paths: PreviewPath[];
+}
+
+function elapsed(tempo: Tempo, tick: number, resolution: number) {
+  return tempo.seconds + (tick - tempo.tick) * 240 / (resolution * tempo.bpm);
+}
+
+export function tempoAt(chart: PreviewChart, tick: number): Tempo {
+  let lower = 0, upper = chart.tempos.length;
+  while (lower + 1 < upper) {
+    const mid = (lower + upper) >> 1;
+    if (chart.tempos[mid].tick <= tick) lower = mid;
+    else upper = mid;
+  }
+  return chart.tempos[lower];
+}
+
+export function secondsAt(chart: PreviewChart, tick: number) {
+  return elapsed(tempoAt(chart, tick), tick, chart.resolution);
+}
+
+// C2S positions are in whole-note ticks, independent of the time signature.
+// A change can cut a bar short. Zero-length MET rows mark the end of a chart.
+function makeMeasures(meters: Meter[], finalTick: number, resolution: number) {
+  const measures: Measure[] = [];
+  meters.sort((a, b) => a.tick - b.tick);
+  for (const [i, meter] of meters.entries()) {
+    const limit = Math.min(meters[i + 1]?.tick ?? Infinity, finalTick);
+    const beat = resolution / meter.denominator;
+    const length = beat * meter.numerator;
+    for (let n = 0; meter.tick + n * length < limit - 1e-6; n++) {
+      if (measures.length >= 4096) throw new Error("谱面小节数量异常");
+      measures.push({
+        start: meter.tick + n * length,
+        end: Math.min(meter.tick + (n + 1) * length, meters[i + 1]?.tick ?? Infinity),
+        beat, density: 0,
+      });
+    }
+  }
+  return measures;
+}
+
+export function prepareChart(raw: RawChart): PreviewChart {
+  const { resolution, total, finalTick } = raw;
+  if (finalTick <= 0 || !resolution || !raw.bpmDef[0] || !raw.metDef[0] || !raw.metDef[1]) {
+    throw new Error("谱面时间信息无效");
+  }
+  const tempos: Tempo[] = [{ tick: 0, bpm: raw.bpmDef[0], seconds: 0 }];
+  const meters: Meter[] = [{ tick: 0, denominator: raw.metDef[0], numerator: raw.metDef[1] }];
+  const notes: PreviewNote[] = [];
+  const paths: PreviewPath[] = [];
+  const endpoints = new Set<string>();
+  const slideKey = (tick: number, lane: number, width: number, style = "SLD") => `${tick}/${lane}/${width}/${style}`;
+
+  // Continuation segments can be interleaved with other slides or start at a visible node.
+  for (const row of raw.rows) {
+    if (isSlide(row)) endpoints.add(slideKey(row[1] + row[4], row[5], row[6], row[7]));
+  }
+
+  for (const row of raw.rows) {
+    const [kind, tick] = row;
+    if (tick > finalTick) continue;
+    if (kind === "BPM") {
+      if (row[2] > 0) tempos.push({ tick, bpm: row[2], seconds: 0 });
+      continue;
+    }
+    if (kind === "MET") {
+      if (row[2] && row[3]) meters.push({ tick, denominator: row[2], numerator: row[3] });
+      continue;
+    }
+    // The static score uses beat positions. In-game scroll effects do not move notes in time.
+    if (kind === "SFL" || kind === "SLP" || kind === "SLA" || kind === "DCM") continue;
+    const lane = row[2], width = row[3];
+    const point = { tick, lane, width };
+    if (isSlide(row)) {
+      const end = tick + row[4], endLane = row[5], endWidth = row[6];
+      paths.push({ ...point, kind: "SLIDE", end, endLane, endWidth });
+      if (!endpoints.has(slideKey(tick, lane, width, row[7]))) {
+        notes.push({ ...point, kind: "SLIDE", edge: "head", critical: kind === "SXC" || kind === "SXD" });
+      }
+      if (kind === "SLD" || kind === "SXD") {
+        notes.push({ tick: end, lane: endLane, width: endWidth, kind: "SLIDE", edge: "tail" });
+      }
+    } else if (kind === "HLD" || kind === "HXD" || kind === "AHD" || kind === "AHX") {
+      const hold = kind === "HLD" || kind === "HXD";
+      const end = tick + (hold ? row[4] : row[5]);
+      const family = hold ? "HOLD" : "ACTION";
+      paths.push({ ...point, kind: family, end, endLane: lane, endWidth: width });
+      if (hold || (row[4] !== "AHD" && row[4] !== "AHX")) {
+        notes.push({ ...point, kind: family, edge: "head", critical: kind === "HXD" });
+      }
+      notes.push({ ...point, tick: end, kind: family, edge: "tail" });
+    } else if (kind === "ASC" || kind === "ASD" || kind === "ALD") {
+      const end = tick + row[6], endLane = row[7], endWidth = row[8];
+      paths.push({ ...point, kind: kind === "ALD" ? "CRUSH" : "ACTION", end, endLane, endWidth });
+      if (kind === "ALD") {
+        const spacing = row[4];
+        if (spacing > 0 && row[6] / spacing > 4096) throw new Error("谱面间隔异常");
+        for (let dt = 0; spacing > 0 && dt < row[6]; dt += spacing) {
+          const fraction = dt / row[6];
+          notes.push({ tick: tick + dt, lane: lane + (endLane - lane) * fraction,
+            width: width + (endWidth - width) * fraction, kind: "CRUSH" });
+        }
+      } else {
+        if (!["ASC", "ASD", "AHD", "AHX"].includes(row[4])) notes.push({ ...point, kind: "ACTION", edge: "head" });
+        if (kind === "ASD") notes.push({ tick: end, lane: endLane, width: endWidth, kind: "ACTION", edge: "tail" });
+      }
+    } else if (kind === "TAP" || kind === "CHR" || kind === "MNE" || kind === "FLK") {
+      const type = kind === "CHR" ? "EX" : kind === "MNE" ? "MINE" : kind === "FLK" ? "FLICK" : kind;
+      notes.push({ ...point, kind: type });
+    } else if (kind === "AIR" || kind === "AUL" || kind === "AUR" || kind === "ADW" || kind === "ADL" || kind === "ADR") {
+      notes.push({ ...point, kind });
+    }
+  }
+
+  tempos.sort((a, b) => a.tick - b.tick);
+  for (let i = 1; i < tempos.length; i++) tempos[i].seconds = elapsed(tempos[i - 1], tempos[i].tick, resolution);
+  const measures = makeMeasures(meters, finalTick, resolution);
+  notes.sort((a, b) => a.tick - b.tick);
+  let bar = 0;
+  for (const note of notes) {
+    while (bar + 1 < measures.length && note.tick >= measures[bar + 1].start) bar++;
+    measures[bar].density++;
+  }
+  return { total, resolution, finalTick, tempos, measures, notes, paths };
+}
+
+function isSlide(row: ChartRow): row is Extract<ChartRow, ["SLD" | "SLC" | "SXD" | "SXC", ...unknown[]]> {
+  return row[0] === "SLD" || row[0] === "SLC" || row[0] === "SXD" || row[0] === "SXC";
+}
