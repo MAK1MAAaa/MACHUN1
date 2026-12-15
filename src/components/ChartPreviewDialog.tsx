@@ -5,7 +5,7 @@ import { loadPreview, type PreviewIndex, type PreviewRange } from "../core/chart
 import type { SongChartDetail } from "../core/songDetails";
 import { DIFFICULTIES } from "../types";
 import { clock, noteAt, paintScore, paintTimeline, type NoteHit } from "./chartCanvas";
-import { ChartPlayer, type PlaybackCursor, type PlaybackSettings } from "./ChartPlayer";
+import { ChartPlayer, type ChartAidMode, type PlaybackCursor, type PlaybackSettings } from "./ChartPlayer";
 import { CloseButton } from "./CloseButton";
 import { flickStripe, noteColors } from "./chartNoteColors";
 import "./ChartPreviewDialog.css";
@@ -29,20 +29,47 @@ function distance(points: Map<number, Pointer>) {
 const clamp = (value: number, limit: number) => Math.min(limit, Math.max(0, value));
 const pad = (value: number) => String(value).padStart(3, "0");
 
+// Storage indices 0 and 1 keep existing off/on preferences.
+const aidModes = ["off", "on", "effects"] as const;
+
 // Share reading aids across songs and regions in this tab, but never carry
 // the previous song's position into a newly opened chart.
-function useChartAid(name: "intervals" | "scroll") {
+function useChartAid(name: "intervals" | "scroll" | "bpm") {
   const key = `machun1-chart-${name}`;
-  const [enabled, setEnabled] = useState(() => {
-    try { return sessionStorage.getItem(key) === "1"; }
-    catch { return false; }
+  const count = name === "intervals" ? 2 : aidModes.length;
+  const [index, setIndex] = useState(() => {
+    try {
+      const value = Number(sessionStorage.getItem(key));
+      return Number.isInteger(value) && value >= 0 && value < count ? value : 0;
+    } catch { return 0; }
   });
   function toggle() {
-    setEnabled(!enabled);
-    try { sessionStorage.setItem(key, enabled ? "0" : "1"); }
+    const next = (index + 1) % count;
+    setIndex(next);
+    try { sessionStorage.setItem(key, String(next)); }
     catch { /* Keep the switch usable when session storage is unavailable. */ }
   }
-  return [enabled, toggle] as const;
+  return [aidModes[index], toggle] as const;
+}
+
+const aidDescriptions: Record<ChartAidMode, string> = {
+  off: "关闭",
+  on: "打开",
+  effects: "打开特效提示",
+};
+
+function ChartAidSwitch({ label, mode, onClick }: {
+  label: "BPM" | "变速";
+  mode: ChartAidMode;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" role="switch" aria-label={label === "BPM" ? "BPM 变化" : label}
+      aria-checked={mode !== "off"} aria-description={aidDescriptions[mode]} title={aidDescriptions[mode]}
+      data-mode={mode} onClick={onClick}>
+      <i aria-hidden="true" />{label}
+    </button>
+  );
 }
 
 export function ChartPreviewDialog({ title, coverUrl, charts, initial, index, onClose }: PreviewProps) {
@@ -53,8 +80,12 @@ export function ChartPreviewDialog({ title, coverUrl, charts, initial, index, on
   const [attempt, setAttempt] = useState(0);
   const [start, setStart] = useState(0);
   const [mirror, setMirror] = useState(false);
-  const [intervals, toggleIntervals] = useChartAid("intervals");
-  const [scroll, toggleScroll] = useChartAid("scroll");
+  const [intervalMode, toggleIntervals] = useChartAid("intervals");
+  const [scrollMode, toggleScroll] = useChartAid("scroll");
+  const [bpmMode, toggleBpm] = useChartAid("bpm");
+  const intervals = intervalMode === "on";
+  const scroll = scrollMode !== "off";
+  const bpm = bpmMode !== "off";
   const [bars, setBars] = useState(3);
   const [playback, setPlayback] = useState(false);
   const [playbackBpm, setPlaybackBpm] = useState(0);
@@ -104,15 +135,14 @@ export function ChartPreviewDialog({ title, coverUrl, charts, initial, index, on
   const first = clamp(start, limit);
   const last = chart ? Math.min(first + count, chart.measures.length) - 1 : 0;
   const firstTick = chart?.measures[first].start ?? 0;
-  const change = scroll && chart?.scrollChanges[0];
 
   useLayoutEffect(() => {
     setTooltip(undefined);
     if (!chart || playback || !size.width || !size.height) return;
-    const view = { first, columns, bars, mirror, intervals, scroll };
+    const view = { first, columns, bars, mirror, intervals, scroll, bpm };
     hits.current = paintScore(stage.current!, chart, view);
     paintTimeline(graph.current!, chart, view);
-  }, [chart, first, columns, bars, mirror, intervals, scroll, size, playback]);
+  }, [chart, first, columns, bars, mirror, intervals, scroll, bpm, size, playback]);
 
   function togglePlayback() {
     if (!chart) return;
@@ -132,13 +162,6 @@ export function ChartPreviewDialog({ title, coverUrl, charts, initial, index, on
 
   function jump(to: number) {
     setStart(clamp(Math.round(to), limit));
-  }
-
-  function nextChange() {
-    if (!chart || !change) return;
-    const next = chart.scrollChanges.find(s => s.tick >= chart.measures[first].end);
-    const target = first < limit && next ? next : change;
-    jump(chart.measures.findIndex(m => m.end > target.tick));
   }
 
   function zoom(next: number) {
@@ -206,7 +229,7 @@ export function ChartPreviewDialog({ title, coverUrl, charts, initial, index, on
     if (!points.current.size) pinch.current = null;
   }
 
-  const modeControls = <>
+  const modeButton = (
     <button type="button" className="chart-preview-mode" aria-label={playback ? "返回静态谱面" : "播放谱面"}
       title={playback ? "返回静态谱面" : "播放谱面"} onClick={togglePlayback}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -215,11 +238,7 @@ export function ChartPreviewDialog({ title, coverUrl, charts, initial, index, on
       </svg>
       <span>{playback ? "静态谱面" : "播放谱面"}</span>
     </button>
-    <button type="button" className="chart-preview-mirror" aria-label="镜像" aria-pressed={mirror} onClick={() => setMirror(!mirror)}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v5m0 3v3m0 3v4M8 6v12H2zm8 0v12h6z"/></svg>
-      <span>镜像</span>
-    </button>
-  </>;
+  );
 
   return (
     <dialog ref={dialog} className="chart-preview-dialog" aria-label={`${title} 谱面预览`}
@@ -239,7 +258,7 @@ export function ChartPreviewDialog({ title, coverUrl, charts, initial, index, on
           <div>
             <h2 title={title}>{title}</h2>
             <div className="chart-preview-stats">
-              {chart && <><b>{Number((playback ? playbackBpm : tempoAt(chart, firstTick).bpm).toFixed(2))}</b> BPM
+              {chart && <><b>{playback ? playbackBpm : tempoAt(chart, firstTick).bpm}</b> BPM
                 <span>·</span> <b>{chart.total.toLocaleString("en-US")}</b> NOTES</>}
             </div>
           </div>
@@ -260,23 +279,17 @@ export function ChartPreviewDialog({ title, coverUrl, charts, initial, index, on
         </div>
         <CloseButton autoFocus className="chart-preview-close" label="关闭谱面预览" onClick={onClose} />
         {chart && <div className="chart-preview-aids" role="group" aria-label="谱面辅助">
-          {!playback && <button type="button" role="switch" aria-checked={intervals} onClick={toggleIntervals}>
-            <i aria-hidden="true" />音符间隔
-          </button>}
-          <button type="button" role="switch" aria-checked={scroll} onClick={toggleScroll}>
-            <i aria-hidden="true" />谱面变速
+          <ChartAidSwitch label="BPM" mode={bpmMode} onClick={toggleBpm} />
+          <ChartAidSwitch label="变速" mode={scrollMode} onClick={toggleScroll} />
+          <button type="button" role="switch" aria-checked={mirror} title="镜像 (M)" onClick={() => setMirror(!mirror)}>
+            <i aria-hidden="true" />镜像
           </button>
-          {!playback && scroll && (change ?
-            <button type="button" className="chart-preview-next-change" onClick={nextChange}>
-              下一处变速
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 6 6-6 6m7-12 6 6-6 6"/></svg>
-            </button> : <span>无变速</span>)}
         </div>}
       </header>
 
       {chart && playback ? (
-        <ChartPlayer chart={chart} mirror={mirror} cursor={cursor} settings={settings} scroll={scroll}
-          onSettings={setSettings} onTempo={setPlaybackBpm}>{modeControls}</ChartPlayer>
+        <ChartPlayer chart={chart} mirror={mirror} cursor={cursor} settings={settings} scrollMode={scrollMode} bpmMode={bpmMode}
+          onSettings={setSettings} onTempo={setPlaybackBpm}>{modeButton}</ChartPlayer>
       ) : chart ? <>
         <div className="chart-preview-board">
           <div className="chart-preview-stage">
@@ -332,7 +345,10 @@ export function ChartPreviewDialog({ title, coverUrl, charts, initial, index, on
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
             </button>
           </div>
-          {modeControls}
+          <button type="button" role="switch" aria-checked={intervals} onClick={toggleIntervals}>
+            <i aria-hidden="true" />节奏
+          </button>
+          {modeButton}
           <div className="chart-preview-zoom">
             <button type="button" disabled={bars === 6} aria-label="缩小" onClick={() => zoom(bars + 1)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>

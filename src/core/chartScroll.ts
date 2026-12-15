@@ -40,15 +40,8 @@ function makeCurve(chart: PreviewChart, spans: ScrollSpan[], index: number) {
     const i = after(minima, limit) - 1;
     return times[i] + (limit - positions[i]) / speeds[i];
   }
-  // At near-zero speeds the board can look frozen. Use the real segment
-  // clock for a rail cue, ignoring very brief effects that would just flash.
-  function slowProgress(time: number, duration: number) {
-    const i = after(times, time) - 1;
-    if (Math.abs(speeds[i]) > slowLimit || time >= duration) return -1;
-    const span = Math.min(times[i + 1], duration) - times[i];
-    return span >= 0.25 ? (time - times[i]) / span : -1;
-  }
-  return { index, ticks, position, horizon, slowProgress, speedAt: (time: number) => speeds[after(times, time) - 1] };
+
+  return { index, ticks, position, horizon, speedAt: (time: number) => speeds[after(times, time) - 1] };
 }
 
 export type ScrollCurve = ReturnType<typeof makeCurve>;
@@ -91,8 +84,7 @@ export function makeScrollProfiles(chart: PreviewChart, enabled: boolean) {
     return end;
   }
 
-  // Keep the speed readout and rail cue on the same group. When only local
-  // groups change, give a stop priority over another lane's acceleration.
+  // In the speed readout, prioritize a local stop over another lane's acceleration.
   function displayCurve(time: number) {
     if (!local.size || base.speedAt(time) !== 1) return base;
     let selected = base;

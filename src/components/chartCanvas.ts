@@ -1,7 +1,7 @@
 import { formatSpeed } from "../core/chartScroll";
 import { chartIntervals } from "../core/chartIntervals";
-import { secondsAt, type PreviewChart, type PreviewNote, type PreviewPath } from "../core/chartPreview";
-import { airPath, flickStripe, noteColors, noteTone } from "./chartNoteColors";
+import { after, secondsAt, type PreviewChart, type PreviewNote, type PreviewPath } from "../core/chartPreview";
+import { airLineColor, airPath, flickStripe, noteColors, noteTone } from "./chartNoteColors";
 
 export interface ScoreView {
   first: number;
@@ -10,6 +10,7 @@ export interface ScoreView {
   mirror: boolean;
   intervals?: boolean;
   scroll?: boolean;
+  bpm?: boolean;
 }
 
 export interface NoteHit {
@@ -57,6 +58,7 @@ function begin(canvas: HTMLCanvasElement) {
 
 export function paintTimeline(canvas: HTMLCanvasElement, chart: PreviewChart, view: ScoreView) {
   const { g, w, h } = begin(canvas);
+  if (!w || !h) return;
   const { measures } = chart;
   const max = Math.max(1, ...measures.map(bar => bar.density));
   const dx = w / measures.length;
@@ -78,6 +80,40 @@ export function paintTimeline(canvas: HTMLCanvasElement, chart: PreviewChart, vi
     g.roundRect(i * dx + (dx - size) / 2, (h - height) / 2, size, height, 1.6);
     g.fill();
   });
+  if (!view.bpm && !view.scroll) return;
+  // Every measure occupies the same width, even across meter changes.
+  const starts = measures.map(m => m.start);
+  const xAt = (tick: number) => {
+    const bar = after(starts, tick) - 1;
+    const { start, end } = measures[bar];
+    return (bar + (tick - start) / (end - start)) * dx;
+  };
+  if (view.bpm) {
+    g.fillStyle = "#008777";
+    for (const tempo of chart.tempos) {
+      if (!tempo.tick || tempo.tick >= chart.finalTick) continue;
+      g.fillRect(Math.min(w - 2, xAt(tempo.tick)), 1, 2, 5);
+    }
+  }
+  if (view.scroll && chart.scrollChanges.length) {
+    // Multiple lane profiles and very short changes can share a pixel. Keep
+    // stops and reversals legible even when other profiles are moving.
+    const colors = ["", "#d97706", "#0284c7", "#e03460"];
+    const pixels = new Uint8Array(w);
+    for (const span of chart.scrollChanges) {
+      const from = Math.min(w - 1, Math.round(xAt(span.tick)));
+      const to = Math.max(from + 1, Math.round(xAt(Math.min(span.end, chart.finalTick))));
+      const tone = span.speed <= 0 ? 3 : span.speed > 1 ? 1 : 2;
+      for (let i = from; i < to; i++) pixels[i] = Math.max(pixels[i], tone);
+    }
+    for (let x = 0; x < w;) {
+      const tone = pixels[x], start = x++;
+      while (x < w && pixels[x] === tone) x++;
+      if (!tone) continue;
+      g.fillStyle = colors[tone];
+      g.fillRect(start, h - 6, x - start, 5);
+    }
+  }
 }
 
 function line(g: CanvasRenderingContext2D, x: number, y: number, u: number, v: number, color: string, width = 1) {
@@ -92,8 +128,9 @@ function line(g: CanvasRenderingContext2D, x: number, y: number, u: number, v: n
 function ribbon(g: CanvasRenderingContext2D, p: PreviewPath, unit: number, x: number, y: number, u: number, v: number) {
   if (p.kind === "ACTION" || p.kind === "CRUSH") {
     const start = x + unit * p.width / 2, finish = u + unit * p.endWidth / 2;
-    line(g, start, y, finish, v, p.kind === "CRUSH" ? noteColors.CRUSH : airPath, unit * (p.kind === "CRUSH" ? 0.44 : 0.68));
-    line(g, start, y, finish, v, "#fee4ffcc", 1.2);
+    const color = airLineColor(p);
+    line(g, start, y, finish, v, color ?? (p.kind === "CRUSH" ? noteColors.CRUSH : airPath), unit * (p.kind === "CRUSH" ? 0.44 : 0.68));
+    if (!color) line(g, start, y, finish, v, "#fee4ffcc", 1.2);
     return;
   }
   const hold = p.kind === "HOLD";
@@ -188,6 +225,33 @@ function paintRail(
   occupied.push(labelY);
 }
 
+function paintTempos(
+  g: CanvasRenderingContext2D, chart: PreviewChart, start: number, end: number,
+  y: (tick: number) => number, x: number, width: number, right: number, occupied: number[],
+) {
+  const edge = x + width;
+  for (const [i, tempo] of chart.tempos.entries()) {
+    if (tempo.tick < start) continue;
+    if (tempo.tick >= end) break;
+    const py = y(tempo.tick);
+    line(g, x, py, edge, py, "#53e9c285", 1.3);
+    line(g, edge - 3, py, edge + 4, py, "#74f4d1", 2);
+    if (occupied.some(other => Math.abs(py - other) < 12)) continue;
+    g.fillStyle = "#74f4d1";
+    g.fillText(String(tempo.bpm), edge + 6, py, right - 7);
+    occupied.push(py);
+    // Leave room for the next number during rapid ramps.
+    const next = chart.tempos[i + 1];
+    if (!next || next.tick >= end || py - y(next.tick) >= 23) {
+      g.save();
+      g.font = 'bold 8px "JetBrains Mono", monospace';
+      g.fillText("BPM", edge + 6, py - 10);
+      g.restore();
+      occupied.push(py - 10);
+    }
+  }
+}
+
 export function paintScore(canvas: HTMLCanvasElement, chart: PreviewChart, view: ScoreView): NoteHit[] {
   const { g, w, h } = begin(canvas);
   const { first, bars, columns, mirror } = view;
@@ -197,7 +261,7 @@ export function paintScore(canvas: HTMLCanvasElement, chart: PreviewChart, view:
   const baseGutter = Math.max(23, Math.min(column * 0.16, 36));
   const gutter = view.intervals ? Math.max(column < 160 ? 28 : 31, baseGutter) : baseGutter;
   const scrolls = view.scroll ? chart.scrollChanges : [];
-  const right = scrolls.length ? Math.max(26, baseGutter + 2) : column < 170 ? 6 : 10;
+  const right = view.bpm || scrolls.length ? Math.max(view.bpm ? 32 : 26, baseGutter + 2) : column < 170 ? 6 : 10;
   const width = column - gutter - right;
   const unit = width / 16, bottom = h - 17;
   const laneX = (lane: number, lanes: number) => mirror ? 16 - lane - lanes : lane;
@@ -246,15 +310,16 @@ export function paintScore(canvas: HTMLCanvasElement, chart: PreviewChart, view:
       paintRail(g, x, y(Math.min(end, run.end)), y(Math.max(start, run.start)),
         gutter, run.label, run.color, barLabels);
     }
-    if (scrolls.length) {
-      const speedLabels: number[] = [];
+    if (view.bpm || scrolls.length) {
+      const rightLabels: number[] = [];
       g.textAlign = "left";
+      if (view.bpm) paintTempos(g, chart, start, end, y, x, width, right, rightLabels);
       for (const segment of scrolls) {
         if (segment.end <= start) continue;
         if (segment.tick >= end) break;
         const color = segment.speed <= 0 ? "#ff91ab" : segment.speed > 1 ? "#ffcf75" : "#74deff";
         paintRail(g, x + width, y(Math.min(end, segment.end)), y(Math.max(start, segment.tick)),
-          right - 2, formatSpeed(segment.speed), color, speedLabels, segment.profile !== 0);
+          right - 2, formatSpeed(segment.speed), color, rightLabels, segment.profile !== 0);
       }
       g.textAlign = "right";
     }

@@ -37,18 +37,16 @@ describe("谱面滚动变速", () => {
     expect(data.noteTimes[1]).toBe(4);
   });
 
-  it("停谱和极低速时边缘光标按实际段长前进，不移动停止的音符", () => {
+  it("停谱和极低速相接时，滚动距离连续且只在停止期间保持不变", () => {
     const chart = chartWith(["SFL", 192, 288, 0], ["SFL", 480, 384, 0.003906],
-      ["SFL", 864, 8, 0], ["SFL", 960, 1152, 0]);
+      ["SFL", 864, 8, 0]);
     const { base } = makeScrollProfiles(chart, true);
-    expect(base.slowProgress(0.5, 6)).toBe(-1);
-    expect(base.slowProgress(1.75, 6)).toBeCloseTo(0.5);
     expect(base.position(1.75)).toBe(base.position(1));
-    expect(base.slowProgress(3, 6)).toBeCloseTo(0.25);
-    expect(base.slowProgress(4.51, 6)).toBe(-1);
-    expect(base.slowProgress(5.5, 6)).toBeCloseTo(0.5);
-    expect(base.slowProgress(6, 6)).toBe(-1);
-    expect(makeScrollProfiles(chart, false).base.slowProgress(1.75, 6)).toBe(-1);
+    expect(base.position(2.5)).toBe(1);
+    expect(base.position(4.51)).toBeCloseTo(1 + 2 * 0.003906, 8);
+    expect(base.speedAt(4.51)).toBe(0);
+    expect(base.speedAt(4.55)).toBe(1);
+    expect(makeScrollProfiles(chart, false).base.position(1.75)).toBe(1.75);
   });
 
   it("macrocosmos 的短促加速后直接进入低速，常速预览仍与时间轴同步", () => {
@@ -82,7 +80,7 @@ describe("谱面滚动变速", () => {
     expect(data.profiles.forPoint({ tick: 383.5, lane: 4, width: 4 }).position(2)).toBe(4);
   });
 
-  it("局部停谱的速度提示与边缘光标同步，不影响另一组的加速", () => {
+  it("局部停谱优先显示停止，不影响另一组的加速", () => {
     const chart = chartWith(["SLP", 0, 384, 2, 1], ["SLP", 0, 384, 0, 2],
       ["SLA", 0, 0, 8, 384, 1], ["SLA", 0, 8, 8, 384, 2],
       ["TAP", 192, 0, 4], ["TAP", 192, 8, 4]);
@@ -90,9 +88,9 @@ describe("谱面滚动变速", () => {
     expect(base.speedAt(1)).toBe(1);
     expect(forPoint(chart.notes[0]).speedAt(1)).toBe(2);
     expect(displayCurve(1)).toBe(forPoint(chart.notes[1]));
-    expect(displayCurve(1).slowProgress(1, 6)).toBeCloseTo(0.5);
+    expect(displayCurve(1).speedAt(1)).toBe(0);
     expect(displayCurve(2)).toBe(base);
-    expect(makeScrollProfiles(chart, false).displayCurve(1).slowProgress(1, 6)).toBe(-1);
+    expect(makeScrollProfiles(chart, false).displayCurve(1).speedAt(1)).toBe(1);
   });
 
   it("末音同刻的变速保留给播放，静态标记只定位到有效小节", () => {

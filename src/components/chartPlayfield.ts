@@ -1,6 +1,6 @@
 import { after, approachTime, collectHits, hitDuration, projectedDepth, wallDepth, type Playback } from "../core/chartPlayback";
 import type { PreviewNote } from "../core/chartPreview";
-import { airPath, flickStripe, noteColors, noteTone } from "./chartNoteColors";
+import { airLineColor, airPath, flickStripe, noteColors, noteTone } from "./chartNoteColors";
 
 type Brush = CanvasRenderingContext2D;
 
@@ -229,10 +229,6 @@ export function createPlayfield(back: HTMLCanvasElement, canvas: HTMLCanvasEleme
   const pulse = g.createLinearGradient(0, hit - pulseHeight, 0, hit);
   pulse.addColorStop(0, "#a6dcff00");
   pulse.addColorStop(1, "#d7eeffcf");
-  const guide = g.createLinearGradient(0, -64, 0, 0);
-  guide.addColorStop(0, "#62dfff00");
-  guide.addColorStop(0.86, "#62dfffcc");
-  guide.addColorStop(1, "#efffff");
   const chips = chipAtlas ??= makeChipAtlas();
   const slide = g.createLinearGradient(0, top, 0, hit);
   slide.addColorStop(0, "#4187ffac");
@@ -248,33 +244,11 @@ export function createPlayfield(back: HTMLCanvasElement, canvas: HTMLCanvasEleme
   crush.addColorStop(0.66, "#65e9ff");
   crush.addColorStop(1, "#f8ff88");
 
-  return function paint(now: number, speed: number, mirror: boolean, since = 0, rate = 1) {
-    g.clearRect(0, 0, w, h);
-    if (wall >= 15 || !near) return;
+  function paintNotes(now: number, speed: number, mirror: boolean) {
     const travel = approachTime(speed);
     const range = travel * wallDepth(wall);
     const until = profiles.horizon(now, range);
     for (let i = 0; i < origins.length; i++) origins[i] = profiles.curves[i].position(now);
-    g.save();
-    if (wall) {
-      g.beginPath(); g.rect(0, edge + 3, w, h); g.clip();
-    }
-    // Give stops a moving time reference outside the lanes. The note
-    // positions and judgment line still follow the original scroll curve.
-    const progress = profiles.displayCurve(now).slowProgress(now, data.duration);
-    if (progress >= 0) {
-      const py = y(1 - progress), length = Math.min(64, py - top);
-      const dx = (near - far) / 2 / (hit - top);
-      const offset = unit(1 - progress) * 8 + 5;
-      g.save();
-      g.translate(mid, py);
-      for (let side = -1; side <= 1; side += 2) {
-        const x = side * offset;
-        line(g, x - side * dx * length, -length, x, 0, guide, 5);
-        line(g, x - 4, 0, x + 4, 0, "#efffff", 3);
-      }
-      g.restore();
-    }
     let lastBeatY = -Infinity;
     for (let i = after(beats, now); i < beats.length && beats[i] <= until; i++) {
       const distance = beatPositions[i] - origins[0];
@@ -313,8 +287,9 @@ export function createPlayfield(back: HTMLCanvasElement, canvas: HTMLCanvasEleme
         const w0 = (p.width + (p.endWidth - p.width) * a) * u, w1 = (p.width + (p.endWidth - p.width) * b) * v;
         const y0 = y(d0), y1 = y(d1);
         if (air) {
-          line(g, x0 + w0 / 2, y0, x1 + w1 / 2, y1, p.kind === "CRUSH" ? crush : airPath, size * 0.53);
-          line(g, x0 + w0 / 2, y0, x1 + w1 / 2, y1, "#ffffffe0", 2);
+          const color = airLineColor(p);
+          line(g, x0 + w0 / 2, y0, x1 + w1 / 2, y1, color ?? (p.kind === "CRUSH" ? crush : airPath), size * 0.53);
+          if (!color) line(g, x0 + w0 / 2, y0, x1 + w1 / 2, y1, "#ffffffe0", 2);
         } else {
           const isHold = p.kind === "HOLD";
           strip(g, x0, y0 + 0.4, w0, x1, y1 - 0.4, w1, isHold ? hold : slide);
@@ -337,6 +312,16 @@ export function createPlayfield(back: HTMLCanvasElement, canvas: HTMLCanvasEleme
         drawChip(g, chips, n, mid + track(n.lane, n.width, mirror) * u, y(d), n.width * u, size * (1 - d * 0.54), mirror);
       }
     }
+  }
+
+  return function paint(now: number, speed: number, mirror: boolean, since = 0, rate = 1) {
+    g.clearRect(0, 0, w, h);
+    if (wall >= 15 || !near) return;
+    g.save();
+    if (wall) {
+      g.beginPath(); g.rect(0, edge + 3, w, h); g.clip();
+    }
+    if (now < data.duration) paintNotes(now, speed, mirror);
     // A seek starts a fresh light window. Taper the glow with the lane's
     // perspective so even full-width chords stay inside the playfield.
     if (since < now) {

@@ -17,6 +17,28 @@ export function playbackTime(transport: Transport, now: number, duration: number
   return Math.min(duration, Math.max(0, transport.from + elapsed * transport.rate));
 }
 
+// Some charts ramp the BPM or alternate speeds every few milliseconds. Show
+// one sustained cue and sample its net direction on the display clock.
+export function makeChangeCue() {
+  let previous: number | undefined, baseline = 0;
+  let nextSample = 0, expires = 0;
+  let direction: "up" | "down" | null = null;
+  return (value: number, now: number) => {
+    if (previous === undefined) baseline = value;
+    else if (previous !== value) expires = now + 540;
+    previous = value;
+    if (now >= expires) {
+      direction = null;
+      baseline = value;
+    } else if (now >= nextSample && value !== baseline) {
+      direction = value > baseline ? "up" : "down";
+      nextSample = now + 320;
+      baseline = value;
+    }
+    return direction;
+  };
+}
+
 export { after } from "./chartPreview";
 
 interface PlaybackPath extends PreviewPath {
@@ -38,7 +60,7 @@ function playbackPaths(chart: PreviewChart, profiles: ReturnType<typeof makeScro
         const end = cuts[i], t = (end - p.tick) / (p.end - p.tick);
         const endLane = p.lane + (p.endLane - p.lane) * t;
         const endWidth = p.width + (p.endWidth - p.width) * t;
-        paths.push({ kind: p.kind, tick, lane, width, end, endLane, endWidth, fromCurve, toCurve });
+        paths.push({ ...p, tick, lane, width, end, endLane, endWidth, fromCurve, toCurve });
         tick = end; lane = endLane; width = endWidth;
       }
     }
@@ -49,20 +71,14 @@ function playbackPaths(chart: PreviewChart, profiles: ReturnType<typeof makeScro
 
 export function makePlayback(chart: PreviewChart, scroll = false) {
   const seconds = (tick: number) => secondsAt(chart, tick);
-  // T_FINAL_RES is the last judgment, not the end of playback. Keep the
-  // existing beat grid even when the last hit is partway through a measure.
-  const beat = chart.resolution / chart.finalMeter.denominator;
-  const endTick = chart.finalTick + beat * chart.finalMeter.numerator;
-  // Some charts end with a one-tick meter. Allow the hit to fade even at 1.5×.
-  const duration = Math.max(seconds(endTick), seconds(chart.finalTick) + 0.25);
-  const lastBar = { start: chart.measures.at(-1)!.end, end: endTick, beat };
-  const bars = [...chart.measures, lastBar];
-  const measures = Float64Array.from(bars, m => seconds(m.start));
+  // The last judgment can fall inside a bar or at the end of a sustained note.
+  const duration = seconds(chart.finalTick);
+  const measures = Float64Array.from(chart.measures, m => seconds(m.start));
   const tempos = Float64Array.from(chart.tempos, t => t.seconds);
   const beats: number[] = [];
   const downbeats: boolean[] = [];
-  for (const bar of bars) {
-    for (let t = bar.start; t < bar.end - 1e-6; t += bar.beat) {
+  for (const bar of chart.measures) {
+    for (let t = bar.start; t < bar.end - 1e-6 && t < chart.finalTick; t += bar.beat) {
       if (beats.length >= 100_000) throw new Error("谱面节拍数量异常");
       beats.push(seconds(t));
       downbeats.push(t === bar.start);

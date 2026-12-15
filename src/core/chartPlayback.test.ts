@@ -1,34 +1,82 @@
 import { describe, expect, it } from "vitest";
-import { after, approachTime, collectHits, makePlayback, playbackTime, projectedDepth, scrollSpeeds, wallDepth } from "./chartPlayback";
+import { after, approachTime, collectHits, makeChangeCue, makePlayback, playbackTime, projectedDepth, scrollSpeeds, wallDepth } from "./chartPlayback";
 import { prepareChart } from "./chartPreview";
 
 describe("谱面播放", () => {
-  it("最后一拍的和弦能完整触发，播放按结尾拍号和 BPM 延长一小节", () => {
+  it("独立显示 BPM 与滚速相反的变化，停止和恢复也能判断方向", () => {
+    const tempo = makeChangeCue(), scroll = makeChangeCue();
+    expect([tempo(176, 0), scroll(1, 0)]).toEqual([null, null]);
+    expect([tempo(220, 20), scroll(0, 20)]).toEqual(["up", "down"]);
+    expect([tempo(220, 800), scroll(0, 800)]).toEqual([null, null]);
+    expect([tempo(170, 820), scroll(1, 820)]).toEqual(["down", "up"]);
+  });
+
+  it("密集变速合并为持续提示，按真实时间更新净方向并消退", () => {
+    const cue = makeChangeCue();
+    cue(1, 0);
+    expect(cue(2, 10)).toBe("up");
+    for (let ms = 20; ms <= 300; ms += 10) {
+      expect(cue(ms % 20 ? 1 : 0, ms)).toBe("up");
+    }
+    expect(cue(0, 350)).toBe("down");
+    expect(cue(0, 750)).toBe("down");
+    expect(cue(0, 900)).toBeNull();
+  });
+
+  it("变速切开的表演线保留指定色，透明线仍保留判定，零间隔不产生打击", () => {
+    const chart = prepareChart({
+      resolution: 384, bpmDef: [150, 150, 150, 150], metDef: [4, 4], total: 3, finalTick: 768,
+      rows: [
+        ["ALD", 0, 3, 2, 0, 1, 384, 3, 2, 1, "VLT"],
+        ["SFL", 96, 96, 0.5],
+        ["ALD", 192, 8, 2, 48, 2, 96, 8, 2, 2, "NON"],
+        ["ASD", 384, 2, 4, "ASC", 3, 96, 4, 4, 3, "GRN"],
+      ],
+    });
+    expect(chart.paths.map(p => p.airColor)).toEqual(["VLT", "GRN"]);
+    expect(chart.notes.map(n => n.tick)).toEqual([192, 240, 480]);
+    expect(makePlayback(chart, true).paths.map(p => [p.tick, p.airColor])).toEqual([
+      [0, "VLT"], [96, "VLT"], [192, "VLT"], [384, "GRN"],
+    ]);
+  });
+
+  it("末音在变拍小节中间时立即停止，丢帧也能触发完整和弦", () => {
     const chart = prepareChart({
       resolution: 384, bpmDef: [120, 120, 240, 120], metDef: [4, 4], total: 2, finalTick: 480,
       rows: [["MET", 384, 8, 3], ["BPM", 384, 240], ["TAP", 480, 0, 4], ["FLK", 480, 12, 4, "L"]],
     });
     const data = makePlayback(chart);
     expect(data.noteTimes[1]).toBe(2.25);
-    expect(data.duration).toBe(2.625);
-    expect([...data.measures]).toEqual([0, 2, 2.375]);
-    expect(data.beats.slice(-3)).toEqual([2.25, 2.375, 2.5]);
+    expect(data.duration).toBe(2.25);
+    expect([...data.measures]).toEqual([0, 2]);
+    expect(data.beats.slice(-2)).toEqual([2, 2.125]);
     expect(chart.measures).toHaveLength(2);
     expect(chart.finalTick).toBe(480);
     const keys = new Int32Array(16);
     collectHits(keys, data, playbackTime({ from: 2, since: 0, rate: 1 }, 270, data.duration), 2, 1);
     expect([keys[0], keys[15]]).toEqual([0, 1]);
-    collectHits(keys, data, data.duration, 2, 1);
+    collectHits(keys, data, data.duration + 0.14, 2, 1);
     expect(keys.every(i => i === -1)).toBe(true);
   });
 
-  it("最后一音处的极短变拍也给最高倍速留出完整的打击光效", () => {
+  it("最后一音在小节线上时不添加空小节或最短延时", () => {
     const data = makePlayback(prepareChart({
       resolution: 384, bpmDef: [120, 120, 120, 120], metDef: [4, 4], total: 1, finalTick: 384,
       rows: [["MET", 384, 384, 1], ["TAP", 384, 4, 4]],
     }));
-    expect(data.duration - 2).toBeGreaterThan(0.13 * 1.5);
-    expect(data.duration - 2).toBeLessThan(0.5);
+    expect(data.duration).toBe(2);
+    expect([...data.measures]).toEqual([0]);
+  });
+
+  it("以长线末次判定为准，不截在最后一个离散打击，也不等待表演线", () => {
+    const data = makePlayback(prepareChart({
+      resolution: 384, bpmDef: [120, 120, 120, 120], metDef: [4, 4], total: 4, finalTick: 192,
+      rows: [["ALD", 0, 4, 2, 48, 1, 192, 4, 2, 1, "VLT"],
+        ["ALD", 0, 8, 2, 0, 2, 384, 8, 2, 2, "GRN"]],
+    }), true);
+    expect(data.noteTimes.at(-1)).toBe(0.75);
+    expect(data.duration).toBe(1);
+    expect(data.ends.at(-1)).toBe(2);
   });
 
   it("同轨叠键只保留最近一次打击，忽略地雷、出界音符和滑条释放", () => {
@@ -82,9 +130,9 @@ describe("谱面播放", () => {
         ["TAP", 384, 0, 4], ["TAP", 384, 4, 4], ["HLD", 192, 8, 4, 48], ["HLD", 0, 12, 4, 672],
       ],
     }));
-    expect([...playback.measures]).toEqual([0, 2, 2.5, 3]);
+    expect([...playback.measures]).toEqual([0, 2, 2.5]);
     expect(playback.beats.slice(4, 8)).toEqual([2, 2.125, 2.25, 2.375]);
-    expect(playback.duration).toBe(3.5);
+    expect(playback.duration).toBe(3);
     expect(after(playback.noteTimes, 2) - after(playback.noteTimes, 1.99)).toBe(2);
     expect(after(playback.through, 2)).toBe(0);
     expect(after(playback.through, 2.75)).toBe(2);

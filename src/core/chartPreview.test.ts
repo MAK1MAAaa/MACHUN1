@@ -7,6 +7,18 @@ function fixture(rows: ChartRow[]): RawChart {
 }
 
 describe("离线谱面时间轴", () => {
+  it("同一时刻采用最后一条 BPM，重复设定不产生切换标记", () => {
+    const chart = prepareChart(fixture([
+      ["BPM", 0, 150], ["BPM", 96, 150], ["BPM", 192, 180], ["BPM", 192, 150],
+      ["BPM", 288, 90.125], ["BPM", 384, 90.125], ["BPM", 480, 150],
+    ]));
+    expect(chart.tempos.map(t => [t.tick, t.bpm])).toEqual([[0, 150], [288, 90.125], [480, 150]]);
+    expect(tempoAt(chart, 287).bpm).toBe(150);
+    expect(tempoAt(chart, 288).bpm).toBe(90.125);
+    expect(chart.tempos[1].seconds).toBeCloseTo(1.2);
+    expect(chart.tempos[2].seconds).toBeCloseTo(1.2 + 120 / 90.125);
+  });
+
   it("按变速分段计时，变拍截断前一小节，忽略结束标记和谱面外事件", () => {
     const chart = prepareChart(fixture([
       ["BPM", 0, 120], ["BPM", 384, 240], ["BPM", 800, 90],
