@@ -1,4 +1,4 @@
-import { after, approachTime, projectedDepth, wallDepth, type Playback } from "../core/chartPlayback";
+import { after, approachTime, collectHits, hitDuration, projectedDepth, wallDepth, type Playback } from "../core/chartPlayback";
 import type { PreviewNote } from "../core/chartPreview";
 import { airPath, flickStripe, noteColors, noteTone } from "./chartNoteColors";
 
@@ -109,7 +109,7 @@ function scenery(g: Brush, w: number, h: number, near: number, far: number, top:
   line(g, mid - 15, edge - 7, mid + 15, edge - 7, "#788acc", 2);
 }
 
-function drawChip(g: Brush, gloss: CanvasGradient, n: PreviewNote, x: number, y: number, width: number, size: number, mirror: boolean) {
+function drawChip(g: Brush, chips: ReturnType<typeof makeChipAtlas>, n: PreviewNote, x: number, y: number, width: number, size: number, mirror: boolean) {
   const tone = noteTone(n);
   const color = noteColors[tone];
   const mid = x + width / 2;
@@ -136,6 +136,43 @@ function drawChip(g: Brush, gloss: CanvasGradient, n: PreviewNote, x: number, y:
     g.restore();
     return;
   }
+  const aspect = width / size;
+  const index = aspect < 3 ? 0 : aspect < 6 ? 1 : aspect < 12 ? 2 : aspect < 24 ? 3 : 4;
+  const srcWidth = chipWidths[index];
+  const pad = width * 2 / srcWidth;
+  g.drawImage(chips, chipOffsets[index], chipRows[tone] * 40, srcWidth + 4, 40,
+    x - pad, y - size * 2 / 3, width + 2 * pad, size * 4 / 3);
+}
+
+// Cache the glossy surfaces at five aspect ratios. Perspective still sets
+// the exact on-screen extents. AIR arrows are drawn separately for mirroring.
+const chipRows = { TAP: 0, EX: 1, HOLD: 2, SLIDE: 3, FLICK: 4, CRUSH: 5, ACTION: 6, MINE: 7 };
+const chipWidths = [64, 128, 256, 512, 1024];
+const chipOffsets = chipWidths.map((_, i) => chipWidths.slice(0, i).reduce((sum, width) => sum + width + 4, 0));
+let chipAtlas: HTMLCanvasElement | undefined;
+
+function makeChipAtlas() {
+  const canvas = document.createElement("canvas");
+  canvas.width = chipOffsets.at(-1)! + chipWidths.at(-1)! + 4;
+  canvas.height = Object.keys(chipRows).length * 40;
+  const g = canvas.getContext("2d")!;
+  const gloss = g.createLinearGradient(0, 0, 0, 1);
+  gloss.addColorStop(0, "#ffffff66");
+  gloss.addColorStop(0.19, "#ffffffed");
+  gloss.addColorStop(0.32, "#ffffff42");
+  gloss.addColorStop(0.5, "#ffffff00");
+  gloss.addColorStop(0.75, "#2b070900");
+  gloss.addColorStop(1, "#2b0709a8");
+  for (const tone of Object.keys(chipRows) as (keyof typeof chipRows)[]) {
+    chipWidths.forEach((width, i) => {
+      paintSurface(g, gloss, tone, chipOffsets[i] + 2, chipRows[tone] * 40 + 20, width);
+    });
+  }
+  return canvas;
+}
+
+function paintSurface(g: Brush, gloss: CanvasGradient, tone: keyof typeof chipRows, x: number, y: number, width: number) {
+  const size = 30, mid = x + width / 2, color = noteColors[tone];
   const height = tone === "CRUSH" || tone === "ACTION" ? size * 0.62 : size;
   const top = y - height / 2;
   const rim = Math.max(1, height * 0.075);
@@ -184,16 +221,19 @@ export function createPlayfield(back: HTMLCanvasElement, canvas: HTMLCanvasEleme
   scenery(fit(back, blocks), w, h, near, far, top, hit, wall, edge);
   const size = 22;
   const { notes, noteTimes, paths, starts, ends, through, beats, downbeats } = data;
-  const pulse = g.createLinearGradient(0, hit - size * 4, 0, hit);
+  const { profiles, noteCurves, beatPositions, notePositions, startPositions, endPositions } = data;
+  const origins = new Float64Array(profiles.curves.length);
+  const keys = new Int32Array(16);
+  const pulseHeight = 56;
+  const upperUnit = unit(pulseHeight / (hit - top));
+  const pulse = g.createLinearGradient(0, hit - pulseHeight, 0, hit);
   pulse.addColorStop(0, "#a6dcff00");
   pulse.addColorStop(1, "#d7eeffcf");
-  const gloss = g.createLinearGradient(0, 0, 0, 1);
-  gloss.addColorStop(0, "#ffffff66");
-  gloss.addColorStop(0.19, "#ffffffed");
-  gloss.addColorStop(0.32, "#ffffff42");
-  gloss.addColorStop(0.5, "#ffffff00");
-  gloss.addColorStop(0.75, "#2b070900");
-  gloss.addColorStop(1, "#2b0709a8");
+  const guide = g.createLinearGradient(0, -64, 0, 0);
+  guide.addColorStop(0, "#62dfff00");
+  guide.addColorStop(0.86, "#62dfffcc");
+  guide.addColorStop(1, "#efffff");
+  const chips = chipAtlas ??= makeChipAtlas();
   const slide = g.createLinearGradient(0, top, 0, hit);
   slide.addColorStop(0, "#4187ffac");
   slide.addColorStop(0.45, "#55eaffde");
@@ -208,18 +248,43 @@ export function createPlayfield(back: HTMLCanvasElement, canvas: HTMLCanvasEleme
   crush.addColorStop(0.66, "#65e9ff");
   crush.addColorStop(1, "#f8ff88");
 
-  return function paint(now: number, speed: number, mirror: boolean) {
+  return function paint(now: number, speed: number, mirror: boolean, since = 0, rate = 1) {
     g.clearRect(0, 0, w, h);
     if (wall >= 15 || !near) return;
     const travel = approachTime(speed);
-    const until = now + travel * wallDepth(wall);
+    const range = travel * wallDepth(wall);
+    const until = profiles.horizon(now, range);
+    for (let i = 0; i < origins.length; i++) origins[i] = profiles.curves[i].position(now);
     g.save();
     if (wall) {
       g.beginPath(); g.rect(0, edge + 3, w, h); g.clip();
     }
+    // Give stops a moving time reference outside the lanes. The note
+    // positions and judgment line still follow the original scroll curve.
+    const progress = profiles.displayCurve(now).slowProgress(now, data.duration);
+    if (progress >= 0) {
+      const py = y(1 - progress), length = Math.min(64, py - top);
+      const dx = (near - far) / 2 / (hit - top);
+      const offset = unit(1 - progress) * 8 + 5;
+      g.save();
+      g.translate(mid, py);
+      for (let side = -1; side <= 1; side += 2) {
+        const x = side * offset;
+        line(g, x - side * dx * length, -length, x, 0, guide, 5);
+        line(g, x - 4, 0, x + 4, 0, "#efffff", 3);
+      }
+      g.restore();
+    }
+    let lastBeatY = -Infinity;
     for (let i = after(beats, now); i < beats.length && beats[i] <= until; i++) {
-      const depth = projectedDepth((beats[i] - now) / travel, ratio), extent = unit(depth) * 8;
-      line(g, mid - extent, y(depth), mid + extent, y(depth), downbeats[i] ? "#c5deff8c" : "#add1ff38", downbeats[i] ? 1.7 : 1);
+      const distance = beatPositions[i] - origins[0];
+      if (distance <= 0 || distance > range) continue;
+      const depth = projectedDepth(distance / travel, ratio), py = y(depth);
+      // A stopped section can project dozens of beats onto the same pixels.
+      if (Math.abs(py - lastBeatY) < 2.5) continue;
+      lastBeatY = py;
+      const extent = unit(depth) * 8;
+      line(g, mid - extent, py, mid + extent, py, downbeats[i] ? "#c5deff8c" : "#add1ff38", downbeats[i] ? 1.7 : 1);
     }
 
     const firstPath = after(through, now);
@@ -229,11 +294,19 @@ export function createPlayfield(back: HTMLCanvasElement, canvas: HTMLCanvasEleme
       for (let i = firstPath; i < paths.length && starts[i] <= until; i++) {
         const p = paths[i], air = p.kind === "ACTION" || p.kind === "CRUSH";
         if (ends[i] <= now || ends[i] <= starts[i] || air !== !!layer) continue;
-        const from = Math.max(starts[i], now), to = Math.min(ends[i], until);
-        const a = (from - starts[i]) / (ends[i] - starts[i]);
-        const b = (to - starts[i]) / (ends[i] - starts[i]);
-        const d0 = projectedDepth((from - now) / travel, ratio);
-        const d1 = projectedDepth((to - now) / travel, ratio);
+        const from = Math.max(starts[i], now);
+        const start = starts[i] <= now ? 0 : startPositions[i] - origins[p.fromCurve.index];
+        const end = endPositions[i] - origins[p.toCurve.index];
+        if (Math.min(start, end) > range || Math.max(start, end) < 0) continue;
+        // Clip in scroll space, preserving the original time-based lane at
+        // the judgment line. A stopped ribbon can have equal endpoints.
+        const nearEnd = Math.min(range, Math.max(0, start));
+        const farEnd = Math.min(range, Math.max(0, end));
+        const head = (from - starts[i]) / (ends[i] - starts[i]);
+        const a = start === end ? head : head + (1 - head) * (nearEnd - start) / (end - start);
+        const b = start === end ? 1 : head + (1 - head) * (farEnd - start) / (end - start);
+        const d0 = projectedDepth(nearEnd / travel, ratio);
+        const d1 = projectedDepth(farEnd / travel, ratio);
         const u = unit(d0), v = unit(d1);
         const lane = track(p.lane, p.width, mirror), delta = track(p.endLane, p.endWidth, mirror) - lane;
         const x0 = mid + (lane + delta * a) * u, x1 = mid + (lane + delta * b) * v;
@@ -258,19 +331,32 @@ export function createPlayfield(back: HTMLCanvasElement, canvas: HTMLCanvasEleme
       for (let i = lastNote - 1; i >= firstNote; i--) {
         const n = notes[i];
         if ((n.kind.startsWith("A") || n.kind === "CRUSH") !== !!layer) continue;
-        const d = projectedDepth((noteTimes[i] - now) / travel, ratio), u = unit(d);
-        drawChip(g, gloss, n, mid + track(n.lane, n.width, mirror) * u, y(d), n.width * u, size * (1 - d * 0.54), mirror);
+        const distance = notePositions[i] - origins[noteCurves[i].index];
+        if (distance < -1e-7 || distance > range) continue;
+        const d = projectedDepth(Math.max(0, distance) / travel, ratio), u = unit(d);
+        drawChip(g, chips, n, mid + track(n.lane, n.width, mirror) * u, y(d), n.width * u, size * (1 - d * 0.54), mirror);
       }
     }
-    // A short, time-based light response follows each contact, including after a seek.
-    for (let i = firstNote - 1; i >= 0 && now - noteTimes[i] < 0.15; i--) {
-      const n = notes[i], t = (now - noteTimes[i]) / 0.15;
-      const x = mid + track(n.lane, n.width, mirror) * near / 16, width = n.width * near / 16;
-      g.globalAlpha = (1 - t) ** 2;
-      g.fillStyle = pulse;
-      g.fillRect(x, hit - size * 4, width, size * 4);
-      line(g, x, hit + 3, x + width, hit + 3, noteColors[noteTone(n)], 8);
-      line(g, x, hit, x + width, hit, "#fff", 3);
+    // A seek starts a fresh light window. Taper the glow with the lane's
+    // perspective so even full-width chords stay inside the playfield.
+    if (since < now) {
+      collectHits(keys, data, now, since, rate);
+      for (let lane = 0; lane < keys.length;) {
+        const i = keys[lane];
+        let end = lane + 1;
+        while (end < keys.length && keys[end] === i) end++;
+        if (i >= 0) {
+          const key = track(lane, end - lane, mirror);
+          const x = mid + key * near / 16, width = (end - lane) * near / 16;
+          const opacity = (1 - (now - noteTimes[i]) / (hitDuration * rate)) ** 2;
+          g.globalAlpha = opacity * 0.56;
+          strip(g, x, hit, width, mid + key * upperUnit, hit - pulseHeight, (end - lane) * upperUnit, pulse);
+          g.globalAlpha = opacity;
+          line(g, x, hit + 3, x + width, hit + 3, noteColors[noteTone(notes[i])], 7);
+          line(g, x, hit, x + width, hit, "#fff", 3);
+        }
+        lane = end;
+      }
     }
     g.restore();
   };

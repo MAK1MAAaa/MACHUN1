@@ -24,6 +24,16 @@ export interface PreviewPath {
 
 interface Tempo { tick: number; bpm: number; seconds: number }
 interface Meter { tick: number; denominator: number; numerator: number }
+export interface ScrollSpan {
+  tick: number;
+  end: number;
+  profile: number;
+  speed: number;
+}
+interface ScrollArea extends Pick<PreviewNote, "tick" | "lane" | "width"> {
+  end: number;
+  profile: number;
+}
 export interface Measure {
   start: number;
   end: number;
@@ -35,10 +45,25 @@ export interface PreviewChart {
   total: number;
   resolution: number;
   finalTick: number;
+  finalMeter: Meter;
   tempos: Tempo[];
   measures: Measure[];
   notes: PreviewNote[];
   paths: PreviewPath[];
+  scrolls: ScrollSpan[];
+  scrollChanges: ScrollSpan[];
+  scrollAreas: ScrollArea[];
+}
+
+// First element strictly greater than the given value in a sorted sequence.
+export function after(values: ArrayLike<number>, value: number) {
+  let lo = 0, hi = values.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (values[mid] <= value) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
 }
 
 function elapsed(tempo: Tempo, tick: number, resolution: number) {
@@ -89,6 +114,8 @@ export function prepareChart(raw: RawChart): PreviewChart {
   const meters: Meter[] = [{ tick: 0, denominator: raw.metDef[0], numerator: raw.metDef[1] }];
   const notes: PreviewNote[] = [];
   const paths: PreviewPath[] = [];
+  const scrolls: ScrollSpan[] = [];
+  const scrollAreas: ScrollArea[] = [];
   const endpoints = new Set<string>();
   const slideKey = (tick: number, lane: number, width: number, style = "SLD") => `${tick}/${lane}/${width}/${style}`;
 
@@ -108,8 +135,18 @@ export function prepareChart(raw: RawChart): PreviewChart {
       if (row[2] && row[3]) meters.push({ tick, denominator: row[2], numerator: row[3] });
       continue;
     }
-    // The static score uses beat positions. In-game scroll effects do not move notes in time.
-    if (kind === "SFL" || kind === "SLP" || kind === "SLA" || kind === "DCM") continue;
+    if (kind === "SFL" || kind === "SLP") {
+      if (row[2] > 0 && Number.isFinite(row[3])) {
+        scrolls.push({ tick, end: tick + row[2], speed: row[3], profile: kind === "SLP" ? row[4] : 0 });
+      }
+      continue;
+    }
+    if (kind === "SLA") {
+      scrollAreas.push({ tick, lane: row[2], width: row[3], end: tick + row[4], profile: row[5] });
+      continue;
+    }
+    // DCM controls distance separately from scroll velocity.
+    if (kind === "DCM") continue;
     const lane = row[2], width = row[3];
     const point = { tick, lane, width };
     if (isSlide(row)) {
@@ -162,7 +199,13 @@ export function prepareChart(raw: RawChart): PreviewChart {
     while (bar + 1 < measures.length && note.tick >= measures[bar + 1].start) bar++;
     measures[bar].density++;
   }
-  return { total, resolution, finalTick, tempos, measures, notes, paths };
+  // Some charts define extra profiles without assigning them to any lanes.
+  const active = scrolls.filter(s => s.profile === 0 || scrollAreas.some(area => area.profile === s.profile));
+  active.sort((a, b) => a.tick - b.tick);
+  // The end tick may carry a playback effect but belongs to no navigable measure.
+  const scrollChanges = active.filter(s => s.speed !== 1 && s.tick < finalTick);
+  return { total, resolution, finalTick, finalMeter: meters.at(-1)!, tempos, measures, notes, paths,
+    scrolls: active, scrollChanges, scrollAreas };
 }
 
 function isSlide(row: ChartRow): row is Extract<ChartRow, ["SLD" | "SLC" | "SXD" | "SXC", ...unknown[]]> {

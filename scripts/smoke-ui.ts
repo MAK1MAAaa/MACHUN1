@@ -2301,18 +2301,21 @@ async function verifyChartPreview(page: Page) {
   // Synthetic notes keep this test independent of the private MATE files.
   await page.route('**/api/covers/**', route => route.fulfill({ contentType: 'image/jpeg', body: coverJpeg }));
   const block = gzipSync(encodeChart({
-    resolution: 384, bpmDef: [120, 120, 120, 120], metDef: [4, 4], total: 3, finalTick: 384 * 16,
-    rows: [['TAP', 768, 0, 4], ['HLD', 960, 4, 4, 384], ['AUL', 1344, 4, 4, 'HLD']],
+    resolution: 384, bpmDef: [120, 120, 120, 120], metDef: [4, 4], total: 4, finalTick: 384 * 16,
+    rows: [['SFL', 384, 384, 0.5], ['TAP', 768, 0, 4], ['HLD', 960, 4, 4, 384],
+      ['AUL', 1344, 4, 4, 'HLD'], ['TAP', 384 * 16, 0, 16]],
   }));
   const ranges: string[] = [];
   await page.route('**/chart-preview/index.json', route => route.fulfill({
-    json: { version: 1, entries: { [key]: [0, block.length], [`${chart.id}:EXP`]: [block.length, block.length] } },
+    json: { version: 1, entries: {
+      [key]: [0, block.length], [`${chart.id}:EXP`]: [block.length, block.length], [newUltKey]: [block.length * 2, block.length],
+    } },
   }));
   await page.route('**/chart-preview/charts.bin', route => {
     const range = route.request().headers().range;
     ranges.push(range);
     return route.fulfill({
-      status: 206, body: block, headers: { 'Content-Range': `${range.replace('=', ' ')}/${block.length * 2}` },
+      status: 206, body: block, headers: { 'Content-Range': `${range.replace('=', ' ')}/${block.length * 3}` },
     });
   });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -2361,6 +2364,16 @@ async function verifyChartPreview(page: Page) {
   assert.equal(await position.inputValue(), '0', 'opening a chart keeps the two empty measures before the first note');
   assert(await button('上一段').isDisabled());
   assert.equal(await dialog.locator('.chart-preview-timeline span').first().textContent(), '00:00');
+  const intervals = dialog.getByRole('switch', { name: '音符间隔' });
+  const scroll = dialog.getByRole('switch', { name: '谱面变速' });
+  assert.equal(await intervals.getAttribute('aria-checked'), 'false');
+  assert.equal(await scroll.getAttribute('aria-checked'), 'false');
+  await intervals.click();
+  assert.equal(await scroll.getAttribute('aria-checked'), 'false');
+  await scroll.click();
+  await button('下一处变速').click();
+  assert.equal(await position.inputValue(), '1');
+  await button('上一段').click();
   const jacket = dialog.locator('.chart-preview-cover img');
   await verifyCloseButton(button('关闭谱面预览'));
   const originalCover = await page.locator('.song-details-cover img').getAttribute('src');
@@ -2379,6 +2392,7 @@ async function verifyChartPreview(page: Page) {
   const selectedMeasure = await position.inputValue();
   await button('播放谱面').click();
   await button('暂停').click();
+  assert.equal(await intervals.count(), 0, 'note intervals are a static preview aid only');
   assert.equal(await dialog.locator('.chart-player-measure').textContent(), '#' + selectedMeasure.padStart(3, '0'));
   for (const [width, height] of [[335, 735], [844, 390], [1180, 735], [1440, 900], [390, 844]]) {
     await page.setViewportSize({ width, height });
@@ -2410,11 +2424,22 @@ async function verifyChartPreview(page: Page) {
     assert.equal(layer.pixels[0] * 9, layer.pixels[1] * 16);
   }
   const progress = dialog.getByRole('slider', { name: '播放进度' });
+  assert.equal(await progress.getAttribute('max'), '34', 'the final hit at 32s has a full bar to resolve');
   await progress.tap();
   assert.equal(await progress.evaluate(el => getComputedStyle(el.parentElement!).outlineStyle), 'none');
   await progress.press('Home');
   await button('下一小节').click();
   assert.equal(await progress.inputValue(), '2');
+  assert.equal(await dialog.locator('.chart-player-velocity').textContent(), '×0.5');
+  const foreground = canvas.last();
+  const frame = () => foreground.evaluate(el => (el as HTMLCanvasElement).toDataURL());
+  const slowed = await frame();
+  await scroll.click();
+  assert.equal(await dialog.locator('.chart-player-velocity').count(), 0);
+  assert((await frame()) !== slowed, 'changing scroll speed redraws a paused chart');
+  await scroll.click();
+  assert((await frame()) === slowed, 'the same paused frame can be restored without seeking');
+  assert.equal(await scroll.getAttribute('aria-checked'), 'true');
   await dialog.getByRole('combobox', { name: '流速' }).selectOption('6.75');
   await dialog.getByRole('combobox', { name: '挡板' }).selectOption('5');
   await dialog.getByRole('combobox', { name: '播放倍速' }).selectOption('0.5');
@@ -2425,8 +2450,16 @@ async function verifyChartPreview(page: Page) {
   await button('暂停').click();
   await button('上一小节').click();
   await button('返回静态谱面').click();
+  assert.equal(await intervals.getAttribute('aria-checked'), 'true', 'the static setting survives playback');
   assert.match((await canvas.getAttribute('aria-label'))!, /EXP 小节 0 至/);
   await button('播放谱面').click();
+  await progress.press('End');
+  await button('上一小节').click();
+  await button('下一小节').click();
+  assert.equal(await progress.inputValue(), '32');
+  await button('播放').click();
+  await page.waitForFunction(() => Number(document.querySelector<HTMLInputElement>('[aria-label="播放进度"]')?.value) > 32.1);
+  await button('暂停').click();
   await progress.press('End');
   await button('重新播放').click();
   await button('暂停').waitFor();
@@ -2438,6 +2471,20 @@ async function verifyChartPreview(page: Page) {
   assert(await button('关闭歌曲详情').isVisible());
   await button('预览 MAS 谱面').click();
   assert.equal(await position.inputValue(), '0', 'reopening a preview starts at the beginning');
+  assert.equal(await intervals.getAttribute('aria-checked'), 'true');
+  assert.equal(await scroll.getAttribute('aria-checked'), 'true');
+  await intervals.click();
+  await button('关闭谱面预览').tap();
+  await button('关闭歌曲详情').tap();
+  await search.fill(newSong.title);
+  await expandRecord(page, newUltKey);
+  await button(`查看歌曲详情：${newSong.title}`).first().click();
+  await button('预览 ULT 谱面').click();
+  const other = page.getByRole('dialog', { name: `${newSong.title} 谱面预览` });
+  await other.getByRole('slider', { name: '谱面进度' }).waitFor();
+  assert.equal(await other.getByRole('switch', { name: '音符间隔' }).getAttribute('aria-checked'), 'false');
+  assert.equal(await other.getByRole('switch', { name: '谱面变速' }).getAttribute('aria-checked'), 'true');
+  assert.equal(await other.getByRole('slider', { name: '谱面进度' }).inputValue(), '0');
   await button('关闭谱面预览').tap();
   await button('关闭歌曲详情').tap();
   await button('设置').tap();
