@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Difficulty, SingleRating } from "../types";
-import { CATALOG_DISPLAY_NAME } from "./catalog";
 import type { ConstantTableEntry, ConstantTableGroup } from "./constantTable";
 import { generateConstantTablePng } from "./constantTableExport";
 
@@ -14,7 +13,7 @@ vi.mock(import("./catalog"), async importOriginal => {
 });
 
 describe("constant table PNG", () => {
-  const texts: Array<{ text: string; x: number; y: number }> = [];
+  const texts: Array<{ text: string; x: number; y: number; align: unknown }> = [];
   const rectangles: Array<{ style: unknown; x: number; y: number; width: number; height: number }> = [];
   const gradients: string[][] = [];
   const lines: number[] = [];
@@ -22,12 +21,14 @@ describe("constant table PNG", () => {
   const encoded: Array<{ width: number; height: number }> = [];
   const imageUrls: string[] = [];
   let fillStyle: unknown;
+  let align: unknown;
   let imageMode: "loaded" | "error" | "zero" | "decode-error" | "pending" = "loaded";
   const blob = new Blob(["png"], { type: "image/png" });
+  const measureText = (text: string) => ({ width: Array.from(text).length * 8 });
   const context = new Proxy({}, {
     get(_target, key) {
-      if (key === "measureText") return (text: string) => ({ width: Array.from(text).length * 8 });
-      if (key === "fillText") return (text: string, x: number, y: number) => texts.push({ text, x, y });
+      if (key === "measureText") return measureText;
+      if (key === "fillText") return (text: string, x: number, y: number) => texts.push({ text, x, y, align });
       if (key === "fillRect") return (x: number, y: number, width: number, height: number) => rectangles.push({ style: fillStyle, x, y, width, height });
       if (key === "lineTo") return (_x: number, y: number) => lines.push(y);
       if (key === "scale") return (scale: number) => scales.push(scale);
@@ -37,7 +38,11 @@ describe("constant table PNG", () => {
       };
       return () => undefined;
     },
-    set(_target, key, value) { if (key === "fillStyle") fillStyle = value; return true; },
+    set(_target, key, value) {
+      if (key === "fillStyle") fillStyle = value;
+      if (key === "textAlign") align = value;
+      return true;
+    },
   });
   const canvas = { width: 0, height: 0, getContext: vi.fn(() => context), toBlob: vi.fn<(callback: BlobCallback, type: string) => void>() };
   const createElement = vi.fn(() => canvas);
@@ -118,7 +123,7 @@ describe("constant table PNG", () => {
     ]));
   });
 
-  it("keeps each constant group separate and places the title after the CN version without a player caption", async () => {
+  it("aligns filters opposite the title and version, then places the summary below the last group", async () => {
     const opts = options(); opts.filters.constants = ["14.0", "14.1"];
     await generateConstantTablePng([{ constant: "14.1", entries: [entry("new", "ULT")] }, { constant: "14.0", entries: [entry("old", "EXP")] }], opts);
     const first = texts.find(text => text.text === "14.1")!, second = texts.find(text => text.text === "14.0")!;
@@ -127,10 +132,18 @@ describe("constant table PNG", () => {
     expect(lines[0]).toBeGreaterThan(covers()[0].y + covers()[0].height);
     expect(lines[0]).toBeLessThan(second.y);
     const title = texts.find(text => text.text === "定数表")!;
-    const brand = texts.find(text => text.text === CATALOG_DISPLAY_NAME)!;
-    expect(brand.x).toBe(40);
-    expect(title.x).toBe(brand.x + Math.max("CHUNITHM".length, CATALOG_DISPLAY_NAME.length) * 8 + 22);
-    expect(title.y).toBe(76);
+    const version = texts.find(text => text.text === "中二节奏2027")!;
+    const filters = texts.find(text => text.text.includes("封面模式"))!;
+    expect(title).toMatchObject({ x: first.x, align: "left" });
+    expect(title.y).toBeLessThan(first.y);
+    expect(version.x).toBeGreaterThan(title.x + measureText(title.text).width);
+    expect(version.y).toBe(title.y);
+    expect(filters).toMatchObject({ x: encoded[0].width - title.x, y: title.y, align: "right" });
+    expect(texts.map(text => text.text)).not.toContain("CHUNITHM");
+    const summary = texts.find(text => text.text.startsWith("共 2 张谱面"))!;
+    expect(summary).toMatchObject({ x: title.x, align: "left" });
+    expect(summary.y).toBeGreaterThan(covers()[1].y + covers()[1].height);
+    expect(summary.y).toBeLessThan(encoded[0].height);
     expect(texts.map(text => text.text)).not.toContain("测试玩家");
     expect(texts.map(text => text.text)).not.toContain("神秘游客");
     expect(texts.some(text => text.text.includes("MACHUN1 ·"))).toBe(false);
