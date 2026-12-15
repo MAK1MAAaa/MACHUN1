@@ -2,7 +2,8 @@ import detailData from "../data/song-chart-details.json";
 import { isDifficulty, type CatalogChart } from "../types";
 import { catalog } from "./catalog";
 
-export type SongChartDetail = Pick<CatalogChart, "id" | "difficulty" | "level" | "constant" | "noteDesigner">;
+export type SongChartDetail = Pick<CatalogChart, "id" | "difficulty" | "level" | "constant" | "noteDesigner">
+  & { notes?: CatalogChart["notes"] };
 
 function indexSongCharts(details: readonly SongChartDetail[]): Map<string, SongChartDetail[]> {
   const next = new Map<string, SongChartDetail[]>();

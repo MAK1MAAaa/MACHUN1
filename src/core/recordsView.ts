@@ -165,6 +165,7 @@ export function buildRecordsRows(
   scores: Record<string, SingleRating>,
   nicknameOverrides: Record<string, string[]>,
   filters: RecordsFilters,
+  order: "score" | "chart" = "score",
 ): RecordsRow[] {
   const query = normalizeSearchText(filters.query);
   return charts
@@ -175,7 +176,11 @@ export function buildRecordsRows(
       ? row.record?.source === filters.source
       : filters.includeUnplayed || row.record !== undefined)
       && matchesSearch(row, query, nicknameOverrides))
-    .sort((left, right) => compareCatalogRows(left, right, filters.sort));
+    .sort(order === "chart"
+      ? (left, right) => (right.chart.constant ?? 0) - (left.chart.constant ?? 0)
+        || right.chart.notes.total - left.chart.notes.total
+        || left.chart.title.localeCompare(right.chart.title, "zh-CN")
+      : (left, right) => compareCatalogRows(left, right, filters.sort));
 }
 
 export function paginateRecords(rows: readonly RecordsRow[], requestedPage: number, pageSize = RECORDS_PAGE_SIZE): {

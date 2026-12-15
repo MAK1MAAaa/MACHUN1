@@ -1989,7 +1989,29 @@ async function verifyNewSongDetails(page: Page) {
   assert.deepEqual(await details.locator('.song-details-adv .score-badge').allTextContents(),
     ['S+', 'CATASTROPHY', '金 FCHAIN']);
   await verifySongDetailsCardLayout(page, details);
+  for (const difficulty of ['EXP', 'MAS', 'ULT']) {
+    const chart = requiredChart(catalog.charts.find(c => c.id === newSong.id && c.difficulty === difficulty));
+    await details.getByRole('button', { name: `${difficulty} 容错计算` }).click();
+    const calculator = page.getByRole('dialog', { name: `${newSong.title} ${difficulty} 容错计算` });
+    await calculator.getByText(`${formatScore(chart.notes.total)} NOTES`, { exact: true }).waitFor();
+    await calculator.getByRole('button', { name: '指定小 J' }).click();
+    await calculator.getByRole('spinbutton').fill('0');
+    await calculator.getByText('1,010,000', { exact: true }).waitFor();
+    await calculator.getByRole('table', { name: '固定 MISS 后的 ATTACK 上限' }).waitFor();
+    await page.keyboard.press('Escape');
+    await calculator.waitFor({ state: 'hidden' });
+    assert(await details.isVisible());
+  }
   await details.getByRole('button', { name: '关闭歌曲详情', exact: true }).click();
+  const toggle = records.getByRole('button', { name: '容错表', exact: true });
+  await toggle.click();
+  const table = records.getByRole('group', { name: '谱面容错表' });
+  assert.equal(await table.getByRole('button').count(), 3);
+  assert(await table.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await table.getByRole('button', { name: `计算 ${newSong.title} ULT 容错` }).click();
+  await page.getByRole('button', { name: '关闭容错计算' }).click();
+  await toggle.click();
+  assert.equal(await records.getByRole('searchbox').inputValue(), newSong.title);
 }
 
 async function verifySongDetailsCardLayout(page: Page, details: Locator) {

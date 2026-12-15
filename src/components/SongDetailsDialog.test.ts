@@ -6,6 +6,26 @@ import { getSongCharts } from "../core/songDetails";
 import type { CatalogChart, SingleRating } from "../types";
 import { SongDetailsDialog } from "./SongDetailsDialog";
 
+it("offers a calculator on every available EXP, MAS and ULT even without a chart preview pack", () => {
+  const chart = catalogByKey.get("6:BAS")!;
+  const html = renderToStaticMarkup(createElement(SongDetailsDialog, {
+    region: "cn", chart, charts: getSongCharts(chart.id), scores: {}, aliases: [], onClose: vi.fn(),
+  }));
+  expect([...html.matchAll(/aria-label="([A-Z]+) 容错计算"/g)].map(match => match[1])).toEqual(["EXP", "MAS", "ULT"]);
+});
+
+it("keeps manual entry available for missing totals and excludes absent difficulties", () => {
+  const chart = catalogByKey.get("180:MAS")!;
+  const expert = catalogByKey.get("180:EXP")!;
+  const html = renderToStaticMarkup(createElement(SongDetailsDialog, {
+    region: "jp", chart, charts: [{ ...chart, constant: null, level: "15" }, { ...expert, notes: undefined }],
+    scores: {}, aliases: [], onClose: vi.fn(),
+  }));
+  expect(html).toContain('aria-label="EXP 容错计算"');
+  expect(html).toContain('aria-label="MAS 容错计算"');
+  expect(html).not.toContain('aria-label="ULT 容错计算"');
+});
+
 describe("song details BPM", () => {
   it.each([
     { bpm: 180, expected: "180" },

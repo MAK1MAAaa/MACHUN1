@@ -42,6 +42,18 @@ function rows(
 
 describe("record browsing", () => {
 
+  it("orders the tolerance table by constant and then note count without losing score filters", () => {
+    const played = chart("played", { constant: 12 });
+    const high = chart("high");
+    const dense = chart("dense", { notes: { ...high.notes, total: 2000 } });
+    const charts = [played, high, dense];
+    const scores = { [chartKey(played)]: score(played, 14) };
+    const sorted = (includeUnplayed: boolean) => buildRecordsRows(charts, scores, {},
+      { ...EMPTY_RECORDS_FILTERS, includeUnplayed }, "chart").map(row => row.chart.id);
+    expect(sorted(true)).toEqual(["dense", "high", "played"]);
+    expect(sorted(false)).toEqual(["played"]);
+  });
+
   it("defaults to one descending Rating sort and switches exclusively between the two fields", () => {
     expect(EMPTY_RECORDS_FILTERS.sort).toBe("rating-descending");
     expect(cycleRecordsSort("rating-descending", "rating")).toBe("rating-ascending");

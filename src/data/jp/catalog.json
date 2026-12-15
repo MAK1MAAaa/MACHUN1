@@ -155782,11 +155782,11 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/2f2e2fcf6facb26e.jpg",
     "bpm": 190,
     "notes": {
-      "total": 0,
-      "tap": 0,
-      "hold": 0,
-      "slide": 0,
-      "air": 0,
+      "total": 1492,
+      "tap": 631,
+      "hold": 130,
+      "slide": 421,
+      "air": 310,
       "flick": 0
     }
   },
@@ -156108,7 +156108,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/ab6fc75f9294bdd6.jpg",
     "bpm": null,
     "notes": {
-      "total": 0,
+      "total": 1653,
       "tap": 0,
       "hold": 0,
       "slide": 0,

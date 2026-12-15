@@ -1,5 +1,5 @@
-const SCORE_MAX = 1_010_000;
-const RATING_CAP_SCORE = 1_009_000;
+export const SCORE_MAX = 1_010_000;
+export const SSS_PLUS_SCORE_MINIMUM = 1_009_000;
 export const S_SCORE_MINIMUM = 975_000;
 export const SSS_SCORE_MINIMUM = 1_007_500;
 
@@ -32,10 +32,10 @@ export function calculateRating(score: number, chartConstant: number): number {
     { score: 1_000_000, value: chartConstant + 1 },
     { score: 1_005_000, value: chartConstant + 1.5 },
     { score: SSS_SCORE_MINIMUM, value: chartConstant + 2 },
-    { score: RATING_CAP_SCORE, value: chartConstant + 2.15 },
+    { score: SSS_PLUS_SCORE_MINIMUM, value: chartConstant + 2.15 },
   ];
 
-  const cappedScore = Math.min(score, RATING_CAP_SCORE);
+  const cappedScore = Math.min(score, SSS_PLUS_SCORE_MINIMUM);
   for (let index = 1; index < anchors.length; index += 1) {
     const lower = anchors[index - 1];
     const upper = anchors[index];
@@ -70,7 +70,7 @@ export function ratingTier(rating: number) {
 }
 
 export function scoreGrade(score: number): string {
-  if (score >= 1_009_000) return "SSS+";
+  if (score >= SSS_PLUS_SCORE_MINIMUM) return "SSS+";
   if (score >= SSS_SCORE_MINIMUM) return "SSS";
   if (score >= 1_005_000) return "SS+";
   if (score >= 1_000_000) return "SS";
