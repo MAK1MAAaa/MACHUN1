@@ -2420,6 +2420,8 @@ async function verifyChartPreview(page: Page) {
   assert.equal(await scroll.getAttribute('aria-checked'), 'false');
   await intervals.click();
   assert.equal(await scroll.getAttribute('aria-checked'), 'false');
+  const timeline = dialog.locator('.chart-preview-timeline canvas');
+  assert.equal(await hasColor(timeline, [2, 132, 199]), false);
   await scroll.click();
   for (const width of [320, 375, 390]) {
     await page.setViewportSize({ width, height: 844 });
@@ -2431,7 +2433,24 @@ async function verifyChartPreview(page: Page) {
       Math.abs(rhythm.y + rhythm.height / 2 - mode.y - mode.height / 2) < 2,
       'rhythm switch sits to the left of the playback button');
   }
-  await button('下一处变速').click();
+  assert.equal(await button('下一处变速').count(), 0);
+  const speedStrip = () => timeline.evaluate((el: HTMLCanvasElement) => {
+    const ctx = el.getContext('2d')!;
+    return [1.5, 4.5, 9.25, 10.75, 11.5].map(measure => {
+      const { data } = ctx.getImageData(Math.floor(measure * el.width / 16), Math.floor(el.height * 0.91), 1, 1);
+      return data[3] ? Array.from(data.slice(0, 3)) : null;
+    });
+  });
+  const expectedStrip = [[2, 132, 199], [217, 119, 6], [224, 52, 96], [224, 52, 96], null];
+  assert.deepEqual(await speedStrip(), expectedStrip, 'slow, fast and multi-measure stop spans below the waveform');
+  await bpm.click();
+  assert.deepEqual(await speedStrip(), expectedStrip, 'hiding BPM preserves the speed strip');
+  await bpm.click();
+  await scroll.click();
+  assert.equal(await hasColor(timeline, [224, 52, 96]), false);
+  assert(await hasColor(timeline, [0, 135, 119]), 'hiding the speed strip preserves BPM ticks');
+  await scroll.click();
+  await position.press('ArrowRight');
   assert.equal(await position.inputValue(), '1');
   await button('上一段').click();
   const jacket = dialog.locator('.chart-preview-cover img');

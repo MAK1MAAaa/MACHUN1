@@ -1,6 +1,6 @@
 import { formatSpeed } from "../core/chartScroll";
 import { chartIntervals } from "../core/chartIntervals";
-import { secondsAt, type PreviewChart, type PreviewNote, type PreviewPath } from "../core/chartPreview";
+import { after, secondsAt, type PreviewChart, type PreviewNote, type PreviewPath } from "../core/chartPreview";
 import { airLineColor, airPath, flickStripe, noteColors, noteTone } from "./chartNoteColors";
 
 export interface ScoreView {
@@ -58,6 +58,7 @@ function begin(canvas: HTMLCanvasElement) {
 
 export function paintTimeline(canvas: HTMLCanvasElement, chart: PreviewChart, view: ScoreView) {
   const { g, w, h } = begin(canvas);
+  if (!w || !h) return;
   const { measures } = chart;
   const max = Math.max(1, ...measures.map(bar => bar.density));
   const dx = w / measures.length;
@@ -79,15 +80,38 @@ export function paintTimeline(canvas: HTMLCanvasElement, chart: PreviewChart, vi
     g.roundRect(i * dx + (dx - size) / 2, (h - height) / 2, size, height, 1.6);
     g.fill();
   });
+  if (!view.bpm && !view.scroll) return;
+  // Every measure occupies the same width, even across meter changes.
+  const starts = measures.map(m => m.start);
+  const xAt = (tick: number) => {
+    const bar = after(starts, tick) - 1;
+    const { start, end } = measures[bar];
+    return (bar + (tick - start) / (end - start)) * dx;
+  };
   if (view.bpm) {
-    let bar = 0;
     g.fillStyle = "#008777";
     for (const tempo of chart.tempos) {
       if (!tempo.tick || tempo.tick >= chart.finalTick) continue;
-      while (bar + 1 < measures.length && measures[bar + 1].start <= tempo.tick) bar++;
-      const { start, end } = measures[bar];
-      const pos = (bar + (tempo.tick - start) / (end - start)) * dx;
-      g.fillRect(Math.min(w - 2, pos), 1, 2, 5);
+      g.fillRect(Math.min(w - 2, xAt(tempo.tick)), 1, 2, 5);
+    }
+  }
+  if (view.scroll && chart.scrollChanges.length) {
+    // Multiple lane profiles and very short changes can share a pixel. Keep
+    // stops and reversals legible even when other profiles are moving.
+    const colors = ["", "#d97706", "#0284c7", "#e03460"];
+    const pixels = new Uint8Array(w);
+    for (const span of chart.scrollChanges) {
+      const from = Math.min(w - 1, Math.round(xAt(span.tick)));
+      const to = Math.max(from + 1, Math.round(xAt(Math.min(span.end, chart.finalTick))));
+      const tone = span.speed <= 0 ? 3 : span.speed > 1 ? 1 : 2;
+      for (let i = from; i < to; i++) pixels[i] = Math.max(pixels[i], tone);
+    }
+    for (let x = 0; x < w;) {
+      const tone = pixels[x], start = x++;
+      while (x < w && pixels[x] === tone) x++;
+      if (!tone) continue;
+      g.fillStyle = colors[tone];
+      g.fillRect(start, h - 6, x - start, 5);
     }
   }
 }

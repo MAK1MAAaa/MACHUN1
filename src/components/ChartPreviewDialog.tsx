@@ -105,7 +105,6 @@ export function ChartPreviewDialog({ title, coverUrl, charts, initial, index, on
   const first = clamp(start, limit);
   const last = chart ? Math.min(first + count, chart.measures.length) - 1 : 0;
   const firstTick = chart?.measures[first].start ?? 0;
-  const change = scroll && chart?.scrollChanges[0];
 
   useLayoutEffect(() => {
     setTooltip(undefined);
@@ -133,13 +132,6 @@ export function ChartPreviewDialog({ title, coverUrl, charts, initial, index, on
 
   function jump(to: number) {
     setStart(clamp(Math.round(to), limit));
-  }
-
-  function nextChange() {
-    if (!chart || !change) return;
-    const next = chart.scrollChanges.find(s => s.tick >= chart.measures[first].end);
-    const target = first < limit && next ? next : change;
-    jump(chart.measures.findIndex(m => m.end > target.tick));
   }
 
   function zoom(next: number) {
@@ -266,11 +258,6 @@ export function ChartPreviewDialog({ title, coverUrl, charts, initial, index, on
           <button type="button" role="switch" aria-checked={mirror} title="镜像 (M)" onClick={() => setMirror(!mirror)}>
             <i aria-hidden="true" />镜像
           </button>
-          {!playback && scroll && (change ?
-            <button type="button" className="chart-preview-next-change" aria-label="下一处变速" title="下一处变速" onClick={nextChange}>
-              <span>下一处变速</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 6 6-6 6m7-12 6 6-6 6"/></svg>
-            </button> : <span>无变速</span>)}
         </div>}
       </header>
 
