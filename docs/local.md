@@ -46,6 +46,8 @@ pnpm build
 
 浏览器验证使用 Playwright Chromium。执行 `pnpm browser:install` 后运行 `pnpm test:browser`。
 
+<a id="chart-preview"></a>
+
 ## 本地离线谱面预览
 
 将自备的 C2S 放在项目根目录的 `filtered_music/musicNNNN/NNNN_02.c2s`，其中 `NNNN` 是补足四位的曲目 ID，后缀 `02`、`03`、`04` 分别对应 EXP、MAS、ULT。
