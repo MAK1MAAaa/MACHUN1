@@ -22,6 +22,7 @@ interface Props {
   chart: PreviewChart;
   mirror: boolean;
   scroll: boolean;
+  showBpm: boolean;
   cursor: RefObject<PlaybackCursor>;
   settings: PlaybackSettings;
   onSettings: (value: PlaybackSettings) => void;
@@ -33,7 +34,7 @@ const speeds = scrollSpeeds.map(s => <option key={s} value={s}>{s === 20 ? "SONI
 const walls = Array.from({ length: 17 }, (_, n) => <option key={n} value={n}>{n}</option>);
 const rates = [0.25, 0.5, 0.75, 1, 1.25, 1.5].map(r => <option key={r} value={r}>{r}×</option>);
 
-export function ChartPlayer({ chart, mirror, scroll, cursor, settings, onSettings, onTempo, children }: Props) {
+export function ChartPlayer({ chart, mirror, scroll, showBpm, cursor, settings, onSettings, onTempo, children }: Props) {
   const data = useMemo(() => makePlayback(chart, scroll), [chart, scroll]);
   const { duration, measures } = data;
   const { speed, wall, rate } = settings;
@@ -48,6 +49,8 @@ export function ChartPlayer({ chart, mirror, scroll, cursor, settings, onSetting
     since: cursor.current.playing ? performance.now() : null, rate,
   }));
   const [time, setTime] = useState(transport.from);
+  const tempoIndex = after(data.tempos, time) - 1;
+  const nextTempo = chart.tempos[tempoIndex + 1];
   const bar = Math.max(0, after(measures, time) - 1);
   const playing = transport.since !== null;
   const ended = time >= duration;
@@ -82,7 +85,7 @@ export function ChartPlayer({ chart, mirror, scroll, cursor, settings, onSetting
           event.target instanceof HTMLInputElement) return;
       switch (event.key) {
         case " ":
-          if (event.target instanceof HTMLElement && event.target.getAttribute("role") === "switch") return;
+          if (event.target instanceof HTMLElement && event.target.closest(".chart-preview-aids")) return;
           toggle(); break;
         case "ArrowLeft": step(-1); break;
         case "ArrowRight": step(1); break;
@@ -141,10 +144,6 @@ export function ChartPlayer({ chart, mirror, scroll, cursor, settings, onSetting
       cursor.current.measure = Math.max(0, after(measures, current) - 1);
       cursor.current.playing = playing && current < duration;
       const tempo = after(data.tempos, current) - 1;
-      if (tempo !== lastTempo) {
-        onTempo(chart.tempos[tempo].bpm);
-        lastTempo = tempo;
-      }
       // Short forced scroll changes can start and finish between progress updates.
       if (velocity.current) {
         const curve = data.profiles.displayCurve(current);
@@ -164,7 +163,9 @@ export function ChartPlayer({ chart, mirror, scroll, cursor, settings, onSetting
         lastInput = now;
       }
       const second = Math.floor(current);
-      if (second !== lastSecond || cursor.current.measure !== lastBar || current >= duration) {
+      if (second !== lastSecond || cursor.current.measure !== lastBar || tempo !== lastTempo || current >= duration) {
+        if (tempo !== lastTempo) onTempo(chart.tempos[tempo].bpm);
+        lastTempo = tempo;
         lastSecond = second;
         lastBar = cursor.current.measure;
         setTime(current);
@@ -187,6 +188,11 @@ export function ChartPlayer({ chart, mirror, scroll, cursor, settings, onSetting
         <div className="chart-preview-stage" onClick={toggle}>
           <canvas ref={background} aria-hidden="true" />
           <canvas ref={foreground} aria-label="谱面播放画面" />
+          {showBpm && <div className="chart-player-bpm">
+            <span>BPM</span>
+            <b>{chart.tempos[tempoIndex].bpm}</b>
+            {nextTempo && <span>→ {nextTempo.bpm}</span>}
+          </div>}
           {scroll && <div className="chart-player-velocity" ref={velocity} />}
         </div>
       </div>

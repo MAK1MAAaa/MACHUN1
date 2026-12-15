@@ -1,6 +1,6 @@
 import { after, approachTime, collectHits, hitDuration, projectedDepth, wallDepth, type Playback } from "../core/chartPlayback";
 import type { PreviewNote } from "../core/chartPreview";
-import { airPath, flickStripe, noteColors, noteTone } from "./chartNoteColors";
+import { airLineColor, airPath, flickStripe, noteColors, noteTone } from "./chartNoteColors";
 
 type Brush = CanvasRenderingContext2D;
 
@@ -313,8 +313,9 @@ export function createPlayfield(back: HTMLCanvasElement, canvas: HTMLCanvasEleme
         const w0 = (p.width + (p.endWidth - p.width) * a) * u, w1 = (p.width + (p.endWidth - p.width) * b) * v;
         const y0 = y(d0), y1 = y(d1);
         if (air) {
-          line(g, x0 + w0 / 2, y0, x1 + w1 / 2, y1, p.kind === "CRUSH" ? crush : airPath, size * 0.53);
-          line(g, x0 + w0 / 2, y0, x1 + w1 / 2, y1, "#ffffffe0", 2);
+          const color = airLineColor(p);
+          line(g, x0 + w0 / 2, y0, x1 + w1 / 2, y1, color ?? (p.kind === "CRUSH" ? crush : airPath), size * 0.53);
+          if (!color) line(g, x0 + w0 / 2, y0, x1 + w1 / 2, y1, "#ffffffe0", 2);
         } else {
           const isHold = p.kind === "HOLD";
           strip(g, x0, y0 + 0.4, w0, x1, y1 - 0.4, w1, isHold ? hold : slide);

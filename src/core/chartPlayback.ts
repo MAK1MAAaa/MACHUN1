@@ -38,7 +38,7 @@ function playbackPaths(chart: PreviewChart, profiles: ReturnType<typeof makeScro
         const end = cuts[i], t = (end - p.tick) / (p.end - p.tick);
         const endLane = p.lane + (p.endLane - p.lane) * t;
         const endWidth = p.width + (p.endWidth - p.width) * t;
-        paths.push({ kind: p.kind, tick, lane, width, end, endLane, endWidth, fromCurve, toCurve });
+        paths.push({ ...p, tick, lane, width, end, endLane, endWidth, fromCurve, toCurve });
         tick = end; lane = endLane; width = endWidth;
       }
     }

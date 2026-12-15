@@ -14,6 +14,7 @@ export interface PreviewNote {
 
 export interface PreviewPath {
   kind: "HOLD" | "SLIDE" | "ACTION" | "CRUSH";
+  airColor?: string;
   tick: number;
   lane: number;
   width: number;
@@ -110,7 +111,7 @@ export function prepareChart(raw: RawChart): PreviewChart {
   if (finalTick <= 0 || !resolution || !raw.bpmDef[0] || !raw.metDef[0] || !raw.metDef[1]) {
     throw new Error("谱面时间信息无效");
   }
-  const tempos: Tempo[] = [{ tick: 0, bpm: raw.bpmDef[0], seconds: 0 }];
+  const bpms = new Map([[0, raw.bpmDef[0]]]);
   const meters: Meter[] = [{ tick: 0, denominator: raw.metDef[0], numerator: raw.metDef[1] }];
   const notes: PreviewNote[] = [];
   const paths: PreviewPath[] = [];
@@ -128,7 +129,7 @@ export function prepareChart(raw: RawChart): PreviewChart {
     const [kind, tick] = row;
     if (tick > finalTick) continue;
     if (kind === "BPM") {
-      if (row[2] > 0) tempos.push({ tick, bpm: row[2], seconds: 0 });
+      if (row[2] > 0) bpms.set(tick, row[2]);
       continue;
     }
     if (kind === "MET") {
@@ -169,7 +170,11 @@ export function prepareChart(raw: RawChart): PreviewChart {
       notes.push({ ...point, tick: end, kind: family, edge: "tail" });
     } else if (kind === "ASC" || kind === "ASD" || kind === "ALD") {
       const end = tick + row[6], endLane = row[7], endWidth = row[8];
-      paths.push({ ...point, kind: kind === "ALD" ? "CRUSH" : "ACTION", end, endLane, endWidth });
+      // NON hides the connecting line, not the judgments along it.
+      const airColor = row[10];
+      if (airColor !== "NON") {
+        paths.push({ ...point, kind: kind === "ALD" ? "CRUSH" : "ACTION", end, endLane, endWidth, airColor });
+      }
       if (kind === "ALD") {
         const spacing = row[4];
         if (spacing > 0 && row[6] / spacing > 4096) throw new Error("谱面间隔异常");
@@ -190,8 +195,13 @@ export function prepareChart(raw: RawChart): PreviewChart {
     }
   }
 
-  tempos.sort((a, b) => a.tick - b.tick);
-  for (let i = 1; i < tempos.length; i++) tempos[i].seconds = elapsed(tempos[i - 1], tempos[i].tick, resolution);
+  // The tick-zero command overrides BPM_DEF. Only real changes need cues.
+  const tempos: Tempo[] = [];
+  for (const [tick, bpm] of [...bpms].sort(([a], [b]) => a - b)) {
+    const previous = tempos.at(-1);
+    if (previous?.bpm === bpm) continue;
+    tempos.push({ tick, bpm, seconds: previous ? elapsed(previous, tick, resolution) : 0 });
+  }
   const measures = makeMeasures(meters, finalTick, resolution);
   notes.sort((a, b) => a.tick - b.tick);
   let bar = 0;

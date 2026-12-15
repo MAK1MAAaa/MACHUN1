@@ -3,6 +3,23 @@ import { after, approachTime, collectHits, makePlayback, playbackTime, projected
 import { prepareChart } from "./chartPreview";
 
 describe("谱面播放", () => {
+  it("变速切开的表演线保留指定色，透明线仍保留判定，零间隔不产生打击", () => {
+    const chart = prepareChart({
+      resolution: 384, bpmDef: [150, 150, 150, 150], metDef: [4, 4], total: 3, finalTick: 768,
+      rows: [
+        ["ALD", 0, 3, 2, 0, 1, 384, 3, 2, 1, "VLT"],
+        ["SFL", 96, 96, 0.5],
+        ["ALD", 192, 8, 2, 48, 2, 96, 8, 2, 2, "NON"],
+        ["ASD", 384, 2, 4, "ASC", 3, 96, 4, 4, 3, "GRN"],
+      ],
+    });
+    expect(chart.paths.map(p => p.airColor)).toEqual(["VLT", "GRN"]);
+    expect(chart.notes.map(n => n.tick)).toEqual([192, 240, 480]);
+    expect(makePlayback(chart, true).paths.map(p => [p.tick, p.airColor])).toEqual([
+      [0, "VLT"], [96, "VLT"], [192, "VLT"], [384, "GRN"],
+    ]);
+  });
+
   it("最后一拍的和弦能完整触发，播放按结尾拍号和 BPM 延长一小节", () => {
     const chart = prepareChart({
       resolution: 384, bpmDef: [120, 120, 240, 120], metDef: [4, 4], total: 2, finalTick: 480,

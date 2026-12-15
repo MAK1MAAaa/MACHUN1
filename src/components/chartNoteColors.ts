@@ -1,4 +1,4 @@
-import type { PreviewNote } from "../core/chartPreview";
+import type { PreviewNote, PreviewPath } from "../core/chartPreview";
 
 export const noteColors = {
   TAP: "#ff3029", EX: "#ffde00", HOLD: "#ff9716", SLIDE: "#3283ff",
@@ -8,6 +8,19 @@ export const noteColors = {
 
 export const flickStripe = "#46ecff";
 export const airPath = "#a7ff35";
+
+// Explicit C2S colors use the same palette in both views. DEF retains
+// the renderer's usual illuminated ACTION or CRUSH line.
+const airColors: Record<string, string> = {
+  AQA: "#00ffff", BLK: "#000000", BLU: "#0000ff", CYN: "#00b4b4", DGR: "#08aee2",
+  GRN: "#008000", GRY: "#9ca3af", LIM: "#32cd32", ORN: "#ffa500", PNK: "#ffc0cb",
+  PPL: "#800080", RED: "#ff0000", VLT: "#ee82ee", YEL: "#ffff00",
+};
+
+export function airLineColor(path: PreviewPath) {
+  const color = path.airColor && airColors[path.airColor];
+  return color && path.kind === "ACTION" ? color + "99" : color;
+}
 
 export function noteTone({ kind, critical, edge }: PreviewNote): keyof typeof noteColors {
   if (critical) return "EX";
