@@ -311,6 +311,20 @@
 }
 .chart-preview-dialog [aria-checked="true"] i { background: var(--cyan); }
 .chart-preview-dialog [aria-checked="true"] i::after { transform: translateX(12px); }
+.chart-preview-dialog .chart-preview-aids [role="switch"][data-mode="effects"] { color: #996000; }
+.chart-preview-aids [data-mode="effects"] i {
+  position: relative;
+  background: #ffca28;
+}
+.chart-preview-aids [data-mode="effects"] i::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  width: 10px;
+  height: 10px;
+  background: #815000;
+  clip-path: polygon(50% 0, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0 50%, 35% 35%);
+}
 @media (max-width: 500px), (max-height: 520px) {
   .chart-preview-aids { gap: 12px; font-size: 0.75rem; }
   .chart-preview-dialog [role="switch"] { gap: 5px; font-size: 0.75rem; }

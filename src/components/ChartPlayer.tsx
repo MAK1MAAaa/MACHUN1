@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { after, hitDuration, makeChangeCue, makePlayback, playbackTime, scrollSpeeds, type Transport } from "../core/chartPlayback";
 import type { PreviewChart } from "../core/chartPreview";
 import { formatSpeed } from "../core/chartScroll";
@@ -18,11 +18,13 @@ export interface PlaybackSettings {
   rate: number;
 }
 
+export type ChartAidMode = "off" | "on" | "effects";
+
 interface Props {
   chart: PreviewChart;
   mirror: boolean;
-  scroll: boolean;
-  showBpm: boolean;
+  scrollMode: ChartAidMode;
+  bpmMode: ChartAidMode;
   cursor: RefObject<PlaybackCursor>;
   settings: PlaybackSettings;
   onSettings: (value: PlaybackSettings) => void;
@@ -38,8 +40,18 @@ const speeds = scrollSpeeds.map(s => <option key={s} value={s}>{s === 20 ? "SONI
 const walls = Array.from({ length: 17 }, (_, n) => <option key={n} value={n}>{n}</option>);
 const rates = [0.25, 0.5, 0.75, 1, 1.25, 1.5].map(r => <option key={r} value={r}>{r}×</option>);
 
-function ChangeCue({ kind, ref }: { kind: "tempo" | "scroll"; ref: RefObject<HTMLDivElement | null> }) {
-  return <div className="chart-player-cue" data-kind={kind} ref={ref} aria-hidden="true">
+type CueUpdate = (value: number, now: number) => void;
+
+function ChangeCue({ kind, ref, transport }: {
+  kind: "tempo" | "scroll";
+  ref: RefObject<CueUpdate | null>;
+  transport: Transport;
+}) {
+  const element = useRef<HTMLDivElement>(null);
+  // Each cue starts from the current value on enable or seek. Changing one
+  // aid must not interrupt a visible cue for the other.
+  useImperativeHandle(ref, () => bindChangeCue(element.current!), [transport]);
+  return <div className="chart-player-cue" data-kind={kind} ref={element} aria-hidden="true">
     <span>
       <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
         <path d="M3 10 10 4l7 6M3 17l7-6 7 6" />
@@ -49,8 +61,7 @@ function ChangeCue({ kind, ref }: { kind: "tempo" | "scroll"; ref: RefObject<HTM
   </div>;
 }
 
-function bindChangeCue(element: HTMLDivElement | null) {
-  if (!element) return;
+function bindChangeCue(element: HTMLDivElement) {
   const sample = makeChangeCue();
   let previous: ReturnType<typeof sample> = null;
   element.removeAttribute("data-visible");
@@ -63,14 +74,15 @@ function bindChangeCue(element: HTMLDivElement | null) {
   };
 }
 
-export function ChartPlayer({ chart, mirror, scroll, showBpm, cursor, settings, onSettings, onTempo, children }: Props) {
+export function ChartPlayer({ chart, mirror, scrollMode, bpmMode, cursor, settings, onSettings, onTempo, children }: Props) {
+  const scroll = scrollMode !== "off";
   const data = useMemo(() => makePlayback(chart, scroll), [chart, scroll]);
   const { duration, measures } = data;
   const { speed, wall, rate } = settings;
   const background = useRef<HTMLCanvasElement>(null);
   const foreground = useRef<HTMLCanvasElement>(null);
-  const tempoCue = useRef<HTMLDivElement>(null);
-  const scrollCue = useRef<HTMLDivElement>(null);
+  const tempoCue = useRef<CueUpdate | null>(null);
+  const scrollCue = useRef<CueUpdate | null>(null);
   const slider = useRef<HTMLInputElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLDivElement>(null);
@@ -162,10 +174,6 @@ export function ChartPlayer({ chart, mirror, scroll, showBpm, cursor, settings, 
   }, [duration, transport]);
 
   useLayoutEffect(() => {
-    // A seek, replay or setting change starts with the current values as the
-    // baseline. A paused frame never replays changes from a skipped section.
-    const updateTempoCue = bindChangeCue(tempoCue.current);
-    const updateScrollCue = bindChangeCue(scrollCue.current);
     let frame = 0, lastDraw = -Infinity, lastTempo = -1, lastSpeed = NaN, wasLocal = false;
     let lastBar = -1, lastSecond = -1, lastInput = -Infinity;
     function draw(timestamp = performance.now()) {
@@ -183,12 +191,12 @@ export function ChartPlayer({ chart, mirror, scroll, showBpm, cursor, settings, 
       cursor.current.measure = Math.max(0, after(measures, current) - 1);
       cursor.current.playing = playing && current < duration;
       const tempo = after(data.tempos, current) - 1;
-      if (cursor.current.playing) updateTempoCue?.(chart.tempos[tempo].bpm, now);
+      if (cursor.current.playing) tempoCue.current?.(chart.tempos[tempo].bpm, now);
       // Short forced scroll changes can start and finish between progress updates.
       if (velocity.current) {
         const curve = data.profiles.displayCurve(current);
         const multiplier = curve.speedAt(current);
-        if (cursor.current.playing) updateScrollCue?.(multiplier, now);
+        if (cursor.current.playing) scrollCue.current?.(multiplier, now);
         const local = curve !== data.profiles.base;
         if (multiplier !== lastSpeed || wasLocal !== local) {
           velocity.current.textContent = (local ? "局部 " : "") + formatSpeed(multiplier);
@@ -223,7 +231,7 @@ export function ChartPlayer({ chart, mirror, scroll, showBpm, cursor, settings, 
     }
     tick();
     return () => cancelAnimationFrame(frame);
-  }, [chart, data, cursor, duration, measures, transport, playing, rate, mirror, speed, onTempo, showBpm]);
+  }, [chart, data, cursor, duration, measures, transport, playing, rate, mirror, speed, onTempo]);
 
   const fraction = transport.from / duration;
   return <>
@@ -231,10 +239,10 @@ export function ChartPlayer({ chart, mirror, scroll, showBpm, cursor, settings, 
       <div className="chart-player-viewport">
         <div className="chart-preview-stage" onClick={toggle}>
           <canvas ref={background} aria-hidden="true" />
-          {showBpm && <ChangeCue kind="tempo" ref={tempoCue} />}
-          {scroll && <ChangeCue kind="scroll" ref={scrollCue} />}
+          {bpmMode === "effects" && <ChangeCue kind="tempo" ref={tempoCue} transport={transport} />}
+          {scrollMode === "effects" && <ChangeCue kind="scroll" ref={scrollCue} transport={transport} />}
           <canvas ref={foreground} aria-label="谱面播放画面" />
-          {showBpm && <div className="chart-player-bpm">
+          {bpmMode !== "off" && <div className="chart-player-bpm">
             <span>BPM</span>
             <b>{chart.tempos[tempoIndex].bpm}</b>
             {nextTempo && <span>→ {nextTempo.bpm}</span>}
