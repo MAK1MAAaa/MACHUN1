@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { after, makePlayback, playbackTime, scrollSpeeds, type Transport } from "../core/chartPlayback";
+import { after, hitDuration, makePlayback, playbackTime, scrollSpeeds, type Transport } from "../core/chartPlayback";
 import type { PreviewChart } from "../core/chartPreview";
 import { formatSpeed } from "../core/chartScroll";
 import { clock } from "./chartCanvas";
@@ -30,6 +30,10 @@ interface Props {
   children: ReactNode;
 }
 
+interface PlayerTransport extends Transport {
+  finalHit?: { at: number; from: number };
+}
+
 const speeds = scrollSpeeds.map(s => <option key={s} value={s}>{s === 20 ? "SONIC" : s.toFixed(2)}</option>);
 const walls = Array.from({ length: 17 }, (_, n) => <option key={n} value={n}>{n}</option>);
 const rates = [0.25, 0.5, 0.75, 1, 1.25, 1.5].map(r => <option key={r} value={r}>{r}×</option>);
@@ -44,7 +48,7 @@ export function ChartPlayer({ chart, mirror, scroll, showBpm, cursor, settings, 
   const track = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLDivElement>(null);
   const playButton = useRef<HTMLButtonElement>(null);
-  const [transport, setTransport] = useState<Transport>(() => ({
+  const [transport, setTransport] = useState<PlayerTransport>(() => ({
     from: Math.min(duration, cursor.current.seconds),
     since: cursor.current.playing ? performance.now() : null, rate,
   }));
@@ -139,7 +143,11 @@ export function ChartPlayer({ chart, mirror, scroll, showBpm, cursor, settings, 
       const now = Math.max(lastDraw, timestamp);
       lastDraw = now;
       const current = playbackTime(transport, now, duration);
-      painter.current?.(current, speed, mirror, playing && current < duration ? transport.from : Infinity, rate);
+      // Only the key lights fade after the last judgment. The clock and controls
+      // have already stopped, and seeking or replaying drops this effect.
+      const hit = transport.finalHit;
+      const fade = hit ? Math.max(0, now - hit.at) / 1000 : 0;
+      painter.current?.(current + fade * rate, speed, mirror, hit?.from ?? (playing ? transport.from : Infinity), rate);
       cursor.current.seconds = current;
       cursor.current.measure = Math.max(0, after(measures, current) - 1);
       cursor.current.playing = playing && current < duration;
@@ -158,24 +166,27 @@ export function ChartPlayer({ chart, mirror, scroll, showBpm, cursor, settings, 
       }
       // The transparent range handles input only. Avoid re-laying it out
       // at frame rate while the visible playhead moves independently.
-      if (now - lastInput >= 80 || current >= duration) {
+      if (now - lastInput >= 80 || (playing && current >= duration)) {
         slider.current!.value = String(current);
         lastInput = now;
       }
       const second = Math.floor(current);
-      if (second !== lastSecond || cursor.current.measure !== lastBar || tempo !== lastTempo || current >= duration) {
+      if (second !== lastSecond || cursor.current.measure !== lastBar || tempo !== lastTempo || (playing && current >= duration)) {
         if (tempo !== lastTempo) onTempo(chart.tempos[tempo].bpm);
         lastTempo = tempo;
         lastSecond = second;
         lastBar = cursor.current.measure;
         setTime(current);
       }
-      if (playing && current >= duration) setTransport({ from: duration, since: null, rate });
+      if (playing && current >= duration) {
+        setTransport({ from: duration, since: null, rate,
+          finalHit: transport.from < duration ? { at: now, from: transport.from } : undefined });
+      }
+      return cursor.current.playing || (hit && fade < hitDuration);
     }
     render.current = draw;
     function tick(timestamp?: number) {
-      draw(timestamp);
-      if (cursor.current.playing) frame = requestAnimationFrame(tick);
+      if (draw(timestamp)) frame = requestAnimationFrame(tick);
     }
     tick();
     return () => cancelAnimationFrame(frame);

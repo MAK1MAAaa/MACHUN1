@@ -46,7 +46,6 @@ export interface PreviewChart {
   total: number;
   resolution: number;
   finalTick: number;
-  finalMeter: Meter;
   tempos: Tempo[];
   measures: Measure[];
   notes: PreviewNote[];
@@ -214,7 +213,7 @@ export function prepareChart(raw: RawChart): PreviewChart {
   active.sort((a, b) => a.tick - b.tick);
   // The end tick may carry a playback effect but belongs to no navigable measure.
   const scrollChanges = active.filter(s => s.speed !== 1 && s.tick < finalTick);
-  return { total, resolution, finalTick, finalMeter: meters.at(-1)!, tempos, measures, notes, paths,
+  return { total, resolution, finalTick, tempos, measures, notes, paths,
     scrolls: active, scrollChanges, scrollAreas };
 }
 

@@ -2356,7 +2356,7 @@ async function verifyChartPreview(page: Page) {
     rows: [['SFL', 384, 384, 0.5], ['ALD', 384, 7, 2, 0, 1, 384, 7, 2, 1, 'VLT'],
       ['TAP', 768, 0, 4], ['HLD', 960, 4, 4, 384], ['AUL', 1344, 4, 4, 'HLD'],
       ['BPM', 384 * 4 + 48, 80], ['BPM', 384 * 5 + 48, 240], ['BPM', 384 * 6 + 48, 120],
-      ['TAP', 384 * 16, 0, 16]],
+      ['SFL', 384 * 9, 384 * 2, 0], ['TAP', 384 * 16, 0, 16]],
   }));
   const ranges: string[] = [];
   await page.route('**/chart-preview/index.json', route => route.fulfill({
@@ -2485,7 +2485,7 @@ async function verifyChartPreview(page: Page) {
     assert.equal(layer.pixels[0] * 9, layer.pixels[1] * 16);
   }
   const progress = dialog.getByRole('slider', { name: '播放进度' });
-  assert.equal(await progress.getAttribute('max'), '34', 'the final hit at 32s has a full bar to resolve');
+  assert.equal(await progress.getAttribute('max'), '32', 'playback ends on the final judgment');
   await progress.tap();
   assert.equal(await progress.evaluate(el => getComputedStyle(el.parentElement!).outlineStyle), 'none');
   await progress.press('Home');
@@ -2515,6 +2515,12 @@ async function verifyChartPreview(page: Page) {
   await scroll.click();
   assert((await frame()) === slowed, 'the same paused frame can be restored without seeking');
   assert.equal(await scroll.getAttribute('aria-checked'), 'true');
+  await progress.fill('19');
+  assert.equal(await dialog.locator('.chart-player-velocity').textContent(), '停止');
+  const stopped = await frame();
+  await progress.fill('21');
+  assert.equal(await frame(), stopped, 'a stop must not draw moving streaks beside the lanes');
+  await progress.fill('2');
   await dialog.getByRole('combobox', { name: '流速' }).selectOption('6.75');
   await dialog.getByRole('combobox', { name: '挡板' }).selectOption('5');
   await dialog.getByRole('combobox', { name: '播放倍速' }).selectOption('0.5');
@@ -2531,13 +2537,22 @@ async function verifyChartPreview(page: Page) {
   assert.match((await canvas.getAttribute('aria-label'))!, /EXP 小节 0 至/);
   await button('播放谱面').click();
   await progress.press('End');
+  assert.equal(await dialog.locator('.chart-player-measure').textContent(), '#015');
+  assert(await button('下一小节').isDisabled());
+  const endFrame = await frame();
+  assert(await foreground.evaluate((el: HTMLCanvasElement) =>
+    !el.getContext('2d')!.getImageData(0, 0, el.width, el.height).data.some(v => v !== 0)),
+    'seeking to the end leaves no note stuck on the judgment line');
   await button('上一小节').click();
   await button('下一小节').click();
-  assert.equal(await progress.inputValue(), '32');
+  assert.equal(await progress.inputValue(), '30');
+  await progress.fill('31.8');
+  assert((await frame()) !== endFrame, 'the final chord is visible before the judgment');
   await button('播放').click();
-  await page.waitForFunction(() => Number(document.querySelector<HTMLInputElement>('[aria-label="播放进度"]')?.value) > 32.1);
-  await button('暂停').click();
-  await progress.press('End');
+  await button('重新播放').waitFor();
+  assert.equal(await progress.inputValue(), '32');
+  await page.waitForFunction(expected => document.querySelector<HTMLCanvasElement>(
+    '[aria-label="谱面播放画面"]')?.toDataURL() === expected, endFrame);
   await button('重新播放').click();
   await button('暂停').waitFor();
   assert.equal(await dialog.getByRole('combobox', { name: '挡板' }).inputValue(), '5');
