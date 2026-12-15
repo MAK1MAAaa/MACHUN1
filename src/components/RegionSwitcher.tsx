@@ -1,31 +1,30 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { selectWorkspaceRegion, workspaceRegion, type WorkspaceRegion } from "../core/regions";
+import { consumeRegionView, saveRegionView, type RegionView } from "../core/regionView";
 
 const regions: ReadonlyArray<{ id: WorkspaceRegion; label: string }> = [
   { id: "cn", label: "国服" },
   { id: "jp", label: "日服" },
 ];
 
-// Only the destination crosses the document boundary. Ordinary loads and reloads skip the transition.
-const TRANSITION_KEY = "machun1-region-transition";
 export const REGION_EXIT_MS = 300;
-function consumeArrival() {
-  try {
-    const destination = sessionStorage.getItem(TRANSITION_KEY);
-    sessionStorage.removeItem(TRANSITION_KEY);
-    return destination === workspaceRegion;
-  } catch { return false; }
+const arrival = consumeRegionView(workspaceRegion);
+export const regionArrival = arrival?.animate ?? false;
+export const initialRegionView = arrival?.view;
+
+export interface RegionViewProps<Panel extends RegionView["panel"]> {
+  initialView?: Extract<RegionView, { panel: Panel }>;
+  viewRef?: Ref<RegionView>;
 }
-export const regionArrival = consumeArrival();
 
 export function useRegionTransition() {
   const [destination, setDestination] = useState<WorkspaceRegion>();
+  const viewRef = useRef<RegionView>(null);
 
   useEffect(() => {
     if (!destination) return;
     const timer = window.setTimeout(() => {
-      try { sessionStorage.setItem(TRANSITION_KEY, destination); }
-      catch { /* Navigation still works when session storage is disabled. */ }
+      saveRegionView(destination, true, viewRef.current);
       selectWorkspaceRegion(destination);
     }, REGION_EXIT_MS);
     return () => window.clearTimeout(timer);
@@ -33,11 +32,13 @@ export function useRegionTransition() {
 
   function switchRegion(region: WorkspaceRegion) {
     if (destination || region === workspaceRegion) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) selectWorkspaceRegion(region);
-    else setDestination(region);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      saveRegionView(region, false, viewRef.current);
+      selectWorkspaceRegion(region);
+    } else setDestination(region);
   }
 
-  return { destination, switchRegion };
+  return { destination, switchRegion, viewRef };
 }
 
 interface RegionSwitcherProps {

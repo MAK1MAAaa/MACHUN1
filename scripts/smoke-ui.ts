@@ -1250,8 +1250,20 @@ async function verifyMateSourceImports(page: Page) {
     await verifyRecordBadgeWidths(
       page.locator('.records-source-cell .score-source'), ['MuNET', 'Rin服', '大饼', '国服', '神秘游客'],
     );
+    const panel = page.getByRole('region', { name: '全部成绩', exact: true });
+    const difficulty = panel.getByLabel('难度', { exact: true });
+    const version = panel.getByLabel('版本', { exact: true });
+    const source = panel.getByLabel('成绩来源', { exact: true });
+    await difficulty.selectOption('MAS');
+    await version.selectOption('MATE PLUS');
+    await source.selectOption('otogame');
     await page.getByRole('group', { name: '工作台区服' }).getByRole('button', { name: '国服', exact: true }).click();
     await page.waitForURL(url => url.searchParams.get('region') === 'cn');
+    await panel.waitFor();
+    assert.equal(await difficulty.inputValue(), 'MAS');
+    assert.equal(await version.inputValue(), '', 'JP-only version returns to all versions');
+    assert.equal(await source.inputValue(), '', 'JP-only source returns to all sources');
+    await panel.locator('.records-catalog-table tbody .records-score-value').first().waitFor();
   } finally {
     await page.setViewportSize(viewport);
   }
@@ -1657,10 +1669,28 @@ async function verifyMateRecordActions(page: Page) {
     assert.deepEqual((await workspace(page, 'jp')).state, { ...jpBefore.state, scores: remainingScores });
     assert.deepEqual(await workspace(page), cnBefore);
 
+    await selectWorkspacePanel(page, 'constants');
+    const table = page.getByRole('region', { name: '定数表', exact: true });
+    const version = table.getByLabel('定数表版本');
+    const difficulty = table.getByLabel('定数表难度');
+    const constant = table.getByLabel('定数表定数');
+    const showScores = table.getByRole('button', { name: '显示成绩', exact: true });
+    await version.selectOption('MATE PLUS');
+    await difficulty.selectOption('MAS');
+    await constant.selectOption('15.1');
+    await showScores.click();
+    const results = table.locator('[data-constant="15.1"] .constant-table-score-panel');
+    await results.first().waitFor();
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await switcher.getByRole('button', { name: '国服', exact: true }).click();
     await page.waitForURL(url => url.searchParams.get('region') === 'cn');
     await switcher.getByRole('button', { name: '国服', exact: true, pressed: true }).waitFor();
+    await table.waitFor();
+    assert.equal(await version.inputValue(), '');
+    assert.equal(await difficulty.inputValue(), 'MAS');
+    assert.equal(await constant.inputValue(), '15.1', 'recheck the constant after resetting the unavailable version');
+    assert.equal(await showScores.getAttribute('aria-pressed'), 'true');
+    assert.equal(await results.count(), catalog.charts.filter(item => item.difficulty === 'MAS' && item.constant === 15.1).length);
     assert.equal(await page.locator('.region-transition').count(), 0, 'reduced motion skips the transition overlay');
     assert.equal(await page.locator('.app-shell').evaluate(el => el.getAnimations({ subtree: true }).length), 0,
       'reduced motion skips region animations');
@@ -1736,7 +1766,6 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   await verifyHeaderBrand(page, jpCatalog.date);
   assert.deepEqual((await workspace(page, 'jp')).state.scores, {});
 
-  await selectWorkspacePanel(page, 'titles');
   const titles = page.getByRole('region', { name: '称号', exact: true });
   const header = titles.locator('.workspace-section-header');
   const filters = titles.getByRole('group', { name: '称号筛选', exact: true });
@@ -1751,6 +1780,14 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   const mateChart = requiredChart(jpCatalog.charts.find(item => item.version === 'MATE' && item.difficulty === 'MAS'));
   const mateTitleChart = masterCharts.locator(`[data-chart-key="${chartKey(mateChart)}"]`);
 
+  await titles.waitFor();
+  assert.equal(await difficulty.inputValue(), 'EXP');
+  assert.equal(await version.inputValue(), 'PLUS');
+  assert.equal(await plate.inputValue(), 'TRIBUTE');
+  await page.reload();
+  await page.locator('#workspace-panel-b30:visible').waitFor();
+  assert.equal(await transition.count(), 0, 'ordinary reload consumes no region transition');
+  await selectWorkspacePanel(page, 'titles');
   assert.equal(await difficulty.inputValue(), 'MAS');
   assert.equal(await difficulty.locator('option[value="ULT"]').count(), 0);
   assert.equal(await version.inputValue(), latestCompletedVersion);
@@ -2595,6 +2632,7 @@ try {
   console.log('PASS: title header and filters align from 320px through desktop; progress, trophy previews and achieved covers still update');
   console.log('PASS: cover download progress is shared across regions and the JP JPEG is stored once by song ID and reused after restart');
   console.log('PASS: 国服 / 日服 switches the catalog and preserves separate scores for the same chart, including after reload and JP manual entry');
+  console.log('PASS: switching regions keeps the active panel and valid filters, clears unavailable versions and sources, and leaves ordinary reloads on BEST 30');
   console.log('PASS: JP records can be edited from the desktop table and deleted from mobile cards without changing CN scores');
   console.log('PASS: song details show the selected workspace region, its score, and its release date after switching');
   console.log('PASS: MATE local data buttons align right in one row at 900px and 520px and fill two equal columns at 459px and 320px');

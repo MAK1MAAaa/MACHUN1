@@ -1,10 +1,11 @@
-import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { chartKey } from "../core/b30";
 import { catalog } from "../core/catalog";
 import { CONSTANT_TABLE_DIFFICULTY_COLORS } from "../core/constantTable";
 import { coverImageUrl } from "../core/coverUrls";
 import { formatScore, ratingTier } from "../core/rating";
 import type { WorkspaceRegion } from "../core/regions";
+import { restoreRecordsFilters } from "../core/regionView";
 import {
   buildRecordsRows,
   cycleRecordsSort,
@@ -22,6 +23,7 @@ import {
 import { SCORE_SOURCE_LABELS } from "../core/sources";
 import { DIFFICULTIES, SCORE_SOURCES, type CatalogChart, type SingleRating } from "../types";
 import { ScoreBadges } from "./ScoreBadges";
+import type { RegionViewProps } from "./RegionSwitcher";
 import { WorkspaceSection } from "./WorkspaceSection";
 import { CoverRevisionContext } from "./coverRevision";
 import "./RecordsSection.css";
@@ -70,7 +72,7 @@ function RecordTile({ row: { chart, record }, showRating, expanded, onToggle }: 
   </button>;
 }
 
-export interface RecordsSectionProps {
+export interface RecordsSectionProps extends RegionViewProps<"records"> {
   region: WorkspaceRegion;
   scores: Record<string, SingleRating>;
   nicknameOverrides: Record<string, string[]>;
@@ -82,21 +84,26 @@ export interface RecordsSectionProps {
   disabled: boolean;
 }
 
-export function RecordsSection({ region, scores, nicknameOverrides, scoreActions, onOpenSong, disabled }: RecordsSectionProps) {
+export function RecordsSection({ region, scores, nicknameOverrides, scoreActions, onOpenSong, disabled, initialView, viewRef }: RecordsSectionProps) {
   const columns = useSyncExternalStore(watchTileLayout, tileColumns, () => 0);
   const [selection, setSelection] = useState<{ key: string; above: boolean } | null>(null);
   const anchor = useRef<{ tile: HTMLButtonElement; top: number } | null>(null);
   const details = useRef<HTMLDivElement>(null);
-  const [filters, setFilters] = useState<RecordsFilters>({ ...EMPTY_RECORDS_FILTERS });
-  const [requestedPage, setRequestedPage] = useState(1);
+  const recordedSources = useMemo(() => new Set(Object.values(scores).map(record => record.source)), [scores]);
+  function availableSources(selected: RecordsFilters["source"] = "") {
+    return SCORE_SOURCES.filter(source => region === "cn"
+      ? source === "lxns"
+      : source === "manual" || source === selected || recordedSources.has(source));
+  }
+  const [filters, setFilters] = useState<RecordsFilters>(initialView
+    ? () => restoreRecordsFilters(catalog, availableSources(), initialView.filters)
+    : { ...EMPTY_RECORDS_FILTERS });
+  const [requestedPage, setRequestedPage] = useState(initialView?.page ?? 1);
   const results = useRef<HTMLDivElement>(null);
   const pageDirection = useRef(0);
-  const [filtersExpanded, setFiltersExpanded] = useState(false);
+  const [filtersExpanded, setFiltersExpanded] = useState(initialView?.filtersExpanded === true);
   const options = useMemo(() => getRecordsFilterOptions(catalog), [catalog]);
-  const recordedSources = useMemo(() => new Set(Object.values(scores).map(record => record.source)), [scores]);
-  const sourceOptions = SCORE_SOURCES.filter(source => region === "cn"
-    ? source === "lxns"
-    : source === "manual" || source === filters.source || recordedSources.has(source));
+  const sourceOptions = availableSources(filters.source);
   const levelOptions = useMemo(() => getAvailableChartLevels(catalog, filters.difficulty), [catalog, filters.difficulty]);
   const constantOptions = useMemo(
     () => getAvailableChartConstants(catalog, filters),
@@ -107,6 +114,8 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
     [scores, nicknameOverrides, filters],
   );
   const pagination = paginateRecords(rows, requestedPage, columns ? 20 : undefined);
+  useImperativeHandle(viewRef, () => ({ panel: "records" as const, filters, page: pagination.page, filtersExpanded }),
+    [filters, pagination.page, filtersExpanded]);
   const actions = region === "jp" ? scoreActions : undefined;
   const activeFilterCount = [filters.difficulty, filters.level, filters.constant, filters.genre, filters.version, filters.source]
     .filter(Boolean).length + Number(filters.includeUnplayed);

@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState, type CSSProperties } from "react";
+import { useContext, useImperativeHandle, useMemo, useState, type CSSProperties } from "react";
 import { chartKey } from "../core/b30";
 import { CATALOG_GAME_VERSION, catalog } from "../core/catalog";
 import { CONSTANT_TABLE_DIFFICULTY_COLORS } from "../core/constantTable";
@@ -11,6 +11,7 @@ import {
   type TitleDifficulty, type TitlePlate,
 } from "../core/titleProgress";
 import type { CatalogChart, SingleRating } from "../types";
+import type { RegionViewProps } from "./RegionSwitcher";
 import { WorkspaceSection } from "./WorkspaceSection";
 import { CoverRevisionContext } from "./coverRevision";
 import "./ConstantTableSection.css";
@@ -18,7 +19,7 @@ import "./TitleSection.css";
 
 const difficultyLabels: Record<TitleDifficulty, string> = { MAS: "紫谱", EXP: "红谱", ADV: "黄谱", BAS: "绿谱" };
 
-export function TitleSection({ region, scores, onOpenSong }: {
+export function TitleSection({ region, scores, onOpenSong, initialView, viewRef }: RegionViewProps<"titles"> & {
   region: WorkspaceRegion;
   scores: Record<string, SingleRating>;
   onOpenSong: (chart: CatalogChart) => void;
@@ -27,11 +28,12 @@ export function TitleSection({ region, scores, onOpenSong }: {
   const currentVersion = CATALOG_GAME_VERSION;
   const versions = useMemo(() => getRecordsFilterOptions(catalog.filter(chart => chart.difficulty !== "ULT")).versions, [catalog]);
   const defaultVersion = region === "jp" ? versions.filter(version => version !== currentVersion).at(-1) ?? currentVersion : currentVersion;
-  const [selectedVersion, setSelectedVersion] = useState(defaultVersion);
-  const [difficulty, setDifficulty] = useState<TitleDifficulty>("MAS");
-  const [plate, setPlate] = useState<TitlePlate>("SPIRIT");
+  const [selectedVersion, setSelectedVersion] = useState(initialView && versions.includes(initialView.version) ? initialView.version : defaultVersion);
+  const [difficulty, setDifficulty] = useState<TitleDifficulty>(initialView && TITLE_DIFFICULTIES.includes(initialView.difficulty) ? initialView.difficulty : "MAS");
+  const [plate, setPlate] = useState<TitlePlate>(initialView && TITLE_PLATES.includes(initialView.plate) ? initialView.plate : "SPIRIT");
   const [failedPreview, setFailedPreview] = useState<string>();
   const version = versions.includes(selectedVersion) ? selectedVersion : versions[0] ?? "";
+  useImperativeHandle(viewRef, () => ({ panel: "titles" as const, version, difficulty, plate }), [version, difficulty, plate]);
   const { groups, earned } = useMemo(() => buildTitleProgress(catalog, scores, version, plate), [catalog, scores, version, plate]);
   const selectedGroup = groups.find(group => group.difficulty === difficulty);
   const progress = selectedGroup?.entries.length ? selectedGroup.achieved / selectedGroup.entries.length : 0;

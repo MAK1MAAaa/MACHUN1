@@ -18,11 +18,11 @@ function panelIndex(panel: WorkspacePanel) {
   return PANELS.findIndex(item => item.id === panel);
 }
 
-export function useWorkspacePanels() {
+export function useWorkspacePanels(initialPanel: WorkspacePanel = "b30") {
   const [{ activePanel, direction }, setView] = useState<{
     activePanel: WorkspacePanel;
     direction?: "forward" | "backward";
-  }>({ activePanel: "b30" });
+  }>({ activePanel: initialPanel });
   const outgoing = useRef<{ panel: HTMLElement; bounds: DOMRect; height: number } | null>(null);
 
   function selectPanel(panel: WorkspacePanel) {
