@@ -2315,6 +2315,39 @@ async function verifyTitleProgress(page: Page) {
   await assertBundledTitleImage(titles.getByRole('img', { name: 'Tribute of ORIGIN PLUS', exact: true }), 8758);
 }
 
+async function verifyRecordTilePlacement(page: Page) {
+  const tiles = page.locator('button.record-tile');
+  const card = page.locator('#record-tile-details');
+  const panel = page.locator('#workspace-panel-records');
+  await panel.getByLabel('难度', { exact: true }).selectOption('MAS');
+  assert.equal(await tiles.count(), 20);
+
+  async function check(position: number, above: boolean) {
+    const tile = tiles.nth(position - 1);
+    // Put the tile on the opposite side of the viewport from its half of the page.
+    await tile.evaluate((el, above) => el.scrollIntoView({ block: above ? 'start' : 'end', behavior: 'instant' }), above);
+    await tile.click();
+    await card.waitFor();
+    const detail = await card.boundingBox();
+    const anchor = await tile.boundingBox();
+    assert(detail && anchor && (above ? detail.y + detail.height <= anchor.y + 1 : detail.y >= anchor.y + anchor.height - 1),
+      `filtered tile #${position} must expand ${above ? 'above' : 'below'} regardless of scroll position`);
+    await tile.click();
+    await card.waitFor({ state: 'hidden' });
+  }
+
+  await check(10, false);
+  await check(11, true);
+  await panel.getByRole('button', { name: '下一页', exact: true }).click();
+  await check(1, false);
+  await check(20, true);
+  await panel.getByRole('searchbox').fill(chart.title);
+  const matches = await tiles.count();
+  assert(matches > 0 && matches < 10);
+  await check(matches, false);
+  await panel.getByRole('button', { name: '清除筛选', exact: true }).click();
+}
+
 async function verifyChartPreview(page: Page) {
   // Synthetic notes keep this test independent of the private MATE files.
   await page.route('**/api/covers/**', route => route.fulfill({ contentType: 'image/jpeg', body: coverJpeg }));
@@ -2342,27 +2375,7 @@ async function verifyChartPreview(page: Page) {
   if (await button('展开筛选').isVisible()) await button('展开筛选').click();
   assert.equal(await button('显示未游玩谱面').getAttribute('aria-pressed'), 'true');
   const search = page.getByRole('searchbox', { name: '搜索' });
-  const tiles = page.locator('button.record-tile');
-  await tiles.last().waitFor();
-  assert.equal(await tiles.count(), 20);
-  for (const bottom of [false, true]) {
-    const tile = bottom ? tiles.last() : tiles.first();
-    await tile.evaluate((el, bottom) => el.scrollIntoView({ block: bottom ? 'end' : 'start', behavior: 'instant' }), bottom);
-    const belowMiddle = await tile.evaluate(el => {
-      const box = el.getBoundingClientRect();
-      return box.top + box.height / 2 > innerHeight / 2;
-    });
-    assert.equal(belowMiddle, bottom);
-    await tile.click();
-    const card = page.locator('.records-catalog-table tbody tr');
-    await card.waitFor();
-    const detail = await card.boundingBox();
-    const anchor = await tile.boundingBox();
-    assert(detail && anchor && (belowMiddle ? detail.y + detail.height <= anchor.y + 1 : detail.y >= anchor.y + anchor.height - 1),
-      'record details open towards the middle of the screen');
-    await tile.click();
-    await card.waitFor({ state: 'hidden' });
-  }
+  await verifyRecordTilePlacement(page);
   await search.tap();
   assert.deepEqual(await search.evaluate(element => {
     const style = getComputedStyle(element);
