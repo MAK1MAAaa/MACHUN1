@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import type { B30ExportSlot, B30ExportV3 } from "../core/b30Export";
 import { coverImageUrl } from "../core/coverUrls";
 import { formatScore, ratingTier, scoreGrade } from "../core/rating";
+import { cssBackground, RATING_GRADIENTS } from "../core/scoreColors";
 import { COMBO_LABELS } from "../core/scoreAchievements";
 import { CoverRevisionContext } from "./coverRevision";
 import "./B30Section.css";
@@ -31,6 +32,8 @@ export function B30Section({ id, active, data, exporting, exportDisabled, onExpo
   const exportControl = useRef<HTMLDivElement>(null);
   const exportToggle = useRef<HTMLButtonElement>(null);
   const average = data.summary.average.toFixed(4);
+  const tier = ratingTier(Number(average));
+  const background = tier === "rainbow" || tier === "kiwami" ? cssBackground(RATING_GRADIENTS[tier]) : undefined;
 
   useEffect(() => {
     if (!exportMenuOpen) return;
@@ -50,7 +53,7 @@ export function B30Section({ id, active, data, exporting, exportDisabled, onExpo
     <div className="b30-toolbar">
       <div className="b30-heading">
         <h2 id="b30-title">BEST 30</h2>
-        <div className="b30-rating" data-tier={ratingTier(Number(average))}>
+        <div className="b30-rating" data-tier={tier} style={{ background }}>
           <span>Rating</span><strong>{average}</strong>
         </div>
       </div>

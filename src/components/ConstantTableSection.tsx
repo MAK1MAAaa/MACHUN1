@@ -3,14 +3,10 @@ import { catalog } from "../core/catalog";
 import { chartKey } from "../core/b30";
 import {
   buildConstantTableGroups,
-  CONSTANT_TABLE_AJ_COLORS,
-  CONSTANT_TABLE_AJC_COLORS,
+  constantTableAppearance,
   CONSTANT_TABLE_DIFFICULTY_COLORS,
   CONSTANT_TABLE_DIFFICULTY_ORDER,
   CONSTANT_TABLE_LAMP_LABELS,
-  CONSTANT_TABLE_SCORE_STYLES,
-  constantTableLamp,
-  constantTableScoreTier,
   DEFAULT_CONSTANT_TABLE_FILTERS,
   resolveConstantTableSelection,
   type ConstantTableEntry,
@@ -21,6 +17,7 @@ import { coverImageUrl } from "../core/coverUrls";
 import { createDownloadResource, type DownloadResource } from "../core/fileDelivery";
 import { getAvailableChartConstants, getAvailableChartLevels, getRecordsFilterOptions, resolveChartLevelSelection } from "../core/recordsView";
 import { formatScore, scoreGrade } from "../core/rating";
+import { cssBackground } from "../core/scoreColors";
 import { restoreConstantFilters } from "../core/regionView";
 import type { RegionViewProps } from "./RegionSwitcher";
 import type { CatalogChart, Difficulty, SingleRating } from "../types";
@@ -38,19 +35,10 @@ export function ConstantTableCard({ entry, showScores, onOpenSong }: {
 }) {
   const { chart, record, releaseDate } = entry;
   const coverUrl = coverImageUrl(chart.coverUrl, useContext(CoverRevisionContext));
-  const lamp = constantTableLamp(record);
-  const scoreTier = constantTableScoreTier(record);
-  const scoreStyle = CONSTANT_TABLE_SCORE_STYLES[scoreTier];
-  const scoreBackground = scoreStyle.gradient
-    ? `linear-gradient(135deg, ${scoreStyle.gradient.join(", ")})`
-    : scoreStyle.background;
+  const { tier, lamp, gradeColors, lampColors, continuous, sparkles } = constantTableAppearance(record);
   const title = `${chart.title} · ${chart.difficulty} ${chart.constant.toFixed(1)} · ${releaseDate ?? "上线日期未知"}`;
-  return <li className={`constant-table-card difficulty-${chart.difficulty.toLowerCase()} lamp-${lamp} score-tier-${scoreTier}${showScores ? " with-score" : ""}`}
-    style={{ "--constant-difficulty-color": CONSTANT_TABLE_DIFFICULTY_COLORS[chart.difficulty],
-      "--constant-score-background": scoreBackground,
-      "--constant-score-text": scoreStyle.text,
-      "--constant-achievement-background": lamp === "aj" ? `linear-gradient(130deg, ${CONSTANT_TABLE_AJ_COLORS.join(", ")})`
-        : lamp === "ajc" ? `linear-gradient(130deg, ${CONSTANT_TABLE_AJC_COLORS.join(", ")})` : undefined } as CSSProperties}
+  return <li className={`constant-table-card difficulty-${chart.difficulty.toLowerCase()} lamp-${lamp} score-tier-${tier}${showScores ? " with-score" : ""}`}
+    style={{ "--constant-difficulty-color": CONSTANT_TABLE_DIFFICULTY_COLORS[chart.difficulty] } as CSSProperties}
     title={title} aria-label={showScores ? `${title}，${record ? `${formatScore(record.score)}，${scoreGrade(record.score)}，${CONSTANT_TABLE_LAMP_LABELS[lamp]}` : "未游玩"}` : title}
     data-chart-key={chartKey(chart)} data-difficulty={chart.difficulty} data-release-date={releaseDate ?? ""}>
     <button type="button" className="constant-table-cover" aria-label={`查看歌曲详情：${chart.title}`}
@@ -58,12 +46,15 @@ export function ConstantTableCard({ entry, showScores, onOpenSong }: {
       <span className="constant-table-cover-placeholder" aria-hidden="true">NO COVER</span>
       {coverUrl && <img key={coverUrl} src={coverUrl} alt="" crossOrigin="anonymous" loading="lazy" onError={(event) => { event.currentTarget.style.opacity = "0"; }} />}
     </button>
-    {showScores && <span className="constant-table-score-panel">
-      <span className="constant-table-score-tier">
+    {showScores && <span className="constant-table-score-panel" data-sparkles={sparkles}
+      style={{ background: continuous ? cssBackground(gradeColors.background) : undefined }}>
+      <span className="constant-table-score-tier"
+        style={{ color: gradeColors.color, background: continuous ? undefined : cssBackground(gradeColors.background) }}>
         <strong className="constant-table-score">{record ? formatScore(record.score) : "—"}</strong>
         <span className="constant-table-grade">{record ? scoreGrade(record.score) : "—"}</span>
       </span>
-      <span className="constant-table-lamp-tier">
+      <span className="constant-table-lamp-tier"
+        style={{ color: lampColors.color, background: continuous ? undefined : cssBackground(lampColors.background) }}>
         <span className="constant-table-lamp">{CONSTANT_TABLE_LAMP_LABELS[lamp]}</span>
       </span>
     </span>}

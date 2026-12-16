@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { formatScore, SSS_PLUS_SCORE_MINIMUM, SSS_SCORE_MINIMUM } from "../core/rating";
+import { cssBackground, GRADE_COLORS, scoreTier } from "../core/scoreColors";
 import { getChartLevel } from "../core/recordsView";
 import { AJ_HIGH, AJ_LOW, ajScore, formatToleranceRange, justiceRange, scoreTolerance } from "../core/scoreTolerance";
 import type { SongChartDetail } from "../core/songDetails";
@@ -112,9 +113,13 @@ function ToleranceResults({ total }: { total: number }) {
           <thead><tr><th>目标</th><th>ATK 上限</th></tr></thead>
           <tbody>{targets.map(({ key, grade, score }) => {
             const low = strict[key], high = relaxed[key];
+            const colors = GRADE_COLORS[scoreTier(score)];
             return (
               <tr key={key}>
-                <th scope="row"><b>{grade}</b><span>{formatScore(score)}</span></th>
+                <th scope="row">
+                  <b style={{ background: cssBackground(colors.background), color: colors.color }}>{grade}</b>
+                  <span>{formatScore(score)}</span>
+                </th>
                 {low === null || high === null
                   ? <td className="tolerance-over">已超限</td>
                   : <td>{formatToleranceRange(low, high)}</td>}

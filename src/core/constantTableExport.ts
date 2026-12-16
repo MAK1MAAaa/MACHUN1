@@ -1,13 +1,8 @@
 import {
-  CONSTANT_TABLE_AJ_COLORS,
-  CONSTANT_TABLE_AJC_COLORS,
+  constantTableAppearance,
   CONSTANT_TABLE_DIFFICULTY_COLORS,
   CONSTANT_TABLE_DIFFICULTY_ORDER,
-  CONSTANT_TABLE_FC_COLOR,
   CONSTANT_TABLE_LAMP_LABELS,
-  CONSTANT_TABLE_SCORE_STYLES,
-  constantTableLamp,
-  constantTableScoreTier,
   validateConstantTableSelection,
   type ConstantTableEntry,
   type ConstantTableFilters,
@@ -16,7 +11,7 @@ import {
 import { scoreGrade } from "./rating";
 import { catalog } from "./catalog";
 import { getAvailableChartConstants } from "./recordsView";
-import { drawSparkles, gradientFill, waitForFonts } from "./exportCanvas";
+import { drawSparkles, scoreFill, waitForFonts } from "./exportCanvas";
 import { loadExportCovers } from "./exportCovers";
 import { exportVersionName } from "./exportBrand";
 
@@ -78,47 +73,20 @@ function cover(context: CanvasRenderingContext2D, entry: ConstantTableEntry, ima
   context.restore();
 }
 
-function scoreLayerBackground(context: CanvasRenderingContext2D, entry: ConstantTableEntry, x: number, y: number, width: number, height: number): string | CanvasGradient {
-  const style = CONSTANT_TABLE_SCORE_STYLES[constantTableScoreTier(entry.record)];
-  return style.gradient ? gradientFill(context, style.gradient, x, y, width, height) : style.background;
-}
-
-function lampLayerBackground(context: CanvasRenderingContext2D, entry: ConstantTableEntry, x: number, y: number, width: number, height: number): string | CanvasGradient {
-  const lamp = constantTableLamp(entry.record);
-  if (lamp === "fc") return CONSTANT_TABLE_FC_COLOR;
-  if (lamp === "aj") return gradientFill(context, CONSTANT_TABLE_AJ_COLORS, x, y, width, height);
-  if (lamp === "ajc") return gradientFill(context, CONSTANT_TABLE_AJC_COLORS, x, y, width, height);
-  if (lamp === "unplayed") return "#f1f5f9";
-  return "#ffffff";
-}
-
-function lampLayerTextColor(entry: ConstantTableEntry): string {
-  const lamp = constantTableLamp(entry.record);
-  if (lamp === "fc") return "#047857";
-  if (lamp === "ajc" || lamp === "aj") return "#0f172a";
-  if (lamp === "unplayed") return "#94a3b8";
-  return "#334155";
-}
-
 function scorePanel(context: CanvasRenderingContext2D, entry: ConstantTableEntry, x: number, y: number, size: number): void {
   const topHeight = Math.round(size * 0.62);
   const bottomHeight = size - topHeight;
-  const tier = constantTableScoreTier(entry.record);
-  const lamp = constantTableLamp(entry.record);
-
-  // Top layer: score + grade tier background
-  context.fillStyle = scoreLayerBackground(context, entry, x, y, size, topHeight);
-  context.fillRect(x, y, size, topHeight);
-  if (CONSTANT_TABLE_SCORE_STYLES[tier].sparkles) {
-    drawSparkles(context, x, y, size, topHeight);
+  const { lamp, gradeColors, lampColors, continuous, sparkles } = constantTableAppearance(entry.record);
+  const gradeHeight = continuous ? size : topHeight;
+  context.fillStyle = scoreFill(context, gradeColors.background, x, y, size, gradeHeight);
+  context.fillRect(x, y, size, gradeHeight);
+  if (!continuous) {
+    context.fillStyle = scoreFill(context, lampColors.background, x, y + topHeight, size, bottomHeight);
+    context.fillRect(x, y + topHeight, size, bottomHeight);
   }
-
-  // Bottom layer: AJ / AJC / FC / CLEAR lamp background
-  context.fillStyle = lampLayerBackground(context, entry, x, y + topHeight, size, bottomHeight);
-  context.fillRect(x, y + topHeight, size, bottomHeight);
-  if (lamp === "ajc") {
-    drawSparkles(context, x, y + topHeight, size, bottomHeight);
-  }
+  if (sparkles === "panel") drawSparkles(context, x, y, size, size);
+  if (sparkles === "grade") drawSparkles(context, x, y, size, topHeight);
+  if (sparkles === "lamp") drawSparkles(context, x, y + topHeight, size, bottomHeight);
 
   // Subtle horizontal divider between score tier and lamp tier
   context.fillStyle = "rgba(15, 23, 42, 0.1)";
@@ -132,7 +100,7 @@ function scorePanel(context: CanvasRenderingContext2D, entry: ConstantTableEntry
 
   // Score & Grade in top layer
   context.textAlign = "center";
-  context.fillStyle = CONSTANT_TABLE_SCORE_STYLES[tier].text;
+  context.fillStyle = gradeColors.color;
   const score = entry.record ? scoreFormatter.format(entry.record.score) : "—";
   let scoreSize = 32;
   do { context.font = `900 ${scoreSize--}px "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace`; }
@@ -143,7 +111,7 @@ function scorePanel(context: CanvasRenderingContext2D, entry: ConstantTableEntry
 
   // Lamp label in bottom layer
   const label = CONSTANT_TABLE_LAMP_LABELS[lamp];
-  context.fillStyle = lampLayerTextColor(entry);
+  context.fillStyle = lampColors.color;
   let lampSize = 21;
   do { context.font = `800 ${lampSize--}px "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", sans-serif`; }
   while (context.measureText(label).width > size - 16 && lampSize > 12);

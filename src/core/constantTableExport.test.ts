@@ -15,7 +15,7 @@ vi.mock(import("./catalog"), async importOriginal => {
 describe("constant table PNG", () => {
   const texts: Array<{ text: string; x: number; y: number; align: unknown }> = [];
   const rectangles: Array<{ style: unknown; x: number; y: number; width: number; height: number }> = [];
-  const gradients: string[][] = [];
+  const sparkleBounds = vi.fn();
   const lines: number[] = [];
   const scales: number[] = [];
   const encoded: Array<{ width: number; height: number }> = [];
@@ -30,11 +30,13 @@ describe("constant table PNG", () => {
       if (key === "measureText") return measureText;
       if (key === "fillText") return (text: string, x: number, y: number) => texts.push({ text, x, y, align });
       if (key === "fillRect") return (x: number, y: number, width: number, height: number) => rectangles.push({ style: fillStyle, x, y, width, height });
+      if (key === "rect") return sparkleBounds;
       if (key === "lineTo") return (_x: number, y: number) => lines.push(y);
       if (key === "scale") return (scale: number) => scales.push(scale);
-      if (key === "createLinearGradient") return () => {
-        const colors: string[] = []; gradients.push(colors);
-        return { addColorStop: (_stop: number, color: string) => colors.push(color) };
+      if (key === "createLinearGradient") return (x1: number, y1: number, x2: number, y2: number) => {
+        const stops: [number, string][] = [];
+        return { angle: Math.atan2(x2 - x1, y1 - y2) * 180 / Math.PI, stops,
+          addColorStop: (stop: number, color: string) => stops.push([stop, color]) };
       };
       return () => undefined;
     },
@@ -60,7 +62,7 @@ describe("constant table PNG", () => {
   function covers() { return rectangles.filter(rectangle => ["#18181b", "#7c3aed", "#e11d48", "#d97706", "#15803d"].includes(String(rectangle.style))); }
 
   beforeEach(() => {
-    vi.clearAllMocks(); texts.length = rectangles.length = gradients.length = lines.length = scales.length = encoded.length = imageUrls.length = 0;
+    vi.clearAllMocks(); texts.length = rectangles.length = lines.length = scales.length = encoded.length = imageUrls.length = 0;
     imageMode = "loaded"; canvas.width = canvas.height = 0; canvas.getContext.mockReturnValue(context);
     canvas.toBlob.mockImplementation(callback => { encoded.push({ width: canvas.width, height: canvas.height }); queueMicrotask(() => callback(blob)); });
     vi.stubGlobal("window", { setTimeout, clearTimeout });
@@ -108,7 +110,7 @@ describe("constant table PNG", () => {
     expect(result.filename).toContain("constant-table-scores-");
     expect(new Set(frames.slice(0, 5).map(frame => frame.y)).size).toBe(1);
     expect(frames[5].y).toBeGreaterThan(frames[4].y);
-    for (const frame of frames) {
+    for (const frame of [frames[0], frames[1], frames[4], frames[5]]) {
       const topHeight = Math.round(frame.height * 0.62);
       const bottomHeight = frame.height - topHeight;
       expect(rectangles.some(rect => rect.x === frame.x + frame.width && rect.y === frame.y && rect.width === frame.width && rect.height === topHeight)).toBe(true);
@@ -117,10 +119,44 @@ describe("constant table PNG", () => {
     expect(texts.map(text => text.text)).toEqual(expect.arrayContaining(["1,009,000", "SSS+", "CLEAR", "FULL COMBO", "ALL JUSTICE", "AJC", "未游玩"]));
     expect(texts.map(text => text.text)).not.toContain("FC");
     expect(texts.map(text => text.text)).not.toContain("AJ");
-    expect(rectangles.some(rect => rect.style === "#d1fae5")).toBe(true);
-    expect(gradients).toEqual(expect.arrayContaining([
-      ["#f472b6", "#fbbf24", "#34d399", "#38bdf8", "#a78bfa"],
-    ]));
+    expect(rectangles.some(rect => rect.style === "#ecfdf5")).toBe(true);
+    const fc = rectangles.filter(rect => rect.x === frames[1].x + frames[1].width);
+    expect(fc[0].style).toMatchObject({ stops: expect.arrayContaining([[0, "#ffdf3d"]]) });
+    expect(fc[1].style).toMatchObject({ stops: expect.arrayContaining([[0, "#85dfff"]]) });
+    expect(fc).toContainEqual({
+      x: frames[1].x + frames[1].width, y: frames[1].y + Math.round(frames[1].height * 0.62),
+      width: frames[1].width, height: 1, style: "rgba(15, 23, 42, 0.1)",
+    });
+  });
+
+  const rainbow = [[0, "#85dfff"], [0.24, "#baadff"], [0.43, "#ffb6df"], [0.63, "#ffed95"], [0.8, "#aff29e"], [1, "#72ecdd"]];
+  const kiwami = [[0, "#ffdf3d"], [0.2, "#ff9460"], [0.4, "#ff7bb6"], [0.59, "#b68aff"], [0.78, "#68beff"], [1, "#35edd3"]];
+  it.each([
+    [1_007_500, "fc", rainbow], [1_009_000, "aj", kiwami], [1_010_000, "ajc", kiwami],
+  ] as const)("paints %i and %s with a shared Rating gradient beneath the divider", async (score, combo, stops) => {
+    const item = entry("sample", "MAS", combo);
+    item.record!.score = score;
+    await generateConstantTablePng(group([item]), options(true));
+    const [frame] = covers();
+    const panel = rectangles.filter(rect => rect.x === frame.x + frame.width);
+    expect(panel).toHaveLength(2);
+    expect(panel[0]).toMatchObject({
+      y: frame.y, width: frame.width, height: frame.height, style: { angle: expect.closeTo(110), stops },
+    });
+    expect(panel[1]).toMatchObject({
+      y: frame.y + Math.round(frame.height * 0.62), width: frame.width, height: 1, style: "rgba(15, 23, 42, 0.1)",
+    });
+    expect(sparkleBounds.mock.calls).toEqual(combo === "ajc" ? [[panel[0].x, frame.y, frame.width, frame.height]] : []);
+  });
+
+  it.each([[1_009_900, "ajc"], [1_010_000, "aj"]] as const)("keeps sparkles local for %i with %s", async (score, combo) => {
+    const item = entry("sample", "MAS", combo);
+    item.record!.score = score;
+    await generateConstantTablePng(group([item]), options(true));
+    const [frame] = covers();
+    const topHeight = Math.round(frame.height * 0.62);
+    const [offset, height] = combo === "ajc" ? [topHeight, frame.height - topHeight] : [0, topHeight];
+    expect(sparkleBounds.mock.calls).toEqual([[frame.x + frame.width, frame.y + offset, frame.width, height]]);
   });
 
   it("aligns filters opposite the title and version, then places the summary below the last group", async () => {

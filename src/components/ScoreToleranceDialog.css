@@ -116,12 +116,9 @@
   min-width: 54px;
   text-align: center;
   padding: 2px 8px;
-  color: #92400e;
   border-radius: 6px;
-  background: #fef3c7;
   font: 800 0.86rem var(--font-numeric);
 }
-.tolerance-dialog tbody tr:first-child b { color: var(--text); background: linear-gradient(110deg, #ffc2da, #ffec99, #87f0d3, #99d8ff); }
 .tolerance-dialog th span { margin-left: 9px; color: var(--muted); font: 600 0.78rem var(--font-numeric); }
 .tolerance-dialog td { font: 800 1.28rem var(--font-numeric); }
 .tolerance-dialog td.tolerance-over { color: var(--muted); font-size: 0.84rem; }

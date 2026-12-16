@@ -1,3 +1,5 @@
+import { SCORE_GRADIENT_ANGLE, type ScoreColors } from "./scoreColors";
+
 export async function waitForFonts(): Promise<void> {
   if (!document.fonts) return;
   await new Promise<void>(resolve => {
@@ -7,16 +9,22 @@ export async function waitForFonts(): Promise<void> {
   });
 }
 
-export function gradientFill(
+export function scoreFill(
   context: CanvasRenderingContext2D,
-  colors: readonly string[],
+  background: ScoreColors["background"],
   x: number,
   y: number,
   width: number,
   height: number,
-): CanvasGradient {
-  const gradient = context.createLinearGradient(x, y, x + width, y + height);
-  colors.forEach((color, index) => gradient.addColorStop(index / (colors.length - 1), color));
+): string | CanvasGradient {
+  if (typeof background === "string") return background;
+  // CSS gradients run through the center and project the opposite corners onto that line.
+  const angle = SCORE_GRADIENT_ANGLE * Math.PI / 180;
+  const dx = Math.sin(angle), dy = -Math.cos(angle);
+  const half = (Math.abs(width * dx) + Math.abs(height * dy)) / 2;
+  const cx = x + width / 2, cy = y + height / 2;
+  const gradient = context.createLinearGradient(cx - half * dx, cy - half * dy, cx + half * dx, cy + half * dy);
+  for (const [percent, color] of background) gradient.addColorStop(percent / 100, color);
   return gradient;
 }
 
@@ -55,12 +63,12 @@ export function drawSparkles(
   context.clip();
   const unit = Math.min(width, height);
   const stars: ReadonlyArray<readonly [number, number, number, string]> = [
-    [0.11, 0.24, 0.14, "rgba(255, 255, 255, 0.92)"],
-    [0.89, 0.22, 0.13, "rgba(255, 255, 255, 0.92)"],
-    [0.15, 0.78, 0.1, "rgba(255, 255, 255, 0.76)"],
-    [0.86, 0.76, 0.11, "rgba(255, 255, 255, 0.82)"],
-    [0.24, 0.16, 0.07, "rgba(255, 255, 255, 0.65)"],
-    [0.77, 0.84, 0.07, "rgba(255, 255, 255, 0.65)"],
+    [0.09, 0.11, 0.06, "rgba(255, 255, 255, 0.94)"],
+    [0.91, 0.14, 0.06, "rgba(255, 255, 255, 0.94)"],
+    [0.10, 0.85, 0.06, "rgba(255, 255, 255, 0.82)"],
+    [0.90, 0.88, 0.06, "rgba(255, 255, 255, 0.82)"],
+    [0.20, 0.07, 0.04, "rgba(255, 255, 255, 0.70)"],
+    [0.80, 0.93, 0.04, "rgba(255, 255, 255, 0.70)"],
   ];
   for (const [rx, ry, rFactor, fill] of stars) {
     const outer = Math.max(4, unit * rFactor);

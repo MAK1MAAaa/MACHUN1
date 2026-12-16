@@ -10,8 +10,8 @@
   letter-spacing: 0;
   white-space: nowrap;
 }
-.score-badges .score-combo-ajc { position: relative; }
-.score-badges .score-combo-ajc::after {
+.score-badges [data-sparkles] { position: relative; }
+.score-badges [data-sparkles]::after {
   content: "";
   position: absolute;
   inset: 0;

@@ -4,7 +4,7 @@ import { SCORE_SOURCE_LABELS } from "./sources";
 import { scoreBadges, type ScoreBadge } from "./scoreBadges";
 import { mergeScoreAchievements } from "./scoreAchievements";
 import { drawExportBrand } from "./exportBrand";
-import { drawSparkles, gradientFill, waitForFonts } from "./exportCanvas";
+import { drawSparkles, scoreFill, waitForFonts } from "./exportCanvas";
 import { loadExportCovers } from "./exportCovers";
 import { GAME_VERSION_ORDER } from "./recordsView";
 import { CATALOG_GAME_VERSION } from "./catalog";
@@ -276,8 +276,7 @@ function drawCardBadge(
 ): void {
   const height = 28;
   roundedRect(context, x, y, width, height, 7);
-  context.fillStyle = typeof colors.background === "string" ? colors.background
-    : gradientFill(context, colors.background, x, y, width, height);
+  context.fillStyle = scoreFill(context, colors.background, x, y, width, height);
   context.fill();
   context.strokeStyle = colors.border;
   context.lineWidth = 1.5;
