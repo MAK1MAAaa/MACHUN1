@@ -23,8 +23,7 @@ function summarize(total: number) {
     justice: formatToleranceRange(min, max),
     limits: targets.map(({ key, grade }) => ({
       grade,
-      attack: formatToleranceRange(low[key]!.attack, high[key]!.attack),
-      miss: formatToleranceRange(low[key]!.miss, high[key]!.miss),
+      attack: formatToleranceRange(low[key]!, high[key]!),
     })),
   };
 }
@@ -42,7 +41,6 @@ export function ScoreToleranceTable({ rows, onOpen }: {
         {targets.map(({ grade, score }) => (
           <span className="tolerance-pair" key={grade}>
             <b>{grade} <small>{formatScore(score)}</small></b>
-            <span>仅 ATTACK</span><span>仅 MISS</span>
           </span>
         ))}
       </div>
@@ -53,8 +51,8 @@ export function ScoreToleranceTable({ rows, onOpen }: {
         return (
           <button type="button" className="tolerance-row" key={chartKey(chart)} aria-haspopup="dialog"
             aria-label={`计算 ${title} ${difficulty} 容错`}
-            aria-description={summary ? `小 J ${summary.justice}，` + summary.limits.map(({ grade, attack, miss }) =>
-              `${grade} 仅 ATTACK ${attack} 或仅 MISS ${miss}`).join("，") : "输入物量"}
+            aria-description={summary ? `小 J ${summary.justice}，` + summary.limits.map(({ grade, attack }) =>
+              `${grade} ATTACK 上限 ${attack}`).join("，") : "输入物量"}
             onClick={() => onOpen(chart)}>
             <span className="tolerance-track">
               <span className="cover-image" aria-hidden="true">
@@ -72,11 +70,10 @@ export function ScoreToleranceTable({ rows, onOpen }: {
             {summary ? <>
               <span className="tolerance-justice"><small>小 J</small>{summary.justice}</span>
               <span className="tolerance-limits">
-                {summary.limits.map(({ grade, attack, miss }) => (
+                {summary.limits.map(({ grade, attack }) => (
                   <span className="tolerance-pair" key={grade}>
                     <b>{grade}</b>
-                    <span><small>ATK</small>{attack}</span>
-                    <span><small>MISS</small>{miss}</span>
+                    <span>{attack}<small>ATK</small></span>
                   </span>
                 ))}
               </span>

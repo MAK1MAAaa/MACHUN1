@@ -39,15 +39,15 @@
 
 ## SSS 和 SSS+ 容错计算
 
-在「全部成绩」打开「容错表」，可以搜索、筛选并对比两服的红谱（EXP）、紫谱（MAS）和黑谱（ULT）。点选一张谱面，或从歌曲详情打开「容错计算」，即可查看达到 **SSS（1,007,500）** 和 **SSS+（1,009,000）** 允许的失误数。无需导入成绩或安装谱面包。
+在「全部成绩」打开「容错表」，可搜索、筛选并对比当前区服的红谱（EXP）、紫谱（MAS）和黑谱（ULT）。点选一张谱面，或在歌曲详情中点「容错」，即可查看达到 **SSS（1,007,500）** 和 **SSS+（1,009,000）** 最多允许的 ATTACK（ATK）次数。无需导入成绩或安装谱面包。
 
 | 容错表 | AJ 区间 | 指定小 J |
 | :---: | :---: | :---: |
-| ![对比 Unwelcome School 的红、紫、黑谱](docs/previews/mobile-tolerance.png) | ![黑谱按 AJ 参考分预留 22 至 65 个小 J](docs/previews/mobile-tolerance-aj.png) | ![预留 40 个小 J 后的 ATTACK 和 MISS 组合](docs/previews/mobile-tolerance-mixed.png) |
+| ![对比 Unwelcome School 的红、紫、黑谱](docs/previews/mobile-tolerance.png) | ![黑谱按 AJ 参考分预留 22 至 65 个小 J](docs/previews/mobile-tolerance-aj.png) | ![预留 40 个小 J 后的 ATK 上限](docs/previews/mobile-tolerance-custom.png) |
 
-「AJ 区间」按 1,009,700–1,009,900 估算小 J（JUSTICE）数量。表中「仅 ATTACK」和「仅 MISS」是两种独立情况，**上限不能相加**。两种失误都有时，切换到「指定小 J」，按 MISS 数查「混合容错」。
+「AJ 区间」按 1,009,700–1,009,900 的参考分估算小 J（JUSTICE）数量，给出 ATK 上限范围。切换到「指定小 J」可输入具体数量，查看对应的 ATK 上限。两种方式均假设没有 MISS。
 
-例如《Unwelcome School》ULT 有 2,173 个判定。预留 40 个小 J，AJ 参考分为 1,009,815。要保住 SSS+，没有 MISS 时最多可以出 3 个 ATTACK，已有 1 个 MISS 时还可以出 1 个 ATTACK。
+例如《Unwelcome School》ULT 有 2,173 个判定。预留 40 个小 J 后，AJ 参考分为 1,009,815，保住 SSS 最多允许 9 个 ATK，保住 SSS+ 最多允许 3 个 ATK。
 
 两服共 6,487 张红、紫、黑谱，其中 6,484 张已收录物量。其余 3 张日服 EXP 可手动输入物量，仅本次计算有效。
 
@@ -180,7 +180,7 @@ pnpm start
 - [chuni-penguin](https://github.com/beer-psi/chuni-penguin) 及曲名整理者 lomotos10、Tukkun 提供罗马字和英文曲名参考，中文社区别名也参考了 [ChunithmUtil](https://github.com/AmethystTim/ChunithmUtil)。
 - [ChuniSupport](https://docs.chunisupport.net/api/songs/) 提供日服定数、谱师、BPM 和物量资料。[OTOGE DB](https://github.com/zvuc/otoge-db) 提供日服曲库资料及两服共用的曲绘。
 - [MuNET](https://portal.mumur.net/)、[Rin服](https://portal.naominet.live/) 和[大饼（OtoGame）](https://u.otogame.net/) 为日服玩家提供成绩记录与导入来源。
-- [CHUNITHM 官方](https://chunithm.sega.jp/) 提供曲目清单和配信公告。[CHUNITHM-NET](https://new.chunithm-net.com/chuni-mobile/) 提供分表使用的评级与达成标记素材。
+- [CHUNITHM 官方](https://chunithm.sega.jp/) 提供曲目清单和配信公告。
 - 感谢 React、TypeScript、Vite、Fuse.js、Playwright、Vitest 等[开源依赖](package.json)，以及 [JetBrains Mono 与 Plus Jakarta Sans](src/assets/README.md#字体) 的作者。
 
 ## 免责声明与许可
@@ -189,6 +189,6 @@ MACHUN1 是玩家独立维护的非官方工具，与 SEGA CORPORATION、华立�
 
 请仅使用有权访问的账号和数据，遵守第三方服务规则。登录验证、接口变动或服务中断可能影响同步。请妥善保管 Token、登录会话和数据目录，分享截图、备份或问题报告前检查个人信息。
 
-仓库自有代码采用 [Apache License 2.0](LICENSE)。游戏商标、曲绘、称号牌面、评级图标、谱面及其他第三方资源归各自权利人所有，使用和分发须遵循相应授权。详见[素材与字体来源](src/assets/README.md)。
+仓库自有代码采用 [Apache License 2.0](LICENSE)。游戏商标、曲绘、称号牌面、谱面及其他第三方资源归各自权利人所有，使用和分发须遵循相应授权。详见[素材与字体来源](src/assets/README.md)。
 
 切换动画中的[区服字标](src/assets/region/)由本项目绘制，配色与排版参考[国服《中二节奏 2027》公告](https://www.bilibili.com/opus/1241473035844714514)和[日服《CHUNITHM MATE PLUS》官网](https://chunithm.sega.jp/)。

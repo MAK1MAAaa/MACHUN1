@@ -1,13 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CatalogChart, SingleRating } from "../types";
-import { CATALOG_DISPLAY_NAME, CATALOG_GAME_VERSION } from "./catalog";
+import { CATALOG_GAME_VERSION } from "./catalog";
 import { createAjB30Export, createB30CandidatesExport, createB30Export, createB50Export, generateB30Png } from "./b30Export";
-import absoluteBadge from "../assets/chunithm-badges/clear-absolute.png?url";
-import failedBadge from "../assets/chunithm-badges/clear-failed.png?url";
-import fcBadge from "../assets/chunithm-badges/combo-fc.png?url";
-import ajBadge from "../assets/chunithm-badges/combo-aj.png?url";
-import ajcBadge from "../assets/chunithm-badges/combo-ajc.png?url";
-import sssPlusBadge from "../assets/chunithm-badges/rank-sssplus.png?url";
 
 describe("B30 PNG generation", () => {
   const drawnText: string[] = [];
@@ -18,12 +12,11 @@ describe("B30 PNG generation", () => {
   let lineStart = { x: 0, y: 0 };
   const encodedSizes: Array<{ width: number; height: number }> = [];
   const generatedBlob = new Blob(["png"], { type: "image/png" });
-  const badgeUrls = new Set([absoluteBadge, failedBadge, fcBadge, ajBadge, ajcBadge, sssPlusBadge]);
   class LoadedImage {
     url = "";
     onload?: () => void;
-    get naturalWidth(): number { return badgeUrls.has(this.url) ? 64 : 144; }
-    get naturalHeight(): number { return badgeUrls.has(this.url) ? 18 : 144; }
+    naturalWidth = 144;
+    naturalHeight = 144;
     set src(url: string) {
       this.url = url;
       if (!url) return;
@@ -113,13 +106,14 @@ describe("B30 PNG generation", () => {
     expect(result).toEqual({ blob: generatedBlob, filename: "machun1-b50-2026-11-02.png", missingCovers: 0 });
     expect(encodedSizes).toEqual([{ width: 2360, height: 2268 }]);
     expect(drawnText).toEqual(expect.arrayContaining(["B50", "OLD 30", "NEW 20", "示例昵称", "Rin服"]));
-    expect(drawnImageUrls()).toEqual(expect.arrayContaining([absoluteBadge, ajBadge, sssPlusBadge]));
+    expect(drawnText).toEqual(expect.arrayContaining(["ABSOLUTE", "AJ", "SSS+"]));
+    expect(requestedImages).toEqual([]);
     expect(drawnText.filter(text => text === "EMPTY SLOT")).toHaveLength(48);
     expect(drawnText.filter(text => text === "#01")).toHaveLength(2);
     expect(drawnText.filter(text => text === "#20")).toHaveLength(2);
     expect(drawnText).toContain("#30");
     expect(drawnText).not.toContain("#31");
-    expect(drawnText).not.toContain("C20 · B31–B50");
+    expect(drawnText).not.toContain("B31–B50");
 
     for (const [label, average, headingY] of [["OLD 30", data.summary.oldAverage, 166], ["NEW 20", data.summary.newAverage, 1426]] as const) {
       const heading = drawnPositions.find(position => position.text === label)!;
@@ -153,9 +147,10 @@ describe("B30 PNG generation", () => {
     expect(encodedSizes).toEqual([{ width: 2360, height: 1360 }]);
     expect(canvas.toBlob).toHaveBeenCalledWith(expect.any(Function), "image/png");
     expect(createElement.mock.calls).toEqual([["canvas"]]);
-    expect(drawnText).toEqual(expect.arrayContaining(["金 FCHAIN", "MASTER 14.0", "Rin服", "Rating: 16.1500"]));
-    expect(drawnImageUrls()).toEqual([fcBadge, sssPlusBadge, ajBadge, sssPlusBadge]);
-    expect(requestedImages.filter(url => url === sssPlusBadge)).toHaveLength(1);
+    expect(drawnText).toEqual(expect.arrayContaining(["MASTER 14.0", "Rin服", "Rating: 16.1500"]));
+    expect(drawnText.filter(label => ["FC", "AJ", "SSS+"].includes(label))).toEqual(["SSS+", "FC", "SSS+", "AJ"]);
+    expect(drawnText.join(" ")).not.toContain("FCHAIN");
+    expect(requestedImages).toEqual([]);
     expect(drawnText).toContain("B30");
     expect(drawnText).toContain("神秘游客");
     expect(drawnText).not.toContain("AJ B30");
@@ -173,9 +168,8 @@ describe("B30 PNG generation", () => {
     const result = await generateB30Png(data);
     expect(result).toEqual({ blob: generatedBlob, filename: "machun1-aj-b30-2026-10-17.png", missingCovers: 0 });
     expect(encodedSizes).toEqual([{ width: 2360, height: 1360 }]);
-    expect(drawnText).toEqual(expect.arrayContaining(["AJ B30", "金 FCHAIN", "MASTER 14.0", "Song 2", "Song 3"]));
-    expect(drawnImageUrls()).toEqual(expect.arrayContaining([ajBadge, ajcBadge, sssPlusBadge]));
-    expect(drawnImageUrls()).not.toContain(fcBadge);
+    expect(drawnText).toEqual(expect.arrayContaining(["AJ B30", "MASTER 14.0", "Song 2", "Song 3", "AJ", "AJC", "SSS+"]));
+    expect(requestedImages).toEqual([]);
     expect(drawnText).not.toContain("B30");
     expect(drawnText).not.toContain("FC");
     expect(drawnText).not.toContain("Song 1");
@@ -200,9 +194,10 @@ describe("B30 PNG generation", () => {
     expect(drawnText).toContain("B30 + C20");
     const lastBest = drawnPositions.find(({ text }) => text === "#30")!;
     const firstCandidate = drawnPositions.find(({ text }) => text === "#31")!;
-    const candidateMark = drawnImages.find(({ url }) => url === absoluteBadge)!;
+    const candidateMark = drawnPositions.find(({ text }) => text === "ABSOLUTE")!;
     expect(candidateMark.y).toBeGreaterThan(firstCandidate.y);
-    const divider = drawnPositions.find(({ text }) => text === "C20 · B31–B50")!;
+    expect(drawnText.filter(text => text.includes("C20"))).toEqual(["B30 + C20"]);
+    const divider = drawnPositions.find(({ text }) => text === "B31–B50")!;
     expect(divider.y).toBeGreaterThan(lastBest.y + 168);
     expect(divider.y).toBeLessThan(firstCandidate.y - 20);
     const segments = drawnLines.filter(line => line.fromY === divider.y - 6 && line.toY === divider.y - 6);
@@ -223,9 +218,10 @@ describe("B30 PNG generation", () => {
     const namePosition = drawnPositions.find(({ text }) => text === "我的昵称")!;
     const titlePosition = drawnPositions.find(({ text }) => text === title)!;
     const ratingPosition = drawnPositions.find(({ text, y }) => text === data.summary.average.toFixed(4) && y === titlePosition.y)!;
-    const brand = drawnPositions.find(({ text }) => text === CATALOG_DISPLAY_NAME)!;
+    expect(drawnText).not.toContain("CHUNITHM");
+    const brand = drawnPositions.find(({ text }) => text === "中二节奏2027")!;
     expect(brand.x).toBe(40);
-    expect(namePosition.x).toBe(brand.x + Math.max("CHUNITHM".length, CATALOG_DISPLAY_NAME.length) * 6 + 28);
+    expect(namePosition.x).toBe(brand.x + brand.text.length * 6 + 28);
     expect(namePosition.x + "我的昵称".length * 6).toBeLessThan(titlePosition.x);
     expect(titlePosition.x).toBe(namePosition.x + "我的昵称".length * 6 + 32);
     expect(ratingPosition.x).toBe(titlePosition.x + `${title}  `.length * 6);
@@ -240,7 +236,7 @@ describe("B30 PNG generation", () => {
     expect(drawnText).toContain("示例 昵称");
     drawnPositions.length = 0;
     await generateB30Png(data, { nickname: "😀".repeat(200) });
-    const namePosition = drawnPositions.find(position => position.y === 85)!;
+    const namePosition = drawnPositions.find(position => position.text.startsWith("😀"))!;
     const name = namePosition.text;
     expect(name.endsWith("…")).toBe(true);
     expect(Array.from(name.slice(0, -1)).every(character => character === "😀")).toBe(true);
@@ -252,25 +248,22 @@ describe("B30 PNG generation", () => {
     expect(drawnText).toContain("神秘游客");
   });
 
-  it("centers official CLEAR and grade badges in separate, equal-width footer cells", async () => {
+  it("places the grade to the left of the achievement on the same card footer line", async () => {
     const record = { ...makeRecord("clear", undefined), clear: "absolute" as const };
     await generateB30Png(createB30Export([record], new Map(), "test"));
     const source = drawnPositions.find(({ text }) => text === "Rin服")!;
     const rank = drawnPositions.find(({ text }) => text === "#01")!;
     const score = drawnPositions.find(({ text }) => text === "1,009,000")!;
-    const status = drawnImages.find(({ url }) => url === absoluteBadge)!;
-    const grade = drawnImages.find(({ url }) => url === sssPlusBadge)!;
-    const contentX = 210;
-    const contentWidth = 262.8;
+    const grade = drawnPositions.find(({ text }) => text === "SSS+")!;
+    const status = drawnPositions.find(({ text }) => text === "ABSOLUTE")!;
     expect(source.x).toBeLessThan(rank.x);
     expect(source.y).toBeLessThan(score.y);
-    expect(status.x + status.width / 2).toBeCloseTo(contentX + contentWidth / 4);
-    expect(grade.x + grade.width / 2).toBeCloseTo(contentX + contentWidth * 3 / 4);
-    expect(status.y + status.height / 2).toBe(300.5);
-    expect(grade.y + grade.height / 2).toBe(300.5);
-    expect(status.width / status.height).toBeCloseTo(64 / 18);
-    expect(grade.width).toBe(status.width);
-    expect(grade.height).toBe(status.height);
+    expect(grade.x).toBeGreaterThan(score.x);
+    expect(grade.x).toBeLessThan(status.x);
+    expect(status.x).toBeLessThan(rank.x);
+    expect(grade.y).toBeGreaterThan(score.y);
+    expect(grade.y).toBe(status.y);
+    expect(requestedImages).toEqual([]);
   });
 
   it("prefers combo lamps without inventing a CLEAR for unknown records", async () => {
@@ -280,13 +273,13 @@ describe("B30 PNG generation", () => {
       makeRecord("unknown", undefined),
     ];
     await generateB30Png(createB30Export(records, new Map(), "test"));
-    expect(drawnImageUrls()).toEqual(expect.arrayContaining([ajBadge, failedBadge]));
-    expect(drawnImageUrls()).not.toContain(absoluteBadge);
-    expect(drawnText).toContain("—");
+    expect(drawnText).toEqual(expect.arrayContaining(["AJ", "FAILED"]));
+    expect(drawnText).not.toContain("ABSOLUTE");
+    expect(drawnText.filter(text => text === "SSS+")).toHaveLength(3);
     expect(drawnText).not.toContain("CLEAR");
   });
 
-  it("loads JP artwork through the shared cache and falls back to readable labels for failed images", async () => {
+  it("keeps grade and achievement labels when a cached jacket cannot be loaded", async () => {
     const imageRequests: string[] = [];
     vi.stubGlobal("Image", class {
       onerror?: () => void;
@@ -299,31 +292,22 @@ describe("B30 PNG generation", () => {
     const data = createB30Export([makeRecord("1", "fc")], new Map(), "test");
     data.b30[0]!.coverUrl = "https://otoge-db.net/chunithm/jacket/missing.jpg";
     const result = await generateB30Png(data);
-    expect(imageRequests).toEqual(expect.arrayContaining(["/api/covers/missing.jpg", fcBadge, sssPlusBadge]));
+    expect(imageRequests).toEqual(["/api/covers/missing.jpg"]);
     expect(result.missingCovers).toBe(1);
     expect(drawnText).toContain("NO COVER");
-    expect(drawnText).toContain("CHUNITHM");
-    expect(drawnText).toContain(CATALOG_DISPLAY_NAME);
-    expect(drawnText).toEqual(expect.arrayContaining(["FULL COMBO", "SSS+"]));
+    expect(drawnText).toEqual(expect.arrayContaining(["FC", "SSS+"]));
     expect(drawnImages).toHaveLength(0);
   });
 
-  it("bounds badge loading time without counting a stalled or invalid badge as a missing cover", async () => {
-    vi.useFakeTimers();
-    vi.stubGlobal("Image", class extends LoadedImage {
-      get naturalWidth() { return this.url === sssPlusBadge ? 0 : super.naturalWidth; }
-      set src(url: string) {
-        if (url === fcBadge) this.url = url;
-        else super.src = url;
-      }
-    });
-    const pending = generateB30Png(createB30Export([makeRecord("1", "fc")], new Map(), "test"));
-    await vi.advanceTimersByTimeAsync(3_000);
-    const result = await pending;
+  it("loads a shared cover once at the same cache revision as the preview and draws it on both cards", async () => {
+    const data = createB30Export([makeRecord("1", "fc"), makeRecord("2", "aj")], new Map(), "test");
+    const coverUrl = "https://otoge-db.net/chunithm/jacket/shared.jpg";
+    data.b30[0]!.coverUrl = coverUrl;
+    data.b30[1]!.coverUrl = coverUrl;
+    const result = await generateB30Png(data, { coverRevision: 2 });
+    expect(requestedImages).toEqual(["/api/covers/shared.jpg?v=2"]);
+    expect(drawnImageUrls()).toEqual([requestedImages[0], requestedImages[0]]);
     expect(result.missingCovers).toBe(0);
-    expect(drawnText).toEqual(expect.arrayContaining(["FULL COMBO", "SSS+"]));
-    expect(drawnImages).toHaveLength(0);
-    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("fails clearly if the browser cannot encode PNG, and releases the canvas buffer", async () => {

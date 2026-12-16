@@ -131,6 +131,6 @@ export class WorkspaceRepository {
     if (this.region === 'cn' && (result.source !== SYNC_SOURCE || result.records.some(record => record.source !== SYNC_SOURCE))) {
       invalid('国服仅支持落雪成绩。');
     }
-    return this.change(state => mergeSyncResult(state, result, this.charts));
+    return this.change(state => mergeSyncResult(state, result, this.charts, this.region));
   }
 }

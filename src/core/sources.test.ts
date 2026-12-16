@@ -42,6 +42,46 @@ function lowerScorePayload(source: ExternalScoreSource, score = 1_005_000): unkn
 }
 
 describe("external score sources", () => {
+  it.each(["munet", "rin", "otogame", "lxns"] as const)("skips JP removals and WORLD'S END in %s files but reports real issues", source => {
+    const rows = [[417, 4], [2542, 2], [8249, 5], [999999, 3], [100, 3]].map(([id, level]) => {
+      if (source === "lxns") return { id, level_index: level, score: 1_000_000 };
+      if (source === "otogame") return { musicId: id, difficulty: level, score: 1_000_000 };
+      return { musicId: id, level, scoreMax: 1_000_000 };
+    });
+    const payload = source === "munet" || source === "rin" ? { userMusicDetailList: rows } : rows;
+    const { report, state } = importSourceFile(JSON.stringify(payload), source, EMPTY_STATE, chartMap, "scores.json", "jp");
+    expect(report).toEqual({
+      parsedScores: 5, importedScores: 1, updatedScores: 0, skippedScores: 3, unknownCharts: 1, invalidEntries: 0,
+    });
+    expect(Object.keys(state.scores)).toEqual(["100:MAS"]);
+  });
+
+  it("identifies removed Oto titles without suppressing unknown IDs, unsupported difficulties or invalid scores", () => {
+    const rows = [
+      { music: { name: " Ｒｅｄｏ " }, difficulty: 3, score: 1_000_000 },
+      { musicId: "opaque-oto-id", music: { name: "Burn it All" }, difficulty: 2, score: 1_000_000 },
+      { musicId: 999999, music: { name: "Redo" }, difficulty: 3, score: 1_000_000 },
+      { music: { name: "Unknown" }, difficulty: 3, score: 1_000_000 },
+      { musicId: 100, difficulty: "WORLD’S END", score: 1_000_000 },
+      { musicId: 100, difficulty: "WE", score: 1_000_000 },
+      { musicId: 100, difficulty: 6, score: 1_000_000 },
+      { musicId: 100, difficulty: 3, score: 1_010_001 },
+    ];
+    const { report } = importSourceJson(JSON.stringify(rows), "otogame", EMPTY_STATE, chartMap, "jp");
+    expect(report).toMatchObject({ parsedScores: 8, skippedScores: 4, unknownCharts: 2, invalidEntries: 2 });
+  });
+
+  it("keeps CN and re-released songs playable and only suppresses deleted JP IDs in JP", () => {
+    const csv = "id,level_index,score\n2542,3,1005000\n8249,5,1000000";
+    const cn = new Map(getRegionCatalog("cn").charts.map(c => [`${c.id}:${c.difficulty}`, c]));
+    expect(importSourceFile(csv, "lxns", EMPTY_STATE, cn, "scores.csv", "cn").report)
+      .toMatchObject({ importedScores: 1, skippedScores: 1, unknownCharts: 0, invalidEntries: 0 });
+    expect(importSourceFile(csv, "lxns", EMPTY_STATE, cn, "scores.csv", "jp").state.scores["2542:MAS"]?.score).toBe(1_005_000);
+    expect(importSourceFile(csv, "lxns", EMPTY_STATE, chartMap, "scores.csv", "cn").report.unknownCharts).toBe(1);
+    expect(importSourceFile(csv, "lxns", EMPTY_STATE, chartMap, "scores.csv", "jp").report)
+      .toMatchObject({ skippedScores: 2, unknownCharts: 0, invalidEntries: 0 });
+  });
+
   it("skips only verified retired LXNS charts while keeping playable JP charts and genuine warnings", () => {
     const cn = new Map(getRegionCatalog("cn").charts.map(c => [`${c.id}:${c.difficulty}`, c]));
     const jp = new Map(getRegionCatalog("jp").charts.map(c => [`${c.id}:${c.difficulty}`, c]));

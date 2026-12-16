@@ -1,10 +1,11 @@
 import type { CatalogChart, ScoreAchievements, ScoreSource, SingleRating } from "../types";
 import { B30_SIZE, chartKey, compareRatings, getB30, isRankedScore, rankScores, type RankedScore } from "./b30";
 import { SCORE_SOURCE_LABELS } from "./sources";
-import { scoreGrade } from "./rating";
-import { CHAIN_LABELS, CLEAR_LABELS, COMBO_DESCRIPTIONS, mergeScoreAchievements } from "./scoreAchievements";
+import { scoreBadges, type ScoreBadge } from "./scoreBadges";
+import { mergeScoreAchievements } from "./scoreAchievements";
 import { drawExportBrand } from "./exportBrand";
-import { coverImageUrl } from "./coverUrls";
+import { drawSparkles, scoreFill, waitForFonts } from "./exportCanvas";
+import { loadExportCovers } from "./exportCovers";
 import { GAME_VERSION_ORDER } from "./recordsView";
 import { CATALOG_GAME_VERSION } from "./catalog";
 
@@ -237,45 +238,6 @@ function titleLines(
   return lines.slice(0, maxLines);
 }
 
-function loadImage(url: string, timeoutMs = 15_000): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    const image = new Image();
-    const finish = (result: HTMLImageElement | null) => {
-      window.clearTimeout(timeout);
-      image.onload = null;
-      image.onerror = null;
-      resolve(result);
-    };
-    const timeout = window.setTimeout(() => {
-      finish(null);
-      image.src = "";
-    }, timeoutMs);
-    image.crossOrigin = "anonymous";
-    image.decoding = "async";
-    image.onload = () => finish(image.naturalWidth > 0 && image.naturalHeight > 0 ? image : null);
-    image.onerror = () => finish(null);
-    image.src = url;
-  });
-}
-
-async function loadCoverImages(urls: string[]): Promise<Map<string, HTMLImageElement | null>> {
-  const uniqueUrls = [...new Set(urls.filter(Boolean))];
-  const images = new Map<string, HTMLImageElement | null>();
-  let cursor = 0;
-
-  const worker = async () => {
-    while (cursor < uniqueUrls.length) {
-      const url = uniqueUrls[cursor];
-      cursor += 1;
-      const localUrl = coverImageUrl(url);
-      images.set(url, localUrl ? await loadImage(localUrl) : null);
-    }
-  };
-
-  await Promise.all(Array.from({ length: Math.min(6, uniqueUrls.length) }, worker));
-  return images;
-}
-
 function drawCover(
   context: CanvasRenderingContext2D,
   image: HTMLImageElement | null | undefined,
@@ -305,55 +267,32 @@ function drawCover(
   context.restore();
 }
 
-const RESULT_BADGE_URLS = import.meta.glob<string>("../assets/chunithm-badges/*.png", {
-  eager: true, query: "?url", import: "default",
-});
-
-function lampBadgeKey(slot: B30ExportSlot): string {
-  return slot.combo ? `combo-${slot.combo}` : slot.clear ? `clear-${slot.clear}` : "";
-}
-
-function gradeBadgeKey(grade: string): string {
-  return `rank-${grade.toLowerCase().replace("+", "plus")}`;
-}
-
-async function loadResultBadges(slots: readonly (B30ExportSlot | null)[]): Promise<Map<string, HTMLImageElement | null>> {
-  const keys = new Set(slots.flatMap(slot => slot ? [lampBadgeKey(slot), gradeBadgeKey(scoreGrade(slot.score))] : []));
-  const badges = new Map<string, HTMLImageElement | null>();
-  await Promise.all(Array.from(keys, async key => {
-    const url = RESULT_BADGE_URLS[`../assets/chunithm-badges/${key}.png`];
-    if (url) badges.set(key, await loadImage(url, 3_000));
-  }));
-  return badges;
-}
-
 function drawCardBadge(
   context: CanvasRenderingContext2D,
-  label: string,
-  image: HTMLImageElement | null | undefined,
-  centerX: number,
-  centerY: number,
+  { label, colors, sparkles }: ScoreBadge,
+  x: number,
+  y: number,
   width: number,
 ): void {
-  if (image) {
-    const scale = Math.min((width - 12) / image.naturalWidth, 33 / image.naturalHeight);
-    const imageWidth = image.naturalWidth * scale;
-    const imageHeight = image.naturalHeight * scale;
-    context.drawImage(image, centerX - imageWidth / 2, centerY - imageHeight / 2, imageWidth, imageHeight);
-    return;
-  }
-  context.font = '900 14px "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", sans-serif';
-  context.fillStyle = "#475569";
+  const height = 28;
+  roundedRect(context, x, y, width, height, 7);
+  context.fillStyle = scoreFill(context, colors.background, x, y, width, height);
+  context.fill();
+  context.strokeStyle = colors.border;
+  context.lineWidth = 1.5;
+  context.stroke();
+  if (sparkles) drawSparkles(context, x, y, width, height);
+  context.font = '800 17px "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace';
+  context.fillStyle = colors.color;
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.fillText(label, centerX, centerY, width - 12);
+  context.fillText(label, x + width / 2, y + height / 2, width - 12);
 }
 
 function drawFilledCard(
   context: CanvasRenderingContext2D,
   slot: B30ExportSlot,
   image: HTMLImageElement | null | undefined,
-  badges: ReadonlyMap<string, HTMLImageElement | null>,
   x: number,
   y: number,
   width: number,
@@ -393,10 +332,6 @@ function drawFilledCard(
   context.textAlign = "left";
   context.fillStyle = "#ffffff";
   context.fillText(sourceLabel, x + 16, y + 19);
-  if (slot.fullChain) {
-    context.font = '800 10px "Plus Jakarta Sans", "PingFang SC", sans-serif';
-    context.fillText(CHAIN_LABELS[slot.fullChain], x + sourceWidth + 24, y + 19);
-  }
   context.font = '900 15px "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace';
   context.textAlign = "right";
   context.fillText(`#${String(slot.rank).padStart(2, "0")}`, x + width - 10, y + 20);
@@ -427,14 +362,11 @@ function drawFilledCard(
   context.textAlign = "right";
   context.fillText(`Rating: ${slot.rating.toFixed(4)}`, x + width - 12, y + 133);
 
-  const badgeWidth = contentWidth / 2;
-  const badgeCenterY = y + height - 39 / 2;
-  context.fillStyle = "#e2e8f0";
-  context.fillRect(contentX + badgeWidth - 0.5, badgeCenterY - 11, 1, 22);
-  const lampLabel = slot.combo ? COMBO_DESCRIPTIONS[slot.combo] : slot.clear ? CLEAR_LABELS[slot.clear] : "—";
-  const grade = scoreGrade(slot.score);
-  drawCardBadge(context, lampLabel, badges.get(lampBadgeKey(slot)), contentX + badgeWidth / 2, badgeCenterY, badgeWidth);
-  drawCardBadge(context, grade, badges.get(gradeBadgeKey(grade)), contentX + badgeWidth * 1.5, badgeCenterY, badgeWidth);
+  const badgeGap = 8;
+  const badgeWidth = (contentWidth - badgeGap) / 2;
+  scoreBadges(slot).forEach((badge, index) => {
+    drawCardBadge(context, badge, contentX + index * (badgeWidth + badgeGap), y + height - 33, badgeWidth);
+  });
   context.restore();
   roundedRect(context, x, y, width, height, 12);
   context.strokeStyle = "rgba(15, 23, 42, 0.14)";
@@ -476,6 +408,7 @@ export interface GeneratedB30Png {
 
 export interface B30PngOptions {
   nickname?: string;
+  coverRevision?: number;
 }
 
 function exportNickname(context: CanvasRenderingContext2D, value: string | undefined, maxWidth: number): string {
@@ -486,17 +419,7 @@ function exportNickname(context: CanvasRenderingContext2D, value: string | undef
   return `${characters.join("")}…`;
 }
 
-async function waitForExportFonts(): Promise<void> {
-  if (!document.fonts) return;
-  await new Promise<void>((resolve) => {
-    const timeout = window.setTimeout(resolve, 3_000);
-    const finish = () => { window.clearTimeout(timeout); resolve(); };
-    document.fonts.ready.then(finish, finish);
-  });
-}
-
 export async function generateB30Png(data: B30ExportV3 | B30CandidatesExport | AjB30Export | B50Export, options: B30PngOptions = {}): Promise<GeneratedB30Png> {
-  await waitForExportFonts();
   const canvas = document.createElement("canvas");
   const withCandidates = "candidates" in data;
   const isB50 = data.type === "machun1-b50";
@@ -523,9 +446,9 @@ export async function generateB30Png(data: B30ExportV3 | B30CandidatesExport | A
 
   const context = canvas.getContext("2d");
   if (!context) throw new Error("当前浏览器不支持 Canvas 图片导出");
-  const [covers, badges] = await Promise.all([
-    loadCoverImages(slots.flatMap(slot => (slot?.coverUrl ? [slot.coverUrl] : []))),
-    loadResultBadges(slots),
+  const [, covers] = await Promise.all([
+    waitForFonts(),
+    loadExportCovers(slots.map(slot => slot?.coverUrl ?? ""), { revision: options.coverRevision }),
   ]);
 
   const canvasBg = context.createLinearGradient(0, 0, width, height);
@@ -545,7 +468,7 @@ export async function generateB30Png(data: B30ExportV3 | B30CandidatesExport | A
 
   context.textAlign = "left";
   context.fillStyle = "#0f172a";
-  const brandWidth = drawExportBrand(context, margin, 20, 84);
+  const brandWidth = drawExportBrand(context, margin, headerHeight / 2);
   const nicknameX = margin + brandWidth + 28;
   const title = isB50 ? "B50" : isAj ? "AJ B30" : withCandidates ? "B30 + C20" : "B30";
   const average = data.summary.average.toFixed(4);
@@ -582,7 +505,7 @@ export async function generateB30Png(data: B30ExportV3 | B30CandidatesExport | A
     sectionHeading("NEW 20", data.summary.newAverage, b50NewHeading);
   } else if (withCandidates) {
     const separatorY = headerHeight + (B30_SIZE / columns) * (cardHeight + rowGap) - rowGap + (rowGap + candidateGap) / 2;
-    const label = "C20 · B31–B50";
+    const label = "B31–B50";
     context.font = '800 16px "Plus Jakarta Sans", "PingFang SC", sans-serif';
     const labelGap = context.measureText(label).width / 2 + 24;
     context.strokeStyle = "#cbd5e1";
@@ -606,7 +529,7 @@ export async function generateB30Png(data: B30ExportV3 | B30CandidatesExport | A
       ? b50OldTop + row * (cardHeight + rowGap)
       : b50NewTop + Math.floor((index - 30) / columns) * (cardHeight + rowGap)
       : headerHeight + row * (cardHeight + rowGap) + (index >= B30_SIZE ? candidateGap : 0);
-    if (slot) drawFilledCard(context, slot, covers.get(slot.coverUrl), badges, x, y, cardWidth, cardHeight);
+    if (slot) drawFilledCard(context, slot, covers.get(slot.coverUrl), x, y, cardWidth, cardHeight);
     else drawEmptyCard(context, isB50 && index >= 30 ? index - 30 + 1 : index + 1, x, y, cardWidth, cardHeight);
   });
 

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { formatScore, SSS_PLUS_SCORE_MINIMUM, SSS_SCORE_MINIMUM } from "../core/rating";
+import { cssBackground, GRADE_COLORS, scoreTier } from "../core/scoreColors";
 import { getChartLevel } from "../core/recordsView";
 import { AJ_HIGH, AJ_LOW, ajScore, formatToleranceRange, justiceRange, scoreTolerance } from "../core/scoreTolerance";
 import type { SongChartDetail } from "../core/songDetails";
@@ -107,37 +108,25 @@ function ToleranceResults({ total }: { total: number }) {
         </div>
       </div>
       {!custom && !hasRange ? <p role="alert">此物量下没有符合参考分的 AJ 成绩。</p>
-        : custom && !valid ? <p role="alert">小 J 数量须为 0 到 {total} 之间的整数。</p> : <>
-        <table aria-label="单项容错上限" aria-live="polite">
-          <thead><tr><th>目标</th><th>仅 ATTACK</th><th>仅 MISS</th></tr></thead>
+        : custom && !valid ? <p role="alert">小 J 数量须为 0 到 {total} 之间的整数。</p> :
+        <table aria-label="ATTACK 容错上限" aria-live="polite">
+          <thead><tr><th>目标</th><th>ATK 上限</th></tr></thead>
           <tbody>{targets.map(({ key, grade, score }) => {
             const low = strict[key], high = relaxed[key];
+            const colors = GRADE_COLORS[scoreTier(score)];
             return (
               <tr key={key}>
-                <th scope="row"><b>{grade}</b><span>{formatScore(score)}</span></th>
-                {low && high ? <>
-                  <td>{formatToleranceRange(low.attack, high.attack)}</td>
-                  <td>{formatToleranceRange(low.miss, high.miss)}</td>
-                </> : <td colSpan={2} className="tolerance-over">已超限</td>}
+                <th scope="row">
+                  <b style={{ background: cssBackground(colors.background), color: colors.color }}>{grade}</b>
+                  <span>{formatScore(score)}</span>
+                </th>
+                {low === null || high === null
+                  ? <td className="tolerance-over">已超限</td>
+                  : <td>{formatToleranceRange(low, high)}</td>}
               </tr>
             );
           })}</tbody>
-        </table>
-        {custom && strict.sss && strict.sss.miss > 0 && (
-          <table className="tolerance-mixed" aria-label="固定 MISS 后的 ATTACK 上限">
-            <caption>混合容错</caption>
-            <thead><tr><th>MISS</th><th>SSS+ 余 ATK</th><th>SSS 余 ATK</th></tr></thead>
-            <tbody>{Array.from({ length: strict.sss.miss }, (_, i) => {
-              const misses = i + 1;
-              const limits = scoreTolerance(total, justice, misses);
-              return <tr key={misses}>
-                <th scope="row">{misses}</th>
-                {targets.map(({ key }) => <td key={key}>{limits[key]?.attack ?? "—"}</td>)}
-              </tr>;
-            })}</tbody>
-          </table>
-        )}
-      </>}
+        </table>}
     </>
   );
 }

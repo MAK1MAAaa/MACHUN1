@@ -57,12 +57,29 @@ describe("constant table cards", () => {
   it("assigns the max score tier to 1,010,000 scores", () => {
     const html = card({ ...entry, record: { ...record, score: 1_010_000, combo: "ajc" } }, true);
     expect(html).toContain("lamp-ajc score-tier-max with-score");
+    expect(html).toContain('data-sparkles="panel"');
     expect(html).toContain('class="constant-table-score">1,010,000</strong>');
+  });
+
+  it.each([
+    [1_007_500, "fc", "#85dfff"], [1_009_000, "aj", "#ffdf3d"], [1_010_000, "ajc", "#ffdf3d"],
+  ] as const)("shares a single Rating gradient for %i and %s", (score, combo, firstColor) => {
+    const html = card({ ...entry, record: { ...record, score, combo } }, true);
+    expect(html.match(/linear-gradient\(/g)).toHaveLength(1);
+    const panel = html.match(/<span class="constant-table-score-panel"[^>]*>/)?.[0];
+    expect(panel).toContain(`linear-gradient(110deg, ${firstColor}`);
+  });
+
+  it("retains separate backgrounds for SSS+ with FULL COMBO", () => {
+    const html = card({ ...entry, record: { ...record, combo: "fc" } }, true);
+    expect(html).toContain("linear-gradient(110deg, #ffdf3d");
+    expect(html).toContain("linear-gradient(110deg, #85dfff");
   });
 
   it("uses the default CLEAR visual group for played scores without combo", () => {
     const html = card(entry, true);
     expect(html).toContain("lamp-clear score-tier-sss_plus with-score");
+    expect(html).toContain("#ecfdf5");
     expect(html).toContain('class="constant-table-lamp">CLEAR</span>');
   });
 

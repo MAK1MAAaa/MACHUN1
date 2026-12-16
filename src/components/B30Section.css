@@ -63,12 +63,6 @@
 .b30-rating[data-tier="silver"] { background: linear-gradient(115deg, #b8c4d5, #edf2fa, #b3bfcf); }
 .b30-rating[data-tier="gold"] { background: linear-gradient(115deg, #ffca52, #fff5ad, #ffc549); }
 .b30-rating[data-tier="platinum"] { background: linear-gradient(115deg, #88e3fa, #e4faff, #a6bcff); }
-.b30-rating[data-tier="rainbow"] {
-  background: linear-gradient(110deg, #85dfff, #baadff 24%, #ffb6df 43%, #ffed95 63%, #aff29e 80%, #72ecdd);
-}
-.b30-rating[data-tier="kiwami"] {
-  background: linear-gradient(110deg, #ffdf3d, #ff9460 20%, #ff7bb6 40%, #b68aff 59%, #68beff 78%, #35edd3);
-}
 
 .b30-rating span { font-size: 0.69rem; font-weight: 700; }
 .b30-rating strong { font: 800 1rem/1.2 var(--font-numeric); letter-spacing: -0.035em; }

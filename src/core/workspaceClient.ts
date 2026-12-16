@@ -33,6 +33,7 @@ export const workspaceClient = {
   workspace: (signal?: AbortSignal) => workspaceRequest<WorkspaceSnapshot>('/workspace', 'GET', undefined, signal),
   action: (action: WorkspaceAction, signal?: AbortSignal) => workspaceRequest<WorkspaceResult>('/workspace/actions', 'POST', action, signal),
   migrate: (state: LocalState, signal?: AbortSignal) => workspaceRequest<WorkspaceResult>('/workspace/migrate', 'POST', { state }, signal),
+  cachedCovers: (signal?: AbortSignal) => workspaceRequest<string[]>('/covers/cached', 'GET', undefined, signal),
   coverStatus: (signal?: AbortSignal) => workspaceRequest<CoverDownloadStatus>('/covers/status', 'GET', undefined, signal),
   downloadCovers: (signal?: AbortSignal) => workspaceRequest<CoverDownloadStatus>('/covers/download', 'POST', {}, signal),
 };

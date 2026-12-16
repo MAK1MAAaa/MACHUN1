@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import type { WorkspaceResult } from "../src/accountTypes";
-import { importSourcePayload } from "../src/core/sources";
-import { EMPTY_STATE } from "../src/core/storage";
+import { parseSyncScores } from "../src/core/sync";
 import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SourceIdentity, type SyncResult } from "../src/syncTypes";
 import type { CatalogChart } from "../src/types";
 import { browserLauncher, type BrowserLauncher } from "./browser";
@@ -249,11 +248,8 @@ export class JpSourceManager {
         operation.session = undefined;
       }
       signal.throwIfAborted();
-      const { state, report } = importSourcePayload(payload, source, EMPTY_STATE, charts);
-      if (report.parsedScores > 0 && report.invalidEntries === report.parsedScores) {
-        throw new SyncError("INVALID_RESPONSE", "来源返回的成绩字段无法识别，本次未更新成绩。");
-      }
-      const result = { source, records: Object.values(state.scores), report, connection: structuredClone(slot.connection) };
+      const { records, report } = parseSyncScores(payload, source, charts, "jp");
+      const result = { source, records, report, connection: structuredClone(slot.connection) };
       const workspace = await mergeSync(result);
       slot.saved = store.save(source, { ...slot.saved, lastSuccessAt: new Date().toISOString() });
       slot.connection = connectionFor(source, slot.saved);

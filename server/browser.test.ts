@@ -18,9 +18,13 @@ describe("dedicated browser launcher", () => {
     mocks.launch.mockResolvedValue(fake.value);
     const launcher = createBrowserLauncher();
     await launcher.open("/private/tmp/machun-test-only", "https://example.com/login", false);
-    expect(mocks.launch).toHaveBeenLastCalledWith("/private/tmp/machun-test-only", expect.objectContaining({ headless: true }));
+    expect(mocks.launch).toHaveBeenLastCalledWith("/private/tmp/machun-test-only", expect.objectContaining({
+      headless: true, viewport: { width: 1150, height: 820 },
+    }));
     await launcher.open("/private/tmp/machun-test-only", "https://example.com/login", true);
-    expect(mocks.launch).toHaveBeenLastCalledWith("/private/tmp/machun-test-only", expect.objectContaining({ headless: false }));
+    expect(mocks.launch).toHaveBeenLastCalledWith("/private/tmp/machun-test-only", expect.objectContaining({
+      headless: false, viewport: null,
+    }));
     expect(fake.page.goto).toHaveBeenCalledTimes(2);
   });
 
@@ -28,7 +32,10 @@ describe("dedicated browser launcher", () => {
     const fake = context();
     mocks.launch.mockRejectedValueOnce(new Error("Executable doesn't exist at test-browser")).mockResolvedValueOnce(fake.value);
     await browserLauncher.open("/private/tmp/machun-test-only", "https://example.com/login", true);
-    expect(mocks.launch).toHaveBeenLastCalledWith("/private/tmp/machun-test-only", expect.objectContaining({ channel: "chrome", headless: false }));
+    expect(mocks.launch).toHaveBeenLastCalledWith("/private/tmp/machun-test-only", expect.objectContaining({
+      channel: "chrome", headless: false, viewport: null,
+    }));
+    if (process.platform === "darwin") expect(mocks.launch.mock.lastCall?.[1].chromiumSandbox).toBe(true);
     expect(fake.page.goto).toHaveBeenCalledWith("https://example.com/login", { waitUntil: "domcontentloaded" });
   });
 

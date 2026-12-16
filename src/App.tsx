@@ -135,6 +135,7 @@ function App({ initial, initialNotice }: AppProps) {
         return;
       }
       const result = await generateB30Png(data, {
+        coverRevision: covers.revision,
         nickname: workspace.snapshot.exportNickname || sourceSync.connections.lxns.identity?.label,
       });
       if (version !== imageGeneration.current.version) return;

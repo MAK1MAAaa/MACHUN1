@@ -37,6 +37,10 @@ final class MachunCoverStore {
         }
     }
 
+    func cachedSources(filenames: Set<String>) -> [String] {
+        Array(filenames.intersection(cached))
+    }
+
     func status(filenames: Set<String>) -> [String: Any] {
         var result: [String: Any] = [
             "state": state,

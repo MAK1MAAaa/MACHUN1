@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { catalog } from "../src/core/catalog";
-import { DIFFICULTIES } from "../src/types";
+import { getRegionCatalog } from "../src/core/regionCatalog";
+import { DIFFICULTIES, type WorkspaceRegion } from "../src/types";
 import { SourceManager } from "./manager";
 import { LxnsProvider } from "./providers/lxns";
 import type { SavedSource, SourceStore } from "./store";
 
-function setup() {
+function setup(region?: WorkspaceRegion) {
   let saved: SavedSource = { binding: null, lastAttemptAt: null, lastSuccessAt: null };
   const store: SourceStore = {
     initialize: async () => {},
@@ -13,7 +14,8 @@ function setup() {
     save: async (_source, next) => { saved = structuredClone(next); },
   };
   const fetcher = vi.fn<typeof fetch>();
-  const manager = new SourceManager({ store, lxns: new LxnsProvider(fetcher) });
+  const charts = region && new Map(getRegionCatalog(region).charts.map(chart => [`${chart.id}:${chart.difficulty}`, chart]));
+  const manager = new SourceManager({ store, lxns: new LxnsProvider(fetcher), charts, region });
   return { manager, store, fetcher };
 }
 
@@ -22,6 +24,20 @@ function reply(data: unknown) {
 }
 
 describe("local LXNS manager", () => {
+  it("skips JP removals and WORLD'S END in an LXNS sync without masking a new chart", async () => {
+    const { manager, fetcher } = setup("jp");
+    const player = { friend_code: 1234 };
+    const scores = [[2542, 3], [2542, 2], [1007, 3], [2494, 2], [8249, 5], [999999, 3]]
+      .map(([id, level_index]) => ({ id, level_index, score: 1_000_000 }));
+    fetcher.mockResolvedValueOnce(reply(player)).mockResolvedValueOnce(reply(player)).mockResolvedValueOnce(reply(scores));
+    await manager.initialize();
+    await manager.bind("fake-token");
+    const result = await manager.sync();
+    expect(result.records).toEqual([]);
+    expect(result.report).toMatchObject({ parsedScores: 6, skippedScores: 5, unknownCharts: 1, invalidEntries: 0 });
+    await manager.close();
+  });
+
   it("keeps the token local, persists renamed player details on sync, and clears the binding on unbind", async () => {
     const { manager, store, fetcher } = setup();
     await manager.initialize();

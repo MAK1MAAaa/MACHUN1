@@ -71,7 +71,7 @@ export function applyWorkspaceAction(
     }
     case 'import': {
       if (!isRegionImportSource(input.source, region) || !validImportSize(input.raw) || typeof input.filename !== 'string' || input.filename.length > 512) invalid();
-      const result = importSourceFile(input.raw, input.source, state, charts, input.filename);
+      const result = importSourceFile(input.raw, input.source, state, charts, input.filename, region);
       const { parsedScores, invalidEntries } = result.report;
       if (parsedScores === invalidEntries && (region === 'jp' || invalidEntries > 0)) invalid('文件中没有可识别的成绩。');
       return { state: result.state, report: result.report, notice: `导入完成：新增 ${result.report.importedScores}，更新 ${result.report.updatedScores}，跳过 ${result.report.skippedScores + result.report.invalidEntries + result.report.unknownCharts}。` };

@@ -333,10 +333,10 @@ async function collectB50(api: OtogameApi): Promise<ScoreCandidate[]> {
     const difficulty = record?.difficulty;
     const score = record?.score;
     if (!record || (!musicId && !name)
-      || typeof difficulty !== "number" || !Number.isInteger(difficulty) || difficulty < 0 || difficulty > 4
+      || typeof difficulty !== "number" || !Number.isInteger(difficulty) || difficulty < 0 || difficulty > 5
       || typeof score !== "number" || !Number.isInteger(score) || score < 0 || score > 1_010_000) throw invalidResponse();
     return { ...(musicId ? { musicId } : {}), music: { name }, difficulty, score, ...readScoreAchievements(record, score) };
-  });
+  }).filter(score => score.difficulty !== 5);
 }
 
 function readPage(value: unknown, page: number): { entries: unknown[]; totalPage: number; total: number } {

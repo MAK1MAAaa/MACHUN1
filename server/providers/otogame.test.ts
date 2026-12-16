@@ -85,7 +85,7 @@ describe("Otogame browser provider", () => {
     const base = { music: { music_id: 2537, name: "GIGA BLAST" }, difficulty: 3, score: 1_007_571, rating: 1710 };
     const recent = { music: { musicId: "3410", name: "Newest" }, difficulty: 4, score: 1_009_500, is_all_justice: true };
     const { session, gameRequests, fetch } = setup(path => path === "game/chunithm/rating"
-      ? { data: { base_rating_list: [base], new_rating_list: [recent], next_rating_list: [recent], new_next_rating_list: [base] } }
+      ? { data: { base_rating_list: [base, play("WORLD'S END", 200, 5)], new_rating_list: [recent], next_rating_list: [recent], new_next_rating_list: [base] } }
       : undefined);
     await expect(otogameProvider.fetchScores(session, identity, undefined, "b50")).resolves.toEqual([
       { musicId: "2537", music: { name: "GIGA BLAST" }, difficulty: 3, score: 1_007_571 },
@@ -108,6 +108,7 @@ describe("Otogame browser provider", () => {
   it.each([
     { baseRatingList: [] },
     { baseRatingList: [], newRatingList: [{ music: { name: "Invalid" }, difficulty: 3, score: 1_010_001 }] },
+    { baseRatingList: [], newRatingList: [play("Invalid", 200, 6)] },
     { baseRatingList: [], newRatingList: Array(21).fill(play("overflow", 1)) },
   ])("rejects malformed B50 responses without using partial scores", async data => {
     const { session } = setup(path => path === "game/chunithm/rating" ? { data } : undefined);
