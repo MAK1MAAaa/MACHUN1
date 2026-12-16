@@ -319,7 +319,7 @@ describe("records section", () => {
     expect(expanded).toContain('收起筛选<span class="records-filter-count">3</span>');
   });
 
-  it("keeps the complete song title on an accessible details button while score entry is disabled", () => {
+  it("keeps the cover and complete song title available for details while score entry is disabled", () => {
     const chart = catalog.reduce((longest, current) => current.title.length > longest.title.length ? current : longest);
     const record: SingleRating = {
       id: chart.id, title: chart.title, difficulty: chart.difficulty, constant: chart.constant,
@@ -339,6 +339,10 @@ describe("records section", () => {
     expect(detailsButton).toContain('aria-haspopup="dialog"');
     expect(detailsButton).toContain(`>${escapedTitle}</button>`);
     expect(detailsButton).not.toContain("disabled");
+    const coverButton = html.match(/<button\b[^>]*class="cover-image record-cover"[^>]*>/)?.[0];
+    expect(coverButton).toContain(`aria-label="打开歌曲详情：${escapedTitle}"`);
+    expect(coverButton).toContain('aria-haspopup="dialog"');
+    expect(coverButton).not.toContain("disabled");
     expect(html.match(/disabled="">(?:修改分数|删除)<\/button>/g)).toHaveLength(2);
     expect(html).not.toContain("record-title-copy");
     expect(record).toEqual(original);

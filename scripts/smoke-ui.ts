@@ -1730,7 +1730,9 @@ async function verifyRegionSwitch(page: Page, origin: string) {
     const chartDetails = details.locator(`.song-details-${chart.difficulty.toLowerCase()}`);
     assert.equal(await chartDetails.getByLabel(`${chart.difficulty} 成绩`, { exact: true }).textContent(), formatScore(score));
     assert.equal(await details.getByText(formatScore(otherScore), { exact: true }).count(), 0);
-    assert.equal(await chartDetails.locator('time').getAttribute('datetime'), releaseDate);
+    const date = details.locator('.song-details-metadata time');
+    assert.equal(await date.getAttribute('datetime'), releaseDate);
+    assert.equal(await date.textContent(), releaseDate.replaceAll('-', '/'));
     assert.equal(await chartDetails.locator('.song-details-designer bdi').textContent(),
       region === '国服' ? chart.noteDesigner : jpChart.noteDesigner);
     await details.getByRole('button', { name: '关闭歌曲详情', exact: true }).click();
@@ -1911,7 +1913,7 @@ async function verifyBasicFilter(page: Page) {
   assert.equal(await row.locator('[data-label="定数"]').textContent(), basicConstant);
   assert.equal(await row.locator('[data-label="Rating"]').textContent(), basicRating);
 
-  await row.getByRole('button', { name: `查看歌曲详情：${basic.title}`, exact: true }).click();
+  await row.locator('.record-cover').click();
   const details = page.getByRole('dialog', { name: basic.title });
   await details.waitFor();
   assert.equal(await details.locator('.song-details-bas .score-combo-fc').count(), 1);
@@ -1966,9 +1968,10 @@ async function verifyOpenSongDetails(page: Page) {
   }
   const ultDetails = details.locator('.song-details-ult');
   assert.equal(await ultDetails.locator('[aria-label="ULT 定数"]').textContent(), newSong.ultConstant);
-  const time = ultDetails.locator(`time[datetime="${newSong.releaseDate}"]`);
-  await time.waitFor();
-  assert.equal(await time.textContent(), newSong.releaseDate);
+  const time = details.locator('.song-details-metadata > div:nth-child(2) time');
+  assert.equal(await time.getAttribute('datetime'), newSong.releaseDate);
+  assert.equal(await time.textContent(), newSong.releaseDate.replaceAll('-', '/'));
+  assert.equal(await details.locator('.song-details-charts time').count(), 0);
   assert(await ultDetails.evaluate(element => element.scrollWidth <= element.clientWidth));
   await details.getByRole('textbox', { name: '个人别名', exact: true }).waitFor();
   await details.getByRole('button', { name: '保存个人别名', exact: true }).waitFor();
@@ -1991,7 +1994,9 @@ async function verifyNewSongDetails(page: Page) {
   await verifySongDetailsCardLayout(page, details);
   for (const difficulty of ['EXP', 'MAS', 'ULT']) {
     const chart = requiredChart(catalog.charts.find(c => c.id === newSong.id && c.difficulty === difficulty));
-    await details.getByRole('button', { name: `${difficulty} 容错计算` }).click();
+    const tolerance = details.getByRole('button', { name: `${difficulty} 容错计算` });
+    assert.equal(await tolerance.textContent(), '容错');
+    await tolerance.click();
     const calculator = page.getByRole('dialog', { name: `${newSong.title} ${difficulty} 容错计算` });
     await calculator.getByText(`${formatScore(chart.notes.total)} NOTES`, { exact: true }).waitFor();
     await calculator.getByRole('button', { name: '指定小 J' }).click();
@@ -2036,7 +2041,8 @@ async function verifySongDetailsCardLayout(page: Page, details: Locator) {
         const bounds = card.getBoundingClientRect();
         const summary = card.querySelector('.song-details-chart-summary')!.getBoundingClientRect();
         const score = card.querySelector('.song-details-score')!.getBoundingClientRect();
-        const date = card.querySelector('.song-details-release-date')!.getBoundingClientRect();
+        const constant = card.querySelector('.song-details-constant')!.getBoundingClientRect();
+        const result = card.querySelector('.song-details-chart-info')!.getBoundingClientRect();
         const credit = card.querySelector('.song-details-designer bdi');
         const lines = credit ? Array.from(credit.getClientRects()) : [];
         const badges = Array.from(card.querySelectorAll('.score-badge'), badge => {
@@ -2044,19 +2050,17 @@ async function verifySongDetailsCardLayout(page: Page, details: Locator) {
           const range = document.createRange();
           range.selectNodeContents(badge);
           const text = range.getBoundingClientRect();
-          return { box, fits: date.right <= box.left + 1 && box.right <= bounds.right + 1
+          return { box, fits: summary.right <= box.left + 1 && box.right <= bounds.right + 1 && score.bottom <= box.top + 1
             && lines.every(line => line.top >= box.bottom || line.bottom <= box.top || line.right <= box.left + 1)
             && text.left >= box.left - 1 && text.right <= box.right + 1 };
         });
-        const firstBadge = badges[0]?.box;
         return {
           height: bounds.height,
+          constantRight: constant.right - bounds.left,
           fits: card.scrollWidth <= card.clientWidth + 1 && summary.right <= score.left + 1
             && score.right <= bounds.right + 1 && badges.every(badge => badge.fits),
-          scoreAlignment: firstBadge ? Math.abs(summary.top + summary.height / 2 - score.top - score.height / 2) : 0,
-          badgeAlignment: firstBadge ? Math.abs(date.top + date.height / 2 - firstBadge.top - firstBadge.height / 2) : 0,
-          summaryOffset: summary.top - bounds.top,
-          dateOffset: date.top - bounds.top,
+          resultHeight: result.height,
+          scoreAlignment: Math.abs(summary.top + summary.height / 2 - result.top - result.height / 2),
           badgeWidths: badges.map(badge => badge.box.width),
         };
       }));
@@ -2065,13 +2069,13 @@ async function verifySongDetailsCardLayout(page: Page, details: Locator) {
       const badgeWidths = layout.flatMap(card => card.badgeWidths);
       assert(badgeWidths.every(width => Math.abs(width - badgeWidths[0]) < 1),
         `song details badge widths differ at ${size.width}px`);
+      for (const card of layout.slice(0, 2)) {
+        assert(card.height - card.resultHeight <= 27, `BAS or ADV reserves too much space at ${size.width}px`);
+      }
       for (const card of layout) {
         assert(card.fits, `song details contents overlap or overflow at ${size.width}px`);
-        assert(Math.abs(card.height - first.height) < 1
-          && Math.abs(card.summaryOffset - first.summaryOffset) < 1 && Math.abs(card.dateOffset - first.dateOffset) < 1,
-        `song details rows differ between cards at ${size.width}px`);
-        assert(card.scoreAlignment < 1 && card.badgeAlignment < 1,
-          `song details score or badge rows misalign at ${size.width}px`);
+        assert(Math.abs(card.constantRight - first.constantRight) < 1, `constants misalign at ${size.width}px`);
+        assert(card.scoreAlignment < 1, `song details score block misaligns at ${size.width}px`);
       }
     }
   } finally {
@@ -2410,6 +2414,7 @@ async function verifyChartPreview(page: Page) {
   await expandRecord(page, key);
   await button(`查看歌曲详情：${chart.title}`).first().click();
   await button('预览 MAS 谱面').waitFor();
+  assert.equal(await button('预览 MAS 谱面').textContent(), '谱面');
   assert.equal(await button('预览 ULT 谱面').count(), 0);
   assert.equal(ranges.length, 0);
   await button('预览 MAS 谱面').click();
@@ -2855,7 +2860,7 @@ try {
   console.log('PASS: CN migrates only LXNS scores, hides manual score entry and filters, imports LXNS files, and persists after SQLite restart');
   console.log('PASS: custom export nicknames persist by region and override LXNS in B30 PNGs until cleared, with a guest fallback');
   console.log('PASS: LXNS token binding, score sync and JSON import of all five chart difficulties, including ULT 15.0 with its release date');
-  console.log('PASS: song details card heights and badge widths match, with aligned rows and no overflow down to 320px');
+  console.log('PASS: song details use compact BAS and ADV rows, aligned constants and equal badge widths down to 320px');
   console.log('PASS: difficulty-specific level options, stale filter reset and current 15+ constants on desktop and mobile');
   console.log('PASS: constant-table filters update immediately, clear an empty constant selection, and export the current table on desktop and mobile');
   console.log('PASS: title header and filters align from 320px through desktop; progress, trophy previews and achieved covers still update');

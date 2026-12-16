@@ -48,14 +48,11 @@ function watchTileLayout(update: () => void) {
   };
 }
 
-function RecordCover({ chart, tile = false }: { chart: CatalogChart; tile?: boolean }) {
+function RecordCoverImage({ chart }: { chart: CatalogChart }) {
   const revision = useContext(CoverRevisionContext);
   const url = coverImageUrl(chart.coverUrl, revision);
-  return <span className={`cover-image ${tile ? "record-tile-cover" : "record-cover"}`} data-title={tile ? chart.title : undefined} aria-hidden="true">
-    {tile && <span className="record-tile-difficulty" style={{ backgroundColor: CONSTANT_TABLE_DIFFICULTY_COLORS[chart.difficulty] }}>{chart.difficulty}</span>}
-    {url && <img key={url} src={url} alt="" crossOrigin="anonymous" loading="lazy" decoding="async"
-      onError={event => { event.currentTarget.style.opacity = "0"; }} />}
-  </span>;
+  return url ? <img key={url} src={url} alt="" crossOrigin="anonymous" loading="lazy" decoding="async"
+    onError={event => { event.currentTarget.style.opacity = "0"; }} /> : null;
 }
 
 function RecordTile({ row: { chart, record }, showRating, expanded, onToggle }: {
@@ -70,7 +67,10 @@ function RecordTile({ row: { chart, record }, showRating, expanded, onToggle }: 
     aria-label={`${chart.title}，${chart.difficulty} ${chart.constant?.toFixed(1) ?? getChartLevel(chart) ?? ""}，${record ? metric + " " + (value ?? "未知") : "未游玩"}`}
     aria-expanded={expanded} aria-controls={expanded ? "record-tile-details" : undefined}
     onClick={event => onToggle(event.currentTarget)}>
-    <RecordCover chart={chart} tile />
+    <span className="cover-image record-tile-cover" data-title={chart.title} aria-hidden="true">
+      <span className="record-tile-difficulty" style={{ backgroundColor: CONSTANT_TABLE_DIFFICULTY_COLORS[chart.difficulty] }}>{chart.difficulty}</span>
+      <RecordCoverImage chart={chart} />
+    </span>
     <strong key={metric} className={`record-tile-value${showRating ? " rating-cell" : ""}`}
       data-tier={showRating && record?.rating != null ? ratingTier(record.rating) : undefined}>{value ?? "—"}</strong>
   </button>;
@@ -386,7 +386,10 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
             <tr key={chartKey(chart)}>
               <td className="records-song-cell">
                 <div className="record-song-cell">
-                  <RecordCover chart={chart} />
+                  <button type="button" className="cover-image record-cover" aria-haspopup="dialog"
+                    aria-label={`打开歌曲详情：${chart.title}`} onClick={() => onOpenSong(chart)}>
+                    <RecordCoverImage chart={chart} />
+                  </button>
                   <span className="record-song-info">
                     <button
                       type="button"
