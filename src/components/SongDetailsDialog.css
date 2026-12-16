@@ -112,18 +112,20 @@
   overflow-wrap: anywhere;
 }
 .song-details-metadata > div:last-child dd { font-family: var(--font-numeric); }
+.song-details-release-date {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font: 600 0.72rem/1.3 var(--font-numeric);
+  white-space: nowrap;
+}
 
-.song-details-charts { display: grid; grid-auto-rows: 1fr; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.song-details-charts { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
 .song-details-chart {
-  --badge-line-height: 19px;
-
   display: grid;
-  grid-template-areas: "summary score" "info info";
   grid-template-columns: max-content minmax(0, 1fr);
-  grid-template-rows: auto minmax(var(--badge-line-height), auto);
-  align-content: start;
-  align-items: start;
-  gap: 4px 8px;
+  align-items: center;
+  gap: 6px 8px;
   padding: 12px 18px;
   border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--chart-accent) 12%, transparent);
@@ -136,7 +138,6 @@
 .song-details-mas { --chart-accent: var(--purple); }
 .song-details-ult { --chart-accent: var(--ultima); }
 .song-details-chart-summary {
-  grid-area: summary;
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -148,15 +149,8 @@
   font-weight: 800;
   letter-spacing: 0.04em;
 }
-.song-details-level {
-  color: var(--text-secondary);
-  font-family: var(--font-numeric);
-  font-size: 0.75rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
 .song-details-constant,
-.song-details-score {
+.song-details-chart-info {
   font-family: var(--font-numeric);
   font-size: 1.15rem;
   font-weight: 800;
@@ -164,19 +158,21 @@
   line-height: 1.3;
   white-space: nowrap;
 }
-.song-details-score {
-  grid-area: score;
-  justify-self: end;
+.song-details-constant {
+  width: 4ch;
+  text-align: right;
 }
 .song-details-chart-info {
-  grid-area: info;
-  line-height: var(--badge-line-height);
+  display: grid;
+  justify-items: end;
+  row-gap: 4px;
 }
-/* Let long credits use the full line once they clear the last badge. */
+/* Reserve just the score and badge rows on BAS and ADV, even when unplayed. */
+:is(.song-details-bas, .song-details-adv) .song-details-chart-info {
+  grid-template-rows: 1.3em minmax(19px, auto);
+}
 .song-details-chart-info .score-badges {
-  float: right;
-  max-width: calc(100% - 134px);
-  margin-left: 8px;
+  max-width: 100%;
   justify-content: flex-end;
 }
 .song-details-chart-info .score-badge {
@@ -185,27 +181,19 @@
   /* Fit CATASTROPHY, including the badge's padding and border. */
   width: calc(11ch + 14px);
 }
-.song-details-release-date {
-  display: block;
-  width: max-content;
-  color: var(--muted);
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: var(--badge-line-height);
-  white-space: nowrap;
-}
-.song-details-release-date time { font-family: var(--font-numeric); }
 .song-details-designer {
-  margin-top: 4px;
-  padding-left: 32px;
-  text-indent: -32px;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  line-height: 1.45;
   color: var(--text-secondary);
   font-size: 0.78rem;
   font-weight: 700;
   overflow-wrap: anywhere;
 }
+.song-details-designer bdi { text-wrap: balance; }
 .song-details-designer > span {
-  margin-right: 8px;
+  flex: none;
   color: var(--muted);
   font-size: 0.75rem;
   font-weight: 600;
@@ -213,15 +201,12 @@
 
 .song-details-preview-row {
   display: flex;
-  clear: both;
+  grid-column: 1 / -1;
   gap: 8px;
   align-items: center;
   justify-content: space-between;
-  padding-top: 5px;
 }
-.song-details-preview-row .song-details-designer { min-width: 0; margin-top: 0; }
-.song-details-preview-row:has(button + button) { flex-wrap: wrap; }
-.song-details-chart-actions { display: flex; flex: none; gap: 8px; margin-left: auto; }
+.song-details-chart-actions { display: flex; flex: none; gap: 8px; }
 .song-details-preview {
   display: inline-flex;
   flex: none;
@@ -311,11 +296,12 @@
   .song-details-metadata { margin: 14px 0; padding-block: 10px; }
   .song-details-metadata > div { font-size: clamp(0.72rem, 3.25vw, 0.83rem); }
   .song-details-chart { padding: 10px 12px; }
+  .song-details-preview { min-width: 44px; padding-inline: 6px; gap: 4px; justify-content: center; }
 }
 
 @media (max-width: 360px) {
   .song-details-chart-actions:has(button + button) svg { display: none; }
   .song-details-chart { column-gap: 6px; padding-inline: 10px; }
   .song-details-chart-summary { gap: 6px; }
-  .song-details-constant, .song-details-score { font-size: 1rem; }
+  .song-details-constant, .song-details-chart-info { font-size: 1rem; }
 }

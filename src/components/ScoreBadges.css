@@ -36,17 +36,6 @@
     linear-gradient(110deg, #f472b6, #fbbf24 25%, #34d399 50%, #38bdf8 75%, #a78bfa);
   background-size: 100% 100%, 100% 100%;
 }
-.score-badges .score-chain-fchain,
-.score-badges .score-chain-platinum {
-  color: #0369a1;
-  border-color: #7dd3fc;
-  background: #e0f2fe;
-}
-.score-badges .score-chain-gold {
-  color: #a16207;
-  border-color: #fcd34d;
-  background: #fef9c3;
-}
 .score-badges .score-clear-failed {
   color: #64748b;
   border-color: #cbd5e1;
