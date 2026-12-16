@@ -134,7 +134,7 @@ export function SongDetailsDialog({ region, chart, charts, scores, aliases, pers
                 <span className="song-details-score" aria-label={`${difficulty} 成绩`}>
                   {record && formatScore(record.score)}
                 </span>
-                {record && <ScoreBadges record={record} />}
+                {record && <ScoreBadges record={record} hideFullChain />}
               </div>
               {TOLERANCE_DIFFICULTIES.includes(difficulty) && (
                 <div className="song-details-preview-row">

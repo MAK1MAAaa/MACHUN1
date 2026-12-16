@@ -60,6 +60,21 @@ it("keeps the score for an unknown constant without inventing absent charts or a
   expect(html).not.toContain("song-details-release-date");
 });
 
+it.each(["fchain", "gold", "platinum"] as const)("hides %s in song details while keeping the grade and combo", fullChain => {
+  const chart = catalogByKey.get("2537:MAS")!;
+  const record: SingleRating = {
+    id: chart.id, title: chart.title, difficulty: chart.difficulty, constant: chart.constant, rating: 17.1,
+    score: 1_009_806, combo: "aj", fullChain, source: "rin", updatedAt: "2026-11-01T00:00:00.000Z",
+  };
+  const html = renderToStaticMarkup(createElement(SongDetailsDialog, {
+    region: "cn", chart, charts: [chart], scores: { [`${chart.id}:MAS`]: record }, aliases: [], onClose: vi.fn(),
+  }));
+  expect(html).toContain("评级 SSS+");
+  expect(html).toContain("score-combo-aj");
+  expect(html).not.toContain("FCHAIN");
+  expect(html).not.toContain("score-chain-");
+});
+
 it("distinguishes a missing credit from an absent chart and skips BAS and ADV", () => {
   const chart = catalogByKey.get("2537:MAS")!;
   const charts = getSongCharts(chart.id).map(c => c.difficulty === "MAS" ? { ...c, noteDesigner: undefined } : c);

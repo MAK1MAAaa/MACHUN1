@@ -1949,6 +1949,7 @@ async function importNewSong(page: Page, settings: Locator) {
     assert.equal(record?.source, 'lxns');
     assert.equal(record.score, newSong.scores[index]);
   }
+  assert.equal(saved[`${newSong.id}:ADV`].fullChain, 'gold');
   assert.equal(saved[newUltKey].constant, 15.0);
   assert.equal(saved[newUltKey].rating, 17.0);
   assert.equal(saved[newUltKey].combo, 'aj');
@@ -1990,7 +1991,7 @@ async function verifyNewSongDetails(page: Page) {
   await ult.getByRole('button', { name: `查看歌曲详情：${newSong.title}` }).click();
   const details = await verifyOpenSongDetails(page);
   assert.deepEqual(await details.locator('.song-details-adv .score-badge').allTextContents(),
-    ['S+', 'CATASTROPHY', '金 FCHAIN']);
+    ['S+', 'CATASTROPHY']);
   await verifySongDetailsCardLayout(page, details);
   for (const difficulty of ['EXP', 'MAS', 'ULT']) {
     const chart = requiredChart(catalog.charts.find(c => c.id === newSong.id && c.difficulty === difficulty));
