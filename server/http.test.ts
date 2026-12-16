@@ -349,10 +349,13 @@ describe("local HTTP boundary", () => {
     const covers = new CoverCache(coverDirectory, [{ id: "2746", coverUrl }], fetcher);
     const { send } = await setup({ covers });
     try {
+      expect(JSON.parse((await send("/api/covers/cached")).text)).toEqual([]);
+      expect(fetcher).not.toHaveBeenCalled();
       expect(await send("/api/covers/jacket.jpg")).toMatchObject({
         status: 200, text: Buffer.from(jpeg).toString(), headers: { "content-type": "image/jpeg" },
       });
       expect(await readFile(join(coverDirectory, "2746.jpg"))).toEqual(Buffer.from(jpeg));
+      expect(JSON.parse((await send("/api/covers/cached?region=jp")).text)).toEqual(["jacket.jpg"]);
       expect((await send("/api/covers/jacket.jpg?region=jp")).status).toBe(200);
       expect((await send("/api/covers/other.jpg")).status).toBe(404);
       expect((await send("/api/covers/2746.png")).status).toBe(404);

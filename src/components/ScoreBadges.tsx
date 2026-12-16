@@ -1,15 +1,15 @@
-import { scoreGrade } from "../core/rating";
-import { CLEAR_LABELS, COMBO_DESCRIPTIONS, COMBO_LABELS } from "../core/scoreAchievements";
+import { scoreBadges } from "../core/scoreBadges";
 import type { SingleRating } from "../types";
 import "./ScoreBadges.css";
 
 export function ScoreBadges({ record }: { record: Pick<SingleRating, "score" | "combo" | "clear"> }) {
-  const grade = scoreGrade(record.score);
   return (
     <span className="score-badges" aria-label="评级与达成标记">
-      <span className={`score-badge score-grade${record.score >= 1_000_000 ? " score-grade-high" : ""}`} title={`评级 ${grade}`}>{grade}</span>
-      {record.combo && <span className={`score-badge score-combo-${record.combo}`} title={COMBO_DESCRIPTIONS[record.combo]}>{COMBO_LABELS[record.combo]}</span>}
-      {!record.combo && record.clear && <span className={`score-badge score-clear-${record.clear}`} title={`通关状态 ${CLEAR_LABELS[record.clear]}`}>{CLEAR_LABELS[record.clear]}</span>}
+      {scoreBadges(record).map(({ className, label, title, colors: { color, border, background } }) => (
+        <span key={className} className={`score-badge ${className}`} title={title}
+          style={{ color, borderColor: border, background: typeof background === "string"
+            ? background : `linear-gradient(110deg, ${background.join(", ")})` }}>{label}</span>
+      ))}
     </span>
   );
 }

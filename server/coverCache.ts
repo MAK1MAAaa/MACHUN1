@@ -137,6 +137,15 @@ export class CoverCache {
     return this.snapshot();
   }
 
+  async cachedSources(): Promise<string[]> {
+    await (this.initialScan ??= this.scan());
+    const names: string[] = [];
+    for (const [name, source] of this.sources) {
+      if (source.filenames.some(filename => this.cached.has(filename))) names.push(name);
+    }
+    return names;
+  }
+
   async start(): Promise<CoverDownloadStatus> {
     await (this.initialScan ??= this.scan());
     if (this.shutdown.signal.aborted) throw new SyncError("SHUTTING_DOWN", "服务正在关闭。", 503);

@@ -248,6 +248,9 @@ export function createIosApiFetch(call: typeof callIos = callIos, region: Worksp
         case 'POST /api/sources/lxns/sync':
           result = await sourceOperation(sync);
           break;
+        case 'GET /api/covers/cached':
+          result = await call('covers.cached', coverParams);
+          break;
         case 'GET /api/covers/status':
           result = await call('covers.status', coverParams);
           break;

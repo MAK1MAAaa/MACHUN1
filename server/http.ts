@@ -23,7 +23,7 @@ interface RegionServices {
 }
 
 export interface HttpOptions extends RegionServices {
-  covers?: Pick<CoverCache, "status" | "start" | "image">;
+  covers?: Pick<CoverCache, "status" | "cachedSources" | "start" | "image">;
   regions?: Partial<Record<WorkspaceRegion, () => RegionServices>>;
   distDirectory?: string;
   additionalOrigins?: string[];
@@ -89,9 +89,9 @@ export function createAppServer(options: HttpOptions) {
         if (request.headers["x-machun-request"] !== "1") throw new SyncError("FORBIDDEN", "缺少本地请求标记。", 403);
       };
       if (path.startsWith("/api/covers/") && options.covers) {
-        if (path === "/api/covers/status") {
+        if (path === "/api/covers/status" || path === "/api/covers/cached") {
           if (method !== "GET") throw new SyncError("METHOD_NOT_ALLOWED", "不支持该请求方法。", 405);
-          json(response, 200, await options.covers.status());
+          json(response, 200, path === "/api/covers/cached" ? await options.covers.cachedSources() : await options.covers.status());
           return;
         }
         if (path === "/api/covers/download") {

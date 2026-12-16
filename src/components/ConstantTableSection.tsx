@@ -75,6 +75,7 @@ export function ConstantTableSection({ scores, onOpenSong, active = true, initia
   onOpenSong: (chart: CatalogChart) => void;
   active?: boolean;
 }) {
+  const coverRevision = useContext(CoverRevisionContext);
   const confirmedCharts = useMemo(() => catalog.filter(chart => chart.constant !== null), [catalog]);
   const [filters, setFilters] = useState<ConstantTableFilters>(() => initialView
     ? restoreConstantFilters(confirmedCharts, initialView.filters) : DEFAULT_CONSTANT_TABLE_FILTERS);
@@ -140,7 +141,7 @@ export function ConstantTableSection({ scores, onOpenSong, active = true, initia
     const version = ++generation.current.version;
     setExporting(true); setExportError(null);
     try {
-      const result = await generateConstantTablePng(groups, { showScores, filters });
+      const result = await generateConstantTablePng(groups, { showScores, filters, coverRevision });
       if (version !== generation.current.version) return;
       const file = createDownloadResource(result.blob, result.filename);
       imageExportRef.current?.dispose(); imageExportRef.current = file;

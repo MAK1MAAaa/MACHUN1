@@ -77,12 +77,13 @@ final class MachunNativeServices {
             }
             let token = try params["token"].map(verifiedToken) ?? keychain.read()
             return try await requestLxns(scores: scores, token: token)
-        case "covers.status", "covers.start":
+        case "covers.status", "covers.cached", "covers.start":
             guard let filenames = params["filenames"] as? [String], filenames.count <= 10_000,
                   filenames.allSatisfy(covers.supports) else {
                 throw MachunServiceError("曲绘下载请求无效。")
             }
             let requested = Set(filenames)
+            if operation == "covers.cached" { return covers.cachedSources(filenames: requested) }
             return operation == "covers.status" ? covers.status(filenames: requested) : covers.start(filenames: requested)
         case "chartPreview.index":
             let index = chartDirectory.appendingPathComponent("index.json")

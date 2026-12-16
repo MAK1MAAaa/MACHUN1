@@ -65,6 +65,9 @@ function createTestPhone() {
         if (params.token === null) keychain.delete(region);
         else keychain.set(region, params.token as string);
         return true;
+      case 'covers.cached':
+        coverRequests.push({ operation, params });
+        return ['9ed72f77163e7346.jpg'];
       case 'covers.status':
       case 'covers.start':
         coverRequests.push({ operation, params });
@@ -133,6 +136,8 @@ describe('iOS workspace', () => {
     expect(jpStart).toEqual({ operation: 'covers.start', params: jpStatus.params });
     expect(cnStart).toEqual(jpStart);
     expect(phone.coverRequests).toHaveLength(4);
+    expect(await (await jp('/api/covers/cached?region=jp')).json()).toEqual(['9ed72f77163e7346.jpg']);
+    expect(phone.coverRequests[4]).toEqual({ operation: 'covers.cached', params: jpStatus.params });
   });
 
   it('uses a separate workspace and chart index for MATE and confines the three browser sources to JP', async () => {

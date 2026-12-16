@@ -193,8 +193,20 @@ describe("constant table PNG", () => {
     expect(texts.map(text => text.text)).toContain("NO COVER");
   });
 
-  it("stops the whole cover queue at its deadline instead of waiting once per remaining URL", async () => {
+  it("loads cached covers first without changing the chart order or dropping the cache revision", async () => {
+    const fetchIndex = vi.fn(async () => Response.json(["7.jpg", "6.jpg"]));
+    vi.stubGlobal("fetch", fetchIndex);
+    const entries = Array.from({ length: 8 }, (_, i) => entry(String(i), "MAS", undefined, true, `https://otoge-db.net/chunithm/jacket/${i}.jpg`));
+    const original = entries.slice();
+    await generateConstantTablePng(group(entries), { ...options(), coverRevision: 3 });
+    expect(fetchIndex).toHaveBeenCalledTimes(1);
+    expect(imageUrls).toEqual([6, 7, 0, 1, 2, 3, 4, 5].map(i => `/api/covers/${i}.jpg?v=3`));
+    expect(entries).toEqual(original);
+  });
+
+  it.each(["missing", "stalled"])("keeps the queue order and deadline with a %s cache index", async mode => {
     vi.useFakeTimers(); imageMode = "pending";
+    vi.stubGlobal("fetch", async () => mode === "missing" ? new Response(null, { status: 404 }) : new Promise(() => {}));
     // Stubbed window timers must use the fake clock installed above.
     vi.stubGlobal("window", { setTimeout, clearTimeout });
     const entries = Array.from({ length: 60 }, (_, index) => entry(String(index), "MAS", undefined, true, `https://otoge-db.net/chunithm/jacket/${index}.jpg`));
@@ -202,7 +214,7 @@ describe("constant table PNG", () => {
     await vi.advanceTimersByTimeAsync(21_000);
     const result = await pending;
     expect(result.missingCovers).toBe(60);
-    expect(imageUrls.length).toBeGreaterThan(0);
+    expect(imageUrls[0]).toBe("/api/covers/0.jpg");
     expect(imageUrls.length).toBeLessThan(60);
     expect(covers()).toHaveLength(60);
   });

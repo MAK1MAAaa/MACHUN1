@@ -837,6 +837,7 @@ async function verifyB30Preview(page: Page, origin: string, viewports: ReadonlyA
   await page.keyboard.press('Escape');
   await details.waitFor({ state: 'hidden' });
   await lastCard.and(page.locator(':focus')).waitFor();
+  await verifyImageNickname(page, '神秘游客');
   await page.close();
 }
 
@@ -848,7 +849,8 @@ async function workspace(page: Page, region: 'cn' | 'jp' = 'cn'): Promise<Worksp
 
 async function verifyImageNickname(page: Page, nickname: string) {
   await selectWorkspacePanel(page, 'b30');
-  const filledSlots = await page.getByRole('list', { name: 'B30 分表预览', exact: true }).getByRole('button').count();
+  const achievements = await page.getByRole('list', { name: 'B30 分表预览', exact: true })
+    .locator('.b30-preview-achievement').allTextContents();
   const canvas = await page.evaluateHandle(() => {
     const labels: string[] = [];
     let badgeCount = 0;
@@ -882,8 +884,12 @@ async function verifyImageNickname(page: Page, nickname: string) {
       return png.naturalWidth > 0;
     }));
     assert(await canvas.evaluate(({ labels }, name) => labels.includes(name), nickname), `expected B30 PNG to show ${nickname}`);
-    const badgeCount = await canvas.evaluate(audit => audit.badgeCount());
-    assert(badgeCount >= filledSlots && badgeCount <= filledSlots * 2, `unexpected result badge count for ${filledSlots} scores: ${badgeCount}`);
+    const labels = await canvas.evaluate(audit => audit.labels);
+    assert(!labels.includes('CHUNITHM'), 'the version should appear only once in the export header');
+    assert.equal(labels.filter(label => label === 'EMPTY SLOT').length, B30_SIZE - achievements.length);
+    const marks = achievements.flatMap(achievement => achievement.split(' · '));
+    assert.deepEqual(labels.filter(label => marks.includes(label)), marks);
+    assert.equal(await canvas.evaluate(audit => audit.badgeCount()), 0, 'export should draw labels without badge images');
     await verifyCloseButton(preview.getByRole('button', { name: '关闭图片预览' }));
     await preview.getByRole('button', { name: '关闭图片预览', exact: true }).click();
   } finally {

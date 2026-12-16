@@ -14,12 +14,15 @@ import {
   type ConstantTableGroup,
 } from "./constantTable";
 import { scoreGrade } from "./rating";
-import { catalog, CATALOG_DISPLAY_NAME } from "./catalog";
+import { catalog } from "./catalog";
 import { getAvailableChartConstants } from "./recordsView";
-import { coverImageUrl } from "./coverUrls";
+import { drawSparkles, gradientFill, waitForFonts } from "./exportCanvas";
+import { loadExportCovers } from "./exportCovers";
+import { exportVersionName } from "./exportBrand";
 
 export interface ConstantTablePngOptions {
   showScores: boolean;
+  coverRevision?: number;
   filters: ConstantTableFilters;
 }
 
@@ -50,58 +53,6 @@ function fitText(context: CanvasRenderingContext2D, text: string, width: number)
   return `${characters.join("")}…`;
 }
 
-async function waitForFonts(): Promise<void> {
-  if (!document.fonts) return;
-  await new Promise<void>(resolve => {
-    const timeout = window.setTimeout(resolve, 3000);
-    const finish = () => { window.clearTimeout(timeout); resolve(); };
-    document.fonts.ready.then(finish, finish);
-  });
-}
-
-function loadCover(url: string, timeoutMs: number): Promise<HTMLImageElement | null> {
-  const localUrl = coverImageUrl(url);
-  if (!localUrl) return Promise.resolve(null);
-  return new Promise(resolve => {
-    const image = new Image();
-    let settled = false;
-    const finish = (loaded: HTMLImageElement | null) => {
-      if (settled) return;
-      settled = true;
-      window.clearTimeout(timeout);
-      image.onload = image.onerror = null;
-      if (!loaded) image.src = "";
-      resolve(loaded);
-    };
-    const timeout = window.setTimeout(() => finish(null), timeoutMs);
-    image.crossOrigin = "anonymous";
-    image.decoding = "async";
-    image.onload = () => {
-      if (!image.naturalWidth || !image.naturalHeight) { finish(null); return; }
-      if (typeof image.decode === "function") image.decode().then(() => finish(image), () => finish(null));
-      else finish(image);
-    };
-    image.onerror = () => finish(null);
-    image.src = localUrl;
-  });
-}
-
-async function loadCovers(groups: readonly ConstantTableGroup[]): Promise<Map<string, HTMLImageElement | null>> {
-  const urls = [...new Set(groups.flatMap(group => group.entries.map(entry => entry.chart.coverUrl)).filter(Boolean))];
-  const images = new Map<string, HTMLImageElement | null>();
-  const deadline = Date.now() + COVER_DEADLINE_MS;
-  let cursor = 0;
-  const worker = async () => {
-    while (cursor < urls.length) {
-      const url = urls[cursor++];
-      const remaining = deadline - Date.now();
-      images.set(url, remaining > 0 ? await loadCover(url, Math.min(8000, remaining)) : null);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(6, urls.length) }, worker));
-  return images;
-}
-
 function cover(context: CanvasRenderingContext2D, entry: ConstantTableEntry, image: HTMLImageElement | null | undefined, x: number, y: number, size: number, withScore: boolean): void {
   context.fillStyle = CONSTANT_TABLE_DIFFICULTY_COLORS[entry.chart.difficulty];
   context.fillRect(x, y, size, size);
@@ -127,19 +78,6 @@ function cover(context: CanvasRenderingContext2D, entry: ConstantTableEntry, ima
   context.restore();
 }
 
-function gradientFill(
-  context: CanvasRenderingContext2D,
-  colors: readonly string[],
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-): CanvasGradient {
-  const gradient = context.createLinearGradient(x, y, x + width, y + height);
-  colors.forEach((color, index) => gradient.addColorStop(index / (colors.length - 1), color));
-  return gradient;
-}
-
 function scoreLayerBackground(context: CanvasRenderingContext2D, entry: ConstantTableEntry, x: number, y: number, width: number, height: number): string | CanvasGradient {
   const style = CONSTANT_TABLE_SCORE_STYLES[constantTableScoreTier(entry.record)];
   return style.gradient ? gradientFill(context, style.gradient, x, y, width, height) : style.background;
@@ -152,55 +90,6 @@ function lampLayerBackground(context: CanvasRenderingContext2D, entry: ConstantT
   if (lamp === "ajc") return gradientFill(context, CONSTANT_TABLE_AJC_COLORS, x, y, width, height);
   if (lamp === "unplayed") return "#f1f5f9";
   return "#ffffff";
-}
-
-function drawFourPointStar(
-  context: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  outerR: number,
-  innerR: number,
-  fill: string,
-): void {
-  context.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const angle = (Math.PI / 4) * i - Math.PI / 2;
-    const radius = i % 2 === 0 ? outerR : innerR;
-    const px = cx + Math.cos(angle) * radius;
-    const py = cy + Math.sin(angle) * radius;
-    if (i === 0) context.moveTo(px, py);
-    else context.lineTo(px, py);
-  }
-  context.closePath();
-  context.fillStyle = fill;
-  context.fill();
-}
-
-function drawSparkles(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-): void {
-  context.save();
-  context.beginPath();
-  context.rect(x, y, width, height);
-  context.clip();
-  const unit = Math.min(width, height);
-  const stars: ReadonlyArray<readonly [number, number, number, string]> = [
-    [0.11, 0.24, 0.14, "rgba(255, 255, 255, 0.92)"],
-    [0.89, 0.22, 0.13, "rgba(255, 255, 255, 0.92)"],
-    [0.15, 0.78, 0.1, "rgba(255, 255, 255, 0.76)"],
-    [0.86, 0.76, 0.11, "rgba(255, 255, 255, 0.82)"],
-    [0.24, 0.16, 0.07, "rgba(255, 255, 255, 0.65)"],
-    [0.77, 0.84, 0.07, "rgba(255, 255, 255, 0.65)"],
-  ];
-  for (const [rx, ry, rFactor, fill] of stars) {
-    const outer = Math.max(4, unit * rFactor);
-    drawFourPointStar(context, x + width * rx, y + height * ry, outer, outer * 0.32, fill);
-  }
-  context.restore();
 }
 
 function lampLayerTextColor(entry: ConstantTableEntry): string {
@@ -292,7 +181,7 @@ function drawHeader(context: CanvasRenderingContext2D, version: string, filters:
 /** Render every supplied entry in its existing group order; never trim rows to fit. */
 export async function generateConstantTablePng(groups: readonly ConstantTableGroup[], options: ConstantTablePngOptions): Promise<GeneratedConstantTablePng> {
   const constants = validateConstantTableSelection(options.filters, getAvailableChartConstants(catalog, options.filters));
-  const version = CATALOG_DISPLAY_NAME.replace("中二节奏 ", "中二节奏");
+  const version = exportVersionName();
   const count = groups.reduce((sum, group) => sum + group.entries.length, 0);
   if (!count) throw new Error("没有可导出的谱面，请调整筛选条件。");
   if (groups.length > constants.length || count > 5000 || groups.some(group => !constants.includes(group.constant))) throw new Error("定数表内容超出范围，请调整筛选条件。");
@@ -308,7 +197,11 @@ export async function generateConstantTablePng(groups: readonly ConstantTableGro
   const canvas = document.createElement("canvas");
   let images = new Map<string, HTMLImageElement | null>();
   try {
-    const [, covers] = await Promise.all([waitForFonts(), loadCovers(groups)]);
+    const urls = groups.flatMap(group => group.entries.map(entry => entry.chart.coverUrl));
+    const [, covers] = await Promise.all([
+      waitForFonts(),
+      loadExportCovers(urls, { revision: options.coverRevision, timeoutMs: 8_000, deadlineMs: COVER_DEADLINE_MS }),
+    ]);
     images = covers;
     canvas.width = Math.floor(WIDTH * scale);
     canvas.height = Math.floor(logicalHeight * scale);
