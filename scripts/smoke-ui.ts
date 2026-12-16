@@ -1998,10 +1998,21 @@ async function verifyNewSongDetails(page: Page) {
     await tolerance.click();
     const calculator = page.getByRole('dialog', { name: `${newSong.title} ${difficulty} 容错计算` });
     await calculator.getByText(`${formatScore(chart.notes.total)} NOTES`, { exact: true }).waitFor();
+    const limits = calculator.getByRole('table', { name: 'ATTACK 容错上限' });
+    assert.deepEqual(await limits.getByRole('columnheader').allTextContents(), ['目标', 'ATK 上限']);
+    if (difficulty === 'ULT') assert.deepEqual(await limits.getByRole('cell').allTextContents(), ['2–3', '9–10']);
     await calculator.getByRole('button', { name: '指定小 J' }).click();
     await calculator.getByRole('spinbutton').fill('0');
     await calculator.getByText('1,010,000', { exact: true }).waitFor();
-    await calculator.getByRole('table', { name: '固定 MISS 后的 ATTACK 上限' }).waitFor();
+    assert.equal(await calculator.getByRole('table').count(), 1);
+    assert.doesNotMatch(await calculator.innerText(), /MISS|混合容错/);
+    if (difficulty === 'ULT') {
+      assert.deepEqual(await limits.getByRole('cell').allTextContents(), ['4', '10']);
+      await calculator.getByRole('spinbutton').fill('217');
+      assert.equal(await limits.getByRole('cell').first().innerText(), '0');
+      await calculator.getByRole('button', { name: '增加小 J' }).click();
+      assert.equal(await limits.getByRole('cell').first().innerText(), '已超限');
+    }
     await page.keyboard.press('Escape');
     await calculator.waitFor({ state: 'hidden' });
     assert(await details.isVisible());
@@ -2012,7 +2023,10 @@ async function verifyNewSongDetails(page: Page) {
   const table = records.getByRole('group', { name: '谱面容错表' });
   assert.equal(await table.getByRole('button').count(), 3);
   assert(await table.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
-  await table.getByRole('button', { name: `计算 ${newSong.title} ULT 容错` }).click();
+  const ultRow = table.getByRole('button', { name: `计算 ${newSong.title} ULT 容错` });
+  assert.doesNotMatch(await table.innerText(), /MISS/);
+  assert.equal(await ultRow.getAttribute('aria-description'), '小 J 22–65，SSS ATTACK 上限 9–10，SSS+ ATTACK 上限 2–3');
+  await ultRow.click();
   await page.getByRole('button', { name: '关闭容错计算' }).click();
   await toggle.click();
   assert.equal(await records.getByRole('searchbox').inputValue(), newSong.title);

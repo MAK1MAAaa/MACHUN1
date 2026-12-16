@@ -39,15 +39,15 @@
 
 ## SSS 和 SSS+ 容错计算
 
-在「全部成绩」打开「容错表」，可以搜索、筛选并对比两服的红谱（EXP）、紫谱（MAS）和黑谱（ULT）。点选一张谱面，或从歌曲详情打开「容错计算」，即可查看达到 **SSS（1,007,500）** 和 **SSS+（1,009,000）** 允许的失误数。无需导入成绩或安装谱面包。
+在「全部成绩」打开「容错表」，可搜索、筛选并对比当前区服的红谱（EXP）、紫谱（MAS）和黑谱（ULT）。点选一张谱面，或在歌曲详情中点「容错」，即可查看达到 **SSS（1,007,500）** 和 **SSS+（1,009,000）** 最多允许的 ATTACK（ATK）次数。无需导入成绩或安装谱面包。
 
 | 容错表 | AJ 区间 | 指定小 J |
 | :---: | :---: | :---: |
-| ![对比 Unwelcome School 的红、紫、黑谱](docs/previews/mobile-tolerance.png) | ![黑谱按 AJ 参考分预留 22 至 65 个小 J](docs/previews/mobile-tolerance-aj.png) | ![预留 40 个小 J 后的 ATTACK 和 MISS 组合](docs/previews/mobile-tolerance-mixed.png) |
+| ![对比 Unwelcome School 的红、紫、黑谱](docs/previews/mobile-tolerance.png) | ![黑谱按 AJ 参考分预留 22 至 65 个小 J](docs/previews/mobile-tolerance-aj.png) | ![预留 40 个小 J 后的 ATK 上限](docs/previews/mobile-tolerance-custom.png) |
 
-「AJ 区间」按 1,009,700–1,009,900 估算小 J（JUSTICE）数量。表中「仅 ATTACK」和「仅 MISS」是两种独立情况，**上限不能相加**。两种失误都有时，切换到「指定小 J」，按 MISS 数查「混合容错」。
+「AJ 区间」按 1,009,700–1,009,900 的参考分估算小 J（JUSTICE）数量，给出 ATK 上限范围。切换到「指定小 J」可输入具体数量，查看对应的 ATK 上限。两种方式均假设没有 MISS。
 
-例如《Unwelcome School》ULT 有 2,173 个判定。预留 40 个小 J，AJ 参考分为 1,009,815。要保住 SSS+，没有 MISS 时最多可以出 3 个 ATTACK，已有 1 个 MISS 时还可以出 1 个 ATTACK。
+例如《Unwelcome School》ULT 有 2,173 个判定。预留 40 个小 J 后，AJ 参考分为 1,009,815，保住 SSS 最多允许 9 个 ATK，保住 SSS+ 最多允许 3 个 ATK。
 
 两服共 6,487 张红、紫、黑谱，其中 6,484 张已收录物量。其余 3 张日服 EXP 可手动输入物量，仅本次计算有效。
 

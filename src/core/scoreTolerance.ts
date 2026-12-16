@@ -12,7 +12,6 @@ export function formatToleranceRange(min: number, max: number) {
 // All deductions are counted in JUSTICE units. Round only the final score.
 const JUSTICE_LOSS = 10_000;
 const ATTACK_COST = 51;
-const MISS_COST = 101;
 
 export function ajScore(total: number, justice: number): number {
   return SCORE_MAX - Math.ceil(JUSTICE_LOSS * justice / total);
@@ -30,11 +29,10 @@ export function justiceRange(total: number) {
   };
 }
 
-export function scoreTolerance(total: number, justice: number, misses = 0) {
-  function limits(target: number) {
-    const remaining = justiceBudget(total, target) - justice - MISS_COST * misses;
-    if (remaining < 0) return null;
-    return { attack: Math.floor(remaining / ATTACK_COST), miss: Math.floor(remaining / MISS_COST) };
+export function scoreTolerance(total: number, justice: number) {
+  function attackLimit(target: number): number | null {
+    const remaining = justiceBudget(total, target) - justice;
+    return remaining < 0 ? null : Math.floor(remaining / ATTACK_COST);
   }
-  return { sss: limits(SSS_SCORE_MINIMUM), sssPlus: limits(SSS_PLUS_SCORE_MINIMUM) };
+  return { sss: attackLimit(SSS_SCORE_MINIMUM), sssPlus: attackLimit(SSS_PLUS_SCORE_MINIMUM) };
 }
