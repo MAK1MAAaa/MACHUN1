@@ -1468,24 +1468,22 @@ async function verifyRecordsCardLayout(page: Page) {
       }
       const badgeWidths = await Promise.all([
         verifyRecordBadgeWidths(cards.locator('.score-badges .score-badge:visible'),
-          desktop ? ['S+', 'SSS', 'CLEAR', 'CATASTROPHY', '金 FCHAIN'] : ['S+', 'CATASTROPHY', '金 FCHAIN']),
+          desktop ? ['S+', 'SSS', 'CLEAR', 'CATASTROPHY'] : ['S+', 'CATASTROPHY']),
         verifyRecordBadgeWidths(cards.locator('.records-source-cell .score-source'), ['国服']),
       ]);
-      const badgeRows = await cards.locator('.score-badges:visible').evaluateAll((strips, desktop) => strips.map(strip => {
+      const badgeRows = await cards.locator('.score-badges:visible').evaluateAll(strips => strips.map(strip => {
         const row = strip.closest('tr')!.getBoundingClientRect();
         const group = strip.getBoundingClientRect();
         const badges = Array.from(strip.querySelectorAll('.score-badge'), badge => badge.getBoundingClientRect());
-        const firstLine = desktop ? badges.slice(0, 2) : badges;
         return {
           count: badges.length,
           fits: badges.every(box => box.left >= Math.max(group.left, row.left) - 1
-            && box.right <= Math.min(group.right, row.right) + 1 && box.bottom <= Math.min(group.bottom, row.bottom) + 1)
-            && firstLine.every(box => Math.abs(box.top - badges[0].top) <= 1)
-            && (!desktop || badges.length < 3 || badges[2].top >= badges[0].bottom - 1),
+            && box.right <= Math.min(group.right, row.right) + 1 && box.bottom <= Math.min(group.bottom, row.bottom) + 1
+            && Math.abs(box.top - badges[0].top) <= 1),
         };
-      }), desktop);
-      assert(badgeRows.some(row => row.count === 3) && badgeRows.every(row => row.fits),
-        `record badges should fit ${desktop ? 'two per row in the score column' : 'on one row, including all three badges'} at ${width}px`);
+      }));
+      assert(badgeRows.some(row => row.count === 2) && badgeRows.every(row => row.count <= 2 && row.fits),
+        `record badges should fit on one row with at most two badges at ${width}px`);
       if (desktop) {
         assert(await page.getByRole('columnheader', { name: '歌曲' }).isVisible(), 'wide records use a table');
         await verifyRecordBadgeWidths(cards.locator('.records-difficulty-cell .diff-tag'), DIFFICULTIES);

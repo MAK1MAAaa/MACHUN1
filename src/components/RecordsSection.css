@@ -348,7 +348,7 @@
 
 .records-browser .records-score-cell .score-badges { margin-top: 5px; }
 .records-browser .records-score-cell .score-badges .score-badge {
-  /* Fit CATASTROPHY and keep all three badges on one line at 320px. */
+  /* Fit CATASTROPHY without widening the score column. */
   width: var(--records-score-badge-width);
   flex: none;
   justify-content: center;
@@ -699,7 +699,6 @@
   }
   .records-browser .records-rating-cell .rating-cell { margin-inline-start: auto; }
   .records-browser .records-score-cell .score-badges {
-    /* The third badge can use the space below Rating. */
     width: max-content;
     flex-wrap: nowrap;
   }

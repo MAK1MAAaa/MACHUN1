@@ -297,7 +297,8 @@ describe("records section", () => {
     expect(html).toContain('data-tier="rainbow">16.9000</strong>');
     expect(html).toContain('title="评级 SSS+"');
     expect(html).toContain('score-combo-aj');
-    expect(html).toContain('score-chain-platinum');
+    expect(html).not.toContain('score-chain-');
+    expect(html).not.toContain('FCHAIN');
     expect(html).toContain('score-source rin');
     expect(html).not.toContain('data-label="排名"');
   });

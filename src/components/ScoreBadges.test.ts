@@ -13,13 +13,12 @@ describe("score clear badges", () => {
     expect(html).toContain(">SS</span>");
   });
 
-  it("gives combo lamps precedence while retaining chain and grade", () => {
-    const html = renderToStaticMarkup(createElement(ScoreBadges, {
-      record: { score: 1_009_000, combo: "aj", clear: "absolute", fullChain: "gold" },
-    }));
+  it("gives combo lamps precedence and omits full chain badges", () => {
+    const record = { score: 1_009_000, combo: "aj", clear: "absolute", fullChain: "gold" } as const;
+    const html = renderToStaticMarkup(createElement(ScoreBadges, { record }));
     expect(html).toContain("score-combo-aj");
     expect(html).not.toContain("score-clear-");
-    expect(html).toContain("score-chain-gold");
+    expect(html).not.toContain("FCHAIN");
     expect(html).toContain(">SSS+</span>");
   });
 
