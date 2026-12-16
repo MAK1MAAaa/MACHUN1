@@ -53,18 +53,20 @@ function playbackPaths(chart: PreviewChart, profiles: ReturnType<typeof makeScro
   for (const p of chart.paths) {
     const fromCurve = profiles.forPoint(p);
     const toCurve = profiles.forPoint({ tick: p.end, lane: p.endLane, width: p.endWidth });
-    let { tick, lane, width } = p;
+    let { tick, lane, width, height } = p;
     const cuts = fromCurve.ticks;
     if (fromCurve === toCurve) {
       for (let i = after(cuts, tick); i < cuts.length && cuts[i] < p.end; i++) {
         const end = cuts[i], t = (end - p.tick) / (p.end - p.tick);
         const endLane = p.lane + (p.endLane - p.lane) * t;
         const endWidth = p.width + (p.endWidth - p.width) * t;
-        paths.push({ ...p, tick, lane, width, end, endLane, endWidth, fromCurve, toCurve });
-        tick = end; lane = endLane; width = endWidth;
+        const endHeight = p.height === undefined || p.endHeight === undefined
+          ? undefined : p.height + (p.endHeight - p.height) * t;
+        paths.push({ ...p, tick, lane, width, height, end, endLane, endWidth, endHeight, fromCurve, toCurve });
+        tick = end; lane = endLane; width = endWidth; height = endHeight;
       }
     }
-    paths.push({ ...p, tick, lane, width, fromCurve, toCurve });
+    paths.push({ ...p, tick, lane, width, height, fromCurve, toCurve });
   }
   return paths.sort((a, b) => a.tick - b.tick);
 }
@@ -105,27 +107,6 @@ export function makePlayback(chart: PreviewChart, scroll = false) {
 }
 
 export type Playback = ReturnType<typeof makePlayback>;
-
-export const hitDuration = 0.13;
-
-// One light per key. A ground hit and its AIR attachment often coincide,
-// and dense CRUSH streams can contain hundreds of overlapping contacts.
-export function collectHits(keys: Int32Array, data: Playback, now: number, since: number, rate: number) {
-  keys.fill(-1);
-  const { notes, noteTimes } = data;
-  const cutoff = Math.max(since, now - hitDuration * rate);
-  let remaining = keys.length;
-  for (let i = after(noteTimes, now) - 1; i >= 0 && noteTimes[i] >= cutoff; i--) {
-    const n = notes[i];
-    if (n.kind === "MINE" || (n.edge === "tail" && (n.kind === "HOLD" || n.kind === "SLIDE"))) continue;
-    const end = Math.min(keys.length, Math.round(n.lane + n.width));
-    for (let lane = Math.max(0, Math.round(n.lane)); lane < end; lane++) {
-      if (keys[lane] >= 0) continue;
-      keys[lane] = i;
-      if (--remaining === 0) return;
-    }
-  }
-}
 
 // Real-time travel is independent of transport rate. The perspective and travel
 // duration are visual approximations for this viewer, not cabinet calibration.

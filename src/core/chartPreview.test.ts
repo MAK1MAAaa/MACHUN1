@@ -67,4 +67,21 @@ describe("离线谱面时间轴", () => {
     ]);
     expect(chart.total).toBe(32);
   });
+
+  it("保留空中转折点和判定高度，纯表演段不生成音符，透明段仍保留判定", () => {
+    const chart = prepareChart(fixture([
+      ["AIR", 0, 4, 4, "TAP"],
+      ["AHD", 48, 4, 4, "CHR", 48],
+      ["ASC", 96, 4, 4, "AHD", 5, 96, 8, 4, 7.5, "DEF"],
+      ["ASD", 192, 8, 4, "ASC", 7.5, 96, 10, 4, 4, "DEF"],
+      ["ALD", 288, 6, 2, 0, 1, 2, 6, 2, 5, "DEF"],
+      ["ALD", 384, 0, 2, 24, 7, 96, 8, 6, 1, "NON"],
+    ]));
+    expect(chart.paths.map(p => [p.kind, p.height, p.endHeight])).toEqual([
+      ["ACTION", 5, 5], ["ACTION", 5, 7.5], ["ACTION", 7.5, 4], ["DECORATION", 1, 5],
+    ]);
+    expect(chart.notes.map(n => [n.tick, n.height])).toEqual([
+      [0, 5], [48, 5], [96, 5], [288, 4], [384, 7], [408, 5.5], [432, 4], [456, 2.5],
+    ]);
+  });
 });

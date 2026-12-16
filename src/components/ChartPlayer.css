@@ -188,6 +188,26 @@
   .chart-preview-dialog[data-playback="true"] .chart-preview-stats span { margin: 0; }
   .chart-preview-dialog[data-playback="true"] .chart-preview-switch { grid-area: 2 / 1 / auto / -1; }
   .chart-preview-dialog[data-playback="true"] .chart-preview-switch button { min-width: 0; font-size: 0.75rem; }
+  .chart-preview-dialog[data-playback="true"] .chart-preview-aids {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 10px;
+    margin-block: -3px 0;
+  }
+  .chart-preview-dialog[data-playback="true"] .chart-preview-aids button { justify-content: flex-start; }
+  @media (max-height: 550px) {
+    .chart-preview-dialog[data-playback="true"] .chart-preview-aids {
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0;
+    }
+    .chart-preview-dialog[data-playback="true"] .chart-preview-aids button {
+      flex-direction: column;
+      height: 34px;
+      gap: 2px;
+      font-size: 0.68rem;
+      line-height: 1.1;
+    }
+  }
   .chart-player-options {
     --focus-color: inherit;
     grid-area: 2 / 2;
@@ -299,8 +319,4 @@
 .chart-player-bpm span:last-child { grid-column: 1 / -1; color: #d1e0ec; }
 @media (min-width: 1000px), (min-width: 560px) and (min-aspect-ratio: 3/2) {
   .chart-player-controls { min-width: 0; }
-  .chart-preview-dialog[data-playback="true"] .chart-preview-aids {
-    gap: clamp(12px, 1.4vw, 20px);
-    margin-block: -3px 0;
-  }
 }

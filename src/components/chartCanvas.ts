@@ -126,9 +126,15 @@ function line(g: CanvasRenderingContext2D, x: number, y: number, u: number, v: n
 }
 
 function ribbon(g: CanvasRenderingContext2D, p: PreviewPath, unit: number, x: number, y: number, u: number, v: number) {
-  if (p.kind === "ACTION" || p.kind === "CRUSH") {
+  if (p.kind === "ACTION" || p.kind === "CRUSH" || p.kind === "DECORATION") {
     const start = x + unit * p.width / 2, finish = u + unit * p.endWidth / 2;
     const color = airLineColor(p);
+    if (p.kind === "DECORATION" && color) {
+      g.lineCap = "round";
+      line(g, start, y, finish, v, color, Math.max(1.4, unit * 0.25));
+      g.lineCap = "butt";
+      return;
+    }
     line(g, start, y, finish, v, color ?? (p.kind === "CRUSH" ? noteColors.CRUSH : airPath), unit * (p.kind === "CRUSH" ? 0.44 : 0.68));
     if (!color) line(g, start, y, finish, v, "#fee4ffcc", 1.2);
     return;
@@ -344,6 +350,7 @@ export function paintScore(canvas: HTMLCanvasElement, chart: PreviewChart, view:
       hits.push({ ...block, x: clipped, width: Math.min(x + width, left + widthPx) - clipped,
         tick: n.tick, lane, lanes: n.width });
     }
+    for (const p of paths) if (p.kind === "DECORATION") path(p);
     for (const p of paths) if (p.kind === "HOLD") path(p);
     for (const p of paths) if (p.kind === "SLIDE") path(p);
     for (const n of notes) if (!n.kind.startsWith("A") && n.kind !== "CRUSH") mark(n);

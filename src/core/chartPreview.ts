@@ -3,6 +3,9 @@ import type { ChartRow, RawChart } from "./chartCodec";
 type NoteKind = "TAP" | "EX" | "MINE" | "FLICK" | "HOLD" | "SLIDE" | "ACTION" | "CRUSH"
   | "AIR" | "AUL" | "AUR" | "ADW" | "ADL" | "ADR";
 
+// Simple AIR and AIR HOLD have no Z field. Match the usual slide height.
+const defaultAirHeight = 5;
+
 export interface PreviewNote {
   tick: number;
   lane: number;
@@ -10,11 +13,14 @@ export interface PreviewNote {
   kind: NoteKind;
   edge?: "head" | "tail";
   critical?: boolean;
+  height?: number;
 }
 
 export interface PreviewPath {
-  kind: "HOLD" | "SLIDE" | "ACTION" | "CRUSH";
+  kind: "HOLD" | "SLIDE" | "ACTION" | "CRUSH" | "DECORATION";
   airColor?: string;
+  height?: number;
+  endHeight?: number;
   tick: number;
   lane: number;
   width: number;
@@ -162,17 +168,20 @@ export function prepareChart(raw: RawChart): PreviewChart {
       const hold = kind === "HLD" || kind === "HXD";
       const end = tick + (hold ? row[4] : row[5]);
       const family = hold ? "HOLD" : "ACTION";
-      paths.push({ ...point, kind: family, end, endLane: lane, endWidth: width });
+      const height = hold ? undefined : defaultAirHeight;
+      paths.push({ ...point, kind: family, end, endLane: lane, endWidth: width, height, endHeight: height });
       if (hold || (row[4] !== "AHD" && row[4] !== "AHX")) {
-        notes.push({ ...point, kind: family, edge: "head", critical: kind === "HXD" });
+        notes.push({ ...point, kind: family, edge: "head", critical: kind === "HXD", height });
       }
-      notes.push({ ...point, tick: end, kind: family, edge: "tail" });
+      notes.push({ ...point, tick: end, kind: family, edge: "tail", height });
     } else if (kind === "ASC" || kind === "ASD" || kind === "ALD") {
       const end = tick + row[6], endLane = row[7], endWidth = row[8];
+      const height = row[5], endHeight = row[9];
       // NON hides the connecting line, not the judgments along it.
       const airColor = row[10];
       if (airColor !== "NON") {
-        paths.push({ ...point, kind: kind === "ALD" ? "CRUSH" : "ACTION", end, endLane, endWidth, airColor });
+        const family = kind !== "ALD" ? "ACTION" : row[4] === 0 ? "DECORATION" : "CRUSH";
+        paths.push({ ...point, kind: family, end, endLane, endWidth, airColor, height, endHeight });
       }
       if (kind === "ALD") {
         const spacing = row[4];
@@ -180,17 +189,17 @@ export function prepareChart(raw: RawChart): PreviewChart {
         for (let dt = 0; spacing > 0 && dt < row[6]; dt += spacing) {
           const fraction = dt / row[6];
           notes.push({ tick: tick + dt, lane: lane + (endLane - lane) * fraction,
-            width: width + (endWidth - width) * fraction, kind: "CRUSH" });
+            width: width + (endWidth - width) * fraction, height: height + (endHeight - height) * fraction, kind: "CRUSH" });
         }
       } else {
-        if (!["ASC", "ASD", "AHD", "AHX"].includes(row[4])) notes.push({ ...point, kind: "ACTION", edge: "head" });
-        if (kind === "ASD") notes.push({ tick: end, lane: endLane, width: endWidth, kind: "ACTION", edge: "tail" });
+        if (!["ASC", "ASD", "AHD", "AHX"].includes(row[4])) notes.push({ ...point, kind: "ACTION", edge: "head", height });
+        if (kind === "ASD") notes.push({ tick: end, lane: endLane, width: endWidth, kind: "ACTION", edge: "tail", height: endHeight });
       }
     } else if (kind === "TAP" || kind === "CHR" || kind === "MNE" || kind === "FLK") {
       const type = kind === "CHR" ? "EX" : kind === "MNE" ? "MINE" : kind === "FLK" ? "FLICK" : kind;
       notes.push({ ...point, kind: type });
     } else if (kind === "AIR" || kind === "AUL" || kind === "AUR" || kind === "ADW" || kind === "ADL" || kind === "ADR") {
-      notes.push({ ...point, kind });
+      notes.push({ ...point, kind, height: defaultAirHeight });
     }
   }
 
