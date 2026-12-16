@@ -41,7 +41,6 @@ export function ScoreToleranceTable({ rows, onOpen }: {
         {targets.map(({ grade, score }) => (
           <span className="tolerance-pair" key={grade}>
             <b>{grade} <small>{formatScore(score)}</small></b>
-            <span>ATK 上限</span>
           </span>
         ))}
       </div>

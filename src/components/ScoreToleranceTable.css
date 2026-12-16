@@ -55,17 +55,20 @@
 .tolerance-justice { font-size: 0.96rem; color: var(--text-secondary); }
 .tolerance-limits { display: contents; }
 .tolerance-pair {
-  display: grid;
+  display: flex;
   align-items: center;
+  justify-content: center;
   min-height: 39px;
   border-left: 1px solid var(--line-soft);
 }
 .tolerance-pair b { color: #995200; }
 .tolerance-pair:last-child b, .tolerance-limits .tolerance-pair:last-child { color: var(--cyan); }
-.tolerance-head .tolerance-pair { row-gap: 3px; font-size: 0.73rem; border-color: var(--line); }
-.tolerance-head b { font: 800 1rem var(--font-numeric); }
+.tolerance-head .tolerance-pair { min-height: 24px; border-color: var(--line); }
+.tolerance-head b { font: 800 1rem var(--font-numeric); white-space: nowrap; }
 .tolerance-head small { font-size: 0.74rem; }
-.tolerance-row small, .tolerance-row .tolerance-pair b { display: none; }
+.tolerance-justice small, .tolerance-row .tolerance-pair b { display: none; }
+.tolerance-pair > span { display: flex; align-items: baseline; gap: 4px; }
+.tolerance-limits small { font-size: 0.66rem; font-weight: 700; color: var(--muted); }
 .tolerance-unknown { grid-column: 2 / -2; color: var(--cyan); font: 700 0.84rem var(--font-sans); }
 .tolerance-empty { padding: 32px 0; text-align: center; color: var(--muted); }
 
@@ -78,11 +81,10 @@
   .tolerance-track strong { font-size: 0.9rem; }
   .tolerance-info { font-size: 0.66rem; gap: 5px; }
   .tolerance-justice { text-align: right; font-size: 0.9rem; }
-  .tolerance-row small, .tolerance-row .tolerance-pair b { display: block; }
+  .tolerance-justice small, .tolerance-row .tolerance-pair b { display: block; }
   .tolerance-justice small { margin-bottom: 3px; font: 700 0.68rem var(--font-sans); color: var(--muted); }
   .tolerance-limits { display: grid; grid-area: 2 / 1 / 3 / -1; grid-template-columns: 1fr 1fr; gap: 6px; }
   .tolerance-limits .tolerance-pair {
-    display: flex;
     justify-content: space-between;
     padding: 6px clamp(8px, 3vw, 14px);
     min-height: 34px;
@@ -93,6 +95,4 @@
   }
   .tolerance-limits .tolerance-pair:last-child { background: var(--cyan-soft); }
   .tolerance-pair b { font-size: 0.92em; }
-  .tolerance-pair > span { display: flex; align-items: baseline; gap: 4px; }
-  .tolerance-pair small { font-size: 0.66rem; font-weight: 700; color: var(--muted); }
 }
