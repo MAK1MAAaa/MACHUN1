@@ -383,6 +383,26 @@ describe('iOS JP browser sources', () => {
     otogame: { data: { old_rating_list: [{ song_id: songId, difficulty: 'MAS', score, full_combo: 'alljustice' }] } },
   };
 
+  it('reports only unrecognized charts after merging historical Rin scores on iOS', async () => {
+    const phone = createTestPhone();
+    phone.portalIdentities.set('rin', identity);
+    const client = createSyncClient(createIosApiFetch(phone.bridgeFor('jp'), 'jp'));
+    const rows = [
+      ...[8171, 8224, 8269, 8249, 8263, 8241, 8278].map(id => [id, 5]),
+      [417, 4], [417, 3], [2039, 2], [2226, 3], [12, 3], [2009, 2],
+      [2497, 2], [2498, 2], [2490, 3], [2496, 3],
+    ].map(([musicId, level]) => ({ musicId, level, scoreMax: 1_000_000 }));
+    phone.portalScores.set('rin', { userMusicDetailList: rows });
+    const skipped = await client.sync('rin');
+    expect(skipped.report).toMatchObject({ parsedScores: 17, skippedScores: 17, unknownCharts: 0, invalidEntries: 0 });
+    expect(skipped.workspace?.state.scores).toEqual({});
+
+    phone.portalScores.set('rin', { userMusicDetailList: [...rows, detail, { ...detail, musicId: 999999 }] });
+    const mixed = await client.sync('rin');
+    expect(mixed.report).toMatchObject({ importedScores: 1, skippedScores: 17, unknownCharts: 1, invalidEntries: 0 });
+    expect(mixed.workspace?.state.scores[key]?.score).toBe(score);
+  });
+
   it('merges an Oto B50 update while retaining prior achievements and scores outside the list', async () => {
     const phone = createTestPhone();
     phone.portalIdentities.set('otogame', identity);

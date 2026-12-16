@@ -15,7 +15,7 @@
 - **「同步 B50」需要帝企鹅权限**。该接口只读取旧曲 B30 和新曲 N20，跳过候补和游玩历史，保留表外成绩。权限不足时不会自动切换到「同步全部」。
 - **「同步全部」** 逐页读取游玩历史。没有帝企鹅权限，或需要补齐其他谱面和达成标记时，可选择此方式。
 
-落雪同步和文件导入会优先匹配当前区服的谱面。已确认下架或停用的历史谱面若在当前区服不可用，会计入跳过，其他未知谱面仍提示未匹配。
+同步和文件导入只收录 BAS 至 ULT，自动跳过 WORLD’S END。各来源优先匹配当前区服可用的谱面。日服的落雪、MuNET、Rin服和大饼共用[历史下架曲目表](../src/data/jp/retired-songs.json)，落雪还会跳过已确认停用的谱面。其他查不到的谱面仍提示「未匹配」，分数或难度格式异常的记录会提示「无效」。
 
 国服与日服各自保存来源绑定、同步记录和成绩，并使用当前区服的定数计算 Rating。解绑会清除对应的 Token 或网页登录会话，已合并的成绩仍可浏览。成绩导入支持 BAS、ADV、EXP、MAS、ULT，单文件最大 **10 MB**。
 
@@ -147,6 +147,8 @@ pnpm catalog:refresh 24000 2026-12-06
 刷新时下载当前曲表，并按指定日期截止。复现已有快照时，可在日期后传入留存的 `songs.json` 和 `aliases.json`。更新后运行测试，并重新构建及启动工作台。[开发与验证](local.md#开发与验证)
 
 国服快照的 `retiredChartKeys` 按歌曲 ID 和难度记录下架谱面，初始记录来自落雪 22000、23000 和 24000 三版曲表。后续刷新会保留历史记录，补入消失或停用的谱面，并移除重新上线的谱面。
+
+日服历史下架曲目取自 OTOGE DB 和 chuni-penguin。按[清单](../src/data/jp/retired-songs.json)中的两个来源下载快照后，运行 `node scripts/refresh-jp-retired.mjs music-ex-deleted.json songs.json` 重新生成。脚本排除日服当前仍可游玩的曲目，并核对最近一次更新的下架记录。
 
 国服刷新时一并读取落雪的 `note_designer`。日服可运行 `node scripts/refresh-jp-designers.mjs` 从 [ChuniSupport](https://docs.chunisupport.net/api/songs/) 单独更新署名，也可在命令末尾传入已保存的 `songs.json`。脚本核对曲目 ID、曲名和难度，将缺少署名的谱面列入[日服快照](../src/data/jp/catalog-sources.json)的 `noteDesignerSource.missing`，保留现有定数和配信日期。
 

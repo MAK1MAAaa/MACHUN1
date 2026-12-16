@@ -20,7 +20,9 @@ export function createBrowserLauncher(): BrowserLauncher {
       let context;
       const options = {
         headless: !visible,
-        viewport: { width: 1150, height: 820 },
+        // Manual verification needs the real window size and display pixel ratio.
+        viewport: visible ? null : { width: 1150, height: 820 },
+        ...(visible && process.platform === "darwin" ? { chromiumSandbox: true } : {}),
         acceptDownloads: false,
         timeout: 30_000,
       };

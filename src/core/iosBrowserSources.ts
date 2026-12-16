@@ -3,8 +3,7 @@ import type { WorkspaceResult } from '../accountTypes';
 import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SourceIdentity, type SyncResult } from '../syncTypes';
 import type { CatalogChart } from '../types';
 import type { callIos } from './iosBridge';
-import { importSourcePayload } from './sources';
-import { EMPTY_STATE } from './storage';
+import { parseSyncScores } from './sync';
 
 type History = Pick<SourceConnection, 'lastAttemptAt' | 'lastSuccessAt'> & { identity: SourceIdentity };
 type Histories = Partial<Record<BrowserSource, History>>;
@@ -143,11 +142,8 @@ export function createIosBrowserSources(
         const currentIdentity = await portal<SourceIdentity | null>('identity', source);
         if (!currentIdentity) throw new SyncError('AUTH_REQUIRED', '请重新登录该来源。', 401);
         requireIdentity(currentIdentity, identity);
-        const { state, report } = importSourcePayload(payload, source, EMPTY_STATE, charts);
-        if (report.parsedScores > 0 && report.invalidEntries === report.parsedScores) {
-          throw new SyncError('INVALID_RESPONSE', '来源返回的成绩字段无法识别，本次未更新成绩。');
-        }
-        const result = { source, records: Object.values(state.scores), report, connection: structuredClone(slot.connection) };
+        const { records, report } = parseSyncScores(payload, source, charts, 'jp');
+        const result = { source, records, report, connection: structuredClone(slot.connection) };
         const workspace = await merge(result);
         Object.assign(slot.connection, { status: 'ready', lastSuccessAt: new Date().toISOString() });
         // The scores have committed even if updating the sync history fails.

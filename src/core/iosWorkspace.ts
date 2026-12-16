@@ -9,9 +9,8 @@ import { catalogCoverFilename } from './catalogCoverFilename';
 import { calculateChartRating } from './rating';
 import { getRegionCatalog } from './regionCatalog';
 import { workspaceRegion, type WorkspaceRegion } from './regions';
-import { importSourcePayload } from './sources';
 import { EMPTY_STATE } from './storage';
-import { mergeSyncResult } from './sync';
+import { mergeSyncResult, parseSyncScores } from './sync';
 import { applyWorkspaceAction, mergeLegacyWorkspace, parseLegacyWorkspace, validateWorkspaceAction, type WorkspaceMutation } from './workspaceActions';
 
 type StorageKey = 'workspace' | 'source';
@@ -167,12 +166,9 @@ export function createIosApiFetch(call: typeof callIos = callIos, region: Worksp
     await write('source', connection);
     // An empty transport token makes the native request read the existing Keychain item.
     const { identity, scores } = await lxns.fetchScores('', connection.identity);
-    const { state, report } = importSourcePayload(scores, SYNC_SOURCE, EMPTY_STATE, charts);
-    if (report.parsedScores > 0 && report.invalidEntries === report.parsedScores) {
-      throw new SyncError('INVALID_RESPONSE', '来源返回的成绩字段无法识别，本次未更新成绩。');
-    }
-    const result: SyncResult = { source: SYNC_SOURCE, records: Object.values(state.scores), report, connection };
-    const workspace = await changeWorkspace(state => mergeSyncResult(state, result, charts));
+    const { records, report } = parseSyncScores(scores, SYNC_SOURCE, charts, region);
+    const result: SyncResult = { source: SYNC_SOURCE, records, report, connection };
+    const workspace = await changeWorkspace(state => mergeSyncResult(state, result, charts, region));
     Object.assign(connection, { status: 'ready', identity, lastSuccessAt: new Date().toISOString() });
     // Score commit stays authoritative if writing sync history fails and the operation is retried.
     await write('source', connection).catch(() => undefined);
@@ -180,7 +176,7 @@ export function createIosApiFetch(call: typeof callIos = callIos, region: Worksp
   }
 
   const browserSources = region === 'jp'
-    ? createIosBrowserSources(call, charts, result => changeWorkspace(state => mergeSyncResult(state, result, charts)))
+    ? createIosBrowserSources(call, charts, result => changeWorkspace(state => mergeSyncResult(state, result, charts, region)))
     : undefined;
 
   return async (input, init) => {
