@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { after, hitDuration, makeChangeCue, makePlayback, playbackTime, scrollSpeeds, type Transport } from "../core/chartPlayback";
+import { after, makeChangeCue, makePlayback, playbackTime, scrollSpeeds, type Transport } from "../core/chartPlayback";
 import type { PreviewChart } from "../core/chartPreview";
 import { formatSpeed } from "../core/chartScroll";
 import { clock } from "./chartCanvas";
@@ -15,6 +15,7 @@ export interface PlaybackCursor {
 export interface PlaybackSettings {
   speed: number;
   wall: number;
+  airHeight: boolean;
   rate: number;
 }
 
@@ -30,10 +31,6 @@ interface Props {
   onSettings: (value: PlaybackSettings) => void;
   onTempo: (bpm: number) => void;
   children: ReactNode;
-}
-
-interface PlayerTransport extends Transport {
-  finalHit?: { at: number; from: number };
 }
 
 const speeds = scrollSpeeds.map(s => <option key={s} value={s}>{s === 20 ? "SONIC" : s.toFixed(2)}</option>);
@@ -78,7 +75,7 @@ export function ChartPlayer({ chart, mirror, scrollMode, bpmMode, cursor, settin
   const scroll = scrollMode !== "off";
   const data = useMemo(() => makePlayback(chart, scroll), [chart, scroll]);
   const { duration, measures } = data;
-  const { speed, wall, rate } = settings;
+  const { speed, wall, rate, airHeight } = settings;
   const background = useRef<HTMLCanvasElement>(null);
   const foreground = useRef<HTMLCanvasElement>(null);
   const tempoCue = useRef<CueUpdate | null>(null);
@@ -87,7 +84,7 @@ export function ChartPlayer({ chart, mirror, scrollMode, bpmMode, cursor, settin
   const track = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLDivElement>(null);
   const playButton = useRef<HTMLButtonElement>(null);
-  const [transport, setTransport] = useState<PlayerTransport>(() => ({
+  const [transport, setTransport] = useState<Transport>(() => ({
     from: Math.min(duration, cursor.current.seconds),
     since: cursor.current.playing ? performance.now() : null, rate,
   }));
@@ -182,11 +179,7 @@ export function ChartPlayer({ chart, mirror, scrollMode, bpmMode, cursor, settin
       const now = Math.max(lastDraw, timestamp);
       lastDraw = now;
       const current = playbackTime(transport, now, duration);
-      // Only the key lights fade after the last judgment. The clock and controls
-      // have already stopped, and seeking or replaying drops this effect.
-      const hit = transport.finalHit;
-      const fade = hit ? Math.max(0, now - hit.at) / 1000 : 0;
-      painter.current?.(current + fade * rate, speed, mirror, hit?.from ?? (playing ? transport.from : Infinity), rate);
+      painter.current?.(current, speed, mirror, airHeight);
       cursor.current.seconds = current;
       cursor.current.measure = Math.max(0, after(measures, current) - 1);
       cursor.current.playing = playing && current < duration;
@@ -220,10 +213,9 @@ export function ChartPlayer({ chart, mirror, scrollMode, bpmMode, cursor, settin
         setTime(current);
       }
       if (playing && current >= duration) {
-        setTransport({ from: duration, since: null, rate,
-          finalHit: transport.from < duration ? { at: now, from: transport.from } : undefined });
+        setTransport({ from: duration, since: null, rate });
       }
-      return cursor.current.playing || (hit && fade < hitDuration);
+      return cursor.current.playing;
     }
     render.current = draw;
     function tick(timestamp?: number) {
@@ -231,7 +223,7 @@ export function ChartPlayer({ chart, mirror, scrollMode, bpmMode, cursor, settin
     }
     tick();
     return () => cancelAnimationFrame(frame);
-  }, [chart, data, cursor, duration, measures, transport, playing, rate, mirror, speed, onTempo]);
+  }, [chart, data, cursor, duration, measures, transport, playing, rate, mirror, speed, airHeight, onTempo]);
 
   const fraction = transport.from / duration;
   return <>

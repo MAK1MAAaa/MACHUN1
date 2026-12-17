@@ -19,6 +19,7 @@ const airColors: Record<string, string> = {
 
 export function airLineColor(path: PreviewPath) {
   const color = path.airColor && airColors[path.airColor];
+  if (path.kind === "DECORATION") return color || "#ecf5ff";
   return color && path.kind === "ACTION" ? color + "99" : color;
 }
 

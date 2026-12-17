@@ -1,4 +1,4 @@
-import { after, approachTime, collectHits, hitDuration, projectedDepth, wallDepth, type Playback } from "../core/chartPlayback";
+import { after, approachTime, projectedDepth, wallDepth, type Playback } from "../core/chartPlayback";
 import type { PreviewNote } from "../core/chartPreview";
 import { airLineColor, airPath, flickStripe, noteColors, noteTone } from "./chartNoteColors";
 
@@ -109,16 +109,29 @@ function scenery(g: Brush, w: number, h: number, near: number, far: number, top:
   line(g, mid - 15, edge - 7, mid + 15, edge - 7, "#788acc", 2);
 }
 
-function drawChip(g: Brush, chips: ReturnType<typeof makeChipAtlas>, n: PreviewNote, x: number, y: number, width: number, size: number, mirror: boolean) {
+function drawChip(g: Brush, chips: ReturnType<typeof makeChipAtlas>, n: PreviewNote, x: number, y: number, width: number,
+  size: number, mirror: boolean, lift: number) {
   const tone = noteTone(n);
   const color = noteColors[tone];
   const mid = x + width / 2;
   if (tone === "AIR" || tone === "DOWN") {
     const direction = (n.kind.endsWith("L") ? -1 : n.kind === "AUR" || n.kind === "ADR" ? 1 : 0) * (mirror ? -1 : 1);
-    const half = Math.min(size * 2, width * 0.48);
+    // The top of an elevated arrow meets the AIR path. Its body and stem
+    // extend down towards the ground note at the same time and lane.
+    const arrowSize = Math.max(size, Math.min(size * 1.6, lift * 0.32));
+    const half = Math.min(size * (lift > 0 ? 2.4 : 2), width * 0.48);
+    const center = mid + direction * size * 0.5;
+    const arrowY = y - Math.max(size * 0.55 + arrowSize, lift - arrowSize);
+    // A translucent stem keeps the arrow paired with its ground note.
+    if (lift > 2 * arrowSize + size * 0.55) {
+      const shade = g.createLinearGradient(0, arrowY, 0, y);
+      shade.addColorStop(0, color + "72");
+      shade.addColorStop(1, color + "12");
+      strip(g, mid - half * 0.88, y - size / 2, half * 1.76, center - half, arrowY, half * 2, shade);
+    }
     g.save();
-    g.translate(mid + direction * size * 0.5, y - size * 1.55);
-    g.transform(1, 0, -direction * 0.5, tone === "DOWN" ? -1 : 1, 0, 0);
+    g.translate(center, arrowY);
+    g.transform(1, 0, -direction * 0.5, (tone === "DOWN" ? -1 : 1) * arrowSize / size, 0, 0);
     g.beginPath();
     g.moveTo(-half, 0);
     g.lineTo(0, -size);
@@ -141,7 +154,7 @@ function drawChip(g: Brush, chips: ReturnType<typeof makeChipAtlas>, n: PreviewN
   const srcWidth = chipWidths[index];
   const pad = width * 2 / srcWidth;
   g.drawImage(chips, chipOffsets[index], chipRows[tone] * 40, srcWidth + 4, 40,
-    x - pad, y - size * 2 / 3, width + 2 * pad, size * 4 / 3);
+    x - pad, y - lift - size * 2 / 3, width + 2 * pad, size * 4 / 3);
 }
 
 // Cache the glossy surfaces at five aspect ratios. Perspective still sets
@@ -209,6 +222,31 @@ function track(lane: number, width: number, mirror: boolean) {
   return mirror ? 8 - lane - width : lane - 8;
 }
 
+const pathLayer = { DECORATION: 0, HOLD: 1, SLIDE: 1, ACTION: 2, CRUSH: 2 };
+
+// An arrow and an ACTION tail or CRUSH can share a lane and height on the
+// same tick. Leave the bar on its path and place the arrow just below it.
+function stackedArrows(notes: PreviewNote[]) {
+  const stacked = new Set<PreviewNote>();
+  const isBar = (n: PreviewNote) => n.kind === "CRUSH" || (n.kind === "ACTION" && n.edge === "tail");
+  let first = 0;
+  for (let i = 0; i < notes.length; i++) {
+    const arrow = notes[i];
+    if (notes[first].tick !== arrow.tick) first = i;
+    if (arrow.height === undefined || isBar(arrow)) continue;
+    const center = arrow.lane + arrow.width / 2;
+    for (let j = first; j < notes.length && notes[j].tick === arrow.tick; j++) {
+      const bar = notes[j];
+      if (isBar(bar) && bar.height !== undefined && Math.abs(bar.height - arrow.height) < 1.5 &&
+          bar.lane <= center && center <= bar.lane + bar.width) {
+        stacked.add(arrow);
+        break;
+      }
+    }
+  }
+  return stacked;
+}
+
 export function createPlayfield(back: HTMLCanvasElement, canvas: HTMLCanvasElement, data: Playback, wall: number) {
   const blocks = Math.max(40, Math.round(canvas.clientWidth * Math.min(2, window.devicePixelRatio || 1) / 16));
   const g = fit(canvas, blocks);
@@ -218,17 +256,21 @@ export function createPlayfield(back: HTMLCanvasElement, canvas: HTMLCanvasEleme
   const unit = (depth: number) => (near - (near - far) * depth) / 16;
   const y = (depth: number) => hit - depth * (hit - top);
   const edge = wall === 16 ? h : y(projectedDepth(wallDepth(wall), ratio)) - (wall === 15 ? 5 : 0);
+  // Standard AIR (level 5) sits about a quarter screen above judgment.
+  // Leave room for the arrow to emerge even under a very low lane cover.
+  const nearAir = Math.min(h * 0.25, Math.max(0, hit - edge) * 0.7);
+  const farAir = Math.min(nearAir * ratio, top - 6);
+  function airLift(height: number, depth: number) {
+    // Level 1 is on the ground. Roll off unusually tall effects (up to 99).
+    const levels = height <= 9 ? height - 1 : 8 + 5 * (height - 9) / (height - 4);
+    return levels / 4 * (nearAir + (farAir - nearAir) * depth);
+  }
   scenery(fit(back, blocks), w, h, near, far, top, hit, wall, edge);
   const size = 22;
   const { notes, noteTimes, paths, starts, ends, through, beats, downbeats } = data;
+  const stacked = stackedArrows(notes);
   const { profiles, noteCurves, beatPositions, notePositions, startPositions, endPositions } = data;
   const origins = new Float64Array(profiles.curves.length);
-  const keys = new Int32Array(16);
-  const pulseHeight = 56;
-  const upperUnit = unit(pulseHeight / (hit - top));
-  const pulse = g.createLinearGradient(0, hit - pulseHeight, 0, hit);
-  pulse.addColorStop(0, "#a6dcff00");
-  pulse.addColorStop(1, "#d7eeffcf");
   const chips = chipAtlas ??= makeChipAtlas();
   const slide = g.createLinearGradient(0, top, 0, hit);
   slide.addColorStop(0, "#4187ffac");
@@ -244,7 +286,7 @@ export function createPlayfield(back: HTMLCanvasElement, canvas: HTMLCanvasEleme
   crush.addColorStop(0.66, "#65e9ff");
   crush.addColorStop(1, "#f8ff88");
 
-  function paintNotes(now: number, speed: number, mirror: boolean) {
+  function paintNotes(now: number, speed: number, mirror: boolean, airHeight: boolean) {
     const travel = approachTime(speed);
     const range = travel * wallDepth(wall);
     const until = profiles.horizon(now, range);
@@ -263,11 +305,11 @@ export function createPlayfield(back: HTMLCanvasElement, canvas: HTMLCanvasEleme
 
     const firstPath = after(through, now);
     const firstNote = after(noteTimes, now - 0.00001), lastNote = after(noteTimes, until);
-    // Render ground ribbons and heads below the floating air layer.
-    for (let layer = 0; layer < 2; layer++) {
+    // Non-scoring artwork stays behind all playable notes.
+    for (let layer = 0; layer < 3; layer++) {
       for (let i = firstPath; i < paths.length && starts[i] <= until; i++) {
-        const p = paths[i], air = p.kind === "ACTION" || p.kind === "CRUSH";
-        if (ends[i] <= now || ends[i] <= starts[i] || air !== !!layer) continue;
+        const p = paths[i];
+        if (ends[i] <= now || ends[i] <= starts[i] || pathLayer[p.kind] !== layer) continue;
         const from = Math.max(starts[i], now);
         const start = starts[i] <= now ? 0 : startPositions[i] - origins[p.fromCurve.index];
         const end = endPositions[i] - origins[p.toCurve.index];
@@ -286,10 +328,19 @@ export function createPlayfield(back: HTMLCanvasElement, canvas: HTMLCanvasEleme
         const x0 = mid + (lane + delta * a) * u, x1 = mid + (lane + delta * b) * v;
         const w0 = (p.width + (p.endWidth - p.width) * a) * u, w1 = (p.width + (p.endWidth - p.width) * b) * v;
         const y0 = y(d0), y1 = y(d1);
-        if (air) {
+        if (p.height !== undefined && p.endHeight !== undefined) {
+          const dz = p.endHeight - p.height;
+          const z0 = airHeight ? airLift(p.height + dz * a, d0) : 0;
+          const z1 = airHeight ? airLift(p.height + dz * b, d1) : 0;
+          const cx0 = x0 + w0 / 2, cx1 = x1 + w1 / 2;
           const color = airLineColor(p);
-          line(g, x0 + w0 / 2, y0, x1 + w1 / 2, y1, color ?? (p.kind === "CRUSH" ? crush : airPath), size * 0.53);
-          if (!color) line(g, x0 + w0 / 2, y0, x1 + w1 / 2, y1, "#ffffffe0", 2);
+          const decoration = p.kind === "DECORATION";
+          const thickness = (u + v) * (decoration ? 0.053 : 0.14);
+          // Rounded colored ends would cover the preceding segment's white core.
+          if (decoration) g.lineCap = "round";
+          line(g, cx0, y0 - z0, cx1, y1 - z1, color ?? (p.kind === "CRUSH" ? crush : airPath), thickness);
+          if (!color) line(g, cx0, y0 - z0, cx1, y1 - z1, "#ffffffe0", thickness * 0.22);
+          if (decoration) g.lineCap = "butt";
         } else {
           const isHold = p.kind === "HOLD";
           strip(g, x0, y0 + 0.4, w0, x1, y1 - 0.4, w1, isHold ? hold : slide);
@@ -300,49 +351,31 @@ export function createPlayfield(back: HTMLCanvasElement, canvas: HTMLCanvasEleme
             line(g, x0 + w0 / 2, y0, x1 + w1 / 2, y1, "#0d9cfa", 5);
             line(g, x0 + w0 / 2, y0, x1 + w1 / 2, y1, "#d6ffff", 2.3);
           }
-          if (starts[i] <= now) line(g, x0, hit, x0 + w0, hit, "#fffded", 5);
         }
       }
+      if (layer === 0) continue;
       for (let i = lastNote - 1; i >= firstNote; i--) {
         const n = notes[i];
-        if ((n.kind.startsWith("A") || n.kind === "CRUSH") !== !!layer) continue;
+        if ((n.height !== undefined) !== (layer === 2)) continue;
         const distance = notePositions[i] - origins[noteCurves[i].index];
         if (distance < -1e-7 || distance > range) continue;
         const d = projectedDepth(Math.max(0, distance) / travel, ratio), u = unit(d);
-        drawChip(g, chips, n, mid + track(n.lane, n.width, mirror) * u, y(d), n.width * u, size * (1 - d * 0.54), mirror);
+        const chipSize = size * (1 - d * 0.54);
+        let lift = airHeight && n.height !== undefined ? airLift(n.height, d) : 0;
+        if (lift && stacked.has(n)) lift = Math.max(0, lift - chipSize * 0.65);
+        drawChip(g, chips, n, mid + track(n.lane, n.width, mirror) * u, y(d), n.width * u, chipSize, mirror, lift);
       }
     }
   }
 
-  return function paint(now: number, speed: number, mirror: boolean, since = 0, rate = 1) {
+  return function paint(now: number, speed: number, mirror: boolean, airHeight: boolean) {
     g.clearRect(0, 0, w, h);
     if (wall >= 15 || !near) return;
     g.save();
     if (wall) {
       g.beginPath(); g.rect(0, edge + 3, w, h); g.clip();
     }
-    if (now < data.duration) paintNotes(now, speed, mirror);
-    // A seek starts a fresh light window. Taper the glow with the lane's
-    // perspective so even full-width chords stay inside the playfield.
-    if (since < now) {
-      collectHits(keys, data, now, since, rate);
-      for (let lane = 0; lane < keys.length;) {
-        const i = keys[lane];
-        let end = lane + 1;
-        while (end < keys.length && keys[end] === i) end++;
-        if (i >= 0) {
-          const key = track(lane, end - lane, mirror);
-          const x = mid + key * near / 16, width = (end - lane) * near / 16;
-          const opacity = (1 - (now - noteTimes[i]) / (hitDuration * rate)) ** 2;
-          g.globalAlpha = opacity * 0.56;
-          strip(g, x, hit, width, mid + key * upperUnit, hit - pulseHeight, (end - lane) * upperUnit, pulse);
-          g.globalAlpha = opacity;
-          line(g, x, hit + 3, x + width, hit + 3, noteColors[noteTone(notes[i])], 7);
-          line(g, x, hit, x + width, hit, "#fff", 3);
-        }
-        lane = end;
-      }
-    }
+    if (now < data.duration) paintNotes(now, speed, mirror, airHeight);
     g.restore();
   };
 }

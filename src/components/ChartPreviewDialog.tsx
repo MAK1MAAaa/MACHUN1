@@ -89,7 +89,7 @@ export function ChartPreviewDialog({ title, coverUrl, charts, initial, index, on
   const [bars, setBars] = useState(3);
   const [playback, setPlayback] = useState(false);
   const [playbackBpm, setPlaybackBpm] = useState(0);
-  const [settings, setSettings] = useState<PlaybackSettings>({ speed: 8.5, wall: 0, rate: 1 });
+  const [settings, setSettings] = useState<PlaybackSettings>({ speed: 8.5, wall: 0, rate: 1, airHeight: true });
   const cursor = useRef<PlaybackCursor>({ seconds: 0, measure: -1, playing: false });
   const chart = result?.range === range ? result.data : undefined;
 
@@ -284,6 +284,10 @@ export function ChartPreviewDialog({ title, coverUrl, charts, initial, index, on
           <button type="button" role="switch" aria-checked={mirror} title="镜像 (M)" onClick={() => setMirror(!mirror)}>
             <i aria-hidden="true" />镜像
           </button>
+          {playback && <button type="button" role="switch" aria-label="AIR 高度" aria-checked={settings.airHeight}
+            onClick={() => setSettings(s => ({ ...s, airHeight: !s.airHeight }))}>
+            <i aria-hidden="true" />AIR 高度
+          </button>}
         </div>}
       </header>
 

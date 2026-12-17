@@ -335,6 +335,13 @@
   .chart-preview-controls [role="switch"] i::after { width: 11px; height: 11px; }
   .chart-preview-controls [aria-checked="true"] i::after { transform: translateX(9px); }
 }
+@media (max-width: 370px) {
+  .chart-preview-dialog[data-playback="true"] .chart-preview-aids { gap: 7px; }
+  [data-playback="true"] .chart-preview-aids [role="switch"] { gap: 3px; font-size: 0.69rem; }
+  [data-playback="true"] .chart-preview-aids [role="switch"] i { width: 24px; height: 15px; }
+  [data-playback="true"] .chart-preview-aids [role="switch"] i::after { width: 11px; height: 11px; }
+  [data-playback="true"] .chart-preview-aids [aria-checked="true"] i::after { transform: translateX(9px); }
+}
 @media (max-width: 350px) {
   .chart-preview-controls [role="switch"] { flex-direction: column; gap: 1px; line-height: 1; }
 }
