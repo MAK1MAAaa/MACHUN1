@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createSyncClient } from "../core/syncClient";
+import { otogamePlaySummary, type SyncHistory } from "../core/syncHistory";
 import type { ExternalScoreSource, SourceImportReport } from "../core/sources";
 import { SYNC_SOURCE, SYNC_SOURCES, type ConnectionStatus, type SourceConnection, type SyncResult } from "../syncTypes";
 
@@ -129,10 +130,10 @@ export function useSourceSync(onSynced: (result: SyncResult) => void, enabled = 
 
 type SourceSyncController = ReturnType<typeof useSourceSync>;
 
-export function SourceSyncControls({ source, controller, showSuccessTime = true }: {
+export function SourceSyncControls({ source, controller, history }: {
   source: ExternalScoreSource;
   controller: SourceSyncController;
-  showSuccessTime?: boolean;
+  history?: SyncHistory;
 }) {
   const [token, setToken] = useState("");
   const [editingToken, setEditingToken] = useState(false);
@@ -140,6 +141,8 @@ export function SourceSyncControls({ source, controller, showSuccessTime = true 
   const operation = controller.pending[source];
   const usesToken = source === SYNC_SOURCE;
   const isOtogame = source === "otogame";
+  const lastSuccessAt = history ? history.lastSuccessAt[source] : connection.lastSuccessAt;
+  const latest = isOtogame ? otogamePlaySummary(history?.otogame) : undefined;
   const running = connection.status === "binding" || connection.status === "syncing";
   const busy = Boolean(operation) || running;
   const syncDisabled = busy || controller.loading || !connection.bound || connection.status === "auth_required";
@@ -199,10 +202,16 @@ export function SourceSyncControls({ source, controller, showSuccessTime = true 
         {operation === "b50" ? "正在同步 B50" : "同步 B50"}
       </button> : unbindButton}
     </div>
-    {(showSuccessTime || connection.lastAttemptAt) && <div className="source-sync-history">
-      {showSuccessTime && <span>最近成功：{connection.lastSuccessAt ? new Date(connection.lastSuccessAt).toLocaleString("zh-CN") : "尚未同步"}</span>}
+    <div className="source-sync-history">
+      <span>最近成功：{lastSuccessAt ? new Date(lastSuccessAt).toLocaleString("zh-CN") : "尚未同步"}</span>
       {connection.lastAttemptAt && <span>最近尝试：{new Date(connection.lastAttemptAt).toLocaleString("zh-CN")}</span>}
-    </div>}
+      {isOtogame && <span className="source-latest-play">
+        同步全部 · 最近一首：{latest ? <>
+          <span title={latest.title}>{latest.title}</span>
+          <span>{latest.difficulty} {latest.score}</span>
+        </> : "暂无记录"}
+      </span>}
+    </div>
     {error && <p className="source-sync-error" role={errorInNotice ? undefined : "alert"}>{error}</p>}
   </div>;
 }

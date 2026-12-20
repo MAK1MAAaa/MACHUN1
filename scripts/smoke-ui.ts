@@ -1018,8 +1018,12 @@ async function verifyMateLocalData(page: Page, row: Locator) {
   const toolbar = settings.getByRole('region', { name: '本地数据' });
   assert.deepEqual((await toolbar.getByRole('button').allTextContents()).map(name => name.trim()),
     ['导入备份', '导出备份', '下载封面', '清除数据']);
-  const summary = settings.getByRole('region', { name: '最近成功同步' });
-  assert.deepEqual(await summary.locator('dt').allTextContents(), ['MuNET', 'Rin服', '大饼', '国服 · 落雪', '大饼 · 同步全部']);
+  assert.equal(await settings.getByRole('region').first().getByRole('heading').innerText(), '本地数据');
+  assert.equal(await settings.getByText('最近成功同步', { exact: true }).count(), 0);
+  const successTime = settings.locator('#workspace-source-card').getByText(/^最近成功/);
+  const latestPlay = settings.locator('#workspace-source-card').getByText(/^同步全部 · 最近一首/);
+  assert.equal(await successTime.innerText(), '最近成功：尚未同步');
+  assert.equal(await latestPlay.count(), 0);
   await verifyMateDataLayout(page, toolbar);
 
   const [download] = await Promise.all([
@@ -1053,11 +1057,20 @@ async function verifyMateLocalData(page: Page, row: Locator) {
   await confirmMateAction(page, () => toolbar.getByLabel('备份文件').setInputFiles({
     name: 'preview.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(preview)),
   }));
-  await summary.getByText(/GIGA BLAST\s+MAS\s+1,007,571/).waitFor();
-  assert.match(await summary.locator('dd').nth(2).innerText(), /2026/);
-  assert.equal(await settings.locator('.source-sync-history').getByText(/最近成功/).count(), 0);
+  await settings.getByText(/^备份导入完成/).waitFor();
+  assert.equal(await successTime.innerText(), '最近成功：尚未同步');
+  await settings.getByRole('button', { name: '选择成绩来源' }).click();
+  await settings.getByRole('button', { name: '大饼', exact: true }).click();
+  assert.match(await successTime.innerText(), /^最近成功：2026/);
+  assert.match(await latestPlay.innerText(), /GIGA BLAST\s+MAS\s+1,007,571/);
+  assert.deepEqual((await workspace(page, 'jp')).state.syncHistory.otogame, preview.syncHistory.otogame);
   await confirmMateAction(page, () => clearData.click());
   await settings.getByText('本地成绩和个人别名已清空。', { exact: true }).waitFor();
+  assert.equal(await successTime.innerText(), '最近成功：尚未同步');
+  assert.match(await latestPlay.innerText(), /暂无记录/);
+  await settings.getByRole('button', { name: '选择成绩来源' }).click();
+  await settings.getByRole('button', { name: 'MuNET', exact: true }).click();
+  assert.equal(await latestPlay.count(), 0);
   const cleared = await workspace(page, 'jp');
   assert.deepEqual(cleared.state.scores, {});
   assert.deepEqual(cleared.state.nicknameOverrides, {});

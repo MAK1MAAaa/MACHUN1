@@ -78,36 +78,6 @@
   container: workspace-settings / inline-size;
 }
 
-.backup-summary {
-  margin-bottom: 16px;
-}
-
-.backup-summary dl {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 12px;
-  margin: 10px 0 0;
-  padding: 12px;
-  background: var(--surface-hover);
-  border-radius: var(--radius-sm);
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-
-.backup-summary dt { color: var(--text-secondary); }
-
-.backup-summary dd {
-  margin: 2px 0 0;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.backup-summary dl > :last-child {
-  grid-column: 1 / -1;
-  padding-top: 8px;
-  border-top: 1px solid var(--line-soft);
-}
-
 .account-data-toolbar {
   display: flex;
   align-items: center;
@@ -117,7 +87,6 @@
   border-bottom: 1px solid var(--line-soft);
 }
 
-.backup-summary h3,
 .account-data-toolbar h3,
 .workspace-export-nickname label,
 .workspace-source-heading h3 {
@@ -333,7 +302,17 @@
   background: currentColor;
 }
 .workspace-source-settings .source-sync-history {
+  grid-template-columns: minmax(0, 1fr);
   font-variant-numeric: tabular-nums;
+}
+.source-latest-play {
+  display: flex;
+  gap: 4px;
+  white-space: nowrap;
+}
+.source-latest-play > [title] {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .workspace-source-settings .source-actions.split .source-import-button { flex: 2 1 auto; }
 .workspace-source-settings .source-actions.split a { flex: 1 1 auto; }
