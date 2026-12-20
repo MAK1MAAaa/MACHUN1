@@ -39,7 +39,7 @@ function portal(origin, storageEntries, routes) {
     },
     addEventListener: events.addEventListener.bind(events),
     removeEventListener: events.removeEventListener.bind(events),
-    fetch, URL, URLSearchParams, atob, TextDecoder, AbortController, setTimeout, clearTimeout,
+    fetch, URL, URLSearchParams, atob, TextDecoder, TextEncoder, crypto: globalThis.crypto, AbortController, setTimeout, clearTimeout,
   };
   runInNewContext(script, context);
   return { adapter: context.machunPortal, fetch };
@@ -113,12 +113,24 @@ it('identifies Otogame and syncs history for the bound main card', async () => {
   });
   const bound = await adapter.run('otogame', 'identify', null);
   expect(bound).toEqual({ ok: true, value: { id: '42', cardId: '7', label: 'Player · 主卡 7' } });
-  await expect(adapter.run('otogame', 'scores', bound.value)).resolves.toEqual({
-    ok: true, value: [{ music: { name: 'A Song' }, difficulty: 3, score: 1_005_000 }],
+  const first = await adapter.run('otogame', 'scores', bound.value);
+  expect(first).toEqual({
+    ok: true, value: {
+      scores: [{ music: { name: 'A Song' }, difficulty: 3, score: 1_005_000 }],
+      checkpoint: { title: 'A Song', musicId: '100', difficulty: 3, score: 1_005_000, playDate: 200, track: 1,
+        accountKey: expect.stringMatching(/^[a-f0-9]{64}$/) },
+    },
   });
-  const history = fetch.mock.calls.filter(([endpoint]) => endpoint.pathname === '/api/game/chunithm/playlog');
-  expect(history).toHaveLength(2);
-  expect(history[0][1]).toMatchObject({ headers: { Authorization: 'Bearer current-card-token' } });
+  const history = () => fetch.mock.calls.filter(([endpoint]) => endpoint.pathname === '/api/game/chunithm/playlog');
+  expect(history()).toHaveLength(1);
+  expect(history()[0][1]).toMatchObject({ headers: { Authorization: 'Bearer current-card-token' } });
+  fetch.mockClear();
+  const { checkpoint } = first.value;
+  await expect(adapter.run('otogame', 'scores', bound.value, checkpoint)).resolves.toEqual({
+    ok: true, value: { scores: [], checkpoint },
+  });
+  expect(history()).toHaveLength(1);
+  await expect(adapter.run('otogame', 'scores', bound.value, { ...checkpoint, accountKey: 'invalid' })).resolves.toEqual(first);
   fetch.mockClear();
   await expect(adapter.run('otogame', 'b50', bound.value)).resolves.toEqual({
     ok: true, value: [{ musicId: '100', music: { name: 'A Song' }, difficulty: 3, score: 1_005_000 }],

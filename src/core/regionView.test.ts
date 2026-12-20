@@ -28,6 +28,11 @@ describe("region switches", () => {
     expect(consumeRegionView("jp")).toBeUndefined();
     saveRegionView("jp", true, null);
     expect(consumeRegionView("jp")).toEqual({ animate: true, view: null });
+    saveRegionView("jp", false, { panel: "overpower" });
+    expect(consumeRegionView("jp")).toEqual({ animate: false, view: { panel: "rates" } });
+    expect(consumeRegionView("jp")).toBeUndefined();
+    saveRegionView("cn", true, { panel: "rates" });
+    expect(consumeRegionView("cn")).toEqual({ animate: true, view: { panel: "overpower" } });
   });
 
   it("resets unavailable choices before checking the remaining constant", () => {

@@ -21,6 +21,39 @@ async function setup() {
 }
 
 describe("cover cache", () => {
+  it("skips verified jackets during bulk fill but repairs changed files", async () => {
+    const directory = await setup();
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(jpeg));
+    const cache = new CoverCache(directory, [{ id: "101", coverUrl: url("cover.jpg") }], fetcher);
+    caches.push(cache);
+    await cache.image("cover.jpg");
+    const reads = vi.spyOn(cache, "image");
+    await cache.start();
+    await vi.waitFor(async () => expect(await cache.status()).toMatchObject({ state: "complete", cached: 1 }));
+    expect(reads).not.toHaveBeenCalled();
+    const local = join(directory, "101.jpg");
+    await writeFile(local, "broken");
+    await cache.start();
+    await vi.waitFor(async () => expect(await cache.status()).toMatchObject({ state: "complete", cached: 1 }));
+    expect(await readFile(local)).toEqual(Buffer.from(jpeg));
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("avoids repeatedly requesting a missing jacket, while still accepting a local replacement", async () => {
+    const directory = await setup();
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(null, { status: 404 }));
+    const cache = new CoverCache(directory, [{ id: "101", coverUrl: url("missing.jpg") }], fetcher);
+    caches.push(cache);
+    await expect(cache.image("missing.jpg")).rejects.toThrow();
+    await expect(cache.image("missing.jpg")).rejects.toThrow();
+    await cache.start();
+    await vi.waitFor(async () => expect(await cache.status()).toMatchObject({ state: "complete", failed: 1 }));
+    expect(fetcher).toHaveBeenCalledOnce();
+    await writeFile(join(directory, "101.jpg"), jpeg);
+    expect(await cache.image("missing.jpg")).toEqual(Buffer.from(jpeg));
+    expect(await cache.status()).toMatchObject({ cached: 1, failed: 0 });
+  });
+
   it("pauses a failing host after five consecutive errors, resetting the count on a valid image", async () => {
     const charts = Array.from({ length: 8 }, (_, i) => ({ id: String(i), coverUrl: url(`${i}-track.jpg`) }));
     let calls = 0;

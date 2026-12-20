@@ -7,7 +7,7 @@ import type { CatalogSnapshot } from '../../src/accountTypes';
 import { DIFFICULTIES } from '../../src/types';
 import { SyncError } from '../provider';
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 const CREATE_SCORES = `
   CREATE TABLE scores (
     song_id TEXT NOT NULL,
@@ -64,6 +64,15 @@ export function openLocalDatabase(dataDirectory: string) {
             INSERT INTO scores (song_id, difficulty, score, source, combo, full_chain, clear_status, updated_at)
             SELECT song_id, difficulty, score, source, combo, full_chain, clear_status, updated_at FROM scores_v1;
             DROP TABLE scores_v1;
+          `);
+        }
+        if (version === 1 || version === 2) {
+          db.exec(`
+            ALTER TABLE workspace ADD COLUMN sync_history TEXT CHECK (sync_history IS NULL OR json_valid(sync_history));
+            UPDATE workspace SET sync_history = (
+              SELECT json_object('lastSuccessAt', json_group_object(source, json_extract(state, '$.lastSuccessAt')))
+              FROM source_states
+            );
             PRAGMA user_version = ${SCHEMA_VERSION};
           `);
           return;
@@ -77,7 +86,8 @@ export function openLocalDatabase(dataDirectory: string) {
             revision INTEGER NOT NULL DEFAULT 0,
             legacy_migrated INTEGER NOT NULL DEFAULT 0,
             sources_migrated INTEGER NOT NULL DEFAULT 0,
-            export_nickname TEXT NOT NULL DEFAULT ''
+            export_nickname TEXT NOT NULL DEFAULT '',
+            sync_history TEXT CHECK (sync_history IS NULL OR json_valid(sync_history))
           ) STRICT;
           INSERT INTO workspace (id) VALUES (1);
           ${CREATE_SCORES}

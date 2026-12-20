@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/MAK1MAAaa/MACHUN1/releases/latest"><strong>下载 iPhone 版</strong></a> ·
+  <a href="#regional-stats">OP 与达成率</a> ·
   <a href="#score-tolerance">容错计算</a> ·
   <a href="#chart-preview">离线看谱</a> ·
   <a href="#playback">播放演示</a> ·
@@ -34,6 +35,21 @@
 - **全部成绩** 支持按曲名、别名或 ID 搜索。手机上的[曲绘网格](docs/previews/mobile-records.png)按分数或 Rating 排序，未游玩谱面排在已有成绩之后。只想看已有成绩时，在筛选中关闭「显示未游玩谱面」。
 - **定数表** 可按难度、等级、定数、分类和版本筛选。导出时可只显示曲绘，也可叠加成绩和达成标记。
 - **称号** 按版本和难度展示 SPIRIT、TRIBUTE、LEGEND 的达成进度，方便查找还差哪些谱面。
+
+<a id="regional-stats"></a>
+
+## 国服 OP 与日服达成率
+
+导航的第五个入口随区服切换。在国服打开「OP」后切到日服，就能直接查看「达成率」。
+
+<p align="center">
+  <img src="docs/previews/mobile-op.png" width="38%" alt="国服 OVER POWER 汇总与各曲贡献">
+  <img src="docs/previews/mobile-rates.png" width="38%" alt="日服达成率排行与谱面筛选">
+</p>
+
+**国服 · OVER POWER**　按版本、分类或等级筛选，常规谱和 ULT 合并统计，每首歌只计入范围内最高的一张。把「当前 OP」切换为「可提升」，查看哪些歌还有提分空间，点歌名试算目标分数和连击标记对 OP 的影响。试算不会改写成绩。[查看计算规则](docs/usage.md#国服-over-power)
+
+**日服 · 达成率**　按难度、等级或定数比较 SS+、SSS、SSS+ 和 AJ 的达成比例。想比较整个等级，可以保留「全部定数」。点曲名查看达成人数，点曲绘打开歌曲详情。排行使用 2026 年 12 月 16 日保存的 [chunirec MAT 样本](src/data/chunirec-rates.json)，可离线查看。无样本的谱面列在末尾，不计入排名和中位数。
 
 <a id="score-tolerance"></a>
 
@@ -148,7 +164,11 @@ pnpm start
 
 日服网页登录在 iPhone 上完成后需点按「确认绑定」。网页版需要本机 Chrome 或通过 `pnpm browser:install` 安装的 Chromium。
 
-**大饼的「同步 B50」需要帝企鹅权限**，仅读取旧曲 B30 和新曲 N20，保留表外成绩。没有该权限时可用「同步全部」或导入 JSON。[各来源绑定步骤](docs/usage.md#sync)
+### 大饼同步与日服备份
+
+- **同步全部** 首次逐页读取游玩历史。以后从最新成绩往前读，遇到上次成功保存的那条记录就停止，同时核对同一时间的其他曲目。更换账号、主卡或找不到旧记录时，自动重新读取完整历史。
+- **同步 B50** 需要帝企鹅权限，仅读取旧曲 B30 和新曲 N20。表外成绩和「同步全部」的读取位置保持不变。[各来源绑定步骤](docs/usage.md#sync)
+- **换机或重装** 前，在日服「设置 → 本地数据」导出备份。设置顶部和导入确认框都会列出四个来源的最近成功同步时间，以及大饼上次「同步全部」保存的最新成绩。导入会替换日服成绩、个人别名和同步记录。备份不含 Token 或登录会话，新设备需要重新绑定账号。旧备份仍可导入。[备份与恢复](docs/local.md#restore-data)
 
 ## 曲库与数据
 
@@ -159,16 +179,10 @@ pnpm start
 | [国服](src/data/catalog-sources.json) | 中二节奏 2027 | 1,428 | 5,803 |
 | [日服](src/data/jp/catalog-sources.json) | CHUNITHM MATE PLUS | 1,713 | 6,966 |
 
-截至 2026 年 12 月 15 日，按 [ChuniSupport 核对记录](src/data/jp/catalog-sources.json)，日服已有 5,783 张谱面确认定数，1,181 张沿用上版定数。以下两张 MASTER 谱面的定数仍为空，不参与 Rating 计算，表中的暂定值仅供参考。
+根据 2026 年 12 月 20 日的 [ChuniSupport 核对记录](src/data/jp/catalog-sources.json)，日服有 5,917 张谱面已确认定数，1,048 张沿用上版定数。仅《言ノ葉遊戯》MASTER（Lv. 12）定数留空，不参与 Rating 计算。
 
-| 曲目 | 官方等级 | 暂定值 |
-| --- | --- | ---: |
-| Choose!!! | 11+ | 11.5 |
-| 言ノ葉遊戯 | 12 | 12.0 |
-
-- 两服分别保存成绩、个人别名和来源绑定。浏览、导出和批量下载共用本机曲绘缓存。同步和获取未缓存的曲绘需要联网。
+- 两服曲库均已内置，成绩、个人别名和来源绑定分开保存。浏览或导出图片时，缺少的曲绘会按需下载并保存到本机。也可以在「设置」中点「下载封面」一次补齐，两服共用[同一份曲绘缓存](docs/usage.md#cover-cache)。
 - 网页版使用本机 SQLite，默认目录为 `.machun.local/` 和 `.machun.local/jp/`。iPhone 在应用沙箱中独立保存数据，落雪 Token 存放在 Keychain。
-- 日服支持在设置中导入和导出备份。更换设备或重装前，请先查看[备份与恢复](docs/local.md#restore-data)。
 
 ## 开发
 
@@ -192,6 +206,7 @@ pnpm start
 - [落雪查分器（LXNS）](https://maimai.lxns.net/docs/api/chunithm) 提供国服曲库、定数、谱师、公共别名、称号牌面及两服个人成绩接口。
 - [chuni-penguin](https://github.com/beer-psi/chuni-penguin) 及曲名整理者 lomotos10、Tukkun 提供罗马字和英文曲名参考，中文社区别名也参考了 [ChunithmUtil](https://github.com/AmethystTim/ChunithmUtil)。
 - [ChuniSupport](https://docs.chunisupport.net/api/songs/) 提供日服定数、谱师、BPM 和物量资料。[OTOGE DB](https://github.com/zvuc/otoge-db) 提供日服曲库资料及两服共用的曲绘。
+- [chunirec](https://chunirec.net/) 提供日服谱面达成率的统计样本。
 - [MuNET](https://portal.mumur.net/)、[Rin服](https://portal.naominet.live/) 和[大饼（OtoGame）](https://u.otogame.net/) 为日服玩家提供成绩记录与导入来源。
 - [CHUNITHM 官方](https://chunithm.sega.jp/) 提供曲目清单和配信公告。
 - 感谢 React、TypeScript、Vite、Fuse.js、Playwright、Vitest 等[开源依赖](package.json)，以及 [JetBrains Mono 与 Plus Jakarta Sans](src/assets/README.md#字体) 的作者。

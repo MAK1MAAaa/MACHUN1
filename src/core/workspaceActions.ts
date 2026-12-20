@@ -1,3 +1,4 @@
+import { emptySyncHistory } from './syncHistory';
 import type { CatalogChart, LocalState } from '../types';
 import { importBackup } from './backup';
 import { catalogByKey } from './catalog';
@@ -51,7 +52,11 @@ export function applyWorkspaceAction(
       delete scores[input.key];
       return { state: { ...state, scores }, notice: '成绩已删除。' };
     }
-    case 'clear': return { state: structuredClone(EMPTY_STATE), notice: '本地成绩和个人别名已清空。' };
+    case 'clear': {
+      const empty = structuredClone(EMPTY_STATE);
+      if (region === 'jp') empty.syncHistory = emptySyncHistory();
+      return { state: empty, notice: '本地成绩和个人别名已清空。' };
+    }
     case 'export-nickname': {
       if (typeof input.nickname !== 'string') invalid('导出昵称格式无效。');
       const nickname = input.nickname.trim();

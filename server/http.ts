@@ -174,9 +174,8 @@ export function createAppServer(options: HttpOptions) {
         if (Object.keys(input).length > 0) {
           throw new SyncError("INVALID_REQUEST", "同步参数无效。", 400);
         }
-        const result = await manager.sync();
-        const workspace = await services.workspace.mergeSync(result);
-        json(response, 200, { ...result, report: workspace.report ?? result.report, workspace });
+        const result = await manager.sync(scores => services.workspace.mergeSync(scores));
+        json(response, 200, result);
       }
       return;
     }

@@ -81,7 +81,8 @@ describe('region catalogs', () => {
     expect(catalogByKey.get('3115:ULT')).toMatchObject({ constant: 14.2, level: '14', version: 'MATE PLUS' });
     expect(getChartReleaseDate({ id: '3115', difficulty: 'ULT' })).toBe('2026-12-10');
     expect(catalogByKey.get('2384:MAS')).toMatchObject({ constant: 15, level: '15' });
-    expect(catalogByKey.get('3003:MAS')).toMatchObject({ constant: null, level: '11+' });
+    expect(catalogByKey.get('3003:MAS')).toMatchObject({ constant: 11.8, level: '11+' });
+    expect(catalogByKey.get('3019:MAS')).toMatchObject({ constant: 13.7, level: '13+' });
     expect(catalogByKey.get('3078:ULT')?.constant).toBe(15.6);
     expect(catalogByKey.has('2586:ULT')).toBe(false);
   });
@@ -91,7 +92,7 @@ describe('region catalogs', () => {
     const audit = jpSources.constantAudit;
     const unresolved = charts.filter(c => c.constant === null).map(c => `${c.id}:${c.difficulty}`);
     expect(unresolved.sort()).toEqual([...audit.unresolvedKeys].sort());
-    expect(unresolved).toEqual(['160:MAS', '3003:MAS']);
+    expect(unresolved).toEqual(['160:MAS']);
     expect(audit.unknown).toBe(unresolved.length);
     expect(audit.support + audit.previous + audit.supplement + audit.unknown).toBe(charts.length);
     installCatalogSnapshot(getRegionCatalog('jp'));

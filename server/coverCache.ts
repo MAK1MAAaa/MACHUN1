@@ -26,6 +26,8 @@ class CoverRateLimit extends Error {
   constructor(readonly until: number) { super("Cover host rate limited"); }
 }
 
+class MissingCover extends Error {}
+
 interface CoverSource {
   url: string;
   filenames: string[];
@@ -48,6 +50,7 @@ async function downloadCover(fetcher: typeof fetch, url: string, signal: AbortSi
   }
   if (!response.ok || !response.body || Number(response.headers.get("content-length")) > MAX_COVER_BYTES) {
     await response.body?.cancel();
+    if (response.status === 404 || response.status === 410) throw new MissingCover("Cover not found");
     throw new Error("Invalid cover response");
   }
   const reader = response.body.getReader();
@@ -73,9 +76,11 @@ async function downloadCover(fetcher: typeof fetch, url: string, signal: AbortSi
 export class CoverCache {
   private readonly sources = new Map<string, CoverSource>();
   private readonly filenames = new Set<string>();
-  private readonly cached = new Set<string>();
+  // Directory scans discover files. Only verified JPEGs have a change timestamp.
+  private readonly cached = new Map<string, bigint | undefined>();
   private readonly failures = new Set<string>();
   private readonly inFlight = new Map<string, Promise<Buffer>>();
+  private readonly missingUntil = new Map<string, number>();
   private state: CoverDownloadStatus["state"] = "idle";
   private initialScan?: Promise<void>;
   private job?: Promise<void>;
@@ -106,7 +111,7 @@ export class CoverCache {
     const files = await readdir(this.directory, { withFileTypes: true }).catch(() => []);
     const regularFiles = new Set(files.filter(file => file.isFile()).map(file => file.name));
     for (const filename of this.filenames) {
-      if (regularFiles.has(filename)) this.cached.add(filename);
+      if (regularFiles.has(filename)) this.cached.set(filename, undefined);
     }
     await this.forEachSource(async (sourceName, source) => {
       if (!regularFiles.has(sourceName)) return;
@@ -191,7 +196,6 @@ export class CoverCache {
     const wasCached = this.cached.has(filename);
     const data = await this.readCover(filename);
     if (data) {
-      this.cached.add(filename);
       this.failures.delete(filename);
     } else if (wasCached) this.cached.delete(filename);
     return data;
@@ -206,10 +210,13 @@ export class CoverCache {
     try {
       const file = await open(join(this.directory, filename), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
       try {
-        const info = await file.stat();
+        const info = await file.stat({ bigint: true });
         if (info.isFile() && info.size <= MAX_COVER_BYTES) {
           const data = await file.readFile();
-          if (isCover(data)) return data;
+          if (isCover(data)) {
+            if (this.filenames.has(filename)) this.cached.set(filename, info.ctimeNs);
+            return data;
+          }
         }
       } finally {
         await file.close();
@@ -254,8 +261,11 @@ export class CoverCache {
       const temporary = join(this.directory, `.${filename}.${randomUUID()}.tmp`);
       try {
         await writeFile(temporary, data, { flag: "wx", mode: 0o600 });
-        if (!(await this.read(filename))) await rename(temporary, join(this.directory, filename));
-        this.cached.add(filename);
+        if (!(await this.read(filename))) {
+          const destination = join(this.directory, filename);
+          await rename(temporary, destination);
+          this.cached.set(filename, (await lstat(destination, { bigint: true })).ctimeNs);
+        }
         this.failures.delete(filename);
       } finally {
         await rm(temporary, { force: true });
@@ -265,6 +275,8 @@ export class CoverCache {
   }
 
   private async fetchImage(url: string): Promise<Buffer> {
+    if ((this.missingUntil.get(url) ?? 0) > Date.now()) throw new MissingCover("Cover not found");
+    this.missingUntil.delete(url);
     const { signal } = this.shutdown;
     // Limit cache misses only. A released slot is handed directly to the next caller.
     if (this.active < COVER_WORKERS) this.active++;
@@ -292,6 +304,7 @@ export class CoverCache {
         this.consecutiveFailures = 0;
         return data;
       } catch (error) {
+        if (error instanceof MissingCover) this.missingUntil.set(url, Date.now() + COOLDOWN_MS);
         if (!signal.aborted && ++this.consecutiveFailures >= FAILURE_THRESHOLD) {
           this.retryAt = Math.max(this.retryAt, Date.now() + COOLDOWN_MS);
           this.consecutiveFailures = 0;
@@ -303,10 +316,20 @@ export class CoverCache {
     }
   }
 
+  private async unchanged(filenames: string[]): Promise<boolean> {
+    for (const filename of filenames) {
+      const verifiedAt = this.cached.get(filename);
+      if (verifiedAt === undefined) return false;
+      const info = await lstat(join(this.directory, filename), { bigint: true }).catch(() => undefined);
+      if (!info?.isFile() || info.ctimeNs !== verifiedAt) return false;
+    }
+    return true;
+  }
+
   private async downloadAll(): Promise<void> {
     await this.forEachSource(async (sourceName, { filenames }) => {
       try {
-        await this.image(sourceName);
+        if (!(await this.unchanged(filenames))) await this.image(sourceName);
       } catch {
         for (const filename of filenames) {
           if (!this.shutdown.signal.aborted && !this.cached.has(filename)) this.failures.add(filename);

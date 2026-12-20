@@ -183,7 +183,7 @@ export function buildRecordsRows(
       : (left, right) => compareCatalogRows(left, right, filters.sort));
 }
 
-export function paginateRecords<Row extends RecordsRow>(rows: readonly Row[], requestedPage: number, pageSize = RECORDS_PAGE_SIZE): {
+export function paginateRecords<Row>(rows: readonly Row[], requestedPage: number, pageSize = RECORDS_PAGE_SIZE): {
   rows: Row[];
   page: number;
   pageCount: number;

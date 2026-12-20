@@ -1,3 +1,5 @@
+import type { SyncHistory } from "./core/syncHistory";
+
 export const DIFFICULTIES = ["BAS", "ADV", "EXP", "MAS", "ULT"] as const;
 
 export type Difficulty = (typeof DIFFICULTIES)[number];
@@ -59,6 +61,7 @@ export interface SingleRating extends ScoreAchievements {
 }
 
 export interface LocalState {
+  syncHistory?: SyncHistory;
   schemaVersion: 2;
   scores: Record<string, SingleRating>;
   nicknameOverrides: Record<string, string[]>;
@@ -67,6 +70,7 @@ export interface LocalState {
 export type ImportMode = "merge" | "replace";
 
 export interface BackupV2 {
+  syncHistory?: SyncHistory;
   schemaVersion: 2;
   catalogVersion: string;
   exportedAt: string;

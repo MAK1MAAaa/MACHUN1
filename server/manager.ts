@@ -1,3 +1,4 @@
+import type { WorkspaceResult } from "../src/accountTypes";
 import { parseSyncScores } from "../src/core/sync";
 import { catalogByKey } from "../src/core/catalog";
 import { DEFAULT_WORKSPACE_REGION, type WorkspaceRegion } from "../src/core/regions";
@@ -94,7 +95,7 @@ export class SourceManager {
     });
   }
 
-  async sync(): Promise<SyncResult> {
+  async sync(mergeSync?: (result: SyncResult) => Promise<WorkspaceResult>): Promise<SyncResult> {
     this.available();
     const binding = this.saved.binding;
     if (!binding) throw new SyncError("NOT_BOUND", "请先绑定落雪。", 409);
@@ -109,12 +110,14 @@ export class SourceManager {
       const { records, report } = parseSyncScores(
         scores, SYNC_SOURCE, this.options.charts ?? catalogByKey, this.options.region ?? DEFAULT_WORKSPACE_REGION,
       );
-      const completedAt = new Date().toISOString();
+      const result = { source: SYNC_SOURCE, records, report, connection: structuredClone(this.connection) } satisfies SyncResult;
+      const workspace = await mergeSync?.(result);
+      const completedAt = workspace?.state.syncHistory?.lastSuccessAt.lxns ?? new Date().toISOString();
       const saved = { ...this.saved, binding: { ...binding, identity }, lastSuccessAt: completedAt };
       await this.options.store.save(SYNC_SOURCE, saved);
       this.saved = saved;
       Object.assign(this.connection, { identity, lastSuccessAt: completedAt, status: "ready" });
-      return { source: SYNC_SOURCE, records, report, connection: structuredClone(this.connection) };
+      return { ...result, workspace, report: workspace?.report ?? report, connection: structuredClone(this.connection) };
     });
   }
 

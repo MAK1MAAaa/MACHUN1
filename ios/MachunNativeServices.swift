@@ -28,6 +28,7 @@ enum MachunWorkspaceRegion: String {
 @MainActor
 final class MachunNativeServices {
     let covers: MachunCoverStore
+    private var coverFilenames: Set<String>?
     private let cnStorage: MachunSQLiteStore
     private let databaseDirectory: URL
     private var jpStorage: MachunSQLiteStore?
@@ -78,11 +79,14 @@ final class MachunNativeServices {
             let token = try params["token"].map(verifiedToken) ?? keychain.read()
             return try await requestLxns(scores: scores, token: token)
         case "covers.status", "covers.cached", "covers.start":
-            guard let filenames = params["filenames"] as? [String], filenames.count <= 10_000,
-                  filenames.allSatisfy(covers.supports) else {
-                throw MachunServiceError("曲绘下载请求无效。")
+            if !params.isEmpty {
+                guard let filenames = params["filenames"] as? [String], filenames.count <= 10_000,
+                      filenames.allSatisfy(covers.supports) else {
+                    throw MachunServiceError("曲绘下载请求无效。")
+                }
+                coverFilenames = Set(filenames)
             }
-            let requested = Set(filenames)
+            guard let requested = coverFilenames else { return NSNull() }
             if operation == "covers.cached" { return covers.cachedSources(filenames: requested) }
             return operation == "covers.status" ? covers.status(filenames: requested) : covers.start(filenames: requested)
         case "chartPreview.index":

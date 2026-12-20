@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { isIosApp } from "../core/iosBridge";
 import type { WorkspaceRegion } from "../core/regions";
 import type { ExternalScoreSource } from "../core/sources";
+import { DIFFICULTIES } from "../types";
+import type { SyncHistory } from "../core/syncHistory";
 import { SYNC_SOURCE, SYNC_SOURCES } from "../syncTypes";
 import { CloseButton } from "./CloseButton";
 import { SourceSyncControls, type useSourceSync } from "./SourceSyncControls";
@@ -42,6 +44,22 @@ const SOURCE_CARDS: Record<ExternalScoreSource, {
   },
 };
 
+const syncTime = new Intl.DateTimeFormat("zh-CN", {
+  year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+});
+
+export function backupSummaryRows(history: SyncHistory): [string, string][] {
+  const rows = SYNC_SOURCES.map<[string, string]>(source => {
+    const timestamp = history.lastSuccessAt[source];
+    return [SOURCE_CARDS[source].title, timestamp && Number.isFinite(Date.parse(timestamp)) ? syncTime.format(new Date(timestamp)) : "未同步"];
+  });
+  const latest = history.otogame;
+  rows.push(["大饼 · 同步全部", latest
+    ? [latest.title.replace(/\s+/g, " "), DIFFICULTIES[latest.difficulty] ?? "WE", latest.score.toLocaleString("en-US")].join("  ")
+    : "暂无记录"]);
+  return rows;
+}
+
 interface WorkspaceSettingsProps {
   region: WorkspaceRegion;
   covers: Pick<ReturnType<typeof useCoverDownload>, "label" | "disabled" | "start">;
@@ -49,6 +67,8 @@ interface WorkspaceSettingsProps {
   exportNickname: { value: string; busy: boolean; save: (nickname: string) => Promise<void> };
   onImportSource: (source: ExternalScoreSource, file: File) => void;
   dataActions?: {
+    history: SyncHistory;
+    pending: boolean;
     busy: boolean;
     importBackup: (file: File) => void;
     exportBackup: () => void;
@@ -117,6 +137,13 @@ export function WorkspaceSettings({ region, covers, sourceSync, exportNickname, 
         <CloseButton className="workspace-settings-close" label="关闭设置" onClick={() => settings.current?.close()} />
       </header>
       <div className="workspace-settings-content">
+        {dataActions && <section className="backup-summary" aria-labelledby="backup-summary-title">
+          <h3 id="backup-summary-title">最近成功同步</h3>
+          <dl>
+            {backupSummaryRows(dataActions.history).map(([name, value]) =>
+              <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
+          </dl>
+        </section>}
         <section className={`account-data-toolbar${dataActions ? " account-data-toolbar-expanded" : ""}`} aria-labelledby="account-data-title">
           <h3 id="account-data-title">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -142,7 +169,7 @@ export function WorkspaceSettings({ region, covers, sourceSync, exportNickname, 
               if (file) dataActions.importBackup(file);
             }} />}
         </section>
-        <section className="workspace-source-settings" aria-labelledby="workspace-sources-title">
+        <section className="workspace-source-settings" inert={dataActions?.pending} aria-labelledby="workspace-sources-title">
           <div className="workspace-source-heading">
             <h3 id="workspace-sources-title">
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -202,7 +229,7 @@ export function WorkspaceSettings({ region, covers, sourceSync, exportNickname, 
                 aria-label={usesToken ? "查看国服落雪同步帮助" : `查看 ${helpTitle}`}
                 onClick={() => help.current?.showModal()}>?</button>
             </div>
-            <SourceSyncControls key={source} source={source} controller={sourceSync} />
+            <SourceSyncControls key={source} source={source} controller={sourceSync} showSuccessTime={!dataActions} />
             <div className="source-actions split">
               <button type="button" className="source-import-button" onClick={() => sourceFile.current?.click()}>{card.importLabel}</button>
               {card.portal && <a href={card.portal.url} target="_blank" rel="noreferrer">{card.portal.label}</a>}

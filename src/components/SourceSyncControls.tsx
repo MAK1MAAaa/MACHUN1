@@ -129,7 +129,11 @@ export function useSourceSync(onSynced: (result: SyncResult) => void, enabled = 
 
 type SourceSyncController = ReturnType<typeof useSourceSync>;
 
-export function SourceSyncControls({ source, controller }: { source: ExternalScoreSource; controller: SourceSyncController }) {
+export function SourceSyncControls({ source, controller, showSuccessTime = true }: {
+  source: ExternalScoreSource;
+  controller: SourceSyncController;
+  showSuccessTime?: boolean;
+}) {
   const [token, setToken] = useState("");
   const [editingToken, setEditingToken] = useState(false);
   const connection = controller.connections[source];
@@ -195,10 +199,10 @@ export function SourceSyncControls({ source, controller }: { source: ExternalSco
         {operation === "b50" ? "正在同步 B50" : "同步 B50"}
       </button> : unbindButton}
     </div>
-    <div className="source-sync-history">
-      <span>最近成功：{connection.lastSuccessAt ? new Date(connection.lastSuccessAt).toLocaleString("zh-CN") : "尚未同步"}</span>
+    {(showSuccessTime || connection.lastAttemptAt) && <div className="source-sync-history">
+      {showSuccessTime && <span>最近成功：{connection.lastSuccessAt ? new Date(connection.lastSuccessAt).toLocaleString("zh-CN") : "尚未同步"}</span>}
       {connection.lastAttemptAt && <span>最近尝试：{new Date(connection.lastAttemptAt).toLocaleString("zh-CN")}</span>}
-    </div>
+    </div>}
     {error && <p className="source-sync-error" role={errorInNotice ? undefined : "alert"}>{error}</p>}
   </div>;
 }

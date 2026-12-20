@@ -60,6 +60,7 @@ function start() {
             store: new JpSourceStore(region.connection.db, directory),
             providers: { munet: munetProvider, rin: rinProvider, otogame: otogameProvider },
             charts: region.charts,
+            getCheckpoint: () => region.workspace.getSyncHistory()?.otogame,
             mergeSync: result => region.workspace.mergeSync(result),
           }) };
         }

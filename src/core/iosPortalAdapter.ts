@@ -4,6 +4,7 @@ import { munetProvider } from "../../server/providers/munet";
 import { otogameProvider } from "../../server/providers/otogame";
 import { rinProvider } from "../../server/providers/rin";
 import type { BrowserSource, SourceIdentity } from "../syncTypes";
+import { readOtogameCheckpoint } from "./syncHistory";
 
 const providers: Record<BrowserSource, BrowserProvider> = {
   munet: munetProvider,
@@ -68,7 +69,7 @@ function isIdentity(value: unknown): value is SourceIdentity {
     && (cardId === undefined || typeof cardId === "string" && Boolean(cardId));
 }
 
-async function runIosPortal(source: unknown, action: unknown, identity: unknown) {
+async function runIosPortal(source: unknown, action: unknown, identity: unknown, checkpoint: unknown) {
   try {
     if (typeof source !== "string" || !Object.hasOwn(providers, source)) {
       throw new SyncError("INVALID_SOURCE", "不支持此成绩来源。", 404);
@@ -85,7 +86,8 @@ async function runIosPortal(source: unknown, action: unknown, identity: unknown)
     if ((!b50 && action !== "scores") || !isIdentity(identity)) {
       throw new SyncError("INVALID_REQUEST", "成绩来源请求无效。", 400);
     }
-    return { ok: true, value: await provider.fetchScores(portalSession(origin), identity, undefined, b50 ? "b50" : undefined) };
+    const previous = source === "otogame" && action === "scores" ? readOtogameCheckpoint(checkpoint) : undefined;
+    return { ok: true, value: await provider.fetchScores(portalSession(origin), identity, undefined, b50 ? "b50" : undefined, previous) };
   } catch (error) {
     // Browser errors may contain request URLs and credentials.
     return error instanceof SyncError

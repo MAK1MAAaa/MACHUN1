@@ -1,3 +1,4 @@
+import type { OtogameCheckpoint } from "../src/core/syncHistory";
 import type { BrowserContext, Page } from "playwright";
 import type { BrowserSource, SourceIdentity, SyncProgress } from "../src/syncTypes";
 
@@ -43,7 +44,7 @@ export interface BrowserProvider {
   source: BrowserSource;
   loginUrl: string;
   identify(session: ProviderSession): Promise<SourceIdentity>;
-  fetchScores(session: ProviderSession, identity: SourceIdentity, onProgress?: (progress: SyncProgress) => void, mode?: "b50"): Promise<unknown>;
+  fetchScores(session: ProviderSession, identity: SourceIdentity, onProgress?: (progress: SyncProgress) => void, mode?: "b50", checkpoint?: OtogameCheckpoint): Promise<unknown>;
 }
 
 export function portalSyncMode(source: BrowserSource, action: string, input: unknown): "b50" | undefined {

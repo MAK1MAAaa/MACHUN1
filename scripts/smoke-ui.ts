@@ -68,9 +68,10 @@ const legacy: LocalState = {
   scores: { [basicKey]: legacyScore(basic, 900_000, 'lxns'), [key]: legacyScore(chart, 1_010_000, 'manual') },
   nicknameOverrides: { [chart.id]: ['测试专用别名'] },
 };
-const panelNames = {
+const cnPanelNames = {
   b30: 'BEST 30', records: '全部成绩', constants: '定数表', titles: '称号', overpower: 'OP',
 } as const;
+const panelNames = { ...cnPanelNames, rates: '达成率' } as const;
 const panelHeadings = { ...panelNames, overpower: 'OVER POWER' };
 type WorkspacePanel = keyof typeof panelNames;
 const browserSyncScore = 1_002_000;
@@ -420,7 +421,7 @@ async function verifyWorkspacePanelSpacing(page: Page) {
     for (const [width, height, gap] of [[1440, 900, 12], [702, 736, 12], [501, 736, 8], [320, 480, 4], [568, 320, 4]]) {
       await page.setViewportSize({ width, height });
       let reference: { top: number; left: number; right: number } | undefined;
-      for (const panel of Object.keys(panelNames) as WorkspacePanel[]) {
+      for (const panel of Object.keys(cnPanelNames) as WorkspacePanel[]) {
         await selectWorkspacePanel(page, panel);
         const section = page.getByRole('region', { name: panelHeadings[panel], exact: true });
         const { edges, header } = await section.evaluate(element => {
@@ -715,7 +716,7 @@ async function openWorkspace(page: Page, origin: string) {
     assert(!(await workspaceNavigation(page).isVisible()));
   }
   const nav = await openWorkspaceNavigation(page);
-  assert.deepEqual((await nav.getByRole('button').allTextContents()).map(name => name.trim()), Object.values(panelNames));
+  assert.deepEqual((await nav.getByRole('button').allTextContents()).map(name => name.trim()), Object.values(cnPanelNames));
   const current = await nav.getByRole('button', { name: 'BEST 30', exact: true }).getAttribute('aria-current');
   assert(current && current !== 'false');
   if (isMobile) {
@@ -1017,6 +1018,8 @@ async function verifyMateLocalData(page: Page, row: Locator) {
   const toolbar = settings.getByRole('region', { name: '本地数据' });
   assert.deepEqual((await toolbar.getByRole('button').allTextContents()).map(name => name.trim()),
     ['导入备份', '导出备份', '下载封面', '清除数据']);
+  const summary = settings.getByRole('region', { name: '最近成功同步' });
+  assert.deepEqual(await summary.locator('dt').allTextContents(), ['MuNET', 'Rin服', '大饼', '国服 · 落雪', '大饼 · 同步全部']);
   await verifyMateDataLayout(page, toolbar);
 
   const [download] = await Promise.all([
@@ -1026,17 +1029,40 @@ async function verifyMateLocalData(page: Page, row: Locator) {
   const backup = await readFile(await download.path());
   const payload = JSON.parse(backup.toString('utf8'));
   assert.equal(payload.region, 'jp');
+  assert.deepEqual(payload.syncHistory.lastSuccessAt, { munet: null, rin: null, otogame: null, lxns: null });
   assert.deepEqual(payload.scores, Object.values(jpBefore.state.scores));
   assert.deepEqual(payload.nicknameOverrides, jpBefore.state.nicknameOverrides);
 
+  const preview = { ...payload, syncHistory: {
+    lastSuccessAt: { otogame: '2026-09-21T10:20:30.000Z' },
+    otogame: { title: 'GIGA BLAST', playDate: 12345, difficulty: 3, score: 1007571, accountKey: 'a'.repeat(64) },
+  } };
+  await Promise.all([
+    page.waitForEvent('dialog').then(async dialog => {
+      await dialog.dismiss();
+      assert.match(dialog.message(), /大饼.*2026[\s\S]*GIGA BLAST\s+MAS\s+1,007,571/);
+      assert(!dialog.message().includes(preview.syncHistory.otogame.accountKey));
+    }),
+    toolbar.getByLabel('备份文件').setInputFiles({
+      name: 'preview.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(preview)),
+    }),
+  ]);
   const clearData = toolbar.getByRole('button', { name: '清除数据', exact: true });
   await confirmMateAction(page, () => clearData.click(), false);
   assert.deepEqual(await workspace(page, 'jp'), jpBefore);
+  await confirmMateAction(page, () => toolbar.getByLabel('备份文件').setInputFiles({
+    name: 'preview.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(preview)),
+  }));
+  await summary.getByText(/GIGA BLAST\s+MAS\s+1,007,571/).waitFor();
+  assert.match(await summary.locator('dd').nth(2).innerText(), /2026/);
+  assert.equal(await settings.locator('.source-sync-history').getByText(/最近成功/).count(), 0);
   await confirmMateAction(page, () => clearData.click());
   await settings.getByText('本地成绩和个人别名已清空。', { exact: true }).waitFor();
   const cleared = await workspace(page, 'jp');
   assert.deepEqual(cleared.state.scores, {});
   assert.deepEqual(cleared.state.nicknameOverrides, {});
+  assert.deepEqual(cleared.state.syncHistory.lastSuccessAt, payload.syncHistory.lastSuccessAt);
+  assert.equal(cleared.state.syncHistory.otogame, undefined);
   assert.deepEqual(await workspace(page), cnBefore);
 
   const changed = await page.request.post('/api/workspace/actions?region=jp', {
@@ -1049,7 +1075,7 @@ async function verifyMateLocalData(page: Page, row: Locator) {
   ]);
   await confirmMateAction(page, () => chooser.setFiles({ name: 'machun1-backup.json', mimeType: 'application/json', buffer: backup }));
   await settings.getByText(/^备份导入完成/).waitFor();
-  assert.deepEqual((await workspace(page, 'jp')).state, jpBefore.state);
+  assert.deepEqual((await workspace(page, 'jp')).state, { ...jpBefore.state, syncHistory: payload.syncHistory });
   assert.deepEqual(await workspace(page), cnBefore);
 
   await toolbar.getByRole('button', { name: '下载封面', exact: true }).click();
@@ -1816,10 +1842,44 @@ async function verifyOverpower(page: Page) {
   await trial.waitFor({ state: 'hidden' });
   assert.deepEqual((await workspace(page)).state.scores, before.state.scores, 'OP trials cannot modify saved scores');
 
-  await page.getByRole('group', { name: '工作台区服' }).getByRole('button', { name: '日服', exact: true }).click();
+  const switcher = page.getByRole('group', { name: '工作台区服' });
+  await switcher.getByRole('button', { name: '日服', exact: true }).click();
   await page.waitForURL(url => url.searchParams.get('region') === 'jp');
-  await page.locator('#workspace-panel-b30:visible').waitFor();
+  await page.getByRole('heading', { name: '达成率', exact: true }).waitFor();
   assert.equal(await page.locator('[aria-controls="workspace-panel-overpower"]').count(), 0);
+  const lastItem = workspaceNavigation(page).getByRole('button').last();
+  assert.equal(await lastItem.getAttribute('aria-controls'), 'workspace-panel-rates');
+  assert.equal(await lastItem.getAttribute('aria-current'), 'page');
+  await verifyAchievementRates(page);
+  await switcher.getByRole('button', { name: '国服', exact: true }).click();
+  await page.waitForURL(url => url.searchParams.get('region') === 'cn');
+  await panel.waitFor();
+  assert.equal(await page.locator('[aria-controls="workspace-panel-rates"]').count(), 0);
+  assert.equal(await lastItem.getAttribute('aria-controls'), 'workspace-panel-overpower');
+  assert.equal(await lastItem.getAttribute('aria-current'), 'page');
+  await page.reload();
+  await page.locator('#workspace-panel-b30:visible').waitFor();
+}
+
+async function verifyAchievementRates(page: Page) {
+  const panel = page.getByRole('region', { name: '达成率', exact: true });
+  assert.equal(await panel.locator('.rates-source').innerText(), '数据来源chunirec');
+  const level = panel.getByLabel('达成率等级');
+  const constant = panel.getByLabel('达成率定数');
+  assert.equal(await level.locator('option:checked').innerText(), '14');
+  assert.equal(await constant.locator('option:checked').innerText(), '全部定数');
+  await constant.selectOption('14.0');
+  assert.equal(await constant.locator('option:checked').innerText(), '14.0');
+  await constant.selectOption('');
+  const target = panel.getByRole('button', { name: 'SSS+', exact: true });
+  await target.click();
+  const first = panel.locator('.rate-row').first();
+  await first.click();
+  assert.equal(await first.getAttribute('aria-expanded'), 'true');
+  assert.equal(await panel.locator('.rate-details:visible dd, .rate-players:visible').count(), 4);
+  await selectWorkspacePanel(page, 'constants');
+  await selectWorkspacePanel(page, 'rates');
+  assert.equal(await target.getAttribute('aria-pressed'), 'true');
 }
 
 async function verifyRegionSwitch(page: Page, origin: string) {
@@ -1849,9 +1909,9 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   }
 
   await cn.and(switcher.getByRole('button', { pressed: true })).waitFor();
-  const allowCatalog = Promise.withResolvers<void>();
-  await page.route('**/api/catalog?region=jp', async route => {
-    await allowCatalog.promise;
+  const allowWorkspace = Promise.withResolvers<void>();
+  await page.route('**/api/workspace?region=jp', async route => {
+    await allowWorkspace.promise;
     await route.continue();
   }, { times: 1 });
   const wordmark = page.locator('.brand-wordmark');
@@ -1867,18 +1927,18 @@ async function verifyRegionSwitch(page: Page, origin: string) {
       const box = el.getBoundingClientRect();
       return box.left === 0 && box.top === 0 && box.width === innerWidth && box.height === innerHeight
         && getComputedStyle(el).backdropFilter.includes('blur(');
-    }), 'the destination blur covers the viewport while its catalog loads');
+    }), 'the destination blur covers the viewport while its workspace loads');
     const mark = transition.locator('img.region-mark');
     assert(await mark.evaluate(async (el: HTMLImageElement) => {
       await el.decode();
       const { left, top, right, bottom } = el.getBoundingClientRect();
       return right > left && bottom > top && left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight;
     }), 'the destination mark fits inside the viewport');
-    assert.deepEqual(await wordmark.boundingBox(), before, 'the wordmark stays in place while the next catalog loads');
+    assert.deepEqual(await wordmark.boundingBox(), before, 'the wordmark stays in place while the next workspace loads');
     assert.equal(await page.locator('.workspace-main').count(), 0, 'no previous scores during a slow region change');
     assert(!await page.locator('.catalog-stamp time').isVisible(), 'no date from the previous catalog');
   } finally {
-    allowCatalog.resolve();
+    allowWorkspace.resolve();
   }
   await page.locator('.workspace-main').waitFor();
   await transition.waitFor({ state: 'detached' });
@@ -1886,7 +1946,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   assert.deepEqual(await wordmark.boundingBox(), before, 'entering the next region keeps the header aligned');
   await verifyHeaderBrand(page, jpCatalog.date);
   assert.deepEqual((await page.locator('.workspace-navigation-panel button').allTextContents()).map(name => name.trim()),
-    ['BEST 30', '全部成绩', '定数表', '称号']);
+    ['BEST 30', '全部成绩', '定数表', '称号', '达成率']);
   assert.equal(await page.locator('#workspace-panel-overpower').count(), 0);
   assert.deepEqual((await workspace(page, 'jp')).state.scores, {});
 
@@ -1911,6 +1971,8 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   await page.reload();
   await page.locator('#workspace-panel-b30:visible').waitFor();
   assert.equal(await transition.count(), 0, 'ordinary reload consumes no region transition');
+  await selectWorkspacePanel(page, 'rates');
+  await verifyAchievementRates(page);
   await selectWorkspacePanel(page, 'titles');
   assert.equal(await difficulty.inputValue(), 'MAS');
   assert.equal(await difficulty.locator('option[value="ULT"]').count(), 0);
@@ -2959,7 +3021,7 @@ try {
   await verifyNewSongConstantTable(page, { covers: 10, scores: 5 });
   await verifyTitleProgress(page);
   await verifyOverpower(page);
-  console.log('PASS: CN OP counts each song once across version, genre and level filters, supports chart trials without saving and falls back to BEST 30 in JP');
+  console.log('PASS: CN OP counts songs once, supports chart trials without saving and switches both ways with JP achievement rates in the fifth navigation slot');
   assert.deepEqual(unexpected, []);
   await desktop.close();
 

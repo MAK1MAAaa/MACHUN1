@@ -10,10 +10,11 @@ import { calculateChartRating } from './rating';
 import { getRegionCatalog } from './regionCatalog';
 import { workspaceRegion, type WorkspaceRegion } from './regions';
 import { EMPTY_STATE } from './storage';
+import { readSyncHistory, readOtogameCheckpoint, type OtogameCheckpoint } from './syncHistory';
 import { mergeSyncResult, parseSyncScores } from './sync';
 import { applyWorkspaceAction, mergeLegacyWorkspace, parseLegacyWorkspace, validateWorkspaceAction, type WorkspaceMutation } from './workspaceActions';
 
-type StorageKey = 'workspace' | 'source';
+type StorageKey = 'workspace' | 'source' | 'browserSources';
 
 const unbound = (): SourceConnection => ({
   source: SYNC_SOURCE, status: 'unbound', bound: false, identity: null,
@@ -40,13 +41,30 @@ function visibleWorkspace(snapshot: WorkspaceSnapshot, charts: Map<string, Catal
 export function createIosApiFetch(call: typeof callIos = callIos, region: WorkspaceRegion = workspaceRegion): typeof fetch {
   const regionalCatalog = getRegionCatalog(region);
   const charts = new Map(regionalCatalog.charts.map(chart => [`${chart.id}:${chart.difficulty}`, chart]));
-  const coverCharts = [...getRegionCatalog('jp').charts, ...getRegionCatalog('cn').charts];
-  const coverParams = {
-    filenames: [...new Set(coverCharts.flatMap(chart => {
-      const name = catalogCoverFilename(chart.coverUrl);
-      return name ? [name] : [];
-    }))],
-  };
+  let coverRegistration: Promise<unknown> | undefined;
+  async function coverRequest(operation: 'covers.status' | 'covers.cached' | 'covers.start') {
+    const registered = coverRegistration;
+    if (registered) {
+      await registered;
+      const result = await call(operation);
+      if (result !== null) return result;
+      // A recreated native store has no manifest. Only one caller should resend it.
+      if (registered !== coverRegistration) {
+        await coverRegistration;
+        return call(operation);
+      }
+    }
+    const filenames = new Set<string>();
+    for (const region of ['jp', 'cn'] as const) {
+      for (const chart of getRegionCatalog(region).charts) {
+        const name = catalogCoverFilename(chart.coverUrl);
+        if (name) filenames.add(name);
+      }
+    }
+    coverRegistration = call(operation, { filenames: [...filenames] });
+    try { return await coverRegistration; }
+    catch (error) { coverRegistration = undefined; throw error; }
+  }
   let workspaceWrites: Promise<unknown> = Promise.resolve();
   let sourceLoad: Promise<SourceConnection> | undefined;
   let sourceBusy = false;
@@ -67,10 +85,14 @@ export function createIosApiFetch(call: typeof callIos = callIos, region: Worksp
     if (await call<boolean>('storage.write', { key, value, region }) !== true) throw new Error('本机数据保存失败。');
   }
 
+  // Reuse the committed boundary without moving the entire score list across the native bridge.
+  let checkpoint: OtogameCheckpoint | null | undefined;
   async function getWorkspace(): Promise<WorkspaceSnapshot> {
-    return await read<WorkspaceSnapshot>('workspace') ?? {
+    const value = await read<WorkspaceSnapshot>('workspace') ?? {
       state: structuredClone(EMPTY_STATE), revision: 0, legacyMigrated: false, exportNickname: '',
     };
+    checkpoint = readOtogameCheckpoint(value.state.syncHistory?.otogame) ?? null;
+    return value;
   }
 
   function changeWorkspace(
@@ -80,6 +102,14 @@ export function createIosApiFetch(call: typeof callIos = callIos, region: Worksp
     const task = workspaceWrites.then(async () => {
       const stored = await getWorkspace();
       const before = visibleWorkspace(stored, charts, region);
+      if (region === 'jp' && !before.state.syncHistory && !replace) {
+        const [lxns, portals] = await Promise.all([
+          read<SourceConnection>('source'),
+          read<Record<string, Pick<SourceConnection, 'lastSuccessAt'>>>('browserSources'),
+        ]);
+        const lastSuccessAt = Object.fromEntries(BROWSER_SOURCES.map(source => [source, portals?.[source]?.lastSuccessAt]));
+        before.state.syncHistory = readSyncHistory({ lastSuccessAt: { ...lastSuccessAt, lxns: lxns?.lastSuccessAt } });
+      }
       if (migrate && before.legacyMigrated) {
         return { ...before, notice: '旧浏览器数据已经迁移，未重复导入。' };
       }
@@ -99,6 +129,7 @@ export function createIosApiFetch(call: typeof callIos = callIos, region: Worksp
         },
       };
       await write('workspace', { ...snapshot, state });
+      checkpoint = state.syncHistory?.otogame ?? null;
       return { ...snapshot, notice: result.notice, report: result.report };
     });
     workspaceWrites = task.catch(() => undefined);
@@ -169,14 +200,20 @@ export function createIosApiFetch(call: typeof callIos = callIos, region: Worksp
     const { records, report } = parseSyncScores(scores, SYNC_SOURCE, charts, region);
     const result: SyncResult = { source: SYNC_SOURCE, records, report, connection };
     const workspace = await changeWorkspace(state => mergeSyncResult(state, result, charts, region));
-    Object.assign(connection, { status: 'ready', identity, lastSuccessAt: new Date().toISOString() });
+    Object.assign(connection, { status: 'ready', identity, lastSuccessAt: workspace.state.syncHistory?.lastSuccessAt.lxns ?? new Date().toISOString() });
     // Score commit stays authoritative if writing sync history fails and the operation is retried.
     await write('source', connection).catch(() => undefined);
     return { ...result, workspace, report: workspace.report ?? report };
   }
 
   const browserSources = region === 'jp'
-    ? createIosBrowserSources(call, charts, result => changeWorkspace(state => mergeSyncResult(state, result, charts, region)))
+    ? createIosBrowserSources(call, charts,
+      result => changeWorkspace(state => mergeSyncResult(state, result, charts, region)),
+      async () => {
+        if (checkpoint === undefined) await getWorkspace();
+        return checkpoint ?? undefined;
+      },
+    )
     : undefined;
 
   return async (input, init) => {
@@ -245,13 +282,13 @@ export function createIosApiFetch(call: typeof callIos = callIos, region: Worksp
           result = await sourceOperation(sync);
           break;
         case 'GET /api/covers/cached':
-          result = await call('covers.cached', coverParams);
+          result = await coverRequest('covers.cached');
           break;
         case 'GET /api/covers/status':
-          result = await call('covers.status', coverParams);
+          result = await coverRequest('covers.status');
           break;
         case 'POST /api/covers/download':
-          result = await call('covers.start', coverParams);
+          result = await coverRequest('covers.start');
           break;
         default:
           throw new SyncError('NOT_FOUND', '接口不存在。', 404);

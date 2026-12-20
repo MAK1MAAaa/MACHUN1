@@ -39,13 +39,13 @@ async function setup(bindTimeoutMs = 1000) {
   const charts = new Map([[key, chart]]);
   const workspace = new WorkspaceRepository(connection.db, charts, "jp");
   const identify = vi.fn(async () => identity);
-  const fetchScores = vi.fn(async () => [{ id: chart.id, difficulty: "MAS", score: 1008500 }]);
+  const fetchScores = vi.fn(async (): Promise<unknown> => [{ id: chart.id, difficulty: "MAS", score: 1008500 }]);
   const provider = (source: BrowserSource) => ({ loginUrl: portal, identify, fetchScores, source });
   const launcher = { open: vi.fn(async (_profile: string, _url: string, _visible: boolean) => createSession().session) };
   const mergeSync = vi.fn((result: SyncResult) => workspace.mergeSync(result));
   const options = {
     store, providers: { munet: provider("munet"), rin: provider("rin"), otogame: provider("otogame") },
-    charts, mergeSync, launcher, bindTimeoutMs, bindPollMs: 2,
+    charts, mergeSync, launcher, bindTimeoutMs, bindPollMs: 2, getCheckpoint: () => workspace.getSyncHistory()?.otogame,
   };
   const manager = new JpSourceManager(options);
   cleanup.push(async () => {
@@ -60,13 +60,39 @@ async function setup(bindTimeoutMs = 1000) {
 }
 
 describe("JP portal source manager", () => {
+  it("resumes Oto from committed plays only, independently of B50 and clear", async () => {
+    const { manager, workspace, chart, key, fetchScores, mergeSync } = await setup();
+    await manager.bind("otogame");
+    await vi.waitFor(() => expect(manager.connections().find(c => c.source === "otogame")?.status).toBe("ready"));
+    const checkpoint = { accountKey: "a".repeat(64), title: chart.title, playDate: 5, score: 1_004_000, difficulty: 3 };
+    const scores = [{ musicId: chart.id, score: 1_003_000, difficulty: 3 }];
+    fetchScores.mockResolvedValueOnce({ scores, checkpoint });
+    const first = await manager.sync("otogame");
+    expect(first.workspace?.state.scores[key].score).toBe(1_003_000);
+    expect(first.report.parsedScores).toBe(1);
+    expect(workspace.getSyncHistory()).toMatchObject({ lastSuccessAt: { otogame: first.connection.lastSuccessAt }, otogame: checkpoint });
+    await manager.sync("otogame", "b50");
+    expect(workspace.getSyncHistory()?.otogame).toEqual(checkpoint);
+    const saved = workspace.getSyncHistory();
+    fetchScores.mockResolvedValueOnce({ scores, checkpoint: { ...checkpoint, playDate: 7 } });
+    mergeSync.mockRejectedValueOnce(new SyncError("DATABASE_UNAVAILABLE", "测试提交失败", 503));
+    await expect(manager.sync("otogame")).rejects.toMatchObject({ code: "DATABASE_UNAVAILABLE" });
+    expect(fetchScores).toHaveBeenLastCalledWith(expect.anything(), identity, expect.any(Function), undefined, checkpoint);
+    expect(workspace.getSyncHistory()).toEqual(saved);
+    await workspace.action({ type: "clear" });
+    expect(workspace.getSyncHistory()?.otogame).toBeUndefined();
+    fetchScores.mockResolvedValueOnce({ scores, checkpoint });
+    await manager.sync("otogame");
+    expect(fetchScores).toHaveBeenLastCalledWith(expect.anything(), identity, expect.any(Function), undefined, undefined);
+  });
+
   it("writes Oto B50 through the same high-score merger and restricts that mode to Oto", async () => {
     const { manager, key, fetchScores } = await setup();
     await expect(manager.sync("rin", "b50")).rejects.toMatchObject({ code: "INVALID_REQUEST" });
     await manager.bind("otogame");
     await vi.waitFor(() => expect(manager.connections().find(c => c.source === "otogame")?.status).toBe("ready"));
     const result = await manager.sync("otogame", "b50");
-    expect(fetchScores).toHaveBeenCalledWith(expect.anything(), identity, expect.any(Function), "b50");
+    expect(fetchScores).toHaveBeenCalledWith(expect.anything(), identity, expect.any(Function), "b50", undefined);
     expect(result.workspace?.state.scores[key]).toMatchObject({ score: 1_008_500, source: "otogame" });
   });
 

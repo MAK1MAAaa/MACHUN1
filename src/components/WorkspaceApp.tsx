@@ -3,6 +3,7 @@ import App from '../App';
 import type { WorkspaceSnapshot } from '../accountTypes';
 import { workspaceClient } from '../core/workspaceClient';
 import { installCatalogSnapshot } from '../core/catalog';
+import { getRegionCatalog } from '../core/regionCatalog';
 import { installSongChartDetails } from '../core/songDetails';
 import { loadLocalState } from '../core/storage';
 import { isIosApp } from '../core/iosBridge';
@@ -27,8 +28,9 @@ export function WorkspaceApp() {
 
     async function loadWorkspace() {
       try {
-        const [snapshot, workspace] = await Promise.all([workspaceClient.catalog(signal), workspaceClient.workspace(signal)]);
+        const workspace = await workspaceClient.workspace(signal);
         if (signal.aborted) return;
+        const snapshot = getRegionCatalog(workspaceRegion);
         installCatalogSnapshot(snapshot);
         installSongChartDetails(snapshot.details);
         let initial = workspace;
