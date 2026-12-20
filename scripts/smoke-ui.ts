@@ -1018,6 +1018,8 @@ async function verifyMateLocalData(page: Page, row: Locator) {
   const toolbar = settings.getByRole('region', { name: '本地数据' });
   assert.deepEqual((await toolbar.getByRole('button').allTextContents()).map(name => name.trim()),
     ['导入备份', '导出备份', '下载封面', '清除数据']);
+  const summary = settings.getByRole('region', { name: '最近成功同步' });
+  assert.deepEqual(await summary.locator('dt').allTextContents(), ['MuNET', 'Rin服', '大饼', '国服 · 落雪', '大饼 · 同步全部']);
   await verifyMateDataLayout(page, toolbar);
 
   const [download] = await Promise.all([
@@ -1027,17 +1029,40 @@ async function verifyMateLocalData(page: Page, row: Locator) {
   const backup = await readFile(await download.path());
   const payload = JSON.parse(backup.toString('utf8'));
   assert.equal(payload.region, 'jp');
+  assert.deepEqual(payload.syncHistory.lastSuccessAt, { munet: null, rin: null, otogame: null, lxns: null });
   assert.deepEqual(payload.scores, Object.values(jpBefore.state.scores));
   assert.deepEqual(payload.nicknameOverrides, jpBefore.state.nicknameOverrides);
 
+  const preview = { ...payload, syncHistory: {
+    lastSuccessAt: { otogame: '2026-09-21T10:20:30.000Z' },
+    otogame: { title: 'GIGA BLAST', playDate: 12345, difficulty: 3, score: 1007571, accountKey: 'a'.repeat(64) },
+  } };
+  await Promise.all([
+    page.waitForEvent('dialog').then(async dialog => {
+      await dialog.dismiss();
+      assert.match(dialog.message(), /大饼.*2026[\s\S]*GIGA BLAST\s+MAS\s+1,007,571/);
+      assert(!dialog.message().includes(preview.syncHistory.otogame.accountKey));
+    }),
+    toolbar.getByLabel('备份文件').setInputFiles({
+      name: 'preview.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(preview)),
+    }),
+  ]);
   const clearData = toolbar.getByRole('button', { name: '清除数据', exact: true });
   await confirmMateAction(page, () => clearData.click(), false);
   assert.deepEqual(await workspace(page, 'jp'), jpBefore);
+  await confirmMateAction(page, () => toolbar.getByLabel('备份文件').setInputFiles({
+    name: 'preview.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(preview)),
+  }));
+  await summary.getByText(/GIGA BLAST\s+MAS\s+1,007,571/).waitFor();
+  assert.match(await summary.locator('dd').nth(2).innerText(), /2026/);
+  assert.equal(await settings.locator('.source-sync-history').getByText(/最近成功/).count(), 0);
   await confirmMateAction(page, () => clearData.click());
   await settings.getByText('本地成绩和个人别名已清空。', { exact: true }).waitFor();
   const cleared = await workspace(page, 'jp');
   assert.deepEqual(cleared.state.scores, {});
   assert.deepEqual(cleared.state.nicknameOverrides, {});
+  assert.deepEqual(cleared.state.syncHistory.lastSuccessAt, payload.syncHistory.lastSuccessAt);
+  assert.equal(cleared.state.syncHistory.otogame, undefined);
   assert.deepEqual(await workspace(page), cnBefore);
 
   const changed = await page.request.post('/api/workspace/actions?region=jp', {
@@ -1050,7 +1075,7 @@ async function verifyMateLocalData(page: Page, row: Locator) {
   ]);
   await confirmMateAction(page, () => chooser.setFiles({ name: 'machun1-backup.json', mimeType: 'application/json', buffer: backup }));
   await settings.getByText(/^备份导入完成/).waitFor();
-  assert.deepEqual((await workspace(page, 'jp')).state, jpBefore.state);
+  assert.deepEqual((await workspace(page, 'jp')).state, { ...jpBefore.state, syncHistory: payload.syncHistory });
   assert.deepEqual(await workspace(page), cnBefore);
 
   await toolbar.getByRole('button', { name: '下载封面', exact: true }).click();
@@ -1884,9 +1909,9 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   }
 
   await cn.and(switcher.getByRole('button', { pressed: true })).waitFor();
-  const allowCatalog = Promise.withResolvers<void>();
-  await page.route('**/api/catalog?region=jp', async route => {
-    await allowCatalog.promise;
+  const allowWorkspace = Promise.withResolvers<void>();
+  await page.route('**/api/workspace?region=jp', async route => {
+    await allowWorkspace.promise;
     await route.continue();
   }, { times: 1 });
   const wordmark = page.locator('.brand-wordmark');
@@ -1902,18 +1927,18 @@ async function verifyRegionSwitch(page: Page, origin: string) {
       const box = el.getBoundingClientRect();
       return box.left === 0 && box.top === 0 && box.width === innerWidth && box.height === innerHeight
         && getComputedStyle(el).backdropFilter.includes('blur(');
-    }), 'the destination blur covers the viewport while its catalog loads');
+    }), 'the destination blur covers the viewport while its workspace loads');
     const mark = transition.locator('img.region-mark');
     assert(await mark.evaluate(async (el: HTMLImageElement) => {
       await el.decode();
       const { left, top, right, bottom } = el.getBoundingClientRect();
       return right > left && bottom > top && left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight;
     }), 'the destination mark fits inside the viewport');
-    assert.deepEqual(await wordmark.boundingBox(), before, 'the wordmark stays in place while the next catalog loads');
+    assert.deepEqual(await wordmark.boundingBox(), before, 'the wordmark stays in place while the next workspace loads');
     assert.equal(await page.locator('.workspace-main').count(), 0, 'no previous scores during a slow region change');
     assert(!await page.locator('.catalog-stamp time').isVisible(), 'no date from the previous catalog');
   } finally {
-    allowCatalog.resolve();
+    allowWorkspace.resolve();
   }
   await page.locator('.workspace-main').waitFor();
   await transition.waitFor({ state: 'detached' });

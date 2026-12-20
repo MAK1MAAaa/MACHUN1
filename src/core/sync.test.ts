@@ -4,7 +4,7 @@ import { EMPTY_STATE, enterManualScore } from "./storage";
 import { importSourcePayload } from "./sources";
 import type { ExternalScoreSource } from "./sources";
 import { catalogByKey } from "./catalog";
-import { mergeSyncResult } from "./sync";
+import { mergeSyncResult, parseSyncScores } from "./sync";
 import type { SyncResult } from "../syncTypes";
 import type { CatalogChart } from "../types";
 
@@ -28,6 +28,14 @@ function lowerChartResult(source: ExternalScoreSource, lowerCharts: CatalogChart
 }
 
 describe("sync response merge", () => {
+  it("rejects stale incremental pages if a concurrent restore or clear removed the old boundary", () => {
+    const checkpoint = { accountKey: "c".repeat(64), title: chart.title, playDate: 10, difficulty: 3, score: 1_004_123 };
+    const parsed = parseSyncScores({ scores: [], checkpoint }, "otogame", catalogByKey, "jp", checkpoint);
+    expect(parsed.records).toEqual([]);
+    const incoming = { ...lowerChartResult("otogame", [], 0), ...parsed };
+    expect(() => mergeSyncResult(EMPTY_STATE, incoming, catalogByKey, "jp")).toThrow(/同步记录已变化/);
+  });
+
   it.each([1_000_000, 1_005_000, 1_009_000])("keeps a MuNET best score unless national-server response %i is higher", (score) => {
     const key = `${chart.id}:${chart.difficulty}`;
     const current = mergeSyncResult(EMPTY_STATE, lowerChartResult("munet", [chart], 1_005_000)).state;

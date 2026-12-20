@@ -192,7 +192,7 @@ export function importSourcePayload(
     invalidEntries: 0,
   };
   const recordsByChart = new Map<string, SingleRating>();
-  const titleIndex = createTitleIndex(charts);
+  let titleIndex: ReturnType<typeof createTitleIndex> | undefined;
 
   for (const candidate of candidates) {
     const difficulty = parseDifficulty(readField(candidate, DIFFICULTY_FIELDS));
@@ -206,7 +206,7 @@ export function importSourcePayload(
     }
 
     const chart = (id ? charts.get(`${id}:${difficulty}`) : undefined)
-      ?? (title ? titleIndex.get(`${normalizeTitle(title)}:${difficulty}`) : undefined);
+      ?? (title ? (titleIndex ??= createTitleIndex(charts)).get(`${normalizeTitle(title)}:${difficulty}`) : undefined);
     if (!chart) {
       // A returning song or a chart still playable in the target region takes precedence.
       if (region === "jp" && isRetiredJpSong(id, title)) continue;

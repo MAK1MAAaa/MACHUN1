@@ -101,10 +101,11 @@ export let catalogByKey: Map<string, CatalogChart> = new Map(
   catalog.map((chart) => [`${chart.id}:${chart.difficulty}`, chart] as const),
 );
 
-/** Use the local service's catalog before mounting the workspace. */
+/** Install the regional catalog before mounting its workspace. */
 export function installCatalogSnapshot(snapshot: Omit<CatalogSnapshot, "details">): void {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(snapshot.date) || typeof snapshot.version !== "string" || !snapshot.version) throw new Error("曲库版本无效");
-  const validated = validateCatalog(snapshot.charts);
+  const validated = snapshot.charts === bundledCnCatalog || snapshot.charts === bundledJpCatalog
+    ? snapshot.charts : validateCatalog(snapshot.charts);
   if (!validated.length) throw new Error("数据库曲库为空");
   catalog = validated;
   catalogByKey = new Map(catalog.map(chart => [`${chart.id}:${chart.difficulty}`, chart]));

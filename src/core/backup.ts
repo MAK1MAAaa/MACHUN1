@@ -12,11 +12,13 @@ import { calculateChartRating } from "./rating";
 import { isWorkspaceRegion, type WorkspaceRegion } from "./regions";
 import { readScoreAchievements } from "./scoreAchievements";
 import { upsertHighScore } from "./storage";
+import { emptySyncHistory, mergeSyncHistory, readSyncHistory } from "./syncHistory";
 import { downloadBlob } from "./fileDelivery";
 
 export function createFullBackup(state: LocalState, catalogVersion: string, region?: WorkspaceRegion) {
   return { schemaVersion: 2, catalogVersion, exportedAt: new Date().toISOString(),
     ...(region ? { region } : {}),
+    ...(region === "jp" ? { syncHistory: readSyncHistory(state.syncHistory) ?? emptySyncHistory() } : {}),
     scores: Object.values(state.scores), nicknameOverrides: structuredClone(state.nicknameOverrides) };
 }
 
@@ -145,6 +147,12 @@ export function importBackup(
     throw new Error("备份中没有可恢复的成绩或别名");
   }
 
+  if ((expectedRegion ?? backup.region) === "jp") {
+    const history = readSyncHistory(backup.syncHistory) ?? emptySyncHistory();
+    // Incomplete backups cannot prove that the plays before the saved boundary were restored.
+    if (report.skippedScores) delete history.otogame;
+    state.syncHistory = mode === "replace" ? history : mergeSyncHistory(current.syncHistory, history);
+  }
   return { state, report };
 }
 

@@ -30,7 +30,8 @@ function createTestPhone() {
     if (operation.startsWith('portal.')) {
       portalRequests.push({ operation, params });
       const source = BROWSER_SOURCES.find(source => source === params.source);
-      if (region !== 'jp' || !source || Object.keys(params).length !== 1) throw new Error('unexpected portal request');
+      const resume = operation === 'portal.sync' && source === 'otogame' && params.checkpoint !== undefined;
+      if (region !== 'jp' || !source || Object.keys(params).length !== (resume ? 2 : 1)) throw new Error('unexpected portal request');
       switch (operation) {
         case 'portal.identity': return { ok: true, value: portalIdentities.get(source) ?? null };
         case 'portal.bind': {
@@ -133,11 +134,28 @@ describe('iOS workspace', () => {
     const names = jpStatus.params.filenames as string[];
     expect(names.every(name => /^[A-Za-z0-9_-]+\.jpg$/.test(name))).toBe(true);
     expect(new Set(names).size).toBe(names.length);
-    expect(jpStart).toEqual({ operation: 'covers.start', params: jpStatus.params });
+    expect(jpStart).toEqual({ operation: 'covers.start', params: {} });
     expect(cnStart).toEqual(jpStart);
     expect(phone.coverRequests).toHaveLength(4);
     expect(await (await jp('/api/covers/cached?region=jp')).json()).toEqual(['9ed72f77163e7346.jpg']);
-    expect(phone.coverRequests[4]).toEqual({ operation: 'covers.cached', params: jpStatus.params });
+    expect(phone.coverRequests[4]).toEqual({ operation: 'covers.cached', params: {} });
+    await jp('/api/covers/status?region=jp');
+    expect(phone.coverRequests[5]).toEqual({ operation: 'covers.status', params: {} });
+  });
+
+  it('registers the cover list once for concurrent callers and restores it after a native reset', async () => {
+    const phone = createTestPhone();
+    let reset = false;
+    const local = createIosApiFetch((async (operation, params) => {
+      if (reset && !params?.filenames) return null;
+      reset = false;
+      return phone.bridge(operation, params);
+    }) as typeof callIos, 'cn');
+    await Promise.all([local('/api/covers/status'), local('/api/covers/cached')]);
+    expect(phone.coverRequests.filter(r => r.params.filenames)).toHaveLength(1);
+    reset = true;
+    expect((await local('/api/covers/status')).ok).toBe(true);
+    expect(phone.coverRequests.filter(r => r.params.filenames)).toHaveLength(2);
   });
 
   it('uses a separate workspace and chart index for MATE and confines the three browser sources to JP', async () => {
@@ -401,6 +419,25 @@ describe('iOS JP browser sources', () => {
     const mixed = await client.sync('rin');
     expect(mixed.report).toMatchObject({ importedScores: 1, skippedScores: 17, unknownCharts: 1, invalidEntries: 0 });
     expect(mixed.workspace?.state.scores[key]?.score).toBe(score);
+  });
+
+  it('restores Oto checkpoints after relaunch and keeps them with committed scores on write failure', async () => {
+    const phone = createTestPhone();
+    phone.portalIdentities.set('otogame', identity);
+    const jp = createIosApiFetch(phone.bridgeFor('jp'), 'jp');
+    const client = createSyncClient(jp);
+    const checkpoint = { accountKey: 'b'.repeat(64), title: 'A song', playDate: 42, score, difficulty: 3 };
+    phone.portalScores.set('otogame', { scores: [detail], checkpoint });
+    const first = await client.sync('otogame');
+    expect(first.report.parsedScores).toBe(1);
+    const history = (await workspace(jp)).state.syncHistory;
+    expect(history).toMatchObject({ otogame: checkpoint, lastSuccessAt: { otogame: first.connection.lastSuccessAt } });
+    const reopened = createIosApiFetch(phone.bridgeFor('jp'), 'jp');
+    phone.rejectWrites();
+    phone.portalScores.set('otogame', { scores: [], checkpoint: { ...checkpoint, playDate: 43 } });
+    await expect(createSyncClient(reopened).sync('otogame')).rejects.toThrow();
+    expect(phone.portalRequests).toContainEqual({ operation: 'portal.sync', params: { source: 'otogame', checkpoint } });
+    expect((await workspace(reopened)).state.syncHistory).toEqual(history);
   });
 
   it('merges an Oto B50 update while retaining prior achievements and scores outside the list', async () => {

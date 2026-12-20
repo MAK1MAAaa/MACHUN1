@@ -18,6 +18,7 @@ final class MachunCoverStore {
     private var state = "idle"
     private var batch: Task<Void, Never>?
     private var inFlight: [String: Task<Data, Error>] = [:]
+    private var missingUntil: [String: Date] = [:]
     private var retryAt = Date.distantPast
     private var nextRequestAt = Date.distantPast
     private var consecutiveFailures = 0
@@ -74,6 +75,10 @@ final class MachunCoverStore {
         guard supports(filename) else { throw MachunServiceError("曲绘路径无效。") }
         if let pending = inFlight[filename] { return try await pending.value }
         if let data = cachedImage(filename) { return data }
+        if let deadline = missingUntil[filename], deadline > Date() {
+            throw MachunServiceError("曲绘暂不可用。")
+        }
+        missingUntil[filename] = nil
         // A disappearing WebKit image must not cancel a concurrent export or batch download.
         let download = Task { try await downloadImage(filename) }
         inFlight[filename] = download
@@ -84,7 +89,7 @@ final class MachunCoverStore {
     private func downloadImage(_ filename: String) async throws -> Data {
         var request = URLRequest(url: source.appendingPathComponent(filename))
         request.setValue(mimeType, forHTTPHeaderField: "Accept")
-        let response = try await fetchImage(request)
+        let response = try await fetchImage(request, filename: filename)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try response.data.write(to: directory.appendingPathComponent(filename), options: .atomic)
         cached.insert(filename)
@@ -111,7 +116,7 @@ final class MachunCoverStore {
         }
     }
 
-    private func fetchImage(_ request: URLRequest) async throws -> MachunHTTPResponse {
+    private func fetchImage(_ request: URLRequest, filename: String) async throws -> MachunHTTPResponse {
         if active < Self.parallelDownloads {
             active += 1
         } else {
@@ -134,6 +139,9 @@ final class MachunCoverStore {
                     retryAt = max(retryAt, retryDeadline(response.retryAfter))
                     recordFailure()
                     continue
+                }
+                if response.status == 404 || response.status == 410 {
+                    missingUntil[filename] = Date().addingTimeInterval(Self.cooldown)
                 }
                 guard response.status == 200, response.mimeType == mimeType, isCoverImage(response.data) else {
                     throw MachunServiceError("曲绘不可用或响应格式无效。")

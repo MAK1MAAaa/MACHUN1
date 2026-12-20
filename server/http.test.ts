@@ -392,7 +392,7 @@ describe("local HTTP boundary", () => {
   it("accepts same-origin writes, rejects arbitrary sources and invalid methods", async () => {
     const { send, manager, port } = await setup();
     expect((await send("/api/sources/lxns/sync", { method: "POST", headers: { ...writeHeaders, Origin: `http://127.0.0.1:${port}` }, body: "{}" })).status).toBe(200);
-    expect(manager.sync).toHaveBeenCalledWith();
+    expect(manager.sync).toHaveBeenCalledWith(expect.any(Function));
     expect(JSON.parse((await send("/api/sources")).text).sources.map((source: SourceConnection) => source.source)).toEqual(["lxns"]);
     for (const source of ["unknown", "rin", "munet", "otogame"]) {
       expect((await send(`/api/sources/${source}/sync`, { method: "POST", headers: writeHeaders, body: "{}" })).status).toBe(404);

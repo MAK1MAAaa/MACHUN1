@@ -38,6 +38,19 @@ describe("local LXNS manager", () => {
     await manager.close();
   });
 
+  it("only marks LXNS successful after the workspace commits", async () => {
+    const { manager, store, fetcher } = setup("jp");
+    await manager.initialize();
+    const player = { friend_code: 1234, name: "Player" };
+    fetcher.mockResolvedValueOnce(reply(player));
+    await manager.bind("example-token");
+    fetcher.mockResolvedValueOnce(reply(player)).mockResolvedValueOnce(reply([]));
+    await expect(manager.sync(async () => { throw new Error("write failed"); })).rejects.toThrow();
+    expect((await store.load("lxns")).lastSuccessAt).toBeNull();
+    expect(manager.connections()[0].lastSuccessAt).toBeNull();
+    await manager.close();
+  });
+
   it("keeps the token local, persists renamed player details on sync, and clears the binding on unbind", async () => {
     const { manager, store, fetcher } = setup();
     await manager.initialize();

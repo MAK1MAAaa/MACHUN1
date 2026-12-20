@@ -100,8 +100,10 @@ final class MachunPortalSources {
 
     func perform(operation: String, params: [String: Any]) async -> [String: Any] {
         do {
-            guard params.count == 1, let name = params["source"] as? String,
-                  let source = PortalSource(rawValue: name) else {
+            let checkpoint = params["checkpoint"] as? [String: Any]
+            guard let name = params["source"] as? String, let source = PortalSource(rawValue: name),
+                  params.count == 1 || (params.count == 2 && operation == "portal.sync"
+                      && source == .otogame && checkpoint != nil) else {
                 throw PortalFailure(code: "INVALID_REQUEST", message: "来源请求无效。")
             }
             let result: Any
@@ -117,7 +119,7 @@ final class MachunPortalSources {
                 try await unbind(source)
                 result = true
             case "portal.sync":
-                result = try await sync(source, b50: false)
+                result = try await sync(source, b50: false, checkpoint: checkpoint)
             case "portal.syncB50" where source == .otogame:
                 result = try await sync(source, b50: true)
             default:
@@ -246,7 +248,7 @@ final class MachunPortalSources {
         UserDefaults.standard.removeObject(forKey: Self.preferencePrefix + source.rawValue)
     }
 
-    private func sync(_ source: PortalSource, b50: Bool) async throws -> Any {
+    private func sync(_ source: PortalSource, b50: Bool, checkpoint: [String: Any]? = nil) async throws -> Any {
         guard let saved = binding(for: source) else { throw PortalFailure.sessionExpired }
         guard let presenter else { throw PortalFailure.unavailable }
         guard login?.source != source, busy.insert(source).inserted else { throw PortalFailure.busy }
@@ -258,7 +260,7 @@ final class MachunPortalSources {
             session.mount(in: presenter.view)
             try await session.openForSync()
         }
-        return try await session.readScores(for: saved.identity, b50: b50)
+        return try await session.readScores(for: saved.identity, b50: b50, checkpoint: checkpoint)
     }
 }
 
@@ -388,12 +390,12 @@ private final class PortalSession: NSObject, WKNavigationDelegate, WKUIDelegate 
         return (identity, browser)
     }
 
-    func readScores(for identity: PortalIdentity, b50: Bool) async throws -> Any {
-        let (value, _) = try await run(action: b50 ? "b50" : "scores", identity: identity)
+    func readScores(for identity: PortalIdentity, b50: Bool, checkpoint: [String: Any]?) async throws -> Any {
+        let (value, _) = try await run(action: b50 ? "b50" : "scores", identity: identity, checkpoint: checkpoint)
         return value
     }
 
-    private func run(action: String, identity: PortalIdentity?) async throws -> (Any, WKWebView) {
+    private func run(action: String, identity: PortalIdentity?, checkpoint: [String: Any]? = nil) async throws -> (Any, WKWebView) {
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: .seconds(6))
         var rejectedPages: [ObjectIdentifier: URL] = [:]
@@ -407,7 +409,7 @@ private final class PortalSession: NSObject, WKNavigationDelegate, WKUIDelegate 
                     continue
                 }
                 do {
-                    let value = try await run(in: browser, action: action, identity: identity)
+                    let value = try await run(in: browser, action: action, identity: identity, checkpoint: checkpoint)
                     guard webViews.contains(browser), source.contains(browser.url) else {
                         loading = true
                         continue
@@ -434,15 +436,16 @@ private final class PortalSession: NSObject, WKNavigationDelegate, WKUIDelegate 
         throw PortalFailure.unavailable
     }
 
-    private func run(in browser: WKWebView, action: String, identity: PortalIdentity?) async throws -> Any {
+    private func run(in browser: WKWebView, action: String, identity: PortalIdentity?, checkpoint: [String: Any]?) async throws -> Any {
         let nativeArguments: [String: Any] = [
+            "checkpoint": checkpoint as Any? ?? NSNull(),
             "portalOrigin": "https://\(source.loginURL.host!)",
             "source": source.rawValue, "action": action, "identity": identity?.value as Any? ?? NSNull(),
         ]
         let value: Any?
         do {
             value = try await browser.callAsyncJavaScript(
-                "if (location.origin !== portalOrigin || !globalThis.machunPortal) return {ok:false,code:'PORTAL_LOADING'}; return await globalThis.machunPortal.run(source, action, identity);",
+                "if (location.origin !== portalOrigin || !globalThis.machunPortal) return {ok:false,code:'PORTAL_LOADING'}; return await globalThis.machunPortal.run(source, action, identity, checkpoint);",
                 arguments: nativeArguments, in: nil, contentWorld: Self.contentWorld
             )
         } catch {

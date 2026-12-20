@@ -1,3 +1,4 @@
+import type { OtogameCheckpoint } from './syncHistory';
 import { SyncError, requireIdentity } from '../../server/provider';
 import type { WorkspaceResult } from '../accountTypes';
 import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SourceIdentity, type SyncResult } from '../syncTypes';
@@ -30,15 +31,16 @@ export function createIosBrowserSources(
   call: typeof callIos,
   charts: Map<string, CatalogChart>,
   merge: (result: SyncResult) => Promise<WorkspaceResult>,
+  getCheckpoint: () => Promise<OtogameCheckpoint | undefined>,
 ) {
   const storage = { key: 'browserSources', region: 'jp' };
   let loading: Promise<Map<BrowserSource, Slot>> | undefined;
   let historyWrites: Promise<unknown> = Promise.resolve();
 
-  async function portal<T>(action: 'identity' | 'bind' | 'cancel' | 'unbind' | 'sync' | 'syncB50', source: BrowserSource): Promise<T> {
+  async function portal<T>(action: 'identity' | 'bind' | 'cancel' | 'unbind' | 'sync' | 'syncB50', source: BrowserSource, checkpoint?: OtogameCheckpoint): Promise<T> {
     let reply: PortalReply<T>;
     try {
-      reply = await call<PortalReply<T>>(`portal.${action}`, { source });
+      reply = await call<PortalReply<T>>(`portal.${action}`, { source, ...(checkpoint ? { checkpoint } : {}) });
     } catch {
       throw new SyncError('PORTAL_UNAVAILABLE', '无法连接 iPhone 网页登录服务，请稍后重试。', 503);
     }
@@ -138,17 +140,18 @@ export function createIosBrowserSources(
       if (slot.connection.status === 'auth_required') throw new SyncError('AUTH_REQUIRED', '请重新登录该来源。', 401);
       const task = operate(slot, 'sync', async () => {
         await remember(slot.connection).catch(() => undefined);
-        const payload = await portal<unknown>(mode === 'b50' ? 'syncB50' : 'sync', source);
+        const checkpoint = source === 'otogame' && !mode ? await getCheckpoint() : undefined;
+        const payload = await portal<unknown>(mode === 'b50' ? 'syncB50' : 'sync', source, checkpoint);
         const currentIdentity = await portal<SourceIdentity | null>('identity', source);
         if (!currentIdentity) throw new SyncError('AUTH_REQUIRED', '请重新登录该来源。', 401);
         requireIdentity(currentIdentity, identity);
-        const { records, report } = parseSyncScores(payload, source, charts, 'jp');
-        const result = { source, records, report, connection: structuredClone(slot.connection) };
+        const parsed = parseSyncScores(payload, source, charts, 'jp', checkpoint);
+        const result = { source, ...parsed, connection: structuredClone(slot.connection) };
         const workspace = await merge(result);
-        Object.assign(slot.connection, { status: 'ready', lastSuccessAt: new Date().toISOString() });
+        Object.assign(slot.connection, { status: 'ready', lastSuccessAt: workspace.state.syncHistory?.lastSuccessAt[source] ?? new Date().toISOString() });
         // The scores have committed even if updating the sync history fails.
         await remember(slot.connection).catch(() => undefined);
-        return { ...result, workspace, report: workspace.report ?? report, connection: structuredClone(slot.connection) };
+        return { ...result, workspace, report: workspace.report ?? parsed.report, connection: structuredClone(slot.connection) };
       });
       Object.assign(slot.connection, { status: 'syncing', error: null, lastAttemptAt: new Date().toISOString() });
       return task;

@@ -25,6 +25,38 @@ describe("按需读取谱面", () => {
     expect([...a]).toEqual([["1:MAS", range]]);
   });
 
+  it("索引服务暂时出错时可重试，确定未安装后不再重复请求，且与 iOS 独立", async () => {
+    vi.resetModules();
+    const store = await import("./chartPreviewStore");
+    const request = vi.fn()
+      .mockResolvedValueOnce(Response.json({}, { status: 503 }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }));
+    vi.stubGlobal("fetch", request);
+    for (let i = 0; i < 3; i++) expect((await store.previewIndex()).size).toBe(0);
+    expect(request).toHaveBeenCalledTimes(2);
+    const postMessage = vi.fn(async () => ({ version: 1, entries: { "1:MAS": range } }));
+    vi.stubGlobal("window", { webkit: { messageHandlers: { machun: { postMessage } } } });
+    expect((await store.previewIndex()).get("1:MAS")).toEqual(range);
+    expect(postMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("复用最近三个解压结果，淘汰最久未访问的谱面", async () => {
+    vi.resetModules();
+    const store = await import("./chartPreviewStore");
+    const postMessage = vi.fn(async () => block.toString("base64"));
+    vi.stubGlobal("window", { webkit: { messageHandlers: { machun: { postMessage } } } });
+    const read = (offset: number) => store.loadPreview([offset, block.length]);
+    const first = await read(0);
+    await read(100);
+    await read(200);
+    expect(await read(0)).toBe(first);
+    await read(300);
+    expect(await read(0)).toBe(first);
+    expect(postMessage).toHaveBeenCalledTimes(4);
+    await read(100);
+    expect(postMessage).toHaveBeenCalledTimes(5);
+  });
+
   it("拒绝全包、错位和截断响应，重试时只读取一个数据块并合并同一谱面的并发请求", async () => {
     const request = vi.fn()
       .mockResolvedValueOnce(new Response("not partial"))

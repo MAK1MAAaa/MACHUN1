@@ -1,3 +1,4 @@
+import type { OtogameCheckpoint } from "../src/core/syncHistory";
 import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import type { WorkspaceResult } from "../src/accountTypes";
@@ -29,6 +30,7 @@ interface JpSourceManagerOptions {
   store: JpSourceStore;
   providers: Record<BrowserSource, BrowserProvider>;
   charts: Map<string, CatalogChart>;
+  getCheckpoint?: () => OtogameCheckpoint | undefined;
   mergeSync: (result: SyncResult) => Promise<WorkspaceResult>;
   launcher?: BrowserLauncher;
   bindTimeoutMs?: number;
@@ -231,6 +233,7 @@ export class JpSourceManager {
       if (!(await store.hasProfile(binding.profile))) throw missingProfile();
       signal.throwIfAborted();
       const provider = providers[source];
+      const checkpoint = source === "otogame" && !mode ? this.options.getCheckpoint?.() : undefined;
       const session = await this.launcher.open(store.profilePath(binding.profile), provider.loginUrl, false);
       operation.session = session;
       let payload: unknown;
@@ -241,19 +244,19 @@ export class JpSourceManager {
         }
         payload = await provider.fetchScores(session, binding.identity, progress => {
           if (slot.operation === operation && !signal.aborted) slot.connection.progress = structuredClone(progress);
-        }, mode);
+        }, mode, checkpoint);
       } finally {
         delete slot.connection.progress;
         await session.context.close().catch(() => undefined);
         operation.session = undefined;
       }
       signal.throwIfAborted();
-      const { records, report } = parseSyncScores(payload, source, charts, "jp");
-      const result = { source, records, report, connection: structuredClone(slot.connection) };
+      const parsed = parseSyncScores(payload, source, charts, "jp", checkpoint);
+      const result = { source, ...parsed, connection: structuredClone(slot.connection) };
       const workspace = await mergeSync(result);
-      slot.saved = store.save(source, { ...slot.saved, lastSuccessAt: new Date().toISOString() });
+      slot.saved = store.save(source, { ...slot.saved, lastSuccessAt: workspace.state.syncHistory?.lastSuccessAt[source] ?? new Date().toISOString() });
       slot.connection = connectionFor(source, slot.saved);
-      return { ...result, report: workspace.report ?? report, connection: structuredClone(slot.connection), workspace };
+      return { ...result, report: workspace.report ?? parsed.report, connection: structuredClone(slot.connection), workspace };
     });
     Object.assign(slot.connection, { status: "syncing", error: null });
     return task;

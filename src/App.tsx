@@ -24,7 +24,9 @@ import { useCoverDownload } from "./components/useCoverDownload";
 import { useSourceSync } from "./components/SourceSyncControls";
 import { SyncNotice } from "./components/SyncNotice";
 import { WorkspaceNavigation, regionalPanel, workspacePanelId, useWorkspacePanels } from "./components/WorkspaceNavigation";
-import { WorkspaceSettings } from "./components/WorkspaceSettings";
+import { readSyncHistory, type SyncHistory } from "./core/syncHistory";
+import { SYNC_SOURCES } from "./syncTypes";
+import { WorkspaceSettings, backupSummaryRows } from "./components/WorkspaceSettings";
 import { OverPowerSection } from "./components/OverPowerSection";
 import { B30Section, type B30ImageMode } from "./components/B30Section";
 import { DeleteScoreDialog } from "./components/DeleteScoreDialog";
@@ -65,7 +67,7 @@ function App({ initial, initialNotice }: AppProps) {
   const workspace = useWorkspace(initial);
   const localState = workspace.snapshot.state;
   const { activePanel, selectPanel, direction } = useWorkspacePanels(initialRegionView?.panel);
-  const [ratesVisited, setRatesVisited] = useState(activePanel === "rates");
+  const [regionalPanelVisited, setRegionalPanelVisited] = useState(activePanel === regionalPanel);
   useImperativeHandle(activePanel === regionalPanel ? viewRef : undefined, () => ({ panel: regionalPanel }), []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(initialNotice ? { kind: "warning", text: initialNotice } : null);
@@ -91,6 +93,10 @@ function App({ initial, initialNotice }: AppProps) {
   });
 
   const scoreActionsBusy = dataActionsBusy || sourceSync.busy;
+  const backupHistory: SyncHistory = localState.syncHistory ?? {
+    lastSuccessAt: Object.fromEntries(SYNC_SOURCES.map(source => [source, sourceSync.connections[source].lastSuccessAt])),
+  };
+  const backupBusy = scoreActionsBusy || sourceSync.loading;
   const imageExportDisabled = exportingImage || sourceSync.loading || workspace.busy;
 
   useEffect(() => {
@@ -201,15 +207,25 @@ function App({ initial, initialNotice }: AppProps) {
   };
 
   const importMateBackup = async (file: File) => {
-    if (dataActionsBusy) return;
+    if (backupBusy) return;
     if (file.size > 10 * 1024 * 1024) {
       setNotice({ kind: "error", text: "备份不能超过 10 MB。" });
       return;
     }
-    if (!window.confirm("用此备份替换日服成绩和个人别名？")) return;
     setBackupPending(true);
     try {
-      const result = await workspace.action({ type: "backup", raw: await file.text(), mode: "replace", region: workspaceRegion });
+      const raw = await file.text();
+      let history: SyncHistory | undefined;
+      try {
+        history = readSyncHistory(JSON.parse(raw)?.syncHistory);
+      } catch {
+        throw new Error("备份文件不是有效的 JSON");
+      }
+      const preview = history
+        ? backupSummaryRows(history).map(([name, value]) => name + "  " + value).join("\n")
+        : "此备份未记录同步信息";
+      if (!window.confirm(preview + "\n\n用此备份替换日服成绩、个人别名和同步记录？")) return;
+      const result = await workspace.action({ type: "backup", raw, mode: "replace", region: workspaceRegion });
       setNotice({ kind: "success", text: result.notice ?? "备份导入完成。" });
     } catch (error) {
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "备份导入失败。" });
@@ -219,10 +235,10 @@ function App({ initial, initialNotice }: AppProps) {
   };
 
   const exportMateBackup = async () => {
-    if (dataActionsBusy) return;
+    if (backupBusy) return;
     setBackupPending(true);
     try {
-      const result = await downloadFullBackup(createFullBackup(localState, CATALOG_VERSION, workspaceRegion));
+      const result = await downloadFullBackup(createFullBackup({ ...localState, syncHistory: backupHistory }, CATALOG_VERSION, workspaceRegion));
       if (result === "completed") setNotice({ kind: "success", text: "备份已导出。" });
       if (result === "started") setNotice({ kind: "success", text: "备份下载已开始。" });
     } catch (error) {
@@ -233,7 +249,7 @@ function App({ initial, initialNotice }: AppProps) {
   };
 
   const clearMateData = async () => {
-    if (dataActionsBusy || !window.confirm("清空日服的全部成绩和个人别名？此操作无法撤销。")) return;
+    if (backupBusy || !window.confirm("清空日服的全部成绩、个人别名和同步记录？此操作无法撤销。")) return;
     try {
       const result = await workspace.action({ type: "clear" });
       setNotice({ kind: "success", text: result.notice ?? "日服数据已清空。" });
@@ -252,7 +268,7 @@ function App({ initial, initialNotice }: AppProps) {
       <div className={activePanel === "b30" ? "workspace-b30-view" : undefined}>
         <WorkspaceHeader disabled={dataActionsBusy || sourceSync.busy} destination={destination} onSelect={switchRegion}>
           <WorkspaceNavigation activePanel={activePanel} onSelect={panel => {
-            if (panel === "rates") setRatesVisited(true);
+            if (panel === regionalPanel) setRegionalPanelVisited(true);
             selectPanel(panel);
           }} />
           <div className="site-header-settings">
@@ -260,7 +276,9 @@ function App({ initial, initialNotice }: AppProps) {
               exportNickname={{ value: workspace.snapshot.exportNickname, busy: dataActionsBusy, save: saveExportNickname }}
               onImportSource={(source, file) => { void handleSourceImport(source, file); }}
               dataActions={isChina ? undefined : {
-                busy: dataActionsBusy,
+                busy: backupBusy,
+                history: backupHistory,
+                pending: dataActionsBusy,
                 importBackup: file => { void importMateBackup(file); },
                 exportBackup: () => { void exportMateBackup(); },
                 clear: () => { void clearMateData(); },
@@ -317,11 +335,11 @@ function App({ initial, initialNotice }: AppProps) {
               viewRef={activePanel === "titles" ? viewRef : undefined} />
           </div>
           <div id={workspacePanelId(regionalPanel)} hidden={activePanel !== regionalPanel}>
-            {isChina
+            {regionalPanelVisited && (isChina
               ? <OverPowerSection scores={localState.scores} nicknameOverrides={localState.nicknameOverrides} />
-              : ratesVisited && <Suspense fallback={<p role="status">正在读取达成率…</p>}>
+              : <Suspense fallback={<p role="status">正在读取达成率…</p>}>
                 <RatesSection onOpenSong={setSelectedSong} />
-              </Suspense>}
+              </Suspense>)}
           </div>
         </main>
         <footer>

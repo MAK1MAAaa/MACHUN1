@@ -1,11 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { localTransaction } from './db/sqlite';
+import { localTransaction, withLocalDatabase } from './db/sqlite';
 import { catalogByKey } from '../src/core/catalog';
 import { DEFAULT_WORKSPACE_REGION, type WorkspaceRegion } from '../src/core/regions';
 import { calculateChartRating } from '../src/core/rating';
 import { chartKey } from '../src/core/b30';
 import { EMPTY_STATE } from '../src/core/storage';
 import { applyWorkspaceAction, mergeLegacyWorkspace, parseLegacyWorkspace, validateWorkspaceAction, type WorkspaceMutation } from '../src/core/workspaceActions';
+import { readSyncHistory } from '../src/core/syncHistory';
 import { mergeSyncResult } from '../src/core/sync';
 import { SYNC_SOURCE, type SyncResult } from '../src/syncTypes';
 import type { CatalogChart, LocalState, SingleRating } from '../src/types';
@@ -37,8 +38,18 @@ export class WorkspaceRepository {
     return this.db.prepare('SELECT revision, legacy_migrated, export_nickname FROM workspace WHERE id = 1').get() as WorkspaceRow;
   }
 
+  getSyncHistory() {
+    if (this.region !== 'jp') return;
+    return withLocalDatabase(() => {
+      const raw = this.db.prepare('SELECT sync_history FROM workspace WHERE id = 1').get()?.sync_history;
+      return typeof raw === 'string' ? readSyncHistory(JSON.parse(raw)) : undefined;
+    });
+  }
+
   private read(): LocalState {
     const state = structuredClone(EMPTY_STATE);
+    const history = this.getSyncHistory();
+    if (history) state.syncHistory = history;
     const scores = this.db.prepare('SELECT song_id, difficulty, score, source, combo, full_chain, clear_status, updated_at FROM scores').all() as ScoreRow[];
     for (const row of scores) {
       if (this.region === 'cn' && row.source !== SYNC_SOURCE) continue;
@@ -107,8 +118,8 @@ export class WorkspaceRepository {
       const revision = row.revision + 1;
       const exportNickname = result.exportNickname ?? row.export_nickname;
       const legacyMigrated = migrate || Boolean(row.legacy_migrated);
-      this.db.prepare('UPDATE workspace SET revision = ?, export_nickname = ?, legacy_migrated = ? WHERE id = 1')
-        .run(revision, exportNickname, Number(legacyMigrated));
+      this.db.prepare('UPDATE workspace SET revision = ?, export_nickname = ?, legacy_migrated = ?, sync_history = ? WHERE id = 1')
+        .run(revision, exportNickname, Number(legacyMigrated), result.state.syncHistory ? JSON.stringify(result.state.syncHistory) : null);
       return { ...result, revision, legacyMigrated, exportNickname };
     });
   }
