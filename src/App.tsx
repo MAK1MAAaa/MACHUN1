@@ -22,6 +22,7 @@ import { useSourceSync } from "./components/SourceSyncControls";
 import { SyncNotice } from "./components/SyncNotice";
 import { WorkspaceNavigation, workspacePanelId, useWorkspacePanels } from "./components/WorkspaceNavigation";
 import { WorkspaceSettings } from "./components/WorkspaceSettings";
+import { OverPowerSection } from "./components/OverPowerSection";
 import { B30Section, type B30ImageMode } from "./components/B30Section";
 import { DeleteScoreDialog } from "./components/DeleteScoreDialog";
 import { RecordsSection } from "./components/RecordsSection";
@@ -305,6 +306,9 @@ function App({ initial, initialNotice }: AppProps) {
               initialView={initialRegionView?.panel === "titles" ? initialRegionView : undefined}
               viewRef={activePanel === "titles" ? viewRef : undefined} />
           </div>
+          {isChina && <div id={workspacePanelId("overpower")} hidden={activePanel !== "overpower"}>
+            <OverPowerSection scores={localState.scores} nicknameOverrides={localState.nicknameOverrides} />
+          </div>}
         </main>
         <footer>
           <span>UNOFFICIAL FAN TOOL</span>
