@@ -27,13 +27,12 @@
   "upstreamSnapshot": "https://raw.githubusercontent.com/zvuc/otoge-db/f2f2f72e8a634ccc6bbb8a369abcc769e1f8165f/chunithm/data/music-ex.json",
   "upstreamSha256": "2676df5974cea41b830d8d65eba0eb15da7647f40c128ff3b34766d2af34ac36",
   "upstreamRole": "保留已知谱面与曲绘信息，补齐有来源的物量拆分。该快照的定数仍属 MATE。",
-  "constantSource": "https://api.chunisupport.net/internal/songs",
+  "constantSource": "https://static.chunisupport.net/v1/songs.json",
   "constantSourceGuide": "https://docs.chunisupport.net/api/songs/",
   "constantSourceRevision": {
-    "updated_at": "2026-12-15T23:14:42+09:00",
-    "revision": 1730
+    "lastModified": "2026-12-20T03:30:02Z"
   },
-  "constantSourceSha256": "f3d12755ddc87292f8fb2efa82ca2a626c8e0543926a9bb7edde975c1db340f8",
+  "constantSourceSha256": "0210ff1f51ddcaaa23f9ec6cfc7f21872564b80eb7144e08b2ac9859508baacb",
   "constantSupplementPolicy": "优先采用 ChuniSupport 已确认且符合世嘉标级的定数。截图仅补录曲目、难度、改动前定数和当前标级均可核对的精确数值。其余谱面在标级匹配时沿用旧定数，未确认的新增或改级谱面记为 null。",
   "constantSupplement": {
     "source": "用户提供的 MATE PLUS 升降格截图",
@@ -95,15 +94,14 @@
     }
   },
   "constantAudit": {
-    "verifiedOn": "2026-12-15",
-    "support": 5783,
+    "verifiedOn": "2026-12-20",
+    "support": 5917,
     "supplement": 0,
-    "previous": 1181,
-    "unknown": 2,
-    "changedConfirmed": 72,
-    "changedFromPrevious": 72,
+    "previous": 1048,
+    "unknown": 1,
+    "changedConfirmed": 74,
+    "changedFromPrevious": 74,
     "unresolvedKeys": [
-      "3003:MAS",
       "160:MAS"
     ],
     "carriedForwardFrom": "2026-12-05"
