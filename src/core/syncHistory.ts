@@ -1,4 +1,6 @@
 import { SYNC_SOURCES } from "../syncTypes";
+import { DIFFICULTIES } from "../types";
+import { formatScore } from "./rating";
 import type { ExternalScoreSource } from "./sources";
 
 export interface OtogameCheckpoint {
@@ -14,6 +16,15 @@ export interface OtogameCheckpoint {
 export interface SyncHistory {
   lastSuccessAt: Partial<Record<ExternalScoreSource, string | null>>;
   otogame?: OtogameCheckpoint;
+}
+
+export function otogamePlaySummary(play?: OtogameCheckpoint) {
+  if (!play) return;
+  return {
+    title: play.title.replace(/\s+/g, " ").trim(),
+    difficulty: DIFFICULTIES[play.difficulty] ?? "WE",
+    score: formatScore(play.score),
+  };
 }
 
 export function emptySyncHistory(): SyncHistory {
