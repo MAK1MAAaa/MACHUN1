@@ -3,6 +3,7 @@
 }
 
 .records-section.workspace-section,
+.overpower-section.workspace-section,
 .constant-table-section.workspace-section {
   padding: 0;
   overflow: hidden;

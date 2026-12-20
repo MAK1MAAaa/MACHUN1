@@ -69,8 +69,9 @@ const legacy: LocalState = {
   nicknameOverrides: { [chart.id]: ['测试专用别名'] },
 };
 const panelNames = {
-  b30: 'BEST 30', records: '全部成绩', constants: '定数表', titles: '称号',
+  b30: 'BEST 30', records: '全部成绩', constants: '定数表', titles: '称号', overpower: 'OP',
 } as const;
+const panelHeadings = { ...panelNames, overpower: 'OVER POWER' };
 type WorkspacePanel = keyof typeof panelNames;
 const browserSyncScore = 1_002_000;
 const jpLxnsToken = 'smoke-jp-test-token';
@@ -201,7 +202,7 @@ async function openWorkspaceNavigation(page: Page) {
   return navigation;
 }
 
-async function verifyNavigationGrid(navigation: Locator, columns: 1 | 2 | 4, width: number) {
+async function verifyNavigationGrid(navigation: Locator, columns: 1 | 2 | 3 | 5, width: number) {
   const buttons = await navigation.getByRole('button').evaluateAll(items => items.map(item => {
     const { left, top } = item.getBoundingClientRect();
     return { left: Math.round(left), top: Math.round(top) };
@@ -209,7 +210,7 @@ async function verifyNavigationGrid(navigation: Locator, columns: 1 | 2 | 4, wid
   const rowTops = [...new Set(buttons.map(button => button.top))];
   assert.deepEqual(
     rowTops.map(top => buttons.filter(button => button.top === top).length),
-    Array(Object.keys(panelNames).length / columns).fill(columns),
+    Array.from({ length: Math.ceil(buttons.length / columns) }, (_, row) => Math.min(columns, buttons.length - row * columns)),
     `navigation rows at ${width}px`,
   );
   assert.equal(new Set(buttons.map(button => button.left)).size, columns, `navigation columns at ${width}px`);
@@ -306,7 +307,7 @@ async function verifyResponsiveHeaderLayout(page: Page) {
         assert(await toggle.evaluate(button => document.activeElement === button), 'Escape returns focus to the navigation toggle');
       } else {
         assert(!(await toggle.isVisible()), `floating navigation is hidden at ${width}px`);
-        await verifyNavigationGrid(navigation, 4, width);
+        await verifyNavigationGrid(navigation, 5, width);
         const navBox = await navigation.boundingBox();
         const settingsBox = await settings.boundingBox();
         assert(navBox && settingsBox);
@@ -329,7 +330,7 @@ async function selectWorkspacePanel(page: Page, panel: WorkspacePanel) {
   const item = navigation.getByRole('button', { name: panelNames[panel], exact: true });
   assert.equal(await item.getAttribute('aria-controls'), `workspace-panel-${panel}`);
   await item.click();
-  await page.getByRole('heading', { name: panelNames[panel], exact: true }).waitFor();
+  await page.getByRole('heading', { name: panelHeadings[panel], exact: true }).waitFor();
   // Layout assertions compare boxes across frames, so wait for the panel to settle.
   await page.locator(`#workspace-panel-${panel}`).evaluate(async element => {
     const arrivals = element.getAnimations({ subtree: true })
@@ -421,7 +422,7 @@ async function verifyWorkspacePanelSpacing(page: Page) {
       let reference: { top: number; left: number; right: number } | undefined;
       for (const panel of Object.keys(panelNames) as WorkspacePanel[]) {
         await selectWorkspacePanel(page, panel);
-        const section = page.getByRole('region', { name: panelNames[panel], exact: true });
+        const section = page.getByRole('region', { name: panelHeadings[panel], exact: true });
         const { edges, header } = await section.evaluate(element => {
           const { top, left, right } = element.getBoundingClientRect();
           const { bottom, left: headerLeft, right: headerRight } = document.querySelector('.site-header')!.getBoundingClientRect();
@@ -530,7 +531,7 @@ async function verifyFloatingNavigation(page: Page) {
       const text = label.getBoundingClientRect();
       return onLeft ? text.left > graphic.right : text.right < graphic.left;
     }), onLeft), 'menu text faces the centre of the screen');
-    assert(await navigation.evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'all four entries fit');
+    assert(await navigation.evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'all navigation entries fit');
     assert(menu.y + menu.height <= button.y || menu.y >= button.y + button.height
       || menu.x + menu.width <= button.x || menu.x >= button.x + button.width,
       'expanded menu leaves the toggle accessible');
@@ -587,7 +588,7 @@ async function verifyFloatingNavigation(page: Page) {
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
     const topDock = await dragAndOpen(286, 150);
     assert(Math.abs(topDock.x + topDock.width / 2 - 286) <= 2 && Math.abs(topDock.y - insets.top) <= 1);
-    await verifyNavigationGrid(navigation, 4, 568);
+    await verifyNavigationGrid(navigation, 5, 568);
     await selectWorkspacePanel(page, 'titles');
     await page.reload();
     await toggle.waitFor();
@@ -595,13 +596,13 @@ async function verifyFloatingNavigation(page: Page) {
     assert.deepEqual(await safeBox(toggle), topDock, 'reloading restores the snapped position');
     await toggle.tap();
     await page.setViewportSize({ width: 402, height: 440 });
-    await verifyNavigationGrid(navigation, 2, 402);
+    await verifyNavigationGrid(navigation, 3, 402);
     await safeBox(navigation);
     const resized = await safeBox(toggle);
     assert(Math.abs(resized.x + resized.width / 2 - 203) <= 2 && Math.abs(resized.y - insets.top) <= 1);
     await page.setViewportSize({ width: 900, height: 720 });
     await toggle.waitFor({ state: 'hidden' });
-    await verifyNavigationGrid(navigation, 4, 900);
+    await verifyNavigationGrid(navigation, 5, 900);
     await selectWorkspacePanel(page, 'b30');
   } finally {
     await session.detach();
@@ -1716,6 +1717,111 @@ async function verifyMateRecordActions(page: Page) {
   }
 }
 
+async function verifyOverpower(page: Page) {
+  const before = await workspace(page);
+  await selectWorkspacePanel(page, 'overpower');
+  const panel = page.getByRole('region', { name: 'OVER POWER', exact: true });
+  const mode = panel.getByRole('combobox', { name: 'OP 筛选方式', exact: true });
+  const version = panel.getByRole('combobox', { name: 'OP 版本', exact: true });
+  const genre = panel.getByRole('combobox', { name: 'OP 分类', exact: true });
+  const level = panel.getByRole('combobox', { name: 'OP 等级', exact: true });
+  const filters = panel.getByRole('combobox', { name: /^OP (筛选方式|版本|分类|等级|谱面类型|游玩状态)$/ });
+  assert.equal(await filters.count(), 2);
+  assert.equal(await mode.inputValue(), 'version');
+  assert.equal(await version.inputValue(), '');
+  const summary = panel.locator('.op-summary');
+  const search = panel.getByRole('searchbox', { name: '搜索 OP 乐曲', exact: true });
+  const [left, right, searchBox] = await Promise.all([mode.boundingBox(), version.boundingBox(), search.boundingBox()]);
+  assert(left && right && searchBox);
+  assert(Math.abs(left.width - right.width) < 1 && left.height === right.height, 'OP filters have equal dimensions');
+  assert(Math.abs(searchBox.width - (right.x + right.width - left.x)) < 1, 'OP search spans both columns');
+  const rows = panel.locator('button.op-row');
+  await search.fill(newSong.title);
+  const row = rows.filter({ hasText: newSong.title });
+  await version.selectOption('VERSE');
+  assert.equal(await row.count(), 0, 'Unwelcome School is not in VERSE');
+  await version.selectOption('X-VERSE');
+  assert.equal(await row.count(), 1, 'one version takes the best chart per song');
+  assert.match(await row.locator('.op-contribution').innerText(), /^86\.00\s+\/ 90\.00$/);
+
+  await mode.selectOption('genre');
+  assert.equal(await filters.count(), 2);
+  assert.equal(await genre.inputValue(), '');
+  await genre.selectOption('原创');
+  assert.equal(await row.count(), 0);
+  await genre.selectOption('其他游戏');
+  assert.equal(await row.count(), 1, 'one genre takes the best chart per song');
+  assert.match(await row.locator('.op-contribution').innerText(), /^86\.00\s+\/ 90\.00$/);
+
+  await mode.selectOption('level');
+  assert.equal(await filters.count(), 2);
+  assert.equal(await level.inputValue(), '');
+  await level.selectOption('14+');
+  await search.fill('Dreadnought');
+  const sameLevel = rows.filter({ hasText: 'Dreadnought' });
+  assert.equal(await sameLevel.count(), 1, 'matching MAS and ULT charts contribute only once');
+  await sameLevel.click();
+  const sameTrial = page.getByRole('dialog', { name: 'Dreadnought OP 试算', exact: true });
+  const charts = sameTrial.getByRole('group', { name: '试算谱面' });
+  assert.equal(await charts.getByRole('button').count(), 2);
+  for (const difficulty of [/^MAS/, /^ULT/]) {
+    const button = charts.getByRole('button', { name: difficulty });
+    await button.click();
+    assert.equal(await button.getAttribute('aria-pressed'), 'true');
+  }
+  await page.keyboard.press('Escape');
+  await sameTrial.waitFor({ state: 'hidden' });
+
+  await search.fill(newSong.title);
+  await level.selectOption('13+');
+  assert.match(await row.innerText(), /MAS 13\.7/);
+  assert.match(await row.locator('.op-contribution').innerText(), /^73\.75\s+\/ 83\.50$/);
+  await level.selectOption('14');
+  assert.equal(await row.count(), 0);
+  await level.selectOption('15');
+  assert.match(await row.innerText(), /ULT 15\.0/);
+  await search.clear();
+  const total = await summary.innerText();
+  await search.fill(newSong.title);
+  assert.equal(await rows.count(), 1, 'only the matching ULTIMA chart remains');
+  assert.match(await row.locator('.op-contribution').innerText(), /^86\.00\s+\/ 90\.00$/);
+  assert.equal(await summary.innerText(), total, 'search does not change the category total');
+  await row.click();
+  const trial = page.getByRole('dialog', { name: `${newSong.title} OP 试算`, exact: true });
+  const score = trial.getByLabel('试算分数', { exact: true });
+  assert.equal(await score.inputValue(), String(newSong.scores[4]));
+  await score.fill('1010001');
+  assert(await trial.getByRole('alert').isVisible());
+  await score.fill('1,009,540');
+  assert.equal(await trial.locator('.op-trial-result strong').first().innerText(), '89.0600');
+  for (const [name, value] of [['SSS+', 1_009_000], ['SSS', 1_007_500], ['满分', 1_010_000]] as const) {
+    await trial.getByRole('button', { name, exact: true }).click();
+    assert.equal(await score.inputValue(), String(value));
+  }
+  assert.match(await trial.locator('.op-trial-result').innerText(), /100\.00%/);
+  assert.equal(await trial.locator('.op-forecast b').last().innerText(), '+4.0000');
+  await trial.getByRole('button', { name: '关闭 OP 试算', exact: true }).click();
+  await trial.waitFor({ state: 'hidden' });
+  assert.equal(await summary.innerText(), total, 'trial results leave the category total intact');
+  await mode.selectOption('version');
+  assert.equal(await version.inputValue(), '', 'returning to version resets the previous selection');
+  assert.equal(await rows.count(), 1, 'the five difficulties count only once in all songs');
+  await row.click();
+  assert.equal(await trial.getByRole('group', { name: '试算谱面' }).getByRole('button').count(), 5);
+  await trial.getByRole('button', { name: /^MAS/ }).click();
+  assert.equal(await score.inputValue(), String(newSong.scores[3]));
+  await trial.getByRole('button', { name: '满分', exact: true }).click();
+  assert.equal(await trial.locator('.op-forecast b').last().innerText(), '+0.0000', 'a weaker chart cannot add OP');
+  await page.keyboard.press('Escape');
+  await trial.waitFor({ state: 'hidden' });
+  assert.deepEqual((await workspace(page)).state.scores, before.state.scores, 'OP trials cannot modify saved scores');
+
+  await page.getByRole('group', { name: '工作台区服' }).getByRole('button', { name: '日服', exact: true }).click();
+  await page.waitForURL(url => url.searchParams.get('region') === 'jp');
+  await page.locator('#workspace-panel-b30:visible').waitFor();
+  assert.equal(await page.locator('[aria-controls="workspace-panel-overpower"]').count(), 0);
+}
+
 async function verifyRegionSwitch(page: Page, origin: string) {
   const switcher = page.getByRole('group', { name: '工作台区服' });
   const cn = switcher.getByRole('button', { name: '国服', exact: true });
@@ -1779,6 +1885,9 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   await jp.and(switcher.getByRole('button', { pressed: true })).waitFor();
   assert.deepEqual(await wordmark.boundingBox(), before, 'entering the next region keeps the header aligned');
   await verifyHeaderBrand(page, jpCatalog.date);
+  assert.deepEqual((await page.locator('.workspace-navigation-panel button').allTextContents()).map(name => name.trim()),
+    ['BEST 30', '全部成绩', '定数表', '称号']);
+  assert.equal(await page.locator('#workspace-panel-overpower').count(), 0);
   assert.deepEqual((await workspace(page, 'jp')).state.scores, {});
 
   const titles = page.getByRole('region', { name: '称号', exact: true });
@@ -2849,6 +2958,8 @@ try {
   await verifyGroupedRecordsLevels(page);
   await verifyNewSongConstantTable(page, { covers: 10, scores: 5 });
   await verifyTitleProgress(page);
+  await verifyOverpower(page);
+  console.log('PASS: CN OP counts each song once across version, genre and level filters, supports chart trials without saving and falls back to BEST 30 in JP');
   assert.deepEqual(unexpected, []);
   await desktop.close();
 

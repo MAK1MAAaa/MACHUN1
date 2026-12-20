@@ -23,6 +23,7 @@ import {
 } from "../core/recordsView";
 import { SCORE_SOURCE_LABELS } from "../core/sources";
 import { DIFFICULTIES, SCORE_SOURCES, type CatalogChart, type SingleRating } from "../types";
+import { RecordsPagination } from "./RecordsPagination";
 import { ScoreBadges } from "./ScoreBadges";
 import { ScoreToleranceDialog } from "./ScoreToleranceDialog";
 import { ScoreToleranceTable } from "./ScoreToleranceTable";
@@ -322,30 +323,7 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
           : renderTable(pagination.rows)}
       </div>
 
-      <nav className="records-pagination" aria-label="成绩分页">
-        <span className="records-page-status records-sr-only" aria-live="polite">第 {pagination.page} / {pagination.pageCount} 页</span>
-        <div className="records-page-controls">
-          <button type="button" aria-label="首页" title="首页" disabled={pagination.page === 1} onClick={() => changePage(1)}>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5v10m9-10-5 5 5 5" /></svg>
-          </button>
-          <button type="button" aria-label="上一页" title="上一页" disabled={pagination.page === 1} onClick={() => changePage(pagination.page - 1)}>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12.5 5-5 5 5 5" /></svg>
-          </button>
-          <label className="records-page-jump">
-            <span className="records-sr-only">跳转页码</span>
-            <select aria-label="跳转页码" value={pagination.page} onChange={(event) => changePage(Number(event.target.value))}>
-              {Array.from({ length: pagination.pageCount }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}
-            </select>
-            <span className="records-page-total" aria-hidden="true">/{pagination.pageCount}</span>
-          </label>
-          <button type="button" aria-label="下一页" title="下一页" disabled={pagination.page === pagination.pageCount} onClick={() => changePage(pagination.page + 1)}>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7.5 5 5 5-5 5" /></svg>
-          </button>
-          <button type="button" aria-label="末页" title="末页" disabled={pagination.page === pagination.pageCount} onClick={() => changePage(pagination.pageCount)}>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15 5v10M6 5l5 5-5 5" /></svg>
-          </button>
-        </div>
-      </nav>
+      <RecordsPagination label="成绩分页" page={pagination.page} pageCount={pagination.pageCount} changePage={changePage} />
       {calculator && <ScoreToleranceDialog title={calculator.title} chart={calculator}
         coverUrl={coverImageUrl(calculator.coverUrl, coverRevision)} onClose={() => setCalculator(undefined)} />}
     </WorkspaceSection>

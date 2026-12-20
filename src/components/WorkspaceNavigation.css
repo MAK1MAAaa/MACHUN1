@@ -12,7 +12,7 @@
 
 .workspace-navigation-panel ul {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--nav-count), minmax(0, 1fr));
   gap: 4px;
   margin: 0;
   padding: 0;
@@ -42,13 +42,22 @@
 .workspace-navigation-panel button:not([aria-current]):hover { background: var(--surface-2); color: var(--cyan); }
 
 @media (width > 760px) {
+  .workspace-navigation { container: desktop-nav / inline-size; }
+  @container desktop-nav (max-width: 510px) {
+    .workspace-navigation-panel[data-count="5"] button { padding-inline: 2px; gap: 4px; font-size: 0.8125rem; }
+    .workspace-navigation-panel[data-count="5"] svg { width: 16px; height: 16px; }
+  }
+  @container desktop-nav (max-width: 425px) {
+    .workspace-navigation-panel[data-count="5"] svg { display: none; }
+  }
+
   .workspace-navigation-panel ul { position: relative; isolation: isolate; }
   .workspace-navigation-panel ul::before {
     content: "";
     position: absolute;
     z-index: -1;
     inset: 0 auto 0 0;
-    width: calc((100% - 12px) / 4);
+    width: calc((100% + 4px) / var(--nav-count) - 4px);
     translate: calc(var(--nav-index) * (100% + 4px)) 0;
     border-radius: var(--radius-sm);
     background: var(--primary-fill);
@@ -224,13 +233,21 @@
   .workspace-navigation-panel button[aria-current] { color: var(--cyan); background: var(--cyan-soft); }
 
   /* A centered toggle needs 48px plus room for the menu and its gap on either side. */
+  @container floating-nav (max-height: 564px) {
+    .workspace-navigation-panel:where([data-count="5"]) ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .workspace-navigation-panel[data-count="5"] button { justify-content: center; padding-inline: 4px; }
+  }
   @container floating-nav (max-height: 468px) {
     .workspace-navigation-panel ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .workspace-navigation-panel button { justify-content: center; padding-inline: 4px; }
   }
 
+  @container floating-nav (max-height: 372px) and (min-width: 315px) {
+    .workspace-navigation-panel:where([data-count="5"]) ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
   @container floating-nav (max-height: 276px) and (min-width: 440px) {
-    .workspace-navigation-panel ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .workspace-navigation-panel ul { grid-template-columns: repeat(var(--nav-count), minmax(0, 1fr)); }
+    .workspace-navigation-panel[data-count="5"] button { gap: 3px; padding-inline: 1px; font-size: 0.8125rem; }
   }
 }
 
