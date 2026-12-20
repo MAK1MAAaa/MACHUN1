@@ -1,5 +1,8 @@
 import {
+  lazy,
+  Suspense,
   useEffect,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
@@ -20,7 +23,7 @@ import { useWorkspace } from "./components/useWorkspace";
 import { useCoverDownload } from "./components/useCoverDownload";
 import { useSourceSync } from "./components/SourceSyncControls";
 import { SyncNotice } from "./components/SyncNotice";
-import { WorkspaceNavigation, workspacePanelId, useWorkspacePanels } from "./components/WorkspaceNavigation";
+import { WorkspaceNavigation, regionalPanel, workspacePanelId, useWorkspacePanels } from "./components/WorkspaceNavigation";
 import { WorkspaceSettings } from "./components/WorkspaceSettings";
 import { OverPowerSection } from "./components/OverPowerSection";
 import { B30Section, type B30ImageMode } from "./components/B30Section";
@@ -38,6 +41,8 @@ import {
 } from "./core/sources";
 
 type NoticeKind = "success" | "warning" | "error";
+
+const RatesSection = lazy(() => import("./components/RatesSection"));
 
 interface Notice {
   kind: NoticeKind;
@@ -60,6 +65,8 @@ function App({ initial, initialNotice }: AppProps) {
   const workspace = useWorkspace(initial);
   const localState = workspace.snapshot.state;
   const { activePanel, selectPanel, direction } = useWorkspacePanels(initialRegionView?.panel);
+  const [ratesVisited, setRatesVisited] = useState(activePanel === "rates");
+  useImperativeHandle(activePanel === regionalPanel ? viewRef : undefined, () => ({ panel: regionalPanel }), []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(initialNotice ? { kind: "warning", text: initialNotice } : null);
   const covers = useCoverDownload(setNotice);
@@ -244,7 +251,10 @@ function App({ initial, initialNotice }: AppProps) {
     <div className="app-shell" inert={!!destination}>
       <div className={activePanel === "b30" ? "workspace-b30-view" : undefined}>
         <WorkspaceHeader disabled={dataActionsBusy || sourceSync.busy} destination={destination} onSelect={switchRegion}>
-          <WorkspaceNavigation activePanel={activePanel} onSelect={selectPanel} />
+          <WorkspaceNavigation activePanel={activePanel} onSelect={panel => {
+            if (panel === "rates") setRatesVisited(true);
+            selectPanel(panel);
+          }} />
           <div className="site-header-settings">
             <WorkspaceSettings region={workspaceRegion} covers={covers} sourceSync={sourceSync} onOpenChange={setSettingsOpen}
               exportNickname={{ value: workspace.snapshot.exportNickname, busy: dataActionsBusy, save: saveExportNickname }}
@@ -306,9 +316,13 @@ function App({ initial, initialNotice }: AppProps) {
               initialView={initialRegionView?.panel === "titles" ? initialRegionView : undefined}
               viewRef={activePanel === "titles" ? viewRef : undefined} />
           </div>
-          {isChina && <div id={workspacePanelId("overpower")} hidden={activePanel !== "overpower"}>
-            <OverPowerSection scores={localState.scores} nicknameOverrides={localState.nicknameOverrides} />
-          </div>}
+          <div id={workspacePanelId(regionalPanel)} hidden={activePanel !== regionalPanel}>
+            {isChina
+              ? <OverPowerSection scores={localState.scores} nicknameOverrides={localState.nicknameOverrides} />
+              : ratesVisited && <Suspense fallback={<p role="status">正在读取达成率…</p>}>
+                <RatesSection onOpenSong={setSelectedSong} />
+              </Suspense>}
+          </div>
         </main>
         <footer>
           <span>UNOFFICIAL FAN TOOL</span>

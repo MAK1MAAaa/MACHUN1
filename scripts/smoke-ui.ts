@@ -68,9 +68,10 @@ const legacy: LocalState = {
   scores: { [basicKey]: legacyScore(basic, 900_000, 'lxns'), [key]: legacyScore(chart, 1_010_000, 'manual') },
   nicknameOverrides: { [chart.id]: ['测试专用别名'] },
 };
-const panelNames = {
+const cnPanelNames = {
   b30: 'BEST 30', records: '全部成绩', constants: '定数表', titles: '称号', overpower: 'OP',
 } as const;
+const panelNames = { ...cnPanelNames, rates: '达成率' } as const;
 const panelHeadings = { ...panelNames, overpower: 'OVER POWER' };
 type WorkspacePanel = keyof typeof panelNames;
 const browserSyncScore = 1_002_000;
@@ -420,7 +421,7 @@ async function verifyWorkspacePanelSpacing(page: Page) {
     for (const [width, height, gap] of [[1440, 900, 12], [702, 736, 12], [501, 736, 8], [320, 480, 4], [568, 320, 4]]) {
       await page.setViewportSize({ width, height });
       let reference: { top: number; left: number; right: number } | undefined;
-      for (const panel of Object.keys(panelNames) as WorkspacePanel[]) {
+      for (const panel of Object.keys(cnPanelNames) as WorkspacePanel[]) {
         await selectWorkspacePanel(page, panel);
         const section = page.getByRole('region', { name: panelHeadings[panel], exact: true });
         const { edges, header } = await section.evaluate(element => {
@@ -715,7 +716,7 @@ async function openWorkspace(page: Page, origin: string) {
     assert(!(await workspaceNavigation(page).isVisible()));
   }
   const nav = await openWorkspaceNavigation(page);
-  assert.deepEqual((await nav.getByRole('button').allTextContents()).map(name => name.trim()), Object.values(panelNames));
+  assert.deepEqual((await nav.getByRole('button').allTextContents()).map(name => name.trim()), Object.values(cnPanelNames));
   const current = await nav.getByRole('button', { name: 'BEST 30', exact: true }).getAttribute('aria-current');
   assert(current && current !== 'false');
   if (isMobile) {
@@ -1816,10 +1817,44 @@ async function verifyOverpower(page: Page) {
   await trial.waitFor({ state: 'hidden' });
   assert.deepEqual((await workspace(page)).state.scores, before.state.scores, 'OP trials cannot modify saved scores');
 
-  await page.getByRole('group', { name: '工作台区服' }).getByRole('button', { name: '日服', exact: true }).click();
+  const switcher = page.getByRole('group', { name: '工作台区服' });
+  await switcher.getByRole('button', { name: '日服', exact: true }).click();
   await page.waitForURL(url => url.searchParams.get('region') === 'jp');
-  await page.locator('#workspace-panel-b30:visible').waitFor();
+  await page.getByRole('heading', { name: '达成率', exact: true }).waitFor();
   assert.equal(await page.locator('[aria-controls="workspace-panel-overpower"]').count(), 0);
+  const lastItem = workspaceNavigation(page).getByRole('button').last();
+  assert.equal(await lastItem.getAttribute('aria-controls'), 'workspace-panel-rates');
+  assert.equal(await lastItem.getAttribute('aria-current'), 'page');
+  await verifyAchievementRates(page);
+  await switcher.getByRole('button', { name: '国服', exact: true }).click();
+  await page.waitForURL(url => url.searchParams.get('region') === 'cn');
+  await panel.waitFor();
+  assert.equal(await page.locator('[aria-controls="workspace-panel-rates"]').count(), 0);
+  assert.equal(await lastItem.getAttribute('aria-controls'), 'workspace-panel-overpower');
+  assert.equal(await lastItem.getAttribute('aria-current'), 'page');
+  await page.reload();
+  await page.locator('#workspace-panel-b30:visible').waitFor();
+}
+
+async function verifyAchievementRates(page: Page) {
+  const panel = page.getByRole('region', { name: '达成率', exact: true });
+  assert.equal(await panel.locator('.rates-source').innerText(), '数据来源chunirec');
+  const level = panel.getByLabel('达成率等级');
+  const constant = panel.getByLabel('达成率定数');
+  assert.equal(await level.locator('option:checked').innerText(), '14');
+  assert.equal(await constant.locator('option:checked').innerText(), '全部定数');
+  await constant.selectOption('14.0');
+  assert.equal(await constant.locator('option:checked').innerText(), '14.0');
+  await constant.selectOption('');
+  const target = panel.getByRole('button', { name: 'SSS+', exact: true });
+  await target.click();
+  const first = panel.locator('.rate-row').first();
+  await first.click();
+  assert.equal(await first.getAttribute('aria-expanded'), 'true');
+  assert.equal(await panel.locator('.rate-details:visible dd, .rate-players:visible').count(), 4);
+  await selectWorkspacePanel(page, 'constants');
+  await selectWorkspacePanel(page, 'rates');
+  assert.equal(await target.getAttribute('aria-pressed'), 'true');
 }
 
 async function verifyRegionSwitch(page: Page, origin: string) {
@@ -1886,7 +1921,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   assert.deepEqual(await wordmark.boundingBox(), before, 'entering the next region keeps the header aligned');
   await verifyHeaderBrand(page, jpCatalog.date);
   assert.deepEqual((await page.locator('.workspace-navigation-panel button').allTextContents()).map(name => name.trim()),
-    ['BEST 30', '全部成绩', '定数表', '称号']);
+    ['BEST 30', '全部成绩', '定数表', '称号', '达成率']);
   assert.equal(await page.locator('#workspace-panel-overpower').count(), 0);
   assert.deepEqual((await workspace(page, 'jp')).state.scores, {});
 
@@ -1911,6 +1946,8 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   await page.reload();
   await page.locator('#workspace-panel-b30:visible').waitFor();
   assert.equal(await transition.count(), 0, 'ordinary reload consumes no region transition');
+  await selectWorkspacePanel(page, 'rates');
+  await verifyAchievementRates(page);
   await selectWorkspacePanel(page, 'titles');
   assert.equal(await difficulty.inputValue(), 'MAS');
   assert.equal(await difficulty.locator('option[value="ULT"]').count(), 0);
@@ -2959,7 +2996,7 @@ try {
   await verifyNewSongConstantTable(page, { covers: 10, scores: 5 });
   await verifyTitleProgress(page);
   await verifyOverpower(page);
-  console.log('PASS: CN OP counts each song once across version, genre and level filters, supports chart trials without saving and falls back to BEST 30 in JP');
+  console.log('PASS: CN OP counts songs once, supports chart trials without saving and switches both ways with JP achievement rates in the fifth navigation slot');
   assert.deepEqual(unexpected, []);
   await desktop.close();
 

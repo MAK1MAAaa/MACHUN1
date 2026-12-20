@@ -2,14 +2,19 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 import { workspaceRegion } from "../core/regions";
 import "./WorkspaceNavigation.css";
 
+const regionalPanels = {
+  cn: { id: "overpower", label: "OP", icon: "M11.5 2 4 11h5l-.5 7L16 9h-5z" },
+  jp: { id: "rates", label: "达成率", icon: "M4.5 15.5l11-11M8 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M16 14a2 2 0 1 1-4 0 2 2 0 1 1 4 0" },
+} as const;
+export const regionalPanel = regionalPanels[workspaceRegion].id;
+
 const PANELS = [
   { id: "b30", label: "BEST 30", icon: "M4 15.5v-4m4 4v-7m4 7v-5m4 5v-11" },
   { id: "records", label: "全部成绩", icon: "M7 5.5h9m-9 4.5h9m-9 4.5h9M4 5.5h.01M4 10h.01M4 14.5h.01" },
   { id: "constants", label: "定数表", icon: "M4 4h12v12H4zM4 10h12m-6-6v12" },
   { id: "titles", label: "称号", icon: "M10 3.5l2 2.8 3.5.6-1.9 2.8.2 3.5-3.8-1-3.8 1 .2-3.5-1.9-2.8 3.5-.6zM7.8 13l-1 3.5 3.2-1 3.2 1-1-3.5" },
-  { id: "overpower", label: "OP", icon: "M11.5 2 4 11h5l-.5 7L16 9h-5z" },
+  regionalPanels[workspaceRegion],
 ] as const;
-const visiblePanels = PANELS.filter(panel => panel.id !== "overpower" || workspaceRegion === "cn");
 
 export type WorkspacePanel = (typeof PANELS)[number]["id"];
 
@@ -18,7 +23,7 @@ export function workspacePanelId(panel: WorkspacePanel): string {
 }
 
 function panelIndex(panel: WorkspacePanel) {
-  return visiblePanels.findIndex(item => item.id === panel);
+  return PANELS.findIndex(item => item.id === panel);
 }
 
 export function useWorkspacePanels(initialPanel: WorkspacePanel = "b30") {
@@ -196,7 +201,7 @@ export function WorkspaceNavigation({ activePanel, onSelect }: {
   const edge = position.x === 0 ? "left" : position.x === 1 ? "right"
     : position.y === 0 ? "top" : position.y === 1 ? "bottom" : undefined;
   const placement = {
-    "--nav-count": visiblePanels.length,
+    "--nav-count": PANELS.length,
     "--nav-index": panelIndex(activePanel),
     "--nav-ratio-x": position.x,
     "--nav-ratio-y": position.y,
@@ -227,9 +232,9 @@ export function WorkspaceNavigation({ activePanel, onSelect }: {
         <path d={expanded ? "M5 5l10 10M15 5L5 15" : "M4 4h4v4H4zm8 0h4v4h-4zm0 8h4v4h-4zm-8 0h4v4H4z"} />
       </svg>
     </button>
-    <nav id={listId} className="workspace-navigation-panel" data-count={visiblePanels.length} aria-label="工作台导航">
+    <nav id={listId} className="workspace-navigation-panel" data-count={PANELS.length} aria-label="工作台导航">
       <ul>
-        {visiblePanels.map(({ id, label, icon }) => {
+        {PANELS.map(({ id, label, icon }) => {
           const active = activePanel === id;
           return <li key={id}>
             <button ref={active ? currentItem : undefined} type="button" aria-controls={workspacePanelId(id)}
