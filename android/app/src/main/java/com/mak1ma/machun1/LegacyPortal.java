@@ -174,11 +174,11 @@ public final class LegacyPortal extends Application {
             try {
                 host = (LegacyPortal) getApplication();
                 host.initialize(getClass());
-                String identity = request.getData().getString("identity");
-                if (request.what == LegacyPortalClient.CLEAR && identity == null) {
+                String syncRequest = request.getData().getString("syncRequest");
+                if (request.what == LegacyPortalClient.CLEAR && syncRequest == null) {
                     host.clearSession(() -> complete(pipe, MachunPortalSessions.ok(true)));
-                } else if (request.what == LegacyPortalClient.SYNC && identity != null) {
-                    host.sessions.syncInProcess(host.slot.source, new JSONObject(identity), result -> complete(pipe, result));
+                } else if (request.what == LegacyPortalClient.SYNC && syncRequest != null) {
+                    host.sessions.syncInProcess(host.slot.source, new JSONObject(syncRequest), result -> complete(pipe, result));
                 } else complete(pipe, failure());
             } catch (JSONException | IOException | RuntimeException ignored) {
                 complete(pipe, failure());

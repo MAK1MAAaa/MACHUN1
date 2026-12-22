@@ -1,3 +1,4 @@
+import type { OtogameCheckpoint } from "../../src/core/syncHistory";
 import type { SourceIdentity, SyncProgress } from "../../src/syncTypes";
 import { requireIdentity, SyncError } from "../provider";
 import type { BrowserProvider, ProviderSession } from "../provider";
@@ -5,6 +6,7 @@ import type { ScoreAchievements } from "../../src/types";
 import { mergeScoreAchievements, readScoreAchievements } from "../../src/core/scoreAchievements";
 
 const ORIGIN = "https://u.otogame.net";
+const RATING_PATH = "game/chunithm/rating";
 const STORAGE_KEYS = ["TOKEN", "ID_TOKEN", "REFRESH_TOKEN", "USER_INFO"] as const;
 type StorageKey = typeof STORAGE_KEYS[number];
 type StoredValue = { value?: unknown; time?: number; expire?: number | null };
@@ -171,6 +173,7 @@ class OtogameApi {
   }
 
   private async raw(path: string, token?: string, data?: JsonObject, rateLimitRetries = { count: 0 }): Promise<unknown> {
+    this.session.checkLoginCredentials?.(this.token("TOKEN"), this.token("REFRESH_TOKEN"));
     const gameGet = path.startsWith("game/") && data === undefined;
     for (;;) {
       if (this.abort.signal.aborted) throw cancelled();
@@ -214,17 +217,20 @@ class OtogameApi {
       if (status >= 300 && status < 400) {
         throw new SyncError("UPSTREAM_REDIRECT", "大饼接口发生重定向，已停止同步，请重新登录。");
       }
-      if (status === 401) throw authRequired();
       if (status === 429 && gameRequest && data === undefined) {
         throw new GameRateLimit(response.headers()["retry-after"]);
       }
+      // The rating endpoint can report the plan restriction in a non-2xx envelope.
+      const envelope = path === RATING_PATH || (status >= 200 && status < 300)
+        ? object(await response.json().catch(() => null)) : undefined;
+      if (path === RATING_PATH && envelope?.code === "charge-03") {
+        throw new SyncError("B50_UNAVAILABLE", "大饼的 B50 需要帝企鹅权限，可使用「同步全部」读取游玩历史。", 403);
+      }
+      if (status === 401) throw authRequired();
       if (status < 200 || status >= 300) throw new SyncError("UPSTREAM_ERROR", `大饼请求失败（HTTP ${status}）。`);
       if (gameRequest && status !== 200 && status !== 201 && status !== 204) {
         throw new SyncError("UPSTREAM_ERROR", `大饼成绩请求尚未完成（HTTP ${status}）。`);
       }
-      let body: unknown;
-      try { body = await response.json(); } catch { throw invalidResponse(); }
-      const envelope = object(body);
       if (!envelope || !("data" in envelope)) throw invalidResponse();
       // The official game transport accepts HTTP 200/201/204 and returns data regardless
       // of envelope.code. Only the separate Aime transport uses code === 0 for success.
@@ -308,9 +314,30 @@ class OtogameApi {
 }
 
 interface ScoreCandidate extends ScoreAchievements {
+  musicId?: string;
   music: { name: string };
   difficulty: number;
   score: number;
+}
+
+async function collectB50(api: OtogameApi): Promise<ScoreCandidate[]> {
+  const data = object(await api.get(RATING_PATH, "ID_TOKEN"));
+  const base = data?.baseRatingList;
+  const recent = data?.newRatingList;
+  if (!Array.isArray(base) || !Array.isArray(recent) || base.length > 30 || recent.length > 20) throw invalidResponse();
+  // The same response also includes two lists of runners-up, which are not part of B50.
+  return [...base, ...recent].map(value => {
+    const record = object(value);
+    const music = object(record?.music);
+    const musicId = identifier(music?.musicId ?? record?.musicId);
+    const name = typeof music?.name === "string" ? music.name.trim() : "";
+    const difficulty = record?.difficulty;
+    const score = record?.score;
+    if (!record || (!musicId && !name)
+      || typeof difficulty !== "number" || !Number.isInteger(difficulty) || difficulty < 0 || difficulty > 5
+      || typeof score !== "number" || !Number.isInteger(score) || score < 0 || score > 1_010_000) throw invalidResponse();
+    return { ...(musicId ? { musicId } : {}), music: { name }, difficulty, score, ...readScoreAchievements(record, score) };
+  }).filter(score => score.difficulty !== 5);
 }
 
 function readPage(value: unknown, page: number): { entries: unknown[]; totalPage: number; total: number } {
@@ -332,8 +359,20 @@ function readPage(value: unknown, page: number): { entries: unknown[]; totalPage
   return { entries: result.data, totalPage, total };
 }
 
+type Play = Omit<OtogameCheckpoint, "accountKey">;
+
+async function accountKey(identity: SourceIdentity): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify([identity.id, identity.cardId]));
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function playKey(play: Play): string {
+  return JSON.stringify([play.playDate, play.musicId, play.title, play.difficulty, play.score, play.track]);
+}
+
 interface HistoryEntry {
-  timestamp: number;
+  play: Play;
   key: string;
   score: ScoreCandidate | null;
 }
@@ -355,11 +394,11 @@ function normalizeHistoryEntry(value: unknown): HistoryEntry {
     || typeof score !== "number" || !Number.isInteger(score) || score < 0 || score > 1_010_000
     || track !== undefined && (typeof track !== "number" || !Number.isInteger(track) || track < 0)) throw invalidResponse();
   // Repeated plays can still carry stronger achievement metadata.
-  const key = JSON.stringify([
-    timestamp, identifier(music.musicId) ?? null, music.name, difficulty, score, track ?? null,
-  ]);
+  const musicId = identifier(music.musicId);
+  const play: Play = { playDate: timestamp, title: music.name, difficulty, score,
+    ...(musicId ? { musicId } : {}), ...(track !== undefined ? { track } : {}) };
   return {
-    timestamp, key,
+    play, key: playKey(play),
     score: difficulty <= 4 ? {
       music: { name: music.name }, difficulty, score,
       ...readScoreAchievements(record, score),
@@ -391,18 +430,30 @@ function historyPageSignature(page: HistoryPage): string {
   return JSON.stringify([page.total, page.totalPage, page.entries.map((entry) => entry.key)]);
 }
 
-async function collectHistory(api: OtogameApi): Promise<ScoreCandidate[]> {
+async function collectHistory(api: OtogameApi, identity: SourceIdentity, checkpoint?: OtogameCheckpoint) {
   const first = await historyPage(api, 1);
+  const owner = accountKey(identity);
+  const boundary = checkpoint && checkpoint.accountKey === await owner ? playKey(checkpoint) : undefined;
   const scoredPlays = new Map<string, ScoreCandidate>();
+  let found = false;
+  let pagesRead = 0;
   let previousTimestamp = Infinity;
   let readCount = 0;
   for (let page = 1; page <= Math.max(1, first.totalPage); page += 1) {
     const current = page === 1 ? first : await historyPage(api, page);
     if (current.total !== first.total || current.totalPage !== first.totalPage) throw historyChanged();
+    pagesRead = page;
     readCount += current.entries.length;
+    if (readCount > first.total || (page === first.totalPage && readCount !== first.total)) throw invalidResponse();
     for (const entry of current.entries) {
-      if (entry.timestamp > previousTimestamp) throw historyChanged();
-      previousTimestamp = entry.timestamp;
+      if (entry.play.playDate > previousTimestamp) throw historyChanged();
+      previousTimestamp = entry.play.playDate;
+      // Equal timestamps may cover several tracks, including across a page boundary.
+      if (entry.key === boundary) {
+        found = true;
+        continue;
+      }
+      if (found && checkpoint && previousTimestamp < checkpoint.playDate) break;
       if (entry.score) {
         scoredPlays.set(entry.key, {
           ...entry.score,
@@ -410,12 +461,15 @@ async function collectHistory(api: OtogameApi): Promise<ScoreCandidate[]> {
         });
       }
     }
+    if (found && checkpoint && previousTimestamp < checkpoint.playDate) break;
   }
-  if (readCount !== first.total) throw invalidResponse();
-  // New plays can shift offsets during a read; verify the head before importing.
-  const confirmed = await historyPage(api, 1);
-  if (historyPageSignature(confirmed) !== historyPageSignature(first)) throw historyChanged();
-  return [...scoredPlays.values()];
+  // Only a multi-page read can be shifted by new plays between requests.
+  if (pagesRead > 1) {
+    const confirmed = await historyPage(api, 1);
+    if (historyPageSignature(confirmed) !== historyPageSignature(first)) throw historyChanged();
+  }
+  const head = first.entries[0]?.play;
+  return { scores: [...scoredPlays.values()], checkpoint: head ? { ...head, accountKey: await owner } : null };
 }
 
 export const otogameProvider: BrowserProvider = {
@@ -430,13 +484,13 @@ export const otogameProvider: BrowserProvider = {
       api.dispose();
     }
   },
-  async fetchScores(session, identity, reportProgress?: ProgressReporter) {
+  async fetchScores(session, identity, reportProgress, mode, checkpoint) {
     const api = new OtogameApi(session, reportProgress);
     try {
       await api.restore();
       requireIdentity(await api.identify(), identity);
       await api.renewCardToken();
-      const scores = await collectHistory(api);
+      const scores = mode === "b50" ? await collectB50(api) : await collectHistory(api, identity, checkpoint);
       requireIdentity(await api.identify(), identity);
       return scores;
     } finally {

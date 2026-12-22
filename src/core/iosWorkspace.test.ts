@@ -32,7 +32,8 @@ function createTestPhone() {
     if (operation.startsWith('portal.')) {
       portalRequests.push({ operation, params });
       const source = BROWSER_SOURCES.find(source => source === params.source);
-      if (region !== 'jp' || !source || Object.keys(params).length !== 1) throw new Error('unexpected portal request');
+      const resume = operation === 'portal.sync' && source === 'otogame' && params.checkpoint !== undefined;
+      if (region !== 'jp' || !source || Object.keys(params).length !== (resume ? 2 : 1)) throw new Error('unexpected portal request');
       switch (operation) {
         case 'portal.identity': return { ok: true, value: portalIdentities.get(source) ?? null };
         case 'portal.bind': {
@@ -47,6 +48,7 @@ function createTestPhone() {
         case 'portal.unbind':
           portalIdentities.delete(source);
           return { ok: true, value: true };
+        case 'portal.syncB50':
         case 'portal.sync': {
           const failure = portalErrors.get(source);
           return failure ? { ok: false, ...failure } : { ok: true, value: portalScores.get(source) };
@@ -66,6 +68,9 @@ function createTestPhone() {
         if (params.token === null) keychain.delete(region);
         else keychain.set(region, params.token as string);
         return true;
+      case 'covers.cached':
+        coverRequests.push({ operation, params });
+        return ['9ed72f77163e7346.jpg'];
       case 'covers.status':
       case 'covers.start':
         coverRequests.push({ operation, params });
@@ -142,6 +147,16 @@ describe('Android workspace', () => {
     }
   });
 
+  it('registers one cover list for concurrent Android status and cache reads', async () => {
+    const phone = createTestPhone();
+    const jp = createAndroidApiFetch(phone.androidBridgeFor('jp'), 'jp');
+    const [status, cached] = await Promise.all([jp('/api/covers/status'), jp('/api/covers/cached')]);
+    expect(status.ok).toBe(true);
+    expect(await cached.json()).toEqual(['9ed72f77163e7346.jpg']);
+    expect(phone.coverRequests.filter(request => request.params.filenames)).toHaveLength(1);
+    expect(phone.coverRequests[1]).toEqual({ operation: 'covers.cached', params: {} });
+  });
+
   it('supports LXNS and JP file imports alongside portal login', async () => {
     const phone = createTestPhone();
     const bridge = phone.androidBridgeFor('jp');
@@ -173,16 +188,35 @@ describe('iOS workspace', () => {
 
     const [cnStatus, jpStatus, cnStart, jpStart] = phone.coverRequests;
     expect(jpStatus).toMatchObject({
-      operation: 'covers.status', params: { filenames: expect.arrayContaining(['9ed72f77163e7346.jpg', '2274030518738fc8.jpg']) },
+      operation: 'covers.status', params: { filenames: expect.arrayContaining(['9ed72f77163e7346.jpg', '2274030518738fc8.jpg', '17909b3112f26d0a.jpg']) },
     });
     expect(Object.keys(jpStatus.params)).toEqual(['filenames']);
     expect(cnStatus).toEqual(jpStatus);
     const names = jpStatus.params.filenames as string[];
     expect(names.every(name => /^[A-Za-z0-9_-]+\.jpg$/.test(name))).toBe(true);
     expect(new Set(names).size).toBe(names.length);
-    expect(jpStart).toEqual({ operation: 'covers.start', params: jpStatus.params });
+    expect(jpStart).toEqual({ operation: 'covers.start', params: {} });
     expect(cnStart).toEqual(jpStart);
     expect(phone.coverRequests).toHaveLength(4);
+    expect(await (await jp('/api/covers/cached?region=jp')).json()).toEqual(['9ed72f77163e7346.jpg']);
+    expect(phone.coverRequests[4]).toEqual({ operation: 'covers.cached', params: {} });
+    await jp('/api/covers/status?region=jp');
+    expect(phone.coverRequests[5]).toEqual({ operation: 'covers.status', params: {} });
+  });
+
+  it('registers the cover list once for concurrent callers and restores it after a native reset', async () => {
+    const phone = createTestPhone();
+    let reset = false;
+    const local = createIosApiFetch((async (operation, params) => {
+      if (reset && !params?.filenames) return null;
+      reset = false;
+      return phone.bridge(operation, params);
+    }) as typeof callIos, 'cn');
+    await Promise.all([local('/api/covers/status'), local('/api/covers/cached')]);
+    expect(phone.coverRequests.filter(r => r.params.filenames)).toHaveLength(1);
+    reset = true;
+    expect((await local('/api/covers/status')).ok).toBe(true);
+    expect(phone.coverRequests.filter(r => r.params.filenames)).toHaveLength(2);
   });
 
   it('uses a separate workspace and chart index for MATE and confines the three browser sources to JP', async () => {
@@ -430,6 +464,61 @@ describe.each([
     rin: { userMusicDetailList: [detail] },
     otogame: { data: { old_rating_list: [{ song_id: songId, difficulty: 'MAS', score, full_combo: 'alljustice' }] } },
   };
+
+  it('reports only unrecognized charts after merging historical Rin scores', async () => {
+    const phone = createTestPhone();
+    phone.portalIdentities.set('rin', identity);
+    const client = createSyncClient(createFetch(phone, 'jp'));
+    const rows = [
+      ...[8171, 8224, 8269, 8249, 8263, 8241, 8278].map(id => [id, 5]),
+      [417, 4], [417, 3], [2039, 2], [2226, 3], [12, 3], [2009, 2],
+      [2497, 2], [2498, 2], [2490, 3], [2496, 3],
+    ].map(([musicId, level]) => ({ musicId, level, scoreMax: 1_000_000 }));
+    phone.portalScores.set('rin', { userMusicDetailList: rows });
+    const skipped = await client.sync('rin');
+    expect(skipped.report).toMatchObject({ parsedScores: 17, skippedScores: 17, unknownCharts: 0, invalidEntries: 0 });
+    expect(skipped.workspace?.state.scores).toEqual({});
+
+    phone.portalScores.set('rin', { userMusicDetailList: [...rows, detail, { ...detail, musicId: 999999 }] });
+    const mixed = await client.sync('rin');
+    expect(mixed.report).toMatchObject({ importedScores: 1, skippedScores: 17, unknownCharts: 1, invalidEntries: 0 });
+    expect(mixed.workspace?.state.scores[key]?.score).toBe(score);
+  });
+
+  it('restores Oto checkpoints after relaunch and keeps them with committed scores on write failure', async () => {
+    const phone = createTestPhone();
+    phone.portalIdentities.set('otogame', identity);
+    const jp = createFetch(phone, 'jp');
+    const client = createSyncClient(jp);
+    const checkpoint = { accountKey: 'b'.repeat(64), title: 'A song', playDate: 42, score, difficulty: 3 };
+    phone.portalScores.set('otogame', { scores: [detail], checkpoint });
+    const first = await client.sync('otogame');
+    expect(first.report.parsedScores).toBe(1);
+    const history = (await workspace(jp)).state.syncHistory;
+    expect(history).toMatchObject({ otogame: checkpoint, lastSuccessAt: { otogame: first.connection.lastSuccessAt } });
+    const reopened = createFetch(phone, 'jp');
+    phone.rejectWrites();
+    phone.portalScores.set('otogame', { scores: [], checkpoint: { ...checkpoint, playDate: 43 } });
+    await expect(createSyncClient(reopened).sync('otogame')).rejects.toThrow();
+    expect(phone.portalRequests).toContainEqual({ operation: 'portal.sync', params: { source: 'otogame', checkpoint } });
+    expect((await workspace(reopened)).state.syncHistory).toEqual(history);
+  });
+
+  it('merges an Oto B50 update while retaining prior achievements and scores outside the list', async () => {
+    const phone = createTestPhone();
+    phone.portalIdentities.set('otogame', identity);
+    const jp = createFetch(phone, 'jp');
+    const client = createSyncClient(jp);
+    phone.portalScores.set('otogame', [detail, { musicId: songId, level: 2, scoreMax: 999_999 }]);
+    await client.sync('otogame');
+    phone.portalScores.set('otogame', [{ musicId: songId, difficulty: 3, score: 1_009_000 }]);
+    const result = await client.sync('otogame', 'b50');
+    expect(phone.portalRequests).toContainEqual({ operation: 'portal.syncB50', params: { source: 'otogame' } });
+    expect(result.workspace?.state.scores[key]).toMatchObject({ source: 'otogame', score: 1_009_000, combo: 'aj' });
+    expect(result.workspace?.state.scores[`${songId}:EXP`]?.score).toBe(999_999);
+    expect(result.report).toMatchObject({ updatedScores: 1, importedScores: 0 });
+    expect((await jp('/api/sources/rin/sync', { method: 'POST', body: '{"mode":"b50"}' })).status).toBe(400);
+  });
 
   it.each(BROWSER_SOURCES)('binds, syncs, restores and unlinks %s without writing into CN', async source => {
     const phone = createTestPhone();

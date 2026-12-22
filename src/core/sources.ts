@@ -6,7 +6,10 @@ import {
   type LocalState,
   type ScoreSource,
   type SingleRating,
+  type WorkspaceRegion,
 } from "../types";
+import lxnsCatalog from "../data/catalog-sources.json";
+import retiredJp from "../data/jp/retired-songs.json";
 import { calculateChartRating } from "./rating";
 import { upsertHighScore } from "./storage";
 import { mergeScoreAchievements, readScoreAchievements } from "./scoreAchievements";
@@ -32,6 +35,8 @@ export interface SourceImportReport {
 }
 
 const SCORE_FIELDS = ["score", "score_max", "scoreMax"] as const;
+const RETIRED_LXNS_CHARTS = new Set(lxnsCatalog.retiredChartKeys);
+const RETIRED_JP_TITLES = new Set(Object.values(retiredJp.songs).map(normalizeTitle));
 const ID_FIELDS = ["song_id", "songId", "music_id", "musicId", "id"] as const;
 const DIFFICULTY_FIELDS = ["difficulty", "level_index", "levelIndex", "level", "diff"] as const;
 const TITLE_FIELDS = ["song_name", "songName", "music_name", "musicName", "title", "name"] as const;
@@ -76,6 +81,12 @@ function normalizeTitle(value: string): string {
   return value.normalize("NFKC").trim().toLocaleLowerCase("ja-JP");
 }
 
+function isRetiredJpSong(id: string | null, title: string | null): boolean {
+  // Oto history only provides a title. An unknown numeric ID must still be reported.
+  if (id && /^\d+$/.test(id)) return Object.prototype.hasOwnProperty.call(retiredJp.songs, id);
+  return !!title && RETIRED_JP_TITLES.has(normalizeTitle(title));
+}
+
 function createTitleIndex(charts: Map<string, CatalogChart>): Map<string, CatalogChart | null> {
   const index = new Map<string, CatalogChart | null>();
   for (const chart of charts.values()) {
@@ -87,12 +98,14 @@ function createTitleIndex(charts: Map<string, CatalogChart>): Map<string, Catalo
   return index;
 }
 
-function parseDifficulty(value: unknown): Difficulty | null {
+function parseDifficulty(value: unknown): Difficulty | "WE" | null {
+  if (value === 5) return "WE";
   if (typeof value === "number") return DIFFICULTIES[value] ?? null;
   if (typeof value !== "string") return null;
   const normalized = value.normalize("NFKC").trim().toUpperCase();
   if (isDifficulty(normalized)) return normalized;
   if (/^[0-4]$/.test(normalized)) return DIFFICULTIES[Number(normalized)];
+  if (/^(?:5|WE|WORLD['’]?S[ _-]?END)$/.test(normalized)) return "WE";
   switch (normalized) {
     case "BASIC": return "BAS";
     case "ADVANCE":
@@ -144,6 +157,7 @@ export function importSourcePayload(
   current: LocalState,
   charts: Map<string, CatalogChart>,
   now = new Date().toISOString(),
+  region?: WorkspaceRegion,
 ): { state: LocalState; report: SourceImportReport } {
   const candidates: Record<string, unknown>[] = [];
   if (source === "munet") {
@@ -179,12 +193,13 @@ export function importSourcePayload(
     invalidEntries: 0,
   };
   const recordsByChart = new Map<string, SingleRating>();
-  const titleIndex = createTitleIndex(charts);
+  let titleIndex: ReturnType<typeof createTitleIndex> | undefined;
 
   for (const candidate of candidates) {
+    const difficulty = parseDifficulty(readField(candidate, DIFFICULTY_FIELDS));
+    if (difficulty === "WE") continue;
     const id = readSongId(candidate);
     const title = readSongTitle(candidate);
-    const difficulty = parseDifficulty(readField(candidate, DIFFICULTY_FIELDS));
     const score = parseScore(readField(candidate, SCORE_FIELDS));
     if ((!id && !title) || !difficulty || score === null) {
       report.invalidEntries += 1;
@@ -192,8 +207,11 @@ export function importSourcePayload(
     }
 
     const chart = (id ? charts.get(`${id}:${difficulty}`) : undefined)
-      ?? (title ? titleIndex.get(`${normalizeTitle(title)}:${difficulty}`) : undefined);
+      ?? (title ? (titleIndex ??= createTitleIndex(charts)).get(`${normalizeTitle(title)}:${difficulty}`) : undefined);
     if (!chart) {
+      // A returning song or a chart still playable in the target region takes precedence.
+      if (region === "jp" && isRetiredJpSong(id, title)) continue;
+      if (source === "lxns" && RETIRED_LXNS_CHARTS.has(`${id}:${difficulty}`)) continue;
       report.unknownCharts += 1;
       continue;
     }
@@ -251,6 +269,7 @@ export function importSourceJson(
   source: ExternalScoreSource,
   current: LocalState,
   charts: Map<string, CatalogChart>,
+  region?: WorkspaceRegion,
 ): { state: LocalState; report: SourceImportReport } {
   let payload: unknown;
   try {
@@ -268,7 +287,7 @@ export function importSourceJson(
     if (scores.some(row => row === null)) throw new Error("请选择落雪导出的个人成绩 JSON");
     payload = scores;
   }
-  return importSourcePayload(payload, source, current, charts);
+  return importSourcePayload(payload, source, current, charts, undefined, region);
 }
 
 function parseCsv(raw: string): Record<string, string>[] {
@@ -327,12 +346,13 @@ export function importSourceFile(
   current: LocalState,
   charts: Map<string, CatalogChart>,
   filename: string,
+  region?: WorkspaceRegion,
 ): { state: LocalState; report: SourceImportReport } {
   const isCsv = filename.toLocaleLowerCase("en-US").endsWith(".csv");
   if (isCsv) {
     if (source !== "lxns") throw new Error("CSV 文件只支持从国服 · 落雪入口导入");
     const rows = parseCsv(raw).map(row => parseLxnsScoreRow(row) ?? { score: null });
-    return importSourcePayload(rows, source, current, charts);
+    return importSourcePayload(rows, source, current, charts, undefined, region);
   }
-  return importSourceJson(raw, source, current, charts);
+  return importSourceJson(raw, source, current, charts, region);
 }

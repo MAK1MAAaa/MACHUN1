@@ -59,6 +59,25 @@ describe('local SQLite workspace', () => {
     });
   });
 
+  it('migrates only successful dates from v2 and persists the restored JP boundary after restart', async () => {
+    const { db, directory, close } = await setup();
+    const timestamp = '2026-11-10T10:00:00.000Z';
+    db.exec('ALTER TABLE workspace DROP COLUMN sync_history; PRAGMA user_version = 2;');
+    db.prepare('INSERT INTO source_states VALUES (?, ?)').run('rin', JSON.stringify({
+      binding: { token: 'never-export-me' }, lastSuccessAt: timestamp,
+    }));
+    close();
+    const upgraded = open(directory);
+    const jp = new WorkspaceRepository(upgraded.db, catalogByKey, 'jp');
+    expect(jp.getSyncHistory()).toEqual({ lastSuccessAt: { rin: timestamp, munet: null, lxns: null, otogame: null } });
+    const otogame = { accountKey: 'd'.repeat(64), title: 'Test Song', playDate: 100, difficulty: 2, score: 1_009_000 };
+    const raw = JSON.stringify({ schemaVersion: 2, region: 'jp', scores: [], syncHistory: { lastSuccessAt: { otogame: timestamp }, otogame } });
+    await jp.action({ type: 'backup', mode: 'replace', raw });
+    upgraded.close();
+    const restored = new WorkspaceRepository(open(directory).db, catalogByKey, 'jp');
+    expect(restored.getSyncHistory()).toMatchObject({ lastSuccessAt: { otogame: timestamp, rin: null }, otogame });
+  });
+
   it('upgrades a v1 database, preserving workspace and source data, then saves BAS and ADV scores', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'machun-sqlite-v1-'));
     directories.push(directory);
@@ -103,7 +122,7 @@ describe('local SQLite workspace', () => {
 
     const { db, close } = open(directory);
     const workspace = new WorkspaceRepository(db);
-    expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(2);
+    expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(3);
     expect(() => db.prepare("UPDATE scores SET difficulty = 'WE'").run()).toThrow('CHECK constraint');
     expect(db.prepare('SELECT * FROM scores').get()).toMatchObject({ score: 1_005_000, source: 'rin', combo: 'aj', full_chain: 'gold', clear_status: 'hard', updated_at: timestamp });
     expect(db.prepare("SELECT state FROM source_states WHERE source = 'rin'").get()?.state).toBe(JSON.stringify(sourceState));

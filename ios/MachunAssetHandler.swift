@@ -77,7 +77,7 @@ final class MachunAssetHandler: NSObject, WKURLSchemeHandler {
             "X-Content-Type-Options": "nosniff",
         ]
         if mime.hasPrefix("text/html") {
-            headers["Content-Security-Policy"] = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://assets2.lxns.net https://otoge-db.net; base-uri 'none'; form-action 'none'"
+            headers["Content-Security-Policy"] = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://assets2.lxns.net https://otoge-db.net; base-uri 'none'; form-action 'none'"
         }
         guard let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers) else {
             task.didFailWithError(URLError(.badServerResponse))

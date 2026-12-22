@@ -124,3 +124,37 @@ describe("backup import", () => {
     expect(() => importBackup(raw, EMPTY_STATE, chartMap, "replace", "jp")).toThrow("备份与当前区服不匹配");
   });
 });
+
+describe("JP backup sync history", () => {
+  const date = "2026-12-19T21:38:02.000Z";
+  const checkpoint = { accountKey: "a".repeat(64), playDate: 15, title: chart.title, difficulty: 3, score: 1_005_000, track: 2 };
+  const history = { lastSuccessAt: { otogame: date, rin: date, munet: null, lxns: null }, otogame: checkpoint };
+  const state = { ...EMPTY_STATE, syncHistory: history };
+
+  it("puts only portable sync data before scores and restores it across devices", () => {
+    const raw = JSON.stringify(createFullBackup(state, "Mate-Plus", "jp"));
+    expect(raw.indexOf('"syncHistory"')).toBeLessThan(raw.indexOf('"scores"'));
+    expect(importBackup(raw, EMPTY_STATE, chartMap, "replace", "jp").state.syncHistory).toEqual(history);
+    expect(createFullBackup(state, "LXNS-CN", "cn")).not.toHaveProperty("syncHistory");
+  });
+
+  it("drops unknown fields, invalid dates and invalid checkpoints without losing scores", () => {
+    const backup = {
+      schemaVersion: 2, scores: [{ id: "100", difficulty: "MAS", score: 1_006_000 }],
+      syncHistory: { ...history, lastSuccessAt: { ...history.lastSuccessAt, rin: "bogus" }, token: "secret",
+        otogame: { ...checkpoint, score: -1 } },
+    };
+    const { state: restored } = importBackup(JSON.stringify(backup), state, chartMap, "replace", "jp");
+    expect(restored.syncHistory).toEqual({ lastSuccessAt: { otogame: date, munet: null, rin: null, lxns: null } });
+    expect(restored.scores["100:MAS"].score).toBe(1_006_000);
+  });
+
+  it("keeps the newer marker on merge and forgets it on legacy or incomplete replacement", () => {
+    const old = JSON.stringify({ schemaVersion: 1, scores: [] });
+    expect(importBackup(old, state, chartMap, "merge", "jp").state.syncHistory).toEqual(history);
+    expect(importBackup(old, state, chartMap, "replace", "jp").state.syncHistory?.otogame).toBeUndefined();
+    const partial = JSON.stringify({ ...createFullBackup(state, "Mate", "jp"),
+      scores: ["100", "999"].map(id => ({ id, difficulty: "MAS", score: 1_005_000 })) });
+    expect(importBackup(partial, state, chartMap, "replace", "jp").state.syncHistory?.otogame).toBeUndefined();
+  });
+});

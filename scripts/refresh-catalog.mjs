@@ -5,12 +5,17 @@ const api = 'https://maimai.lxns.net/api/v0/chunithm';
 const difficulties = ['BAS', 'ADV', 'EXP', 'MAS', 'ULT'];
 const noteTypes = ['total', 'tap', 'hold', 'slide', 'air', 'flick'];
 
+export function noteDesignerName(value) {
+  const name = value?.trim();
+  return name && !/^[?？—-]+$/.test(name) ? name : undefined;
+}
+
 function validDate(value) {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
     && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 }
 
-export function refreshCatalog(songList, aliasList, date, gameVersion) {
+export function refreshCatalog(songList, aliasList, date, gameVersion, previousChartKeys = []) {
   if (!validDate(date) || !Array.isArray(songList?.songs) || !Array.isArray(songList.versions)
       || !Array.isArray(aliasList?.aliases)) throw new Error('落雪国服快照格式无效');
 
@@ -20,6 +25,7 @@ export function refreshCatalog(songList, aliasList, date, gameVersion) {
   const aliases = new Map(aliasList.aliases.map(({ song_id, aliases }) => [song_id, aliases]));
   const charts = [];
   const keys = new Set();
+  const retiredChartKeys = new Set(previousChartKeys);
   const releaseDates = {};
   const chartsByDifficulty = Object.fromEntries(difficulties.map(difficulty => [difficulty, 0]));
   const unknownConstantsByDifficulty = { ...chartsByDifficulty };
@@ -45,6 +51,7 @@ export function refreshCatalog(songList, aliasList, date, gameVersion) {
       }
       if (keys.has(key)) throw new Error(`落雪曲库包含重复谱面：${key}`);
       keys.add(key);
+      retiredChartKeys.delete(key);
 
       const releaseDate = validDate(chart.release_date) ? chart.release_date
         : validDate(song.release_date) ? song.release_date : null;
@@ -54,6 +61,7 @@ export function refreshCatalog(songList, aliasList, date, gameVersion) {
       }
       if (song.disabled) {
         disabledCharts++;
+        retiredChartKeys.add(key);
         continue;
       }
 
@@ -70,8 +78,11 @@ export function refreshCatalog(songList, aliasList, date, gameVersion) {
         throw new Error(`落雪物量格式无效：${key}`);
       }
 
+      const noteDesigner = chart.difficulty >= 2 ? noteDesignerName(chart.note_designer) : undefined;
       charts.push({
-        id, title: song.title, difficulty, level, constant, genre: song.genre, version,
+        id, title: song.title, difficulty,
+        ...(noteDesigner ? { noteDesigner } : {}),
+        level, constant, genre: song.genre, version,
         nickname: [...uniqueAliases.values()],
         coverUrl: `https://assets2.lxns.net/chunithm/jacket/${id}.png`,
         bpm: Number.isFinite(song.bpm) && song.bpm > 0 ? song.bpm : null,
@@ -105,6 +116,7 @@ export function refreshCatalog(songList, aliasList, date, gameVersion) {
         disabledCharts,
       },
       releaseDateMetadata: { charts: charts.length, dated, unknownDates: charts.length - dated },
+      retiredChartKeys: [...retiredChartKeys].sort(),
     },
   };
 }
@@ -123,7 +135,13 @@ if (process.argv[1] && import.meta.url === new URL(process.argv[1], 'file:').hre
     return response.text();
   }
   const [songs, aliases] = await Promise.all([load(songsUrl, songsPath), load(aliasesUrl, aliasesPath)]);
-  const { charts, releaseDates, metadata } = refreshCatalog(JSON.parse(songs), JSON.parse(aliases), date, Number(version));
+  const readSnapshot = async file => JSON.parse(await readFile(new URL(`../src/data/${file}.json`, import.meta.url), 'utf8'));
+  const previous = await readSnapshot('catalog-sources');
+  const history = previous.retiredChartKeys ?? [];
+  if (previous.date <= date && previous.gameVersion <= Number(version)) {
+    history.push(...Object.keys(await readSnapshot('chart-release-dates')));
+  }
+  const { charts, releaseDates, metadata } = refreshCatalog(JSON.parse(songs), JSON.parse(aliases), date, Number(version), history);
   const sha256 = raw => createHash('sha256').update(raw).digest('hex');
   const save = (file, data) => writeFile(new URL(`../src/data/${file}.json`, import.meta.url), JSON.stringify(data, null, 2) + '\n');
   await Promise.all([

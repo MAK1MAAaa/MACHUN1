@@ -17,7 +17,7 @@ android {
         applicationId = "com.mak1ma.machun1"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
+        versionCode = 5
         versionName = releaseInfo["version"] as String
     }
 
@@ -25,6 +25,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    // The chart archive already contains gzip blocks. Keep it seekable in the APK.
+    androidResources.noCompress += "bin"
 
     sourceSets.named("main") {
         assets.srcDir(repository.dir("dist"))

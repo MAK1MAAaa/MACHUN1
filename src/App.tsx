@@ -1,6 +1,8 @@
 import {
+  lazy,
+  Suspense,
   useEffect,
-  useLayoutEffect,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
@@ -8,18 +10,24 @@ import {
 import type { CatalogChart, SingleRating } from "./types";
 import { chartKey } from "./core/b30";
 import { createFullBackup, downloadFullBackup } from "./core/backup";
-import { CATALOG_DATE, CATALOG_VERSION, catalog, catalogByKey } from "./core/catalog";
+import { CATALOG_VERSION, catalog, catalogByKey } from "./core/catalog";
 import { createB30Export, createB30CandidatesExport, createAjB30Export, createB50Export, generateB30Png } from "./core/b30Export";
 import { createDownloadResource, type DownloadResource } from "./core/fileDelivery";
 import { ImageExportDialog } from "./components/ImageExportDialog";
-import { RegionSwitcher } from "./components/RegionSwitcher";
+import { initialRegionView, useRegionTransition } from "./components/RegionSwitcher";
+import { RegionTransition } from "./components/RegionTransition";
+import { WorkspaceHeader } from "./components/WorkspaceHeader";
 import type { WorkspaceSnapshot } from "./accountTypes";
 import { workspaceRegion } from "./core/regions";
 import { useWorkspace } from "./components/useWorkspace";
 import { useCoverDownload } from "./components/useCoverDownload";
 import { useSourceSync } from "./components/SourceSyncControls";
-import { WorkspaceNavigation, workspacePanelId, type WorkspacePanel } from "./components/WorkspaceNavigation";
-import { WorkspaceSettings } from "./components/WorkspaceSettings";
+import { SyncNotice } from "./components/SyncNotice";
+import { WorkspaceNavigation, regionalPanel, workspacePanelId, useWorkspacePanels } from "./components/WorkspaceNavigation";
+import { readSyncHistory, type SyncHistory } from "./core/syncHistory";
+import { SYNC_SOURCES } from "./syncTypes";
+import { WorkspaceSettings, backupSummaryRows } from "./components/WorkspaceSettings";
+import { OverPowerSection } from "./components/OverPowerSection";
 import { B30Section, type B30ImageMode } from "./components/B30Section";
 import { DeleteScoreDialog } from "./components/DeleteScoreDialog";
 import { RecordsSection } from "./components/RecordsSection";
@@ -35,6 +43,8 @@ import {
 } from "./core/sources";
 
 type NoticeKind = "success" | "warning" | "error";
+
+const RatesSection = lazy(() => import("./components/RatesSection"));
 
 interface Notice {
   kind: NoticeKind;
@@ -53,9 +63,12 @@ interface AppProps {
 
 function App({ initial, initialNotice }: AppProps) {
   const isChina = workspaceRegion === "cn";
+  const { destination, switchRegion, viewRef } = useRegionTransition();
   const workspace = useWorkspace(initial);
   const localState = workspace.snapshot.state;
-  const [activePanel, setActivePanel] = useState<WorkspacePanel>("b30");
+  const { activePanel, selectPanel, direction } = useWorkspacePanels(initialRegionView?.panel);
+  const [regionalPanelVisited, setRegionalPanelVisited] = useState(activePanel === regionalPanel);
+  useImperativeHandle(activePanel === regionalPanel ? viewRef : undefined, () => ({ panel: regionalPanel }), []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(initialNotice ? { kind: "warning", text: initialNotice } : null);
   const covers = useCoverDownload(setNotice);
@@ -70,9 +83,6 @@ function App({ initial, initialNotice }: AppProps) {
   const [scoreEntryError, setScoreEntryError] = useState<string | null>(null);
   const [scoreToDelete, setScoreToDelete] = useState<SingleRating | null>(null);
   const scoreEntryDialogRef = useRef<HTMLDialogElement>(null);
-  const siteHeaderRef = useRef<HTMLElement>(null);
-  const wordmarkRef = useRef<HTMLSpanElement>(null);
-  const catalogStampRef = useRef<HTMLDivElement>(null);
   const [exportingImage, setExportingImage] = useState(false);
   const [imageExport, setImageExport] = useState<{ file: DownloadResource; label: string; missingCovers: number } | null>(null);
   const imageExportRef = useRef<DownloadResource | null>(null);
@@ -80,33 +90,14 @@ function App({ initial, initialNotice }: AppProps) {
   const sourceSync = useSourceSync((result) => {
     if (!result.workspace) throw new Error("同步未返回已保存的工作区，请更新本地服务后重试。");
     workspace.apply(result.workspace);
-    setNotice({ kind: result.report.invalidEntries + result.report.unknownCharts > 0 ? "warning" : "success",
-      text: `${SCORE_SOURCE_LABELS[result.source]}同步完成：${sourceReportText(result.report)}` });
   });
 
   const scoreActionsBusy = dataActionsBusy || sourceSync.busy;
-  const imageExportDisabled = exportingImage || sourceSync.loading;
-
-  useLayoutEffect(() => {
-    const header = siteHeaderRef.current;
-    const wordmark = wordmarkRef.current;
-    const stamp = catalogStampRef.current;
-    if (!header || !wordmark || !stamp) return;
-    const alignWordmark = () => {
-      // The computed width excludes the transform, including after a font swap.
-      const naturalWidth = Number.parseFloat(getComputedStyle(wordmark).width);
-      if (naturalWidth > 0) {
-        const width = stamp.getBoundingClientRect().width;
-        wordmark.style.transform = `scaleX(${width / naturalWidth})`;
-        header.style.setProperty("--wordmark-width", `${width}px`);
-      }
-    };
-    alignWordmark();
-    const observer = new ResizeObserver(alignWordmark);
-    observer.observe(wordmark);
-    observer.observe(stamp);
-    return () => observer.disconnect();
-  }, []);
+  const backupHistory: SyncHistory = localState.syncHistory ?? {
+    lastSuccessAt: Object.fromEntries(SYNC_SOURCES.map(source => [source, sourceSync.connections[source].lastSuccessAt])),
+  };
+  const backupBusy = scoreActionsBusy || sourceSync.loading;
+  const imageExportDisabled = exportingImage || sourceSync.loading || workspace.busy;
 
   useEffect(() => {
     if (scoreEntry && !scoreEntryDialogRef.current?.open) scoreEntryDialogRef.current?.showModal();
@@ -157,7 +148,10 @@ function App({ initial, initialNotice }: AppProps) {
         setNotice({ kind: "warning", text: "暂无定数 13.0+ 的 AJ 或 AJC 成绩。" });
         return;
       }
-      const result = await generateB30Png(data, { nickname: sourceSync.connections.lxns.identity?.label });
+      const result = await generateB30Png(data, {
+        coverRevision: covers.revision,
+        nickname: workspace.snapshot.exportNickname || sourceSync.connections.lxns.identity?.label,
+      });
       if (version !== imageGeneration.current.version) return;
       const file = createDownloadResource(result.blob, result.filename);
       imageExportRef.current?.dispose();
@@ -183,6 +177,20 @@ function App({ initial, initialNotice }: AppProps) {
     }
   };
 
+  const saveExportNickname = async (nickname: string) => {
+    if (dataActionsBusy || nickname === workspace.snapshot.exportNickname) return;
+    if (Array.from(nickname).length > 32 || /[\u0000-\u001f\u007f]/u.test(nickname)) {
+      setNotice({ kind: "error", text: "导出昵称最多 32 个字符，且不能包含换行或控制字符。" });
+      return;
+    }
+    try {
+      const result = await workspace.action({ type: "export-nickname", nickname });
+      setNotice({ kind: "success", text: nickname ? result.notice ?? "导出昵称已保存。" : "已恢复默认导出昵称。" });
+    } catch (error) {
+      setNotice({ kind: "error", text: error instanceof Error ? error.message : "导出昵称保存失败。" });
+    }
+  };
+
   const handleSourceImport = async (source: ExternalScoreSource, file: File) => {
     if (file.size > 10 * 1024 * 1024) {
       setNotice({ kind: "error", text: "导入文件不能超过 10 MB" });
@@ -199,15 +207,25 @@ function App({ initial, initialNotice }: AppProps) {
   };
 
   const importMateBackup = async (file: File) => {
-    if (dataActionsBusy) return;
+    if (backupBusy) return;
     if (file.size > 10 * 1024 * 1024) {
       setNotice({ kind: "error", text: "备份不能超过 10 MB。" });
       return;
     }
-    if (!window.confirm("用此备份替换日服成绩和个人别名？")) return;
     setBackupPending(true);
     try {
-      const result = await workspace.action({ type: "backup", raw: await file.text(), mode: "replace", region: workspaceRegion });
+      const raw = await file.text();
+      let history: SyncHistory | undefined;
+      try {
+        history = readSyncHistory(JSON.parse(raw)?.syncHistory);
+      } catch {
+        throw new Error("备份文件不是有效的 JSON");
+      }
+      const preview = history
+        ? backupSummaryRows(history).map(([name, value]) => name + "  " + value).join("\n")
+        : "此备份未记录同步信息";
+      if (!window.confirm(preview + "\n\n用此备份替换日服成绩、个人别名和同步记录？")) return;
+      const result = await workspace.action({ type: "backup", raw, mode: "replace", region: workspaceRegion });
       setNotice({ kind: "success", text: result.notice ?? "备份导入完成。" });
     } catch (error) {
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "备份导入失败。" });
@@ -217,10 +235,10 @@ function App({ initial, initialNotice }: AppProps) {
   };
 
   const exportMateBackup = async () => {
-    if (dataActionsBusy) return;
+    if (backupBusy) return;
     setBackupPending(true);
     try {
-      const result = await downloadFullBackup(createFullBackup(localState, CATALOG_VERSION, workspaceRegion));
+      const result = await downloadFullBackup(createFullBackup({ ...localState, syncHistory: backupHistory }, CATALOG_VERSION, workspaceRegion));
       if (result === "completed") setNotice({ kind: "success", text: "备份已导出。" });
       if (result === "started") setNotice({ kind: "success", text: "备份下载已开始。" });
     } catch (error) {
@@ -231,7 +249,7 @@ function App({ initial, initialNotice }: AppProps) {
   };
 
   const clearMateData = async () => {
-    if (dataActionsBusy || !window.confirm("清空日服的全部成绩和个人别名？此操作无法撤销。")) return;
+    if (backupBusy || !window.confirm("清空日服的全部成绩、个人别名和同步记录？此操作无法撤销。")) return;
     try {
       const result = await workspace.action({ type: "clear" });
       setNotice({ kind: "success", text: result.notice ?? "日服数据已清空。" });
@@ -245,38 +263,29 @@ function App({ initial, initialNotice }: AppProps) {
     setNotice({ kind: "success", text: result.notice ?? "成绩已删除" });
   };
 
-  const selectPanel = (panel: WorkspacePanel) => {
-    if (panel === activePanel) return;
-    setActivePanel(panel);
-    window.scrollTo({ top: 0, behavior: "instant" });
-  };
-
   return (<CoverRevisionContext.Provider value={covers.revision}>
-    <div className="app-shell">
+    <div className="app-shell" inert={!!destination}>
       <div className={activePanel === "b30" ? "workspace-b30-view" : undefined}>
-        <header ref={siteHeaderRef} className="site-header">
-          <div className="brand-block">
-            <h1><span ref={wordmarkRef} className="brand-wordmark">MACHUN<span className="brand-suffix">1</span></span></h1>
-            <div ref={catalogStampRef} className="catalog-stamp">
-              <RegionSwitcher disabled={dataActionsBusy || sourceSync.busy} />
-              <time dateTime={CATALOG_DATE} title="曲库日期">{CATALOG_DATE.replace(/-/g, ".")}</time>
-            </div>
+        <WorkspaceHeader disabled={dataActionsBusy || sourceSync.busy} destination={destination} onSelect={switchRegion}>
+          <WorkspaceNavigation activePanel={activePanel} onSelect={panel => {
+            if (panel === regionalPanel) setRegionalPanelVisited(true);
+            selectPanel(panel);
+          }} />
+          <div className="site-header-settings">
+            <WorkspaceSettings region={workspaceRegion} covers={covers} sourceSync={sourceSync} onOpenChange={setSettingsOpen}
+              exportNickname={{ value: workspace.snapshot.exportNickname, busy: dataActionsBusy, save: saveExportNickname }}
+              onImportSource={(source, file) => { void handleSourceImport(source, file); }}
+              dataActions={isChina ? undefined : {
+                busy: backupBusy,
+                history: backupHistory,
+                pending: dataActionsBusy,
+                importBackup: file => { void importMateBackup(file); },
+                exportBackup: () => { void exportMateBackup(); },
+                clear: () => { void clearMateData(); },
+              }}
+              feedback={settingsOpen && notice && <p className={`settings-feedback ${notice.kind}`} role="status">{notice.text}</p>} />
           </div>
-          <div className="site-header-tools">
-            <WorkspaceNavigation activePanel={activePanel} onSelect={selectPanel} />
-            <div className="site-header-settings">
-              <WorkspaceSettings region={workspaceRegion} covers={covers} sourceSync={sourceSync} onOpenChange={setSettingsOpen}
-                onImportSource={(source, file) => { void handleSourceImport(source, file); }}
-                dataActions={isChina ? undefined : {
-                  busy: dataActionsBusy,
-                  importBackup: file => { void importMateBackup(file); },
-                  exportBackup: () => { void exportMateBackup(); },
-                  clear: () => { void clearMateData(); },
-                }}
-                feedback={settingsOpen && notice && <p className={`settings-feedback ${notice.kind}`} role="status">{notice.text}</p>} />
-            </div>
-          </div>
-        </header>
+        </WorkspaceHeader>
 
         {workspace.error && (
           <div className="status-banner error" role="alert">
@@ -289,8 +298,9 @@ function App({ initial, initialNotice }: AppProps) {
         )}
 
         {!settingsOpen && notice && <div className={`toast ${notice.kind}`} role="status">{notice.text}</div>}
+        {sourceSync.outcome && <SyncNotice key={sourceSync.outcome.source} outcome={sourceSync.outcome} onDismiss={sourceSync.dismissOutcome} />}
 
-        <main className="workspace-main">
+        <main className="workspace-main" data-direction={direction}>
           <B30Section id={workspacePanelId("b30")} active={activePanel === "b30"} data={b30}
             exporting={exportingImage} exportDisabled={imageExportDisabled}
             onExport={mode => { void exportB30Image(mode); }}
@@ -298,6 +308,8 @@ function App({ initial, initialNotice }: AppProps) {
 
           <div id={workspacePanelId("records")} hidden={activePanel !== "records"}>
             <RecordsSection
+              initialView={initialRegionView?.panel === "records" ? initialRegionView : undefined}
+              viewRef={activePanel === "records" ? viewRef : undefined}
               region={workspaceRegion}
               scores={localState.scores}
               nicknameOverrides={localState.nicknameOverrides}
@@ -313,18 +325,28 @@ function App({ initial, initialNotice }: AppProps) {
             />
           </div>
           <div id={workspacePanelId("constants")} hidden={activePanel !== "constants"}>
-            <ConstantTableSection scores={localState.scores} onOpenSong={setSelectedSong} active={activePanel === "constants"} />
+            <ConstantTableSection scores={localState.scores} onOpenSong={setSelectedSong} active={activePanel === "constants"}
+              initialView={initialRegionView?.panel === "constants" ? initialRegionView : undefined}
+              viewRef={activePanel === "constants" ? viewRef : undefined} />
           </div>
           <div id={workspacePanelId("titles")} hidden={activePanel !== "titles"}>
-            <TitleSection region={workspaceRegion} scores={localState.scores} onOpenSong={setSelectedSong} />
+            <TitleSection region={workspaceRegion} scores={localState.scores} onOpenSong={setSelectedSong}
+              initialView={initialRegionView?.panel === "titles" ? initialRegionView : undefined}
+              viewRef={activePanel === "titles" ? viewRef : undefined} />
+          </div>
+          <div id={workspacePanelId(regionalPanel)} hidden={activePanel !== regionalPanel}>
+            {regionalPanelVisited && (isChina
+              ? <OverPowerSection scores={localState.scores} nicknameOverrides={localState.nicknameOverrides} />
+              : <Suspense fallback={<p role="status">正在读取达成率…</p>}>
+                <RatesSection onOpenSong={setSelectedSong} />
+              </Suspense>)}
           </div>
         </main>
+        <footer>
+          <span>UNOFFICIAL FAN TOOL</span>
+          <p>{isChina ? "曲库和定数来自落雪，曲绘来自 OTOGE DB。" : "曲库数据来自 CHUNITHM 官方与 OTOGE DB。"}</p>
+        </footer>
       </div>
-
-      <footer>
-        <span>UNOFFICIAL FAN TOOL</span>
-        <p>{isChina ? "曲库和定数来自落雪，曲绘来自 OTOGE DB。" : "曲库数据来自 CHUNITHM 官方与 OTOGE DB。"}</p>
-      </footer>
 
       {selectedSong && <SongDetailsDialog
         region={workspaceRegion}
@@ -375,7 +397,9 @@ function App({ initial, initialNotice }: AppProps) {
       {scoreToDelete && <DeleteScoreDialog record={scoreToDelete} disabled={scoreActionsBusy}
         onDelete={deleteScore} onClose={() => setScoreToDelete(null)} />}
 
-    </div></CoverRevisionContext.Provider>
+    </div>
+    {destination && <RegionTransition region={destination} phase="exit" />}
+  </CoverRevisionContext.Provider>
   );
 }
 

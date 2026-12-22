@@ -13,6 +13,10 @@ coverage/
 *.jks
 *.keystore
 
+# Local-only chart sources. Packed charts and audit reports live under .cache/.
+/filtered_music/
+*.c2s
+
 # Local credentials, bindings, tokens and browser profiles
 .machun.local/
 /cover-cache/

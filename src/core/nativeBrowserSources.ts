@@ -1,11 +1,11 @@
+import type { OtogameCheckpoint } from './syncHistory';
 import { SyncError, requireIdentity } from '../../server/provider';
 import type { WorkspaceResult } from '../accountTypes';
 import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SourceIdentity, type SyncResult } from '../syncTypes';
 import type { CatalogChart } from '../types';
 import type { callIos } from './iosBridge';
-import { importSourcePayload } from './sources';
-import { EMPTY_STATE } from './storage';
 import { cloneWorkspaceData } from './workspaceRuntime';
+import { parseSyncScores } from './sync';
 
 type History = Pick<SourceConnection, 'lastAttemptAt' | 'lastSuccessAt'> & { identity: SourceIdentity };
 type Histories = Partial<Record<BrowserSource, History>>;
@@ -32,15 +32,16 @@ export function createNativeBrowserSources(
   call: typeof callIos,
   charts: Map<string, CatalogChart>,
   merge: (result: SyncResult) => Promise<WorkspaceResult>,
+  getCheckpoint: () => Promise<OtogameCheckpoint | undefined>,
 ) {
   const storage = { key: 'browserSources', region: 'jp' };
   let loading: Promise<Map<BrowserSource, Slot>> | undefined;
   let historyWrites: Promise<unknown> = Promise.resolve();
 
-  async function portal<T>(action: 'identity' | 'bind' | 'cancel' | 'unbind' | 'sync', source: BrowserSource): Promise<T> {
+  async function portal<T>(action: 'identity' | 'bind' | 'cancel' | 'unbind' | 'sync' | 'syncB50', source: BrowserSource, checkpoint?: OtogameCheckpoint): Promise<T> {
     let reply: PortalReply<T>;
     try {
-      reply = await call<PortalReply<T>>(`portal.${action}`, { source });
+      reply = await call<PortalReply<T>>(`portal.${action}`, { source, ...(checkpoint ? { checkpoint } : {}) });
     } catch {
       throw new SyncError('PORTAL_UNAVAILABLE', '无法连接本机网页登录服务，请稍后重试。', 503);
     }
@@ -133,27 +134,25 @@ export function createNativeBrowserSources(
         return cloneWorkspaceData(slot.connection);
       });
     },
-    async sync(source: BrowserSource): Promise<SyncResult> {
+    async sync(source: BrowserSource, mode?: 'b50'): Promise<SyncResult> {
       const slot = (await slots()).get(source)!;
       const identity = slot.connection.identity;
       if (!identity) throw new SyncError('NOT_BOUND', '请先绑定该来源。', 409);
       if (slot.connection.status === 'auth_required') throw new SyncError('AUTH_REQUIRED', '请重新登录该来源。', 401);
       const task = operate(slot, 'sync', async () => {
         await remember(slot.connection).catch(() => undefined);
-        const payload = await portal<unknown>('sync', source);
+        const checkpoint = source === 'otogame' && !mode ? await getCheckpoint() : undefined;
+        const payload = await portal<unknown>(mode === 'b50' ? 'syncB50' : 'sync', source, checkpoint);
         const currentIdentity = await portal<SourceIdentity | null>('identity', source);
         if (!currentIdentity) throw new SyncError('AUTH_REQUIRED', '请重新登录该来源。', 401);
         requireIdentity(currentIdentity, identity);
-        const { state, report } = importSourcePayload(payload, source, EMPTY_STATE, charts);
-        if (report.parsedScores > 0 && report.invalidEntries === report.parsedScores) {
-          throw new SyncError('INVALID_RESPONSE', '来源返回的成绩字段无法识别，本次未更新成绩。');
-        }
-        const result = { source, records: Object.values(state.scores), report, connection: cloneWorkspaceData(slot.connection) };
+        const parsed = parseSyncScores(payload, source, charts, 'jp', checkpoint);
+        const result = { source, ...parsed, connection: cloneWorkspaceData(slot.connection) };
         const workspace = await merge(result);
-        Object.assign(slot.connection, { status: 'ready', lastSuccessAt: new Date().toISOString() });
+        Object.assign(slot.connection, { status: 'ready', lastSuccessAt: workspace.state.syncHistory?.lastSuccessAt[source] ?? new Date().toISOString() });
         // The scores have committed even if updating the sync history fails.
         await remember(slot.connection).catch(() => undefined);
-        return { ...result, workspace, report: workspace.report ?? report, connection: cloneWorkspaceData(slot.connection) };
+        return { ...result, workspace, report: workspace.report ?? parsed.report, connection: cloneWorkspaceData(slot.connection) };
       });
       Object.assign(slot.connection, { status: 'syncing', error: null, lastAttemptAt: new Date().toISOString() });
       return task;

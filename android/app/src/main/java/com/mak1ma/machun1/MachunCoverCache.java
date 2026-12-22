@@ -39,6 +39,7 @@ final class MachunCoverCache {
     private final Semaphore downloads = new Semaphore(PARALLEL_DOWNLOADS, true);
     private final Object[] locks = new Object[32];
     private final Set<String> failed = new HashSet<>();
+    private Set<String> manifest;
     private String state = "idle";
 
     MachunCoverCache(File directory) {
@@ -62,7 +63,7 @@ final class MachunCoverCache {
         }
     }
 
-    synchronized JSONObject status(JSONArray filenames, boolean start) throws JSONException {
+    private static Set<String> readManifest(JSONArray filenames) throws JSONException {
         if (filenames.length() > 10_000) throw new IllegalArgumentException("曲绘请求过大。");
         Set<String> names = new HashSet<>();
         for (int index = 0; index < filenames.length(); index++) {
@@ -72,22 +73,34 @@ final class MachunCoverCache {
             }
             names.add(name);
         }
+        return names;
+    }
+
+    synchronized Object request(String operation, JSONArray filenames) throws JSONException {
+        if (filenames != null) manifest = readManifest(filenames);
+        if (manifest == null) return JSONObject.NULL;
+        JSONArray cached = "covers.cached".equals(operation) ? new JSONArray() : null;
         List<String> missing = new ArrayList<>();
         int failedCount = 0;
-        for (String name : names) {
+        for (String name : manifest) {
             File file = new File(directory, name);
-            if (file.isFile() && file.length() >= 57 && file.length() <= IMAGE_LIMIT) continue;
+            long size = file.length();
+            if (size >= 57 && size <= IMAGE_LIMIT && file.isFile()) {
+                if (cached != null) cached.put(name);
+                continue;
+            }
             missing.add(name);
             if (failed.contains(name)) failedCount++;
         }
-        if (start && !state.equals("downloading")) {
+        if (cached != null) return cached;
+        if ("covers.start".equals(operation) && !state.equals("downloading")) {
             failed.clear();
             failedCount = 0;
             if (missing.isEmpty()) state = "complete";
             else startBatch(missing);
         }
-        return new JSONObject().put("state", state).put("total", names.size())
-                .put("cached", names.size() - missing.size()).put("failed", failedCount);
+        return new JSONObject().put("state", state).put("total", manifest.size())
+                .put("cached", manifest.size() - missing.size()).put("failed", failedCount);
     }
 
     private void startBatch(List<String> missing) {

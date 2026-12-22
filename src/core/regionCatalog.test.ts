@@ -1,14 +1,52 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import jpSources from '../data/jp/catalog-sources.json';
+import songAliases from '../data/song-aliases.json';
 import type { SingleRating } from '../types';
 import { createB50Export } from './b30Export';
 import { CATALOG_DISPLAY_NAME, catalogByKey, installCatalogSnapshot } from './catalog';
 import { getChartReleaseDate } from './chartReleaseDates';
 import { calculateChartRating } from './rating';
+import { buildRecordsRows, EMPTY_RECORDS_FILTERS } from './recordsView';
 import { getRegionCatalog } from './regionCatalog';
+import { normalizeSearchText } from './search';
 
 afterEach(() => installCatalogSnapshot(getRegionCatalog('cn')));
 
 describe('region catalogs', () => {
+  it('matches each alias supplement to a known song and keeps normalized names unique', () => {
+    const songs = new Map([...getRegionCatalog('cn').charts, ...getRegionCatalog('jp').charts]
+      .map(chart => [chart.id, chart.title]));
+    for (const [id, { title, aliases }] of Object.entries(songAliases)) {
+      expect(songs.get(id), id).toBe(title);
+      const names = new Set(aliases.map(normalizeSearchText));
+      expect(names.size, title).toBe(aliases.length);
+      expect(names.has('') || names.has(normalizeSearchText(title)), title).toBe(false);
+    }
+  });
+
+  it.each(['cn', 'jp'] as const)('finds unplayed charts by original, supplemental and personal names in %s', region => {
+    const { charts } = getRegionCatalog(region);
+    const find = (query: string) => buildRecordsRows(charts, {}, { '2010': ['我的夜曲'] },
+      { ...EMPTY_RECORDS_FILTERS, query }).map(row => row.chart.id);
+    const song = charts.filter(chart => chart.id === '2010');
+    expect(song.length).toBeGreaterThan(0);
+    for (const query of ['夜驱', 'yoru NI kakeru', '我的夜曲']) {
+      expect(find(query)).toEqual(song.map(chart => chart.id));
+    }
+    expect(find('草先生的数学课堂')).toContain('428');
+    expect(find('阿列夫0')).toContain('428');
+    expect(find('即刻轮回').includes('3102')).toBe(region === 'jp');
+  });
+
+  it('keeps regional credits for all published EXP, MAS and ULT charts apart from documented gaps', () => {
+    for (const region of ['cn', 'jp'] as const) {
+      const { charts } = getRegionCatalog(region);
+      const missing = charts.filter(c => ['EXP', 'MAS', 'ULT'].includes(c.difficulty) && !c.noteDesigner)
+        .map(c => `${c.id}:${c.difficulty}`);
+      expect(missing.sort()).toEqual(region === 'cn' ? [] : [...jpSources.noteDesignerSource.missing].sort());
+    }
+  });
+
   it('uses each region’s metadata, constants and dates even for the same chart ID', () => {
     const chart = { id: '2739', difficulty: 'MAS' } as const;
 
@@ -43,8 +81,24 @@ describe('region catalogs', () => {
     expect(catalogByKey.get('3115:ULT')).toMatchObject({ constant: 14.2, level: '14', version: 'MATE PLUS' });
     expect(getChartReleaseDate({ id: '3115', difficulty: 'ULT' })).toBe('2026-12-10');
     expect(catalogByKey.get('2384:MAS')).toMatchObject({ constant: 15, level: '15' });
-    expect(catalogByKey.get('3003:MAS')).toMatchObject({ constant: null, level: '11+' });
+    expect(catalogByKey.get('3003:MAS')).toMatchObject({ constant: 11.8, level: '11+' });
+    expect(catalogByKey.get('3019:MAS')).toMatchObject({ constant: 13.7, level: '13+' });
     expect(catalogByKey.get('3078:ULT')?.constant).toBe(15.6);
     expect(catalogByKey.has('2586:ULT')).toBe(false);
+  });
+
+  it('keeps the JP audit consistent with confirmed, provisional and supplemented constants', () => {
+    const { charts } = getRegionCatalog('jp');
+    const audit = jpSources.constantAudit;
+    const unresolved = charts.filter(c => c.constant === null).map(c => `${c.id}:${c.difficulty}`);
+    expect(unresolved.sort()).toEqual([...audit.unresolvedKeys].sort());
+    expect(unresolved).toEqual(['160:MAS']);
+    expect(audit.unknown).toBe(unresolved.length);
+    expect(audit.support + audit.previous + audit.supplement + audit.unknown).toBe(charts.length);
+    installCatalogSnapshot(getRegionCatalog('jp'));
+    expect(catalogByKey.get('2990:MAS')?.constant).toBe(12.5);
+    expect(catalogByKey.get('278:MAS')?.constant).toBe(12);
+    expect(catalogByKey.get('321:MAS')?.constant).toBe(13.7);
+    expect(catalogByKey.get('3195:EXP')).toMatchObject({ noteDesigner: 'みぞれヤナギ', bpm: 200, notes: { total: 1961 } });
   });
 });

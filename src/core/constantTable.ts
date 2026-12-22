@@ -1,4 +1,5 @@
 import type { CatalogChart, Difficulty, SingleRating } from "../types";
+import { GRADE_COLORS, LAMP_COLORS, scoreTier } from "./scoreColors";
 import { chartKey } from "./b30";
 import { getAvailableChartConstants, matchesChartFilters } from "./recordsView";
 import { getChartReleaseDate } from "./chartReleaseDates";
@@ -8,41 +9,6 @@ export const CONSTANT_TABLE_DIFFICULTY_ORDER = ["ULT", "MAS", "EXP", "ADV", "BAS
 export const CONSTANT_TABLE_DIFFICULTY_COLORS: Record<Difficulty, string> = {
   ULT: "#18181b", MAS: "#7c3aed", EXP: "#e11d48", ADV: "#d97706", BAS: "#15803d",
 };
-export const CONSTANT_TABLE_FC_COLOR = "#d1fae5";
-export const CONSTANT_TABLE_SSS_COLORS = ["#fbcfe8", "#fef08a", "#bbf7d0", "#bae6fd", "#ddd6fe"] as const;
-export const CONSTANT_TABLE_AJ_COLORS = ["#f472b6", "#fbbf24", "#34d399", "#38bdf8", "#a78bfa"] as const;
-export const CONSTANT_TABLE_AJC_COLORS = CONSTANT_TABLE_AJ_COLORS;
-
-export type ConstantTableScoreTier = "unplayed" | "below_s" | "s" | "ss" | "ss_plus" | "sss" | "sss_plus" | "max";
-
-export interface ConstantTableColorStyle {
-  background: string;
-  gradient?: readonly string[];
-  sparkles?: boolean;
-  text: string;
-}
-
-export const CONSTANT_TABLE_SCORE_STYLES: Record<ConstantTableScoreTier, ConstantTableColorStyle> = {
-  unplayed: { background: "#f8fafc", text: "#94a3b8" },
-  below_s: { background: "#f1f5f9", text: "#334155" },
-  s: { background: "#f3e8ff", text: "#6d28d9" },
-  ss: { background: "#e0e7ff", text: "#3730a3" },
-  ss_plus: { background: "#e0f2fe", text: "#0369a1" },
-  sss: { background: "#fef08a", gradient: CONSTANT_TABLE_SSS_COLORS, text: "#1e293b" },
-  sss_plus: { background: "#fbbf24", gradient: CONSTANT_TABLE_AJ_COLORS, text: "#0f172a" },
-  max: { background: "#fbbf24", gradient: CONSTANT_TABLE_AJC_COLORS, sparkles: true, text: "#0f172a" },
-};
-
-export function constantTableScoreTier(record: SingleRating | undefined): ConstantTableScoreTier {
-  if (!record) return "unplayed";
-  if (record.score >= 1_010_000) return "max";
-  if (record.score >= 1_009_000) return "sss_plus";
-  if (record.score >= 1_007_500) return "sss";
-  if (record.score >= 1_005_000) return "ss_plus";
-  if (record.score >= 1_000_000) return "ss";
-  if (record.score >= 975_000) return "s";
-  return "below_s";
-}
 
 export interface ConstantTableFilters {
   difficulty: Difficulty | "";
@@ -88,6 +54,16 @@ export const CONSTANT_TABLE_LAMP_LABELS: Record<ConstantTableLamp, string> = {
 /** This table's four visual achievement groups do not change source clear lamps. */
 export function constantTableLamp(record: SingleRating | undefined): ConstantTableLamp {
   return record?.combo ?? (record ? "clear" : "unplayed");
+}
+
+export function constantTableAppearance(record: SingleRating | undefined) {
+  const tier = scoreTier(record?.score);
+  const lamp = constantTableLamp(record);
+  const gradeColors = GRADE_COLORS[tier];
+  const lampColors = LAMP_COLORS[lamp];
+  const continuous = gradeColors.background === lampColors.background;
+  const sparkles = tier === "max" ? (lamp === "ajc" ? "panel" : "grade") : lamp === "ajc" ? "lamp" : undefined;
+  return { tier, lamp, gradeColors, lampColors, continuous, sparkles };
 }
 
 function tenths(constant: string): number {

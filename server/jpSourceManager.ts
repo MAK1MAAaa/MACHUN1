@@ -1,7 +1,8 @@
+import type { OtogameCheckpoint } from "../src/core/syncHistory";
+import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import type { WorkspaceResult } from "../src/accountTypes";
-import { importSourcePayload } from "../src/core/sources";
-import { EMPTY_STATE } from "../src/core/storage";
+import { parseSyncScores } from "../src/core/sync";
 import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SourceIdentity, type SyncResult } from "../src/syncTypes";
 import type { CatalogChart } from "../src/types";
 import { browserLauncher, type BrowserLauncher } from "./browser";
@@ -29,6 +30,7 @@ interface JpSourceManagerOptions {
   store: JpSourceStore;
   providers: Record<BrowserSource, BrowserProvider>;
   charts: Map<string, CatalogChart>;
+  getCheckpoint?: () => OtogameCheckpoint | undefined;
   mergeSync: (result: SyncResult) => Promise<WorkspaceResult>;
   launcher?: BrowserLauncher;
   bindTimeoutMs?: number;
@@ -149,6 +151,8 @@ export class JpSourceManager {
   private async waitForIdentity(session: BrowserSession, provider: BrowserProvider, signal: AbortSignal): Promise<SourceIdentity> {
     const origin = new URL(provider.loginUrl).origin;
     const deadline = Date.now() + (this.options.bindTimeoutMs ?? 5 * 60_000);
+    const rejected = new Set<string>();
+    const unchanged = new Error("Waiting for new login credentials");
     let transientFailures = 0;
     while (Date.now() < deadline) {
       signal.throwIfAborted();
@@ -158,13 +162,24 @@ export class JpSourceManager {
       const portal = pages.findLast(page => isPortalPage(page.url(), origin));
       if (portal) {
         session.page = portal;
+        // A single verification may renew credentials or check multiple endpoints.
+        // Only remember hashes, scoped to this binding, after a definitive rejection.
+        const attempted = new Set<string>();
         try {
-          const identity = await provider.identify(session);
+          const identity = await provider.identify({
+            ...session,
+            checkLoginCredentials(...parts) {
+              const digest = createHash("sha256").update(JSON.stringify(parts)).digest("hex");
+              if (rejected.has(digest)) throw unchanged;
+              attempted.add(digest);
+            },
+          });
           if (Date.now() < deadline) return identity;
           break;
         } catch (error) {
           signal.throwIfAborted();
-          if (error instanceof SyncError && error.code === "AUTH_REQUIRED") {
+          if (error === unchanged || (error instanceof SyncError && error.code === "AUTH_REQUIRED")) {
+            for (const digest of attempted) rejected.add(digest);
             transientFailures = 0;
           } else {
             if (error instanceof SyncError && error.code !== "NETWORK_ERROR" && error.code !== "UPSTREAM_UNAVAILABLE") throw error;
@@ -200,7 +215,8 @@ export class JpSourceManager {
     }, binding);
   }
 
-  async sync(source: BrowserSource): Promise<SyncResult> {
+  async sync(source: BrowserSource, mode?: "b50"): Promise<SyncResult> {
+    if (mode && source !== "otogame") throw new SyncError("INVALID_REQUEST", "该来源不支持同步 B50。", 400);
     const slot = this.slot(source);
     const binding = slot.saved.binding;
     if (!binding) throw new SyncError("NOT_BOUND", "请先绑定该来源。", 409);
@@ -217,6 +233,7 @@ export class JpSourceManager {
       if (!(await store.hasProfile(binding.profile))) throw missingProfile();
       signal.throwIfAborted();
       const provider = providers[source];
+      const checkpoint = source === "otogame" && !mode ? this.options.getCheckpoint?.() : undefined;
       const session = await this.launcher.open(store.profilePath(binding.profile), provider.loginUrl, false);
       operation.session = session;
       let payload: unknown;
@@ -227,22 +244,19 @@ export class JpSourceManager {
         }
         payload = await provider.fetchScores(session, binding.identity, progress => {
           if (slot.operation === operation && !signal.aborted) slot.connection.progress = structuredClone(progress);
-        });
+        }, mode, checkpoint);
       } finally {
         delete slot.connection.progress;
         await session.context.close().catch(() => undefined);
         operation.session = undefined;
       }
       signal.throwIfAborted();
-      const { state, report } = importSourcePayload(payload, source, EMPTY_STATE, charts);
-      if (report.parsedScores > 0 && report.invalidEntries === report.parsedScores) {
-        throw new SyncError("INVALID_RESPONSE", "来源返回的成绩字段无法识别，本次未更新成绩。");
-      }
-      const result = { source, records: Object.values(state.scores), report, connection: structuredClone(slot.connection) };
+      const parsed = parseSyncScores(payload, source, charts, "jp", checkpoint);
+      const result = { source, ...parsed, connection: structuredClone(slot.connection) };
       const workspace = await mergeSync(result);
-      slot.saved = store.save(source, { ...slot.saved, lastSuccessAt: new Date().toISOString() });
+      slot.saved = store.save(source, { ...slot.saved, lastSuccessAt: workspace.state.syncHistory?.lastSuccessAt[source] ?? new Date().toISOString() });
       slot.connection = connectionFor(source, slot.saved);
-      return { ...result, report: workspace.report ?? report, connection: structuredClone(slot.connection), workspace };
+      return { ...result, report: workspace.report ?? parsed.report, connection: structuredClone(slot.connection), workspace };
     });
     Object.assign(slot.connection, { status: "syncing", error: null });
     return task;

@@ -1,10 +1,6 @@
-@media (max-width: 760px) {
-  footer { padding-bottom: calc(76px + var(--safe-area-bottom)); }
-}
-
 @media (max-width: 660px) {
   .source-help-button { width: 40px; height: 40px; }
-  .source-help-heading > button, .modal-actions button { min-height: 44px; }
+  .modal-actions button { min-height: 44px; }
   .toast {
     top: auto;
     bottom: calc(72px + var(--safe-area-bottom));

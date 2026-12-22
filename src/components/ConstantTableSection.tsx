@@ -1,16 +1,12 @@
-import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties } from "react";
 import { catalog } from "../core/catalog";
 import { chartKey } from "../core/b30";
 import {
   buildConstantTableGroups,
-  CONSTANT_TABLE_AJ_COLORS,
-  CONSTANT_TABLE_AJC_COLORS,
+  constantTableAppearance,
   CONSTANT_TABLE_DIFFICULTY_COLORS,
   CONSTANT_TABLE_DIFFICULTY_ORDER,
   CONSTANT_TABLE_LAMP_LABELS,
-  CONSTANT_TABLE_SCORE_STYLES,
-  constantTableLamp,
-  constantTableScoreTier,
   DEFAULT_CONSTANT_TABLE_FILTERS,
   resolveConstantTableSelection,
   type ConstantTableEntry,
@@ -21,6 +17,9 @@ import { coverImageUrl } from "../core/coverUrls";
 import { createDownloadResource, type DownloadResource } from "../core/fileDelivery";
 import { getAvailableChartConstants, getAvailableChartLevels, getRecordsFilterOptions, resolveChartLevelSelection } from "../core/recordsView";
 import { formatScore, scoreGrade } from "../core/rating";
+import { cssBackground } from "../core/scoreColors";
+import { restoreConstantFilters } from "../core/regionView";
+import type { RegionViewProps } from "./RegionSwitcher";
 import type { CatalogChart, Difficulty, SingleRating } from "../types";
 import { ImageExportDialog } from "./ImageExportDialog";
 import { WorkspaceSection } from "./WorkspaceSection";
@@ -36,19 +35,10 @@ export function ConstantTableCard({ entry, showScores, onOpenSong }: {
 }) {
   const { chart, record, releaseDate } = entry;
   const coverUrl = coverImageUrl(chart.coverUrl, useContext(CoverRevisionContext));
-  const lamp = constantTableLamp(record);
-  const scoreTier = constantTableScoreTier(record);
-  const scoreStyle = CONSTANT_TABLE_SCORE_STYLES[scoreTier];
-  const scoreBackground = scoreStyle.gradient
-    ? `linear-gradient(135deg, ${scoreStyle.gradient.join(", ")})`
-    : scoreStyle.background;
+  const { tier, lamp, gradeColors, lampColors, continuous, sparkles } = constantTableAppearance(record);
   const title = `${chart.title} · ${chart.difficulty} ${chart.constant.toFixed(1)} · ${releaseDate ?? "上线日期未知"}`;
-  return <li className={`constant-table-card difficulty-${chart.difficulty.toLowerCase()} lamp-${lamp} score-tier-${scoreTier}${showScores ? " with-score" : ""}`}
-    style={{ "--constant-difficulty-color": CONSTANT_TABLE_DIFFICULTY_COLORS[chart.difficulty],
-      "--constant-score-background": scoreBackground,
-      "--constant-score-text": scoreStyle.text,
-      "--constant-achievement-background": lamp === "aj" ? `linear-gradient(130deg, ${CONSTANT_TABLE_AJ_COLORS.join(", ")})`
-        : lamp === "ajc" ? `linear-gradient(130deg, ${CONSTANT_TABLE_AJC_COLORS.join(", ")})` : undefined } as CSSProperties}
+  return <li className={`constant-table-card difficulty-${chart.difficulty.toLowerCase()} lamp-${lamp} score-tier-${tier}${showScores ? " with-score" : ""}`}
+    style={{ "--constant-difficulty-color": CONSTANT_TABLE_DIFFICULTY_COLORS[chart.difficulty] } as CSSProperties}
     title={title} aria-label={showScores ? `${title}，${record ? `${formatScore(record.score)}，${scoreGrade(record.score)}，${CONSTANT_TABLE_LAMP_LABELS[lamp]}` : "未游玩"}` : title}
     data-chart-key={chartKey(chart)} data-difficulty={chart.difficulty} data-release-date={releaseDate ?? ""}>
     <button type="button" className="constant-table-cover" aria-label={`查看歌曲详情：${chart.title}`}
@@ -56,31 +46,37 @@ export function ConstantTableCard({ entry, showScores, onOpenSong }: {
       <span className="constant-table-cover-placeholder" aria-hidden="true">NO COVER</span>
       {coverUrl && <img key={coverUrl} src={coverUrl} alt="" crossOrigin="anonymous" loading="lazy" onError={(event) => { event.currentTarget.style.opacity = "0"; }} />}
     </button>
-    {showScores && <span className="constant-table-score-panel">
-      <span className="constant-table-score-tier">
+    {showScores && <span className="constant-table-score-panel" data-sparkles={sparkles}
+      style={{ background: continuous ? cssBackground(gradeColors.background) : undefined }}>
+      <span className="constant-table-score-tier"
+        style={{ color: gradeColors.color, background: continuous ? undefined : cssBackground(gradeColors.background) }}>
         <strong className="constant-table-score">{record ? formatScore(record.score) : "—"}</strong>
         <span className="constant-table-grade">{record ? scoreGrade(record.score) : "—"}</span>
       </span>
-      <span className="constant-table-lamp-tier">
+      <span className="constant-table-lamp-tier"
+        style={{ color: lampColors.color, background: continuous ? undefined : cssBackground(lampColors.background) }}>
         <span className="constant-table-lamp">{CONSTANT_TABLE_LAMP_LABELS[lamp]}</span>
       </span>
     </span>}
   </li>;
 }
 
-export function ConstantTableSection({ scores, onOpenSong, active = true }: {
+export function ConstantTableSection({ scores, onOpenSong, active = true, initialView, viewRef }: RegionViewProps<"constants"> & {
   scores: Record<string, SingleRating>;
   onOpenSong: (chart: CatalogChart) => void;
   active?: boolean;
 }) {
-  const [filters, setFilters] = useState<ConstantTableFilters>(DEFAULT_CONSTANT_TABLE_FILTERS);
-  const [showScores, setShowScores] = useState(false);
+  const coverRevision = useContext(CoverRevisionContext);
+  const confirmedCharts = useMemo(() => catalog.filter(chart => chart.constant !== null), [catalog]);
+  const [filters, setFilters] = useState<ConstantTableFilters>(() => initialView
+    ? restoreConstantFilters(confirmedCharts, initialView.filters) : DEFAULT_CONSTANT_TABLE_FILTERS);
+  const [showScores, setShowScores] = useState(initialView?.showScores === true);
+  useImperativeHandle(viewRef, () => ({ panel: "constants" as const, filters, showScores }), [filters, showScores]);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [imageExport, setImageExport] = useState<{ file: DownloadResource; missingCovers: number; previewAlt: string } | null>(null);
   const imageExportRef = useRef<DownloadResource | null>(null);
   const generation = useRef({ version: 0, running: false });
-  const confirmedCharts = useMemo(() => catalog.filter(chart => chart.constant !== null), [catalog]);
   const options = useMemo(() => getRecordsFilterOptions(confirmedCharts), [confirmedCharts]);
   const levelOptions = useMemo(() => getAvailableChartLevels(confirmedCharts, filters.difficulty), [confirmedCharts, filters.difficulty]);
   const constantOptions = useMemo(() => getAvailableChartConstants(catalog, filters),
@@ -136,7 +132,7 @@ export function ConstantTableSection({ scores, onOpenSong, active = true }: {
     const version = ++generation.current.version;
     setExporting(true); setExportError(null);
     try {
-      const result = await generateConstantTablePng(groups, { showScores, filters });
+      const result = await generateConstantTablePng(groups, { showScores, filters, coverRevision });
       if (version !== generation.current.version) return;
       const file = createDownloadResource(result.blob, result.filename);
       imageExportRef.current?.dispose(); imageExportRef.current = file;
@@ -153,6 +149,9 @@ export function ConstantTableSection({ scores, onOpenSong, active = true }: {
   return <><WorkspaceSection id="constant-table-title" title="定数表" className="constant-table-section"
     headingAction={<button type="button" className="constant-table-export" onClick={() => { void exportImage(); }}
       disabled={exporting || groups.length === 0}>
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M10 2v10m-4-4 4 4 4-4M3 12v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" />
+      </svg>
       {exporting ? "正在生成图片" : "导出图片"}
     </button>}>
     <div className="constant-table-filters" aria-label="定数表筛选">

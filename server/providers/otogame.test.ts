@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventEmitter } from "node:events";
+import { setImmediate } from "node:timers/promises";
+import type { OtogameCheckpoint } from "../../src/core/syncHistory";
 import type { BrowserSession } from "../provider";
 import type { SyncProgress } from "../../src/syncTypes";
 import { otogameProvider } from "./otogame";
@@ -15,16 +17,25 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-async function collectScores(session: BrowserSession, expected = identity, reportProgress?: (progress: SyncProgress) => void): Promise<unknown> {
-  // Attach both handlers immediately so errors raised while fake timers run are observed.
-  const result = otogameProvider.fetchScores(session, expected, reportProgress).then(
+async function collectHistory(session: BrowserSession, expected = identity, checkpoint?: OtogameCheckpoint,
+  reportProgress?: (progress: SyncProgress) => void) {
+  // Web Crypto runs outside the fake clock and can enqueue subsequent pagination timers.
+  let done = false;
+  const result = otogameProvider.fetchScores(session, expected, reportProgress, undefined, checkpoint).then(
     (value) => ({ value, error: undefined }),
     (error: unknown) => ({ value: undefined, error }),
-  );
-  await vi.runAllTimersAsync();
+  ).finally(() => { done = true; });
+  while (!done) {
+    await vi.runAllTimersAsync();
+    await setImmediate();
+  }
   const settled = await result;
   if (settled.error) throw settled.error;
-  return settled.value;
+  return settled.value as { scores: unknown[]; checkpoint: OtogameCheckpoint | null };
+}
+
+async function collectScores(session: BrowserSession, expected = identity, reportProgress?: (progress: SyncProgress) => void) {
+  return (await collectHistory(session, expected, undefined, reportProgress)).scores;
 }
 
 function play(title: string, timestamp: number, difficulty = 3, score = 1_005_000, track = 1) {
@@ -45,8 +56,8 @@ function setup(handler?: (path: string, options: RequestOptions) => Reply | unde
   const fetch = vi.fn(async (url: string, options: RequestOptions) => {
     const path = url.slice(`${ORIGIN}/api/`.length);
     if (path.startsWith("game/")) gameRequests.push({ at: Date.now(), url });
-    if (path.startsWith("game/") && !path.startsWith("game/chunithm/playlog?")) {
-      throw new Error(`Unexpected non-history route ${path}`);
+    if (path.startsWith("game/") && !path.startsWith("game/chunithm/playlog?") && path !== "game/chunithm/rating") {
+      throw new Error(`Unexpected game route ${path}`);
     }
     let response = handler?.(path, options);
     if (!response && path === "aime/user/me") response = { data: { user: { net_id: 42, name: "Player" } } };
@@ -80,7 +91,131 @@ function pageReply(entries: unknown[], page = 1, total = entries.length): Reply 
   return { data: { data: entries, pagination: { page, per_page: 20, total_page: Math.ceil(total / 20), total } } };
 }
 
+function historySession(plays: ReturnType<typeof play>[], account = identity) {
+  return setup(path => {
+    if (path === "aime/user/me") return { data: { user: { net_id: account.id } } };
+    if (path === "aime/card") return { data: [{ id: account.cardId, is_main: true }] };
+    if (!path.startsWith("game/")) return;
+    const page = Number(new URL(path, ORIGIN).searchParams.get("page"));
+    return pageReply(plays.slice((page - 1) * 20, page * 20), page, plays.length);
+  });
+}
+
+describe("Otogame incremental history", () => {
+  const old = Array.from({ length: 41 }, (_, i) => play(`Old ${i}`, 200 - i));
+
+  it("saves the newest play from a full read and checks only page one when unchanged", async () => {
+    const initial = await collectHistory(historySession(old).session);
+    expect(initial.scores).toHaveLength(old.length);
+    expect(initial.checkpoint).toEqual({
+      accountKey: expect.stringMatching(/^[a-f0-9]{64}$/), playDate: 200,
+      musicId: "Old 0", title: "Old 0", difficulty: 3, track: 1, score: 1_005_000,
+    });
+    const next = historySession(old);
+    expect(await collectHistory(next.session, identity, initial.checkpoint!)).toEqual({
+      scores: [], checkpoint: initial.checkpoint,
+    });
+    expect(next.gameRequests).toHaveLength(1);
+  });
+
+  it("stops after the page containing the prior head and reconfirms the first page", async () => {
+    const { checkpoint } = await collectHistory(historySession(old).session);
+    const added = Array.from({ length: 23 }, (_, i) => play(`New ${i}`, 300 - i));
+    const next = historySession([...added, ...old]);
+    const result = await collectHistory(next.session, identity, checkpoint!);
+    expect(result.scores).toHaveLength(23);
+    expect(result.scores.at(-1)).toMatchObject({ music: { name: "New 22" } });
+    expect(result.checkpoint).toMatchObject({ title: "New 0", playDate: 300 });
+    expect(next.gameRequests.map(request => new URL(request.url).search)).toEqual(["?page=1", "?page=2", "?page=1"]);
+  });
+
+  it("includes other tracks at the boundary timestamp across pages", async () => {
+    const { checkpoint } = await collectHistory(historySession(old).session);
+    const added = Array.from({ length: 19 }, (_, i) => play(`New ${i}`, 300 - i));
+    const next = historySession([...added, old[0], { ...old[0], track: 2 }, ...old.slice(1)]);
+    const result = await collectHistory(next.session, identity, checkpoint!);
+    expect(result.scores).toHaveLength(20);
+    expect(result.scores.at(-1)).toMatchObject({ music: { name: "Old 0" } });
+    expect(next.gameRequests).toHaveLength(3);
+  });
+
+  it.each([{ ...identity, id: "43" }, { ...identity, cardId: "8" }])("ignores another account or card's checkpoint %#", async account => {
+    const { checkpoint } = await collectHistory(historySession(old).session);
+    const next = historySession(old, account);
+    const result = await collectHistory(next.session, account, checkpoint!);
+    expect(result.scores).toHaveLength(old.length);
+    expect(result.checkpoint?.accountKey).not.toBe(checkpoint?.accountKey);
+    expect(next.gameRequests).toHaveLength(4);
+  });
+
+  it("reads all retained pages when the previous play cannot be found", async () => {
+    const { checkpoint } = await collectHistory(historySession(old).session);
+    const next = historySession([{ ...old[0], score: 1_008_000 }, ...old.slice(1)]);
+    const result = await collectHistory(next.session, identity, checkpoint!);
+    expect(result.scores).toHaveLength(old.length);
+    expect(result.checkpoint?.score).toBe(1_008_000);
+    expect(next.gameRequests).toHaveLength(4);
+  });
+
+  it("discards a partial result when the first page changes despite an unchanged total", async () => {
+    const { checkpoint } = await collectHistory(historySession(old).session);
+    const added = Array.from({ length: 20 }, (_, i) => play(`New ${i}`, 300 - i));
+    let reads = 0;
+    const next = setup(path => {
+      if (path.endsWith("page=1")) return pageReply(++reads === 1 ? added : [play("Changed", 301), ...added.slice(1)], 1, 61);
+      if (path.endsWith("page=2")) return pageReply(old.slice(0, 20), 2, 61);
+    });
+    await expect(collectHistory(next.session, identity, checkpoint!)).rejects.toMatchObject({ code: "HISTORY_CHANGED" });
+  });
+});
+
 describe("Otogame browser provider", () => {
+  it("reads only B30 and N20 with the verified card, without requesting history or importing runners-up", async () => {
+    const base = { music: { music_id: 2537, name: "GIGA BLAST" }, difficulty: 3, score: 1_007_571, rating: 1710 };
+    const recent = { music: { musicId: "3410", name: "Newest" }, difficulty: 4, score: 1_009_500, is_all_justice: true };
+    const { session, gameRequests, fetch } = setup(path => path === "game/chunithm/rating"
+      ? { data: { base_rating_list: [base, play("WORLD'S END", 200, 5)], new_rating_list: [recent], next_rating_list: [recent], new_next_rating_list: [base] } }
+      : undefined);
+    await expect(otogameProvider.fetchScores(session, identity, undefined, "b50")).resolves.toEqual([
+      { musicId: "2537", music: { name: "GIGA BLAST" }, difficulty: 3, score: 1_007_571 },
+      { musicId: "3410", music: { name: "Newest" }, difficulty: 4, score: 1_009_500, combo: "aj" },
+    ]);
+    expect(gameRequests.map(item => item.url)).toEqual([`${ORIGIN}/api/game/chunithm/rating`]);
+    expect(fetch).toHaveBeenCalledWith(gameRequests[0].url, expect.objectContaining({
+      method: "GET", headers: expect.objectContaining({ Authorization: "Bearer current-id-secret" }),
+    }));
+  });
+
+  it.each([200, 403])("reports B50 plan restrictions on HTTP %i without falling back to playlogs", async status => {
+    const { session, gameRequests } = setup(path => path === "game/chunithm/rating" ? { code: "charge-03", status } : undefined);
+    await expect(otogameProvider.fetchScores(session, identity, undefined, "b50")).rejects.toMatchObject({
+      code: "B50_UNAVAILABLE", message: expect.stringContaining("帝企鹅"),
+    });
+    expect(gameRequests).toHaveLength(1);
+  });
+
+  it.each([
+    { baseRatingList: [] },
+    { baseRatingList: [], newRatingList: [{ music: { name: "Invalid" }, difficulty: 3, score: 1_010_001 }] },
+    { baseRatingList: [], newRatingList: [play("Invalid", 200, 6)] },
+    { baseRatingList: [], newRatingList: Array(21).fill(play("overflow", 1)) },
+  ])("rejects malformed B50 responses without using partial scores", async data => {
+    const { session } = setup(path => path === "game/chunithm/rating" ? { data } : undefined);
+    await expect(otogameProvider.fetchScores(session, identity, undefined, "b50")).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+  });
+
+  it("rejects B50 if the main card changes while fetching ratings", async () => {
+    let changed = false;
+    const { session } = setup(path => {
+      if (path === "game/chunithm/rating") {
+        changed = true;
+        return { data: { baseRatingList: [], newRatingList: [] } };
+      }
+      if (path === "aime/card" && changed) return { data: [{ id: 8, is_main: true }] };
+    });
+    await expect(otogameProvider.fetchScores(session, identity, undefined, "b50")).rejects.toMatchObject({ code: "IDENTITY_CHANGED" });
+  });
+
   it("verifies the account and current main card from the API instead of cached USER_INFO", async () => {
     const { session, fetch, storage } = setup();
     await expect(otogameProvider.identify(session)).resolves.toEqual(identity);
@@ -153,10 +288,10 @@ describe("Otogame browser provider", () => {
   });
 
   it("spaces every read-only game request start by at least 1100ms", async () => {
-    const { session, gameRequests } = setup();
+    const { session, gameRequests } = historySession(Array.from({ length: 21 }, (_, i) => play(`Song ${i}`, 200 - i)));
     const start = Date.now();
     await collectScores(session, identity);
-    expect(gameRequests.map((request) => request.at - start)).toEqual([0, 1100]);
+    expect(gameRequests.map((request) => request.at - start)).toEqual([0, 1100, 2200]);
   });
 
   it("retries the same limited history page after disposal without duplicating earlier plays", async () => {
@@ -223,7 +358,6 @@ describe("Otogame browser provider", () => {
       { completedPages: 0, retryAt: new Date(start + 409_000).toISOString() },
       { completedPages: 0, retryAt: null },
       { completedPages: 1, retryAt: null },
-      { completedPages: 2, retryAt: null },
     ]);
     expect(context.listenerCount("close")).toBe(0);
   });
@@ -272,8 +406,11 @@ describe("Otogame browser provider", () => {
 
   it.each(["cooldown", "throttle"])("immediately cancels a %s wait when the browser context closes", async (kind) => {
     const start = Date.now();
-    const { session, context, gameRequests } = setup((path) => path.startsWith("game/") && kind === "cooldown"
-      ? { status: 429, headers: { "retry-after": "409" } } : undefined);
+    const { session, context, gameRequests } = setup(path => {
+      if (!path.startsWith("game/")) return;
+      if (kind === "cooldown") return { status: 429, headers: { "retry-after": "409" } };
+      return pageReply(Array.from({ length: 20 }, (_, i) => play(`Song ${i}`, 200 - i)), 1, 21);
+    });
     const reportProgress = vi.fn();
     const pending = otogameProvider.fetchScores(session, identity, reportProgress).then(
       () => null, (error: unknown) => error,

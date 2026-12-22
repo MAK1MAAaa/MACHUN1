@@ -26,7 +26,7 @@ pnpm start
 
 网页版备份应先停止服务，再复制整个数据目录。恢复时将 `MACHUN_DATA_DIR` 指向恢复出的目录。数据目录含来源绑定与落雪 Token，请妥善保管。
 
-日服也可在「设置」中导出或导入包含成绩和个人别名的应用备份。导入会替换日服的成绩和个人别名，并在替换前要求确认。iPhone 与网页分别存储成绩，可通过日服备份或各来源的导入文件转移数据。[日服备份与来源文件](usage.md#sync)
+日服可在「设置」中导出成绩、个人别名、各来源的同步时间和大饼的续读位置。应用备份不含 Token 或网页登录会话。导入前会显示文件中的同步记录，确认后会替换以上数据。旧备份仍可导入，缺少续读位置时大饼会重新读取完整历史。iPhone 与网页分别存储成绩，可通过日服备份或各来源的导入文件转移数据。[日服备份与来源文件](usage.md#sync)
 
 ### 旧数据迁移
 
@@ -45,6 +45,33 @@ pnpm build
 `pnpm dev` 的网页端口为 4399，API 端口为 4398。网页通过 Vite 代理访问 API。构建后可用 `pnpm preview` 在本机预览，默认端口为 4400。
 
 浏览器验证使用 Playwright Chromium。执行 `pnpm browser:install` 后运行 `pnpm test:browser`。
+
+<a id="chart-preview"></a>
+
+## 本地离线谱面预览
+
+将自备的 C2S 放在项目根目录的 `filtered_music/musicNNNN/NNNN_02.c2s`，其中 `NNNN` 是补足四位的曲目 ID，后缀 `02`、`03`、`04` 分别对应 EXP、MAS、ULT。
+
+```bash
+pnpm charts:build
+pnpm dev
+```
+
+脚本按 `v0.9.0` 的日服 MATE 快照筛选谱面，排除 MATE PLUS 新增谱面。若本地缺少该标签，可运行 `node scripts/build-chart-preview.mjs --catalog /path/to/catalog.json` 指定同一快照。脚本逐张校验压缩结果，在 `.cache/chart-preview/` 生成索引 `index.json` 和分块压缩包 `charts.bin`。`audit.json` 单独记录跳过、缺失及物量差异，现有曲库保持不变。
+
+打开歌曲详情，点击相应难度的「谱面」。仅当前区服有对应谱面且本地包中有数据时显示入口。每次打开都从第 0 小节（00:00）开始，保留首个音符前的空白小节。左右滑动翻段，上下滑动移动小节，双指缩放，点按小节编号可直接跳转。点按音符可查看类型、时间和轨道。格式参考 [chuni-chart-rs](https://github.com/watagashi-uni/chuni-chart-rs)。
+
+点击底部「节奏」右侧的播放图标，从当前小节进入动态预览。播放画面固定为 16:9，横竖屏切换时等比缩放。点按画面可暂停或继续，拖动进度条可定位，左右键可逐小节跳转。切回静态谱面时保留位置。
+
+「AIR 高度」仅在动态播放时显示，默认开启。带高度标注的轨迹按谱面数据起伏，普通 AIR 和 AIR HOLD 使用统一的默认高度。挡板遮住大部分轨道时，箭头会随可见空间降低。暂停后可在同一帧[对照开启与关闭的效果](../README.md#playback)。
+
+静态视图的「节奏」开关在谱面左侧用 `1/4`、`1/16` 等分数标出相邻起音的间隔。顶部「镜像」也可用 `M` 切换，关闭预览后重置。
+
+「BPM」和「变速」各自按灰色（关闭）、蓝色（打开）、黄色（打开特效提示）的顺序循环切换。「BPM」打开后在谱面右侧和节奏条上方标出变化点，播放时显示当前和下一段的 BPM。「变速」打开后在谱面右侧和节奏条下方标记滚速区间，播放时模拟谱面滚速。黄色档在播放时额外显示对应的方向箭头和光效。开启系统的「减少动态效果」后仅保留方向提示。「节奏」「BPM」和「变速」默认关闭，同一标签页内切换歌曲或区服时沿用上次选择。
+
+播放按谱面的 BPM 和拍号计时，末次判定后立即停止。「变速」按全局和局部滚速指令模拟加减速、停止与倒退，判定时间保持不变。播放倍速控制时间推进，流速调整音符提前出现的时间，挡板从轨道远端开始遮挡。[流速档位](https://info-chunithm.sega.jp/1098/)与[挡板档位](https://chunithm.org/basic/settings/)沿用常见设置。音符配色参考[官方玩法示意](https://chunithm.sega.com/play/)和[社区音符说明](https://wikiwiki.jp/chunithmwiki/ゲームシステム1)。颜色、透视、高度与下落距离为近似模拟，未包含歌曲音频和 DCM 距离效果。
+
+开发服务器直接读取本地包。常规构建默认排除谱面。个人使用时，可运行 `MACHUN_CHART_PREVIEW=1 pnpm start` 或 `MACHUN_CHART_PREVIEW=1 pnpm ios:ipa` 将索引和压缩包加入本地构建。请勿提交原始文件，未经授权请勿分发谱面包或内含谱面的构建产物。
 
 <a id="ios-build"></a>
 
@@ -78,7 +105,9 @@ iPhone 版内置两服曲库和称号牌面。成绩按区服保存在应用沙�
 pnpm android:apk
 ```
 
-命令会构建网页资源，再用 Gradle Wrapper 输出调试签名的 `release/android/machun1-debug.apk`。可通过 Android Studio 或 `adb install -r release/android/machun1-debug.apk` 安装到测试设备。
+命令会构建网页资源，再用 Gradle Wrapper 输出调试签名的 `release/android/machun1-debug.apk`。若已[生成本地谱面包](#chart-preview)，运行 `MACHUN_CHART_PREVIEW=1 pnpm android:apk` 可将谱面打入 APK。
+
+可通过 Android Studio 或 `adb install -r release/android/machun1-debug.apk` 安装到测试设备。覆盖安装需要沿用原签名，请保留 Android 用户目录中的 `debug.keystore`。
 
 Android 版内置两服曲库、称号牌面和部分曲绘，两服成绩保存在应用沙箱中。落雪支持 Token 同步，Token 使用 Android Keystore 加密。日服的 MuNET、Rin 和大饼支持网页登录绑定、同步与 JSON 导入。登录和人机验证在来源网页内完成。各来源的网页会话分别保存，解绑时清除对应会话。导入与保存文件使用系统选择器。
 

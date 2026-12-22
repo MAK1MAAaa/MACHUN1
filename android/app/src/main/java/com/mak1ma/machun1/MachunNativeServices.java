@@ -74,8 +74,9 @@ final class MachunNativeServices {
                 String token = params.has("token") ? validToken(params.get("token")) : readToken(region);
                 return requestLxns(params.getBoolean("scores"), token);
             case "covers.status":
+            case "covers.cached":
             case "covers.start":
-                return covers.status(params.getJSONArray("filenames"), operation.equals("covers.start"));
+                return covers.request(operation, params.has("filenames") ? params.getJSONArray("filenames") : null);
             default:
                 throw new IllegalArgumentException("该操作在 Android 版上不可用。");
         }

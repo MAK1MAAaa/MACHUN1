@@ -86,6 +86,7 @@ export function useCoverDownload(notify: (notice: { kind: 'success' | 'warning' 
   }
 
   const label = starting ? '正在开始下载'
+    : downloading && status.retryAt && status.retryAt > Date.now() ? `已暂停 · ${Math.ceil((status.retryAt - Date.now()) / 1000)} 秒`
     : downloading ? `下载中 ${status.cached}/${status.total}`
     : status?.failed ? '继续下载封面' : '下载封面';
   return { label, disabled: starting || downloading, revision, start };

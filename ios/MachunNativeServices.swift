@@ -28,6 +28,7 @@ enum MachunWorkspaceRegion: String {
 @MainActor
 final class MachunNativeServices {
     let covers: MachunCoverStore
+    private var coverFilenames: Set<String>?
     private let cnStorage: MachunSQLiteStore
     private let databaseDirectory: URL
     private var jpStorage: MachunSQLiteStore?
@@ -77,16 +78,50 @@ final class MachunNativeServices {
             }
             let token = try params["token"].map(verifiedToken) ?? keychain.read()
             return try await requestLxns(scores: scores, token: token)
-        case "covers.status", "covers.start":
-            guard let filenames = params["filenames"] as? [String], filenames.count <= 10_000,
-                  filenames.allSatisfy(covers.supports) else {
-                throw MachunServiceError("曲绘下载请求无效。")
+        case "covers.status", "covers.cached", "covers.start":
+            if !params.isEmpty {
+                guard let filenames = params["filenames"] as? [String], filenames.count <= 10_000,
+                      filenames.allSatisfy(covers.supports) else {
+                    throw MachunServiceError("曲绘下载请求无效。")
+                }
+                coverFilenames = Set(filenames)
             }
-            let requested = Set(filenames)
+            guard let requested = coverFilenames else { return NSNull() }
+            if operation == "covers.cached" { return covers.cachedSources(filenames: requested) }
             return operation == "covers.status" ? covers.status(filenames: requested) : covers.start(filenames: requested)
+        case "chartPreview.index":
+            let index = chartDirectory.appendingPathComponent("index.json")
+            guard FileManager.default.isReadableFile(atPath: index.path),
+                  FileManager.default.isReadableFile(atPath: chartDirectory.appendingPathComponent("charts.bin").path) else {
+                return ["version": 1, "entries": [:]] as [String: Any]
+            }
+            return try JSONSerialization.jsonObject(with: Data(contentsOf: index))
+        case "chartPreview.read":
+            return try chartBytes(params)
         default:
             throw MachunServiceError("该操作在当前版本不可用。")
         }
+    }
+
+    private var chartDirectory: URL {
+        Bundle.main.bundleURL.appendingPathComponent("www/chart-preview", isDirectory: true)
+    }
+
+    private func chartBytes(_ params: [String: Any]) throws -> String {
+        func integer(_ key: String) -> Int? {
+            guard let value = params[key] as? NSNumber, CFGetTypeID(value) != CFBooleanGetTypeID() else { return nil }
+            return value as? Int
+        }
+        let invalidRange = MachunServiceError("谱面读取范围无效。")
+        guard let offset = integer("offset"), offset >= 0, let length = integer("length"),
+              (1...1_048_576).contains(length) else { throw invalidRange }
+        let file = try FileHandle(forReadingFrom: chartDirectory.appendingPathComponent("charts.bin"))
+        defer { try? file.close() }
+        let size = try file.seekToEnd()
+        guard UInt64(offset) <= size, UInt64(length) <= size - UInt64(offset) else { throw invalidRange }
+        try file.seek(toOffset: UInt64(offset))
+        guard let bytes = try file.read(upToCount: length), bytes.count == length else { throw invalidRange }
+        return bytes.base64EncodedString()
     }
 
     private func storage(for region: MachunWorkspaceRegion) throws -> MachunSQLiteStore {
@@ -254,6 +289,7 @@ struct MachunHTTPResponse: Sendable {
     let data: Data
     let status: Int
     let mimeType: String?
+    var retryAfter: String?
 }
 
 actor MachunHTTPClient {
@@ -277,6 +313,11 @@ actor MachunHTTPClient {
 
     func fetch(_ request: URLRequest) async throws -> MachunHTTPResponse {
         let (bytes, response) = try await session.bytes(for: request)
+        if let http = response as? HTTPURLResponse, http.statusCode == 429 {
+            bytes.task.cancel()
+            return MachunHTTPResponse(data: Data(), status: 429, mimeType: http.mimeType,
+                                      retryAfter: http.value(forHTTPHeaderField: "Retry-After"))
+        }
         guard let http = response as? HTTPURLResponse, http.expectedContentLength <= Int64(limit) else {
             bytes.task.cancel()
             throw MachunServiceError("网络响应无效或超出大小限制。")

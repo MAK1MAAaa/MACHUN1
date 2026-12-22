@@ -1,7 +1,7 @@
 {
   "name": "machun1",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.10",
   "type": "module",
   "scripts": {
     "dev": "concurrently --kill-others --names api,web \"tsx watch server/index.ts --dev\" \"vite\"",
@@ -9,6 +9,7 @@
     "browser:install": "playwright install chromium",
     "catalog:refresh": "node scripts/refresh-catalog.mjs",
     "android:apk": "node scripts/build-android.mjs",
+    "charts:build": "node scripts/build-chart-preview.mjs",
     "ios:ipa": "node scripts/build-ios.mjs ipa",
     "ios:simulator": "node scripts/build-ios.mjs simulator",
     "build": "tsc -b && vite build",

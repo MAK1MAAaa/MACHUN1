@@ -118,8 +118,8 @@ final class MachunPortalAdapter {
             });
             String script = "(() => { if (window.top !== window) return;\n" + bundle + "\n" + """
                     machunPortalResult.onmessage = async ({ data }) => {
-                        const { id, source, operation, identity } = JSON.parse(data);
-                        const result = await MachunAndroidPortalAdapter.runPortal(source, operation, identity);
+                        const { id, source, operation, identity, checkpoint } = JSON.parse(data);
+                        const result = await MachunAndroidPortalAdapter.runPortal(source, operation, identity, checkpoint);
                         machunPortalResult.postMessage(JSON.stringify({ id, result }));
                     };
                     machunPortalResult.postMessage('ready');
@@ -168,7 +168,7 @@ final class MachunPortalAdapter {
             this.proxy = proxy;
         }
 
-        void run(String source, String operation, JSONObject identity, Consumer<JSONObject> callback) {
+        void run(JSONObject request, Consumer<JSONObject> callback) {
             if (closed || !matchesOrigin(connection.browser.getUrl(), connection.origin)) {
                 callback.accept(failure("PORTAL_LOADING", LOADING));
                 return;
@@ -178,21 +178,20 @@ final class MachunPortalAdapter {
                 return;
             }
             completion = callback;
-            if ("identify".equals(operation)) connection.handler.postDelayed(identifyTimeout, IDENTIFY_TIMEOUT_MS);
-            if (proxy == null) runLegacy(source, operation, identity);
-            else runIsolated(source, operation, identity);
+            if ("identify".equals(request.optString("operation"))) {
+                connection.handler.postDelayed(identifyTimeout, IDENTIFY_TIMEOUT_MS);
+            }
+            if (proxy == null) runLegacy(request);
+            else runIsolated(request);
         }
 
-        private void runIsolated(String source, String operation, JSONObject identity) {
+        private void runIsolated(JSONObject request) {
             if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
                 complete(failure("SERVICE_ERROR", UNAVAILABLE));
                 return;
             }
             try {
-                JSONObject request = new JSONObject().put("id", ++requestId)
-                        .put("source", source).put("operation", operation)
-                        .put("identity", identity == null ? JSONObject.NULL : identity);
-                proxy.postMessage(request.toString());
+                proxy.postMessage(request.put("id", ++requestId).toString());
             } catch (JSONException | IllegalStateException ignored) {
                 complete(failure("PORTAL_LOADING", LOADING));
             }
@@ -212,7 +211,7 @@ final class MachunPortalAdapter {
             }
         }
 
-        private void runLegacy(String source, String operation, JSONObject identity) {
+        private void runLegacy(JSONObject request) {
             // Older WebViews evaluate a closed function on the current main document.
             // They receive no native bridge and can only return this request's result.
             key = "machunPortalResult_" + UUID.randomUUID().toString().replace("-", "");
@@ -220,13 +219,13 @@ final class MachunPortalAdapter {
             String script = "(() => { " + originGuard("false") + "\n" + bundle + "\n" + String.format(Locale.ROOT, """
                     let result;
                     Object.defineProperty(globalThis, %s, { configurable: true, value: () => result });
-                    MachunAndroidPortalAdapter.runPortal(%s, %s, %s)
+                    const { source, operation, identity, checkpoint } = JSON.parse(%s);
+                    MachunAndroidPortalAdapter.runPortal(source, operation, identity, checkpoint)
                         .then(value => { result = JSON.stringify(value); })
                         .catch(() => { result = JSON.stringify({ ok: false, code: 'UPSTREAM_UNAVAILABLE', error: %s }); });
                     return true;
                     })();
-                    """, JSONObject.quote(requestKey), JSONObject.quote(source), JSONObject.quote(operation),
-                    identity == null ? "null" : identity.toString(), JSONObject.quote(UNAVAILABLE));
+                    """, JSONObject.quote(requestKey), JSONObject.quote(request.toString()), JSONObject.quote(UNAVAILABLE));
             connection.browser.evaluateJavascript(script, value -> {
                 if (!requestKey.equals(key)) return;
                 if ("true".equals(value)) connection.handler.post(poll);

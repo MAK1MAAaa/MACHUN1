@@ -1,16 +1,18 @@
-import { CATALOG_DISPLAY_NAME } from './catalog';
+import { CATALOG_DISPLAY_NAME } from "./catalog";
 
-export function drawExportBrand(context: CanvasRenderingContext2D, x: number, y: number, height: number): number {
+export function exportVersionName(): string {
+  return CATALOG_DISPLAY_NAME.replace("中二节奏 ", "中二节奏");
+}
+
+export function drawExportBrand(context: CanvasRenderingContext2D, x: number, centerY: number): number {
+  const title = exportVersionName();
   context.save();
-  context.textAlign = 'left';
-  context.fillStyle = '#475569';
-  context.font = `800 ${Math.round(height * 0.22)}px Inter, sans-serif`;
-  const labelWidth = context.measureText('CHUNITHM').width;
-  context.fillText('CHUNITHM', x, y + height * 0.36);
-  context.fillStyle = '#4338ca';
-  context.font = `900 ${Math.round(height * 0.30)}px "Noto Sans SC", "PingFang SC", sans-serif`;
-  const titleWidth = context.measureText(CATALOG_DISPLAY_NAME).width;
-  context.fillText(CATALOG_DISPLAY_NAME, x, y + height * 0.82);
+  context.textAlign = "left";
+  context.textBaseline = "middle";
+  context.fillStyle = "#4338ca";
+  context.font = '800 28px "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", sans-serif';
+  const titleWidth = context.measureText(title).width;
+  context.fillText(title, x, centerY);
   context.restore();
-  return Math.max(labelWidth, titleWidth);
+  return titleWidth;
 }

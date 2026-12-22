@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState, type CSSProperties } from "react";
+import { useContext, useImperativeHandle, useMemo, useState, type CSSProperties } from "react";
 import { chartKey } from "../core/b30";
 import { CATALOG_GAME_VERSION, catalog } from "../core/catalog";
 import { CONSTANT_TABLE_DIFFICULTY_COLORS } from "../core/constantTable";
@@ -11,6 +11,7 @@ import {
   type TitleDifficulty, type TitlePlate,
 } from "../core/titleProgress";
 import type { CatalogChart, SingleRating } from "../types";
+import type { RegionViewProps } from "./RegionSwitcher";
 import { WorkspaceSection } from "./WorkspaceSection";
 import { CoverRevisionContext } from "./coverRevision";
 import "./ConstantTableSection.css";
@@ -18,7 +19,7 @@ import "./TitleSection.css";
 
 const difficultyLabels: Record<TitleDifficulty, string> = { MAS: "紫谱", EXP: "红谱", ADV: "黄谱", BAS: "绿谱" };
 
-export function TitleSection({ region, scores, onOpenSong }: {
+export function TitleSection({ region, scores, onOpenSong, initialView, viewRef }: RegionViewProps<"titles"> & {
   region: WorkspaceRegion;
   scores: Record<string, SingleRating>;
   onOpenSong: (chart: CatalogChart) => void;
@@ -27,13 +28,15 @@ export function TitleSection({ region, scores, onOpenSong }: {
   const currentVersion = CATALOG_GAME_VERSION;
   const versions = useMemo(() => getRecordsFilterOptions(catalog.filter(chart => chart.difficulty !== "ULT")).versions, [catalog]);
   const defaultVersion = region === "jp" ? versions.filter(version => version !== currentVersion).pop() ?? currentVersion : currentVersion;
-  const [selectedVersion, setSelectedVersion] = useState(defaultVersion);
-  const [difficulty, setDifficulty] = useState<TitleDifficulty>("MAS");
-  const [plate, setPlate] = useState<TitlePlate>("SPIRIT");
+  const [selectedVersion, setSelectedVersion] = useState(initialView && versions.includes(initialView.version) ? initialView.version : defaultVersion);
+  const [difficulty, setDifficulty] = useState<TitleDifficulty>(initialView && TITLE_DIFFICULTIES.includes(initialView.difficulty) ? initialView.difficulty : "MAS");
+  const [plate, setPlate] = useState<TitlePlate>(initialView && TITLE_PLATES.includes(initialView.plate) ? initialView.plate : "SPIRIT");
   const [failedPreview, setFailedPreview] = useState<string>();
   const version = versions.includes(selectedVersion) ? selectedVersion : versions[0] ?? "";
+  useImperativeHandle(viewRef, () => ({ panel: "titles" as const, version, difficulty, plate }), [version, difficulty, plate]);
   const { groups, earned } = useMemo(() => buildTitleProgress(catalog, scores, version, plate), [catalog, scores, version, plate]);
   const selectedGroup = groups.find(group => group.difficulty === difficulty);
+  const progress = selectedGroup?.entries.length ? selectedGroup.achieved / selectedGroup.entries.length : 0;
   const levelGroups = useMemo(() => selectedGroup ? groupTitleChartsByLevel(selectedGroup.entries) : [], [selectedGroup]);
   const progressPreview = region === "jp" && version === currentVersion;
   const preview = progressPreview ? undefined : getOfficialTitlePreview(version, plate);
@@ -48,6 +51,11 @@ export function TitleSection({ region, scores, onOpenSong }: {
         {TITLE_DIFFICULTIES.map(value => <option key={value} value={value}>{value} {difficultyLabels[value]}</option>)}
       </select>
       {selectedGroup && <span className="title-difficulty-progress" title="已达成 / 谱面总数">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" strokeWidth="3">
+          <circle cx="12" cy="12" r="9" stroke="var(--line)" />
+          <circle cx="12" cy="12" r="9" stroke="currentColor" pathLength="100" strokeDasharray="100"
+            strokeDashoffset={100 * (1 - progress)} transform="rotate(-90 12 12)" />
+        </svg>
         {selectedGroup.achieved}/{selectedGroup.entries.length}
       </span>}
     </>}>

@@ -2,9 +2,11 @@ import catalogData from "../data/catalog.json";
 import sources from "../data/catalog-sources.json";
 import jpCatalogData from "../data/jp/catalog.json";
 import archivedJpCovers from "../data/jp/archived-covers.json";
+import songAliases from "../data/song-aliases.json";
 import type { CatalogSnapshot } from "../accountTypes";
 import { isDifficulty, type CatalogChart } from "../types";
 import { installChartReleaseDates } from "./chartReleaseDates";
+import { normalizeSearchText } from "./search";
 
 export let CATALOG_DATE = sources.date;
 export let CATALOG_VERSION = sources.version;
@@ -25,6 +27,7 @@ export function isCatalogChart(value: unknown): value is CatalogChart {
     typeof chart.title === "string" &&
     chart.title.length > 0 &&
     isDifficulty(chart.difficulty) &&
+    (chart.noteDesigner === undefined || (typeof chart.noteDesigner === "string" && chart.noteDesigner.trim().length > 0)) &&
     (chart.level === undefined || validLevel) &&
     (chart.constant === null ? validLevel
       : typeof chart.constant === "number" && Number.isFinite(chart.constant) && chart.constant > 0) &&
@@ -67,10 +70,28 @@ export function validateCatalog(value: unknown): CatalogChart[] {
   });
 }
 
-export const bundledJpCatalog = validateCatalog(jpCatalogData);
+const aliasesById: Record<string, { title: string; aliases: string[] }> = songAliases;
+
+function loadBundledCatalog(data: unknown): CatalogChart[] {
+  // Each region has its own original nicknames, shared by all difficulties of a song.
+  const merged = new Map<string, string[]>();
+  return validateCatalog(data).map(chart => {
+    const extra = aliasesById[chart.id];
+    if (!extra || extra.title !== chart.title) return chart;
+    let nickname = merged.get(chart.id);
+    if (!nickname) {
+      const known = new Set(chart.nickname.map(normalizeSearchText));
+      nickname = chart.nickname.concat(extra.aliases.filter(alias => !known.has(normalizeSearchText(alias))));
+      merged.set(chart.id, nickname);
+    }
+    return { ...chart, nickname };
+  });
+}
+
+export const bundledJpCatalog = loadBundledCatalog(jpCatalogData);
 const coverBySongId = new Map<string, string>(Object.entries(archivedJpCovers));
 for (const { id, coverUrl } of bundledJpCatalog) coverBySongId.set(id, coverUrl);
-export const bundledCnCatalog = validateCatalog(catalogData).map(chart => ({
+export const bundledCnCatalog = loadBundledCatalog(catalogData).map(chart => ({
   ...chart,
   coverUrl: coverBySongId.get(chart.id) ?? "",
 }));
@@ -80,10 +101,11 @@ export let catalogByKey: Map<string, CatalogChart> = new Map(
   catalog.map((chart) => [`${chart.id}:${chart.difficulty}`, chart] as const),
 );
 
-/** Use the local service's catalog before mounting the workspace. */
+/** Install the regional catalog before mounting its workspace. */
 export function installCatalogSnapshot(snapshot: Omit<CatalogSnapshot, "details">): void {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(snapshot.date) || typeof snapshot.version !== "string" || !snapshot.version) throw new Error("曲库版本无效");
-  const validated = validateCatalog(snapshot.charts);
+  const validated = snapshot.charts === bundledCnCatalog || snapshot.charts === bundledJpCatalog
+    ? snapshot.charts : validateCatalog(snapshot.charts);
   if (!validated.length) throw new Error("数据库曲库为空");
   catalog = validated;
   catalogByKey = new Map(catalog.map(chart => [`${chart.id}:${chart.difficulty}`, chart]));

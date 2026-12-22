@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 260" stroke-linejoin="round" stroke-linecap="round">
+  <title>CHUNITHM Mate PLUS</title>
+  <defs>
+    <linearGradient id="lemon" x2="0" y2="1">
+      <stop stop-color="#fff895"/><stop offset=".16" stop-color="#fff834"/>
+      <stop offset=".54" stop-color="#ffeb09"/><stop offset=".55" stop-color="#fff61c"/>
+      <stop offset="1" stop-color="#d7ff37"/>
+    </linearGradient>
+    <linearGradient id="tangerine" x2="0" y2="1">
+      <stop stop-color="#ff667a"/><stop offset=".53" stop-color="#ff9448"/>
+      <stop offset=".55" stop-color="#ffb75c"/><stop offset="1" stop-color="#ff7531"/>
+    </linearGradient>
+    <linearGradient id="sorbet" x2="1" y2=".35">
+      <stop stop-color="#ff7490"/><stop offset=".5" stop-color="#ff548d"/><stop offset="1" stop-color="#ff8c39"/>
+    </linearGradient>
+    <pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.6" fill="#fff" opacity=".32"/>
+      <circle cx="6" cy="6" r="1.6" fill="#fff" opacity=".32"/>
+    </pattern>
+    <path id="spark" d="M0-29Q4-5 24 0 4 4 0 29-4 5-24 0-4-4 0-29Z"/>
+    <path id="name" d="M22 3H8Q2 3 2 10v8q0 7 6 7h14M32 3v22m0-11h16M48 3v22
+      M59 3v15q0 7 8 7h2q8 0 8-7V3M88 25V3l19 22V3M118 3v22M129 3h20m-10 0v22
+      M160 3v22m0-11h16M176 3v22M187 25V3l12 14 12-14v22"/>
+    <path id="mate" fill-rule="evenodd" d="
+      M51 151 65 85C71 57 102 53 113 80L125 112 150 77C168 52 199 62 196 90L188 151
+      C185 175 153 176 155 151L160 113 134 153Q116 174 106 149L94 113 86 156C81 181 45 176 51 151Z
+      M262 93C269 80 291 87 287 106L276 151C272 172 251 172 246 160
+      C210 187 182 143 212 104Q235 76 262 93Z
+      M253 120C253 107 231 113 230 132 229 148 253 141 253 120Z
+      M315 89 320 73C327 54 355 61 350 80L348 89H356C374 89 370 115 352 115H341L336 133
+      Q334 141 344 139C360 136 357 159 343 165 316 176 295 162 303 130L307 115H306C289 115 294 89 310 89Z
+      M392 136Q398 151 421 140C438 131 449 151 430 162 395 183 348 157 372 112
+      C390 73 448 80 449 112 450 133 416 135 392 136Z
+      M395 119C410 119 423 116 420 110Q409 101 395 119Z"/>
+    <path id="plus" fill-rule="evenodd" d="
+      M215 230 225 192Q226 186 234 186H254C282 186 274 223 250 223H237L234 232C231 244 212 242 215 230Z
+      M241 210H247C255 210 258 200 250 200H244Z
+      M272 227 281 193C284 180 304 183 301 196L294 222H312C323 222 318 239 307 239H280Q269 239 272 227Z
+      M326 193C329 180 349 183 346 196L340 218C338 227 352 227 355 217L361 193C364 180 384 183 381 196L375 219
+      C368 248 312 249 320 216Z
+      M387 219C395 223 410 227 411 221S378 217 387 197C395 179 442 181 436 196Q434 203 422 200
+      C400 194 401 202 409 203 454 212 422 250 386 238 370 233 376 216 387 219Z"/>
+  </defs>
+  <g transform="rotate(-4 250 130)">
+    <!-- A candy ribbon doubles as the underline and folds up behind the M. -->
+    <path d="M37 131C66 30 180 50 254 57S403 68 449 31M45 119C13 232 160 178 254 160" fill="none" stroke="white" stroke-width="28"/>
+    <path d="M37 131C66 30 180 50 254 57S403 68 449 31" fill="none" stroke="#c7fc53" stroke-width="16"/>
+    <path d="M45 119C13 232 160 178 254 160" fill="none" stroke="url(#sorbet)" stroke-width="18"/>
+    <path d="M45 119C13 232 160 178 254 160" fill="none" stroke="url(#dots)" stroke-width="16"/>
+    <g transform="translate(122 20) scale(1.18 1)" fill="none">
+      <use href="#name" stroke="white" stroke-width="19"/>
+      <use href="#name" stroke="#ffb750" stroke-width="11"/>
+      <use href="#name" stroke="url(#tangerine)" stroke-width="8"/>
+      <use href="#name" stroke="#fffca0" stroke-width="1.5" transform="translate(0 -1)"/>
+    </g>
+    <use href="#mate" stroke="white" stroke-width="24" transform="translate(-2 5)"/>
+    <use href="#mate" stroke="url(#sorbet)" stroke-width="17" transform="translate(-2 6)"/>
+    <use href="#mate" stroke="url(#dots)" stroke-width="16" transform="translate(-2 6)"/>
+    <use href="#mate" stroke="#ff79a3" stroke-width="16"/>
+    <use href="#mate" stroke="#ffb538" stroke-width="11"/>
+    <use href="#mate" stroke="#fffde3" stroke-width="5" fill="url(#lemon)"/>
+    <g fill="none" stroke="white">
+      <path d="M76 91Q83 65 100 78M159 82Q175 64 184 82M224 109Q237 93 252 101M330 79Q332 71 339 74M389 107Q405 91 426 99" stroke-width="7"/>
+      <path d="M63 146 69 119m98 31 3-21m89 17 4-14m53 8q-2 17 17 14m62 4 13-2" stroke-width="6"/>
+    </g>
+    <use href="#plus" stroke="white" stroke-width="16" transform="translate(-1 2)"/>
+    <use href="#plus" stroke="#ff7548" stroke-width="11" transform="translate(-1 3)"/>
+    <use href="#plus" stroke="#ffaf2e" stroke-width="9"/>
+    <use href="#plus" stroke="#ffffce" stroke-width="3" fill="url(#lemon)"/>
+    <path d="M231 199 233 193H244M290 193 287 205M334 193 331 204M398 199Q402 191 419 193" fill="none" stroke="white" stroke-width="4.5"/>
+    <g fill="white">
+      <use href="#spark" transform="translate(125 133) scale(.36)"/>
+      <use href="#spark" transform="translate(351 103) scale(.27)"/>
+      <use href="#spark" transform="translate(364 212) scale(.25)"/>
+      <circle cx="74" cy="102" r="3.6"/><circle cx="183" cy="91" r="3"/><circle cx="217" cy="119" r="3"/>
+      <circle cx="382" cy="121" r="3.2"/><circle cx="433" cy="105" r="3.3"/>
+    </g>
+    <g fill="url(#tangerine)" stroke="white" stroke-width="7">
+      <use href="#spark" transform="translate(43 82) scale(.88)"/>
+      <use href="#spark" transform="translate(438 58) scale(1.1)"/>
+      <use href="#spark" transform="translate(189 218) scale(.63)"/>
+    </g>
+    <g fill="#fff86a">
+      <use href="#spark" transform="translate(43 82) scale(.42)"/>
+      <use href="#spark" transform="translate(438 58) scale(.57)"/>
+    </g>
+    <path d="M130 214Q151 200 176 200M151 229 166 218M458 157 475 143M459 174 470 170" fill="none" stroke="white" stroke-width="15"/>
+    <path d="M130 214Q151 200 176 200M151 229 166 218M458 157 475 143M459 174 470 170" fill="none" stroke="url(#sorbet)" stroke-width="7"/>
+  </g>
+</svg>

@@ -29,7 +29,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.Map;
 
-/** Workspace-side coordinator. Only an identity or a score result crosses the process boundary. */
+/** Workspace-side coordinator. Browser cookies stay in their dedicated process. */
 final class LegacyPortalClient {
     static final int LOGIN = 3;
     static final int CLEAR = 1, SYNC = 2;
@@ -109,12 +109,12 @@ final class LegacyPortalClient {
         }
     }
 
-    // A null identity requests erasure in this slot only.
-    void request(String profile, JSONObject identity, ValueCallback<JSONObject> callback) {
+    // A null request clears this slot only.
+    void request(String profile, JSONObject syncRequest, ValueCallback<JSONObject> callback) {
         Slot slot = Slot.valueOf(profile);
         if (busy(slot.source)) throw new IllegalStateException();
-        if (identity == null) pendingClears.edit().putBoolean(profile, true).apply();
-        Request request = new Request(slot, identity, callback);
+        if (syncRequest == null) pendingClears.edit().putBoolean(profile, true).apply();
+        Request request = new Request(slot, syncRequest, callback);
         requests.put(slot.source, request);
         request.start();
     }
@@ -126,14 +126,14 @@ final class LegacyPortalClient {
 
     private final class Request implements ServiceConnection {
         final Slot slot;
-        final JSONObject identity;
+        final JSONObject syncRequest;
         final ValueCallback<JSONObject> callback;
         final Runnable timeout = () -> finish(LegacyPortal.failure());
         boolean bound;
 
-        Request(Slot slot, JSONObject identity, ValueCallback<JSONObject> callback) {
+        Request(Slot slot, JSONObject syncRequest, ValueCallback<JSONObject> callback) {
             this.slot = slot;
-            this.identity = identity;
+            this.syncRequest = syncRequest;
             this.callback = callback;
         }
 
@@ -143,7 +143,7 @@ final class LegacyPortalClient {
             } catch (RuntimeException ignored) {
                 bound = false;
             }
-            if (bound) main.postDelayed(timeout, identity == null ? 30_000 : 15 * 60_000);
+            if (bound) main.postDelayed(timeout, syncRequest == null ? 30_000 : 15 * 60_000);
             else finish(LegacyPortal.failure());
         }
 
@@ -155,9 +155,9 @@ final class LegacyPortalClient {
                 pipe = ParcelFileDescriptor.createPipe();
                 try (ParcelFileDescriptor write = pipe[1]) {
                     Message message = Message.obtain();
-                    message.what = identity == null ? CLEAR : SYNC;
+                    message.what = syncRequest == null ? CLEAR : SYNC;
                     message.obj = write;
-                    if (identity != null) message.getData().putString("identity", identity.toString());
+                    if (syncRequest != null) message.getData().putString("syncRequest", syncRequest.toString());
                     new Messenger(binder).send(message);
                 }
                 ParcelFileDescriptor read = pipe[0];
@@ -187,7 +187,7 @@ final class LegacyPortalClient {
             main.removeCallbacks(timeout);
             if (bound) activity.unbindService(this);
             bound = false;
-            if (identity == null && result != null && result.optBoolean("ok")) {
+            if (syncRequest == null && result != null && result.optBoolean("ok")) {
                 pendingClears.edit().remove(slot.name()).apply();
             }
             if (result != null) callback.onReceiveValue(result);

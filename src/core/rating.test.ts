@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { calculateChartRating, calculateRating, truncateTo4 } from "./rating";
+import { calculateChartRating, calculateRating, ratingTier, truncateTo4 } from "./rating";
+
+describe("ratingTier", () => {
+  it.each([
+    [4, "green", "orange"],
+    [7, "orange", "red"],
+    [10, "red", "purple"],
+    [12, "purple", "bronze"],
+    [13.25, "bronze", "silver"],
+    [14.5, "silver", "gold"],
+    [15.25, "gold", "platinum"],
+    [16, "platinum", "rainbow"],
+    [17, "rainbow", "kiwami"],
+  ] as const)("changes tier at %f without rounding up", (threshold, below, at) => {
+    expect(ratingTier(threshold - 0.0001)).toBe(below);
+    expect(ratingTier(threshold)).toBe(at);
+  });
+});
 
 describe("calculateRating", () => {
   const chartConstant = 14;

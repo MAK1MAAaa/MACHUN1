@@ -118,7 +118,10 @@ async function createClient(session: ProviderSession) {
 
   async function request(path: "identity" | "export"): Promise<unknown> {
     const endpoint = path === "identity" ? "/api/v3/UserHome?locale=zh-Hans" : "/api/v3/chu3/FullDataTransfer/ExportJson";
-    const send = () => requestJson(session, `${API_V3}${endpoint}`, { headers: headers() });
+    const send = () => {
+      session.checkLoginCredentials?.(state.token, state.refreshToken, state.environmentKey);
+      return requestJson(session, `${API_V3}${endpoint}`, { headers: headers() });
+    };
     let result = await send();
     if (result.status === 401) {
       await refresh();

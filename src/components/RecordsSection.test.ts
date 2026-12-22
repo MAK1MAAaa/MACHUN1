@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { catalog } from "../core/catalog";
 import { chartKey } from "../core/b30";
 import type { WorkspaceRegion } from "../core/regions";
-import type { RecordsFilters } from "../core/recordsView";
+import { RECORDS_PAGE_SIZE, type RecordsFilters } from "../core/recordsView";
 import type { SingleRating } from "../types";
 import { RecordsSection } from "./RecordsSection";
 
@@ -59,7 +59,7 @@ describe("records section", () => {
     expect(html).not.toContain("共 12 项");
     expect(html.match(/class="record-title-details"/g)).toHaveLength(10);
     expect(html).not.toContain(">录入分数</button>");
-    expect(html).toContain("第 1 / 2 页");
+    expect(html).toContain(`第 1 / ${Math.ceil(catalog.length / RECORDS_PAGE_SIZE)} 页`);
     expect(html).not.toContain(">#11<");
     expect(html).toContain("全部分类");
     expect(html).toContain('aria-label="成绩来源"');
@@ -67,8 +67,17 @@ describe("records section", () => {
     expect(headers(html)).toHaveLength(10);
   });
 
-  it("displays an accessible empty result and disables every page navigation at page one", () => {
+  it.each(["cn", "jp"] as const)("shows unplayed charts without an active filter badge in an empty %s account", region => {
+    const html = renderRecords([], region);
+    expect(html.match(/class="records-unplayed"/g)).toHaveLength(RECORDS_PAGE_SIZE);
+    expect(html).not.toContain("records-filter-count");
+    expect(html).not.toContain("暂无匹配谱面");
+  });
+
+  it("displays an accessible empty result when hiding unplayed charts without scores", () => {
+    renderState.filters = { includeUnplayed: false };
     const html = renderRecords();
+    expect(html).toContain('展开筛选<span class="records-filter-count">1</span>');
     expect(html).toContain("暂无匹配谱面");
     expect(html).toContain('colSpan="10"');
     expect(renderRecords([], "cn")).toContain('colSpan="9"');
@@ -80,6 +89,7 @@ describe("records section", () => {
   });
 
   it("labels icon navigation, announces page changes and retains the page selector and total", () => {
+    renderState.filters = { includeUnplayed: false };
     const records: SingleRating[] = catalog.slice(0, 12).map((chart) => ({
       id: chart.id, title: chart.title, difficulty: chart.difficulty, constant: chart.constant,
       score: 1_000_000, rating: 14.5, source: "manual", updatedAt: "2026-10-04T00:00:00Z",
@@ -105,7 +115,7 @@ describe("records section", () => {
     expect(visiblePageText).toMatch(/\/\s*2/);
   });
 
-  it("shows difficulty, display level, and constant in separate cells", () => {
+  it("pairs difficulty with the constant on cards and preserves the separate desktop columns", () => {
     const chart = catalog.find((entry) => entry.id === "53" && entry.difficulty === "MAS")!;
     const html = renderRecords([{
       id: chart.id, title: chart.title, difficulty: chart.difficulty, constant: chart.constant,
@@ -116,7 +126,8 @@ describe("records section", () => {
     expect(columns[1]).toContain(">难度<");
     expect(columns[2]).toContain(">等级<");
     expect(columns[3]).toContain(">定数<");
-    expect(html).toContain(`>${chart.difficulty}</span></td><td class="records-level-cell" data-label="等级">13+</td><td class="records-constant-cell" data-label="定数">13.5</td>`);
+    expect(html).toContain(`<span>${chart.difficulty}</span><span class="records-chart-value"> 13.5</span>`);
+    expect(html).toContain('<td class="records-level-cell" data-label="等级">13+</td><td class="records-constant-cell" data-label="定数">13.5</td>');
     expect(columns[4]).toContain(">分类<");
     expect(columns[5]).toContain(">版本<");
     expect(html.slice(0, html.indexOf("<table"))).toContain('aria-label="搜索"');
@@ -139,7 +150,7 @@ describe("records section", () => {
     expect(aboveTable).toContain('<option value="13+">13+</option>');
     expect(aboveTable).toContain('<option value="13.0">13.0</option>');
     expect(aboveTable).toContain('<option value="13.5">13.5</option>');
-    expect(aboveTable).toContain('aria-pressed="false">显示未游玩谱面</button>');
+    expect(aboveTable).toContain('aria-pressed="true">显示未游玩谱面</button>');
     expect(aboveTable).toContain(">清除筛选</button>");
     expect(columns[7]).toContain('aria-label="按分数排序"');
     expect(columns[8]).toContain('aria-sort="descending"');
@@ -230,7 +241,6 @@ describe("records section", () => {
 
   it("offers edit and delete for played Japanese charts and entry for unplayed Japanese charts", () => {
     const chart = catalog[0];
-    renderState.filters = { includeUnplayed: true };
     const record = {
       id: chart.id, title: chart.title, difficulty: chart.difficulty, constant: chart.constant,
       score: 1_009_000, rating: 16.9, source: "lxns", updatedAt: "2026-10-13T00:00:00Z",
@@ -250,12 +260,29 @@ describe("records section", () => {
     expect(played).not.toContain(">录入分数</button>");
     expect(unplayed).toHaveLength(9);
     for (const row of unplayed) {
+      expect(row).toContain('data-label="Rating">—</td>');
       expect(row).toContain(">录入分数</button>");
       expect(row).not.toMatch(/>(修改分数|删除)<\/button>/);
     }
   });
 
+  it("colors each chart by its Rating and distinguishes zero from an unknown Rating", () => {
+    const records = [17, 16, 0, null].map((rating, index): SingleRating => {
+      const chart = catalog[index];
+      return {
+        id: chart.id, title: chart.title, difficulty: chart.difficulty, constant: rating === null ? null : chart.constant,
+        score: rating === 0 ? 0 : 1_007_500, rating, source: "lxns", updatedAt: "2026-10-13T00:00:00Z",
+      };
+    });
+    const html = renderRecords(records, "cn");
+    expect(html).toContain('data-tier="kiwami">17.0000</strong>');
+    expect(html).toContain('data-tier="rainbow">16.0000</strong>');
+    expect(html).toContain('data-tier="green">0.0000</strong>');
+    expect(html).toContain('data-label="Rating">—</td>');
+  });
+
   it("preserves played-chart details and score information for the mobile card layout", () => {
+    renderState.filters = { includeUnplayed: false };
     const chart = catalog[0];
     const html = renderRecords([{
       id: chart.id, title: chart.title, difficulty: chart.difficulty, constant: chart.constant,
@@ -267,10 +294,11 @@ describe("records section", () => {
       expect(html).toContain(`data-label="${label}"`);
     }
     expect(html).toContain('class="records-score-value">1,009,000</span>');
-    expect(html).toContain('class="rating-cell">16.9000</strong>');
+    expect(html).toContain('data-tier="rainbow">16.9000</strong>');
     expect(html).toContain('title="评级 SSS+"');
     expect(html).toContain('score-combo-aj');
-    expect(html).toContain('score-chain-platinum');
+    expect(html).not.toContain('score-chain-');
+    expect(html).not.toContain('FCHAIN');
     expect(html).toContain('score-source rin');
     expect(html).not.toContain('data-label="排名"');
   });
@@ -281,6 +309,7 @@ describe("records section", () => {
     expect(html.match(/aria-controls="records-advanced-filters"/g)).toHaveLength(1);
     expect(html).toContain('aria-expanded="false"');
     expect(html).toContain('展开筛选<span class="records-filter-count">3</span>');
+    expect(html).toContain('class="records-unplayed-toggle" aria-pressed="false" disabled=""');
     expect(html).toContain('id="records-advanced-filters" class="records-advanced-filters"');
     expect(html.indexOf('aria-label="搜索"')).toBeLessThan(html.indexOf('id="records-advanced-filters"'));
     expect(html.match(/aria-label="按分数排序"/g)).toHaveLength(2);
@@ -291,7 +320,7 @@ describe("records section", () => {
     expect(expanded).toContain('收起筛选<span class="records-filter-count">3</span>');
   });
 
-  it("keeps the complete song title on an accessible details button while score entry is disabled", () => {
+  it("keeps the cover and complete song title available for details while score entry is disabled", () => {
     const chart = catalog.reduce((longest, current) => current.title.length > longest.title.length ? current : longest);
     const record: SingleRating = {
       id: chart.id, title: chart.title, difficulty: chart.difficulty, constant: chart.constant,
@@ -311,6 +340,10 @@ describe("records section", () => {
     expect(detailsButton).toContain('aria-haspopup="dialog"');
     expect(detailsButton).toContain(`>${escapedTitle}</button>`);
     expect(detailsButton).not.toContain("disabled");
+    const coverButton = html.match(/<button\b[^>]*class="cover-image record-cover"[^>]*>/)?.[0];
+    expect(coverButton).toContain(`aria-label="打开歌曲详情：${escapedTitle}"`);
+    expect(coverButton).toContain('aria-haspopup="dialog"');
+    expect(coverButton).not.toContain("disabled");
     expect(html.match(/disabled="">(?:修改分数|删除)<\/button>/g)).toHaveLength(2);
     expect(html).not.toContain("record-title-copy");
     expect(record).toEqual(original);

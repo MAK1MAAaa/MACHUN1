@@ -1,3 +1,4 @@
+import { emptySyncHistory } from './syncHistory';
 import type { CatalogChart, LocalState } from '../types';
 import { importBackup } from './backup';
 import { catalogByKey } from './catalog';
@@ -52,7 +53,11 @@ export function applyWorkspaceAction(
       delete scores[input.key];
       return { state: { ...state, scores }, notice: '成绩已删除。' };
     }
-    case 'clear': return { state: cloneWorkspaceData(EMPTY_STATE), notice: '本地成绩和个人别名已清空。' };
+    case 'clear': {
+      const empty = cloneWorkspaceData(EMPTY_STATE);
+      if (region === 'jp') empty.syncHistory = emptySyncHistory();
+      return { state: empty, notice: '本地成绩和个人别名已清空。' };
+    }
     case 'export-nickname': {
       if (typeof input.nickname !== 'string') invalid('导出昵称格式无效。');
       const nickname = input.nickname.trim();
@@ -72,7 +77,7 @@ export function applyWorkspaceAction(
     }
     case 'import': {
       if (!isRegionImportSource(input.source, region) || !validImportSize(input.raw) || typeof input.filename !== 'string' || input.filename.length > 512) invalid();
-      const result = importSourceFile(input.raw, input.source, state, charts, input.filename);
+      const result = importSourceFile(input.raw, input.source, state, charts, input.filename, region);
       const { parsedScores, invalidEntries } = result.report;
       if (parsedScores === invalidEntries && (region === 'jp' || invalidEntries > 0)) invalid('文件中没有可识别的成绩。');
       return { state: result.state, report: result.report, notice: `导入完成：新增 ${result.report.importedScores}，更新 ${result.report.updatedScores}，跳过 ${result.report.skippedScores + result.report.invalidEntries + result.report.unknownCharts}。` };

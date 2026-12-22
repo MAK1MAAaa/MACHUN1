@@ -1,13 +1,17 @@
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { chartKey } from "../core/b30";
+import { previewIndex, type PreviewIndex } from "../core/chartPreviewStore";
 import { getChartReleaseDate } from "../core/chartReleaseDates";
 import { coverImageUrl } from "../core/coverUrls";
 import { formatScore } from "../core/rating";
-import { getChartLevel } from "../core/recordsView";
 import type { WorkspaceRegion } from "../core/regions";
+import { TOLERANCE_DIFFICULTIES } from "../core/scoreTolerance";
 import type { SongChartDetail } from "../core/songDetails";
 import { DIFFICULTIES, type CatalogChart, type SingleRating } from "../types";
 import { ScoreBadges } from "./ScoreBadges";
+import { ScoreToleranceDialog } from "./ScoreToleranceDialog";
+import { ChartPreviewDialog } from "./ChartPreviewDialog";
+import { CloseButton } from "./CloseButton";
 import { CoverRevisionContext } from "./coverRevision";
 import "./SongDetailsDialog.css";
 
@@ -29,15 +33,26 @@ export function SongDetailsDialog({ region, chart, charts, scores, aliases, pers
   const [aliasText, setAliasText] = useState(personalAliases.join("\n"));
   const [saving, setSaving] = useState(false);
   const [aliasNotice, setAliasNotice] = useState<string | null>(null);
+  const [index, setIndex] = useState<PreviewIndex>();
+  const [preview, setPreview] = useState<SongChartDetail>();
+  const [tolerance, setTolerance] = useState<SongChartDetail>();
+  const songCharts = charts.filter(row => row.id === chart.id)
+    .sort((a, b) => DIFFICULTIES.indexOf(a.difficulty) - DIFFICULTIES.indexOf(b.difficulty));
+  // ULT can arrive after the song's original release in this region.
+  const releaseDate = songCharts.map(getChartReleaseDate).filter(date => date !== null).sort()[0];
+  const available = songCharts.filter(row => index?.has(chartKey(row)));
   const uniqueAliases = [...new Set(aliases.map((alias) => alias.trim()).filter(Boolean))];
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     const previousOverflow = document.body.style.overflow;
+    let active = true;
+    void previewIndex().then(value => { if (active) setIndex(value); });
     if (!dialog.open) dialog.showModal();
     document.body.style.overflow = "hidden";
     return () => {
+      active = false;
       if (dialog.open) dialog.close();
       document.body.style.overflow = previousOverflow;
     };
@@ -62,12 +77,7 @@ export function SongDetailsDialog({ region, chart, charts, scores, aliases, pers
         }
       }}
     >
-      <button type="button" className="song-details-close" aria-label="关闭歌曲详情" onClick={closeDialog} autoFocus>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
-          <path d="M6 6l12 12M18 6 6 18" />
-        </svg>
-      </button>
+      <CloseButton className="song-details-close" label="关闭歌曲详情" onClick={closeDialog} autoFocus />
 
       <header className="song-details-heading">
         <span className="cover-image song-details-cover" aria-hidden="true">
@@ -83,31 +93,75 @@ export function SongDetailsDialog({ region, chart, charts, scores, aliases, pers
       </header>
 
       <dl className="song-details-metadata">
-        <div><dt>类别</dt><dd>{chart.genre || "—"}</dd></div>
-        <div><dt>添加版本</dt><dd>{chart.version || "—"}</dd></div>
-        <div><dt>BPM</dt><dd>{chart.bpm ?? "—"}</dd></div>
+        <div>
+          <dt>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></svg>
+            类别
+          </dt>
+          <dd>{chart.genre || "—"}</dd>
+        </div>
+        <div>
+          <dt>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5" /></svg>
+            版本
+          </dt>
+          <dd>
+            {chart.version || "—"}
+            {releaseDate && <time className="song-details-release-date" dateTime={releaseDate}
+              aria-label={`上线日期 ${releaseDate}`}>{releaseDate.replace(/-/g, "/")}</time>}
+          </dd>
+        </div>
+        <div>
+          <dt>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5" /></svg>
+            BPM
+          </dt>
+          <dd>{chart.bpm ?? "—"}</dd>
+        </div>
       </dl>
 
-      <ul className="song-details-charts" aria-label="谱面等级、定数、成绩与上线日期">
-        {DIFFICULTIES.map((difficulty) => {
-          const songChart = charts.find((candidate) => candidate.id === chart.id && candidate.difficulty === difficulty);
-          const record = scores[chartKey({ id: chart.id, difficulty })];
-          const level = songChart ? getChartLevel(songChart) : null;
-          const releaseDate = songChart ? getChartReleaseDate(songChart) : null;
+      <ul className="song-details-charts" aria-label="谱面难度、定数、成绩与谱师">
+        {songCharts.map(songChart => {
+          const { difficulty } = songChart;
+          const record = scores[chartKey(songChart)];
           return (
             <li key={difficulty} className={`song-details-chart song-details-${difficulty.toLowerCase()}`}>
               <span className="song-details-chart-summary">
                 <span className="song-details-difficulty">{difficulty}</span>
-                {level && <span className="song-details-level" aria-label={`${difficulty} 等级 ${level}`}>Lv. {level}</span>}
-                <span className="song-details-constant" aria-label={`${difficulty} 定数`}>{songChart ? songChart.constant?.toFixed(1) ?? "—" : "/"}</span>
+                <span className="song-details-constant" aria-label={`${difficulty} 定数`}>{songChart.constant?.toFixed(1) ?? "—"}</span>
               </span>
-              <span className="song-details-score" aria-label={`${difficulty} 成绩`}>
-                {record && formatScore(record.score)}
-              </span>
-              {songChart && <span className="song-details-release-date">
-                上线日期 {releaseDate ? <time dateTime={releaseDate}>{releaseDate}</time> : "—"}
-              </span>}
-              {record && <ScoreBadges record={record} />}
+              <div className="song-details-chart-info">
+                <span className="song-details-score" aria-label={`${difficulty} 成绩`}>
+                  {record && formatScore(record.score)}
+                </span>
+                {record && <ScoreBadges record={record} />}
+              </div>
+              {TOLERANCE_DIFFICULTIES.includes(difficulty) && (
+                <div className="song-details-preview-row">
+                  <div className="song-details-designer">
+                    <span>谱师</span>
+                    <bdi>{songChart.noteDesigner ?? "暂未收录"}</bdi>
+                  </div>
+                  <div className="song-details-chart-actions">
+                    <button type="button" className="song-details-preview" aria-haspopup="dialog"
+                      aria-label={`${difficulty} 容错计算`} onClick={() => setTolerance(songChart)}>
+                      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M2 4h4M4 2v4m6-2h4M2.5 10.5l3 3m-3 0 3-3M10 11h4m-4 2.5h4" />
+                      </svg>
+                      容错
+                    </button>
+                    {available.includes(songChart) && (
+                      <button type="button" className="song-details-preview" aria-haspopup="dialog"
+                        aria-label={`预览 ${difficulty} 谱面`} onClick={() => setPreview(songChart)}>
+                        <svg viewBox="0 0 16 16" aria-hidden="true">
+                          <path d="M2 3h5m3 0h4M2 8h2m3 0h5M2 13h6m3 0h3" />
+                        </svg>
+                        谱面
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </li>
           );
         })}
@@ -130,6 +184,10 @@ export function SongDetailsDialog({ region, chart, charts, scores, aliases, pers
           {aliasNotice && <p role="status">{aliasNotice}</p>}
         </form>}
       </section>
+      {tolerance && <ScoreToleranceDialog title={chart.title} coverUrl={coverUrl} chart={tolerance}
+        onClose={() => setTolerance(undefined)} />}
+      {index && preview && <ChartPreviewDialog title={chart.title} coverUrl={coverUrl} charts={available}
+        initial={preview} index={index} onClose={() => setPreview(undefined)} />}
     </dialog>
   );
 }

@@ -1,4 +1,4 @@
-import { SyncError } from '../../server/provider';
+import { portalSyncMode, SyncError } from '../../server/provider';
 import { LxnsProvider } from '../../server/providers/lxns';
 import type { WorkspaceSnapshot, WorkspaceResult } from '../accountTypes';
 import { BROWSER_SOURCES, SYNC_SOURCE, type SourceConnection, type SyncResult } from '../syncTypes';
@@ -10,13 +10,13 @@ import { catalogCoverFilename } from './catalogCoverFilename';
 import { calculateChartRating } from './rating';
 import { getRegionCatalog } from './regionCatalog';
 import { workspaceRegion, type WorkspaceRegion } from './regions';
-import { importSourcePayload } from './sources';
 import { EMPTY_STATE } from './storage';
-import { mergeSyncResult } from './sync';
+import { readSyncHistory, readOtogameCheckpoint, type OtogameCheckpoint } from './syncHistory';
+import { mergeSyncResult, parseSyncScores } from './sync';
 import { applyWorkspaceAction, mergeLegacyWorkspace, parseLegacyWorkspace, validateWorkspaceAction, type WorkspaceMutation } from './workspaceActions';
 import { cloneWorkspaceData, throwIfAborted } from './workspaceRuntime';
 
-type StorageKey = 'workspace' | 'source';
+type StorageKey = 'workspace' | 'source' | 'browserSources';
 
 const unbound = (): SourceConnection => ({
   source: SYNC_SOURCE, status: 'unbound', bound: false, identity: null,
@@ -43,13 +43,30 @@ function visibleWorkspace(snapshot: WorkspaceSnapshot, charts: Map<string, Catal
 function createNativeApiFetch(call: typeof callIos, region: WorkspaceRegion): typeof fetch {
   const regionalCatalog = getRegionCatalog(region);
   const charts = new Map(regionalCatalog.charts.map(chart => [`${chart.id}:${chart.difficulty}`, chart]));
-  const coverCharts = [...getRegionCatalog('jp').charts, ...getRegionCatalog('cn').charts];
-  const coverParams = {
-    filenames: [...new Set(coverCharts.flatMap(chart => {
-      const name = catalogCoverFilename(chart.coverUrl);
-      return name ? [name] : [];
-    }))],
-  };
+  let coverRegistration: Promise<unknown> | undefined;
+  async function coverRequest(operation: 'covers.status' | 'covers.cached' | 'covers.start') {
+    const registered = coverRegistration;
+    if (registered) {
+      await registered;
+      const result = await call(operation);
+      if (result !== null) return result;
+      // A recreated native store has no manifest. Only one caller should resend it.
+      if (registered !== coverRegistration) {
+        await coverRegistration;
+        return call(operation);
+      }
+    }
+    const filenames = new Set<string>();
+    for (const region of ['jp', 'cn'] as const) {
+      for (const chart of getRegionCatalog(region).charts) {
+        const name = catalogCoverFilename(chart.coverUrl);
+        if (name) filenames.add(name);
+      }
+    }
+    coverRegistration = call(operation, { filenames: [...filenames] });
+    try { return await coverRegistration; }
+    catch (error) { coverRegistration = undefined; throw error; }
+  }
   let workspaceWrites: Promise<unknown> = Promise.resolve();
   let sourceLoad: Promise<SourceConnection> | undefined;
   let sourceBusy = false;
@@ -70,10 +87,14 @@ function createNativeApiFetch(call: typeof callIos, region: WorkspaceRegion): ty
     if (await call<boolean>('storage.write', { key, value, region }) !== true) throw new Error('本机数据保存失败。');
   }
 
+  // Reuse the committed boundary without moving the entire score list across the native bridge.
+  let checkpoint: OtogameCheckpoint | null | undefined;
   async function getWorkspace(): Promise<WorkspaceSnapshot> {
-    return await read<WorkspaceSnapshot>('workspace') ?? {
+    const value = await read<WorkspaceSnapshot>('workspace') ?? {
       state: cloneWorkspaceData(EMPTY_STATE), revision: 0, legacyMigrated: false, exportNickname: '',
     };
+    checkpoint = readOtogameCheckpoint(value.state.syncHistory?.otogame) ?? null;
+    return value;
   }
 
   function changeWorkspace(
@@ -83,6 +104,14 @@ function createNativeApiFetch(call: typeof callIos, region: WorkspaceRegion): ty
     const task = workspaceWrites.then(async () => {
       const stored = await getWorkspace();
       const before = visibleWorkspace(stored, charts, region);
+      if (region === 'jp' && !before.state.syncHistory && !replace) {
+        const [lxns, portals] = await Promise.all([
+          read<SourceConnection>('source'),
+          read<Record<string, Pick<SourceConnection, 'lastSuccessAt'>>>('browserSources'),
+        ]);
+        const lastSuccessAt = Object.fromEntries(BROWSER_SOURCES.map(source => [source, portals?.[source]?.lastSuccessAt]));
+        before.state.syncHistory = readSyncHistory({ lastSuccessAt: { ...lastSuccessAt, lxns: lxns?.lastSuccessAt } });
+      }
       if (migrate && before.legacyMigrated) {
         return { ...before, notice: '旧浏览器数据已经迁移，未重复导入。' };
       }
@@ -102,6 +131,7 @@ function createNativeApiFetch(call: typeof callIos, region: WorkspaceRegion): ty
         },
       };
       await write('workspace', { ...snapshot, state });
+      checkpoint = state.syncHistory?.otogame ?? null;
       return { ...snapshot, notice: result.notice, report: result.report };
     });
     workspaceWrites = task.catch(() => undefined);
@@ -169,20 +199,23 @@ function createNativeApiFetch(call: typeof callIos, region: WorkspaceRegion): ty
     await write('source', connection);
     // An empty transport token makes the native service use its saved credential.
     const { identity, scores } = await lxns.fetchScores('', connection.identity);
-    const { state, report } = importSourcePayload(scores, SYNC_SOURCE, EMPTY_STATE, charts);
-    if (report.parsedScores > 0 && report.invalidEntries === report.parsedScores) {
-      throw new SyncError('INVALID_RESPONSE', '来源返回的成绩字段无法识别，本次未更新成绩。');
-    }
-    const result: SyncResult = { source: SYNC_SOURCE, records: Object.values(state.scores), report, connection };
-    const workspace = await changeWorkspace(state => mergeSyncResult(state, result, charts));
-    Object.assign(connection, { status: 'ready', identity, lastSuccessAt: new Date().toISOString() });
+    const { records, report } = parseSyncScores(scores, SYNC_SOURCE, charts, region);
+    const result: SyncResult = { source: SYNC_SOURCE, records, report, connection };
+    const workspace = await changeWorkspace(state => mergeSyncResult(state, result, charts, region));
+    Object.assign(connection, { status: 'ready', identity, lastSuccessAt: workspace.state.syncHistory?.lastSuccessAt.lxns ?? new Date().toISOString() });
     // Score commit stays authoritative if writing sync history fails and the operation is retried.
     await write('source', connection).catch(() => undefined);
     return { ...result, workspace, report: workspace.report ?? report };
   }
 
   const browserSources = region === 'jp'
-    ? createNativeBrowserSources(call, charts, result => changeWorkspace(state => mergeSyncResult(state, result, charts)))
+    ? createNativeBrowserSources(call, charts,
+      result => changeWorkspace(state => mergeSyncResult(state, result, charts, region)),
+      async () => {
+        if (checkpoint === undefined) await getWorkspace();
+        return checkpoint ?? undefined;
+      },
+    )
     : undefined;
 
   return async (input, init) => {
@@ -209,12 +242,10 @@ function createNativeApiFetch(call: typeof callIos, region: WorkspaceRegion): ty
         if ((action === 'binding' ? 'DELETE' : 'POST') !== method) {
           throw new SyncError('METHOD_NOT_ALLOWED', '不支持该请求方法。', 405);
         }
-        if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length) {
-          throw new SyncError('INVALID_REQUEST', '网页登录操作无需参数。', 400);
-        }
+        const mode = portalSyncMode(browserSource, action, body);
         if (action === 'bind') result = { connection: await browserSources.bind(browserSource) };
         else if (action === 'binding') result = { connection: await browserSources.unbind(browserSource) };
-        else result = await browserSources.sync(browserSource);
+        else result = await browserSources.sync(browserSource, mode);
         throwIfAborted(init?.signal);
         return new Response(JSON.stringify(result), {
           status: action === 'bind' ? 202 : 200, headers: { 'Content-Type': 'application/json' },
@@ -254,11 +285,14 @@ function createNativeApiFetch(call: typeof callIos, region: WorkspaceRegion): ty
         case 'POST /api/sources/lxns/sync':
           result = await sourceOperation(sync);
           break;
+        case 'GET /api/covers/cached':
+          result = await coverRequest('covers.cached');
+          break;
         case 'GET /api/covers/status':
-          result = await call('covers.status', coverParams);
+          result = await coverRequest('covers.status');
           break;
         case 'POST /api/covers/download':
-          result = await call('covers.start', coverParams);
+          result = await coverRequest('covers.start');
           break;
         default:
           throw new SyncError('NOT_FOUND', '接口不存在。', 404);

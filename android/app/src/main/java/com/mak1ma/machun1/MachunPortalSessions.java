@@ -152,9 +152,9 @@ final class MachunPortalSessions {
         activity = null;
     }
 
-    void syncInProcess(Source source, JSONObject identity, ValueCallback<JSONObject> callback) {
+    void syncInProcess(Source source, JSONObject request, ValueCallback<JSONObject> callback) {
         if (isBusy(source)) callback.onReceiveValue(busy());
-        else sync(source, new Binding(null, identity), callback);
+        else sync(source, null, request, callback);
     }
 
     void onLoginResult(int code, Intent result) {
@@ -181,7 +181,11 @@ final class MachunPortalSessions {
 
     void perform(String operation, JSONObject params, String activeRegion, ValueCallback<JSONObject> callback) {
         Source source = Source.find(params.optString("source"));
-        if (!"jp".equals(activeRegion) || params.length() != 1 || source == null) {
+        boolean b50 = "portal.syncB50".equals(operation);
+        JSONObject checkpoint = params.optJSONObject("checkpoint");
+        boolean incremental = "portal.sync".equals(operation) && source == Source.OTOGAME && checkpoint != null;
+        if (!"jp".equals(activeRegion) || source == null || (b50 && source != Source.OTOGAME)
+                || params.length() != (incremental ? 2 : 1)) {
             callback.onReceiveValue(error("INVALID_REQUEST", "来源请求无效。"));
             return;
         }
@@ -206,11 +210,16 @@ final class MachunPortalSessions {
                     }
                     break;
                 case "portal.sync":
+                case "portal.syncB50":
                     if (binding == null) callback.onReceiveValue(error("AUTH_REQUIRED", AUTH_REQUIRED));
                     else if (isBusy(source)) callback.onReceiveValue(busy());
-                    else if (LegacyPortal.isSlot(source, binding.profile)) {
-                        legacy.request(binding.profile, binding.identity, callback);
-                    } else if (initAdapter(callback)) sync(source, binding, callback);
+                    else {
+                        JSONObject request = object("operation", b50 ? "b50" : "scores", "identity", binding.identity);
+                        if (incremental) put(request, "checkpoint", checkpoint);
+                        if (LegacyPortal.isSlot(source, binding.profile)) {
+                            legacy.request(binding.profile, request, callback);
+                        } else if (initAdapter(callback)) sync(source, binding.profile, request, callback);
+                    }
                     break;
                 case "portal.unbind":
                     if (isBusy(source)) callback.onReceiveValue(busy());
@@ -312,7 +321,7 @@ final class MachunPortalSessions {
 
     private void confirm(Session session) {
         session.confirm.setEnabled(false);
-        session.run("identify", null, 6_000, (result, verifiedBrowser) -> {
+        session.run(object("operation", "identify", "identity", JSONObject.NULL), 6_000, (result, verifiedBrowser) -> {
             if (login != session) return;
             JSONObject identity = readIdentity(result.optJSONObject("value"));
             if (!result.optBoolean("ok") || identity == null || verifiedBrowser == null) {
@@ -354,9 +363,9 @@ final class MachunPortalSessions {
         session.bindCallback = null;
     }
 
-    private void sync(Source source, Binding binding, ValueCallback<JSONObject> callback) {
+    private void sync(Source source, String profile, JSONObject request, ValueCallback<JSONObject> callback) {
         Session verified = firstSync.remove(source);
-        Session session = verified == null ? new Session(source, binding.profile, false) : verified;
+        Session session = verified == null ? new Session(source, profile, false) : verified;
         syncing.put(source, session);
         try {
             if (verified == null) {
@@ -364,7 +373,7 @@ final class MachunPortalSessions {
                 session.mountHidden(browser);
                 browser.view.loadUrl(source.sessionUrl);
             }
-            session.run("scores", binding.identity, 30_000, (result, ignored) -> {
+            session.run(request, 30_000, (result, ignored) -> {
                 if (syncing.remove(source) != session) return;
                 session.close();
                 callback.onReceiveValue(result);
@@ -546,23 +555,22 @@ final class MachunPortalSessions {
         }
 
         private final class Call {
-            final String action;
-            final JSONObject identity;
+            final JSONObject request;
             final OperationResult callback;
             final Set<MachunPortalAdapter.Page> rejected = new HashSet<>();
             final Runnable timeout = () -> completed(this, loadFailure == null
                     ? error("PORTAL_LOADING", "来源网页仍在加载，请稍后重试。") : loadFailure, null);
             boolean waiting;
 
-            Call(String action, JSONObject identity, OperationResult callback) {
-                this.action = action;
-                this.identity = identity;
+            Call(JSONObject request, OperationResult callback) {
+                this.request = request;
                 this.callback = callback;
             }
         }
 
-        void run(String action, JSONObject identity, long loadTimeout, OperationResult callback) {
-            Call call = new Call(action, identity, callback);
+        void run(JSONObject request, long loadTimeout, OperationResult callback) {
+            put(request, "source", source.key);
+            Call call = new Call(request, callback);
             pending = call;
             main.postDelayed(call.timeout, loadTimeout);
             drive();
@@ -584,7 +592,7 @@ final class MachunPortalSessions {
                 if (!sameOrigin || browser.loading || page == null || call.rejected.contains(page)) continue;
                 call.waiting = true;
                 main.removeCallbacks(call.timeout);
-                page.run(source.key, call.action, call.identity, value -> {
+                page.run(call.request, value -> {
                     if (pending != call) return;
                     call.waiting = false;
                     String code = value.optString("code");

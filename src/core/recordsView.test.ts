@@ -42,6 +42,18 @@ function rows(
 
 describe("record browsing", () => {
 
+  it("orders the tolerance table by constant and then note count without losing score filters", () => {
+    const played = chart("played", { constant: 12 });
+    const high = chart("high");
+    const dense = chart("dense", { notes: { ...high.notes, total: 2000 } });
+    const charts = [played, high, dense];
+    const scores = { [chartKey(played)]: score(played, 14) };
+    const sorted = (includeUnplayed: boolean) => buildRecordsRows(charts, scores, {},
+      { ...EMPTY_RECORDS_FILTERS, includeUnplayed }, "chart").map(row => row.chart.id);
+    expect(sorted(true)).toEqual(["dense", "high", "played"]);
+    expect(sorted(false)).toEqual(["played"]);
+  });
+
   it("defaults to one descending Rating sort and switches exclusively between the two fields", () => {
     expect(EMPTY_RECORDS_FILTERS.sort).toBe("rating-descending");
     expect(cycleRecordsSort("rating-descending", "rating")).toBe("rating-ascending");
@@ -135,7 +147,7 @@ describe("record browsing", () => {
   it.each(SCORE_SOURCES)("filters current highest records by source %s, even with unplayed charts enabled", (source) => {
     const charts = [...SCORE_SOURCES.map((item) => chart(item)), chart("unplayed")];
     const records = charts.slice(0, -1).map((item) => score(item, 17, { source: item.id as typeof source }));
-    expect(rows(charts, records, { source, includeUnplayed: true }).map((row) => row.chart.id)).toEqual([source]);
+    expect(rows(charts, records, { source, includeUnplayed: false }).map((row) => row.chart.id)).toEqual([source]);
     expect(rows(charts, records, { source }).map((row) => row.chart.id)).toEqual([source]);
     expect(rows(charts, records, { includeUnplayed: true })).toHaveLength(6);
   });
@@ -198,11 +210,11 @@ describe("record browsing", () => {
     expect(rows(charts, records, { ...filters, source: "munet" })).toEqual([]);
   });
 
-  it("shows no unplayed rows by default, keeps zero scores, and does not fabricate scores when toggled", () => {
+  it("shows unplayed charts by default and keeps zero scores when hiding unplayed charts", () => {
     const charts = [chart("played"), chart("unplayed")];
     const records = [score(charts[0], 0, { score: 0 })];
-    expect(rows(charts, records).map((row) => row.chart.id)).toEqual(["played"]);
-    const all = rows(charts, records, { includeUnplayed: true });
+    expect(rows(charts, records, { includeUnplayed: false }).map((row) => row.chart.id)).toEqual(["played"]);
+    const all = rows(charts, records);
     expect(all).toHaveLength(2);
     expect(all.find((row) => row.chart.id === "unplayed")).toMatchObject({ record: undefined });
     expect(all.find((row) => row.chart.id === "played")?.record?.score).toBe(0);
@@ -217,14 +229,14 @@ describe("record browsing", () => {
       expect(rows(charts, records, { query }, { "123": ["自定义别名"] }).map((row) => row.chart.id)).toEqual(["123"]);
     }
     expect(rows(charts, records, { query: "ult" }).map((row) => row.chart.id)).toEqual(["456"]);
-    expect(rows(charts, [], { query: "内置别名", includeUnplayed: true }).map((row) => row.chart.id)).toEqual(["123"]);
+    expect(rows(charts, [], { query: "内置别名" }).map((row) => row.chart.id)).toEqual(["123"]);
   });
 
   it("treats each difficulty of a song as an independent played or unplayed chart", () => {
     const charts = DIFFICULTIES.map((difficulty) => chart("song", { difficulty }));
     const records = [score(charts.find(item => item.difficulty === "MAS")!, 17)];
-    expect(rows(charts, records).map((row) => row.chart.difficulty)).toEqual(["MAS"]);
-    const all = rows(charts, records, { includeUnplayed: true });
+    expect(rows(charts, records, { includeUnplayed: false }).map((row) => row.chart.difficulty)).toEqual(["MAS"]);
+    const all = rows(charts, records);
     expect(all).toHaveLength(5);
     expect(all.filter((row) => row.record !== undefined).map((row) => row.chart.difficulty)).toEqual(["MAS"]);
   });
@@ -284,6 +296,7 @@ describe("record browsing", () => {
     const result = rows(charts, [], { includeUnplayed: true });
     expect(paginateRecords(result, 999)).toMatchObject({ page: 3, pageCount: 3, total: 21 });
     expect(paginateRecords(result, 999).rows).toHaveLength(1);
+    expect(paginateRecords(result, 2, 20)).toEqual({ page: 2, pageCount: 2, total: 21, rows: result.slice(20) });
     expect(paginateRecords(result, -3).page).toBe(1);
     expect(paginateRecords(result, Number.NaN).page).toBe(1);
     expect(paginateRecords([], 2)).toEqual({ rows: [], page: 1, pageCount: 1, total: 0 });

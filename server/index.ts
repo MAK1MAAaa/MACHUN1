@@ -22,7 +22,7 @@ function openRegion(region: WorkspaceRegion, dataDirectory: string) {
   const charts = new Map(catalog.charts.map(chart => [`${chart.id}:${chart.difficulty}`, chart]));
   const connection = openLocalDatabase(dataDirectory);
   const workspace = new WorkspaceRepository(connection.db, charts, region);
-  const lxns = new SourceManager({ store: new SqliteSourceStore(connection.db, dataDirectory), charts });
+  const lxns = new SourceManager({ store: new SqliteSourceStore(connection.db, dataDirectory), charts, region });
   return { catalog, charts, connection, workspace, lxns };
 }
 
@@ -60,6 +60,7 @@ function start() {
             store: new JpSourceStore(region.connection.db, directory),
             providers: { munet: munetProvider, rin: rinProvider, otogame: otogameProvider },
             charts: region.charts,
+            getCheckpoint: () => region.workspace.getSyncHistory()?.otogame,
             mergeSync: result => region.workspace.mergeSync(result),
           }) };
         }

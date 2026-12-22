@@ -3,6 +3,7 @@ import { request as httpRequest, type Server } from "node:http";
 import { mkdtemp, mkdir, readFile, readdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { gzipSync, gunzipSync } from "node:zlib";
 import { createAppServer, type HttpBrowserManager, type HttpManager, type HttpOptions } from "./http";
 import { SyncError } from "./provider";
 import { loadLocalCatalog, openLocalDatabase } from "./db/sqlite";
@@ -65,7 +66,7 @@ async function setup(options: Partial<HttpOptions> = {}) {
     request.on("error", reject);
     request.end(options.body);
   });
-  return { manager, send, port, catalog };
+  return { manager, send, port, catalog, dist };
 }
 
 const writeHeaders = { "Content-Type": "application/json", "X-Machun-Request": "1" };
@@ -218,6 +219,12 @@ describe("local HTTP boundary", () => {
       ...post, method: "DELETE", headers: { ...writeHeaders, "Content-Length": "2" },
     })).status).toBe(200);
     expect(browserManager.unbind).toHaveBeenCalledExactlyOnceWith("munet");
+    const b50 = { ...post, body: '{"mode":"b50"}' };
+    expect((await send("/api/sources/munet/sync?region=jp", b50)).status).toBe(400);
+    expect((await send("/api/sources/otogame/bind?region=jp", b50)).status).toBe(400);
+    expect((await send("/api/sources/otogame/sync?region=jp", { ...post, body: '{"mode":"b50","extra":true}' })).status).toBe(400);
+    expect((await send("/api/sources/otogame/sync?region=jp", b50)).status).toBe(200);
+    expect(browserManager.sync).toHaveBeenLastCalledWith("otogame", "b50");
   });
 
   it("binds and synchronizes LXNS against the JP catalog and keeps CN separate", async () => {
@@ -290,19 +297,66 @@ describe("local HTTP boundary", () => {
     expect(logo.headers["content-type"]).toBe("image/webp");
   });
 
+  it("only exposes the preview index and the requested compressed chart bytes", async () => {
+    const { send, port, dist } = await setup();
+    const dir = join(dist, "chart-preview");
+    const indexPath = "/chart-preview/index.json";
+    const packPath = "/chart-preview/charts.bin";
+    const missing = await send(indexPath);
+    expect(missing.status).toBe(200);
+    expect(JSON.parse(missing.text)).toEqual({ version: 1, entries: {} });
+    expect((await send(packPath, { headers: { Range: "bytes=0-1" } })).status).toBe(404);
+    await mkdir(dir);
+    const first = gzipSync("first");
+    const second = gzipSync("second");
+    const size = first.length + second.length;
+    const index = { version: 1, entries: { "1:MAS": [first.length, second.length] } };
+    await writeFile(join(dir, "index.json"), JSON.stringify(index));
+    await writeFile(join(dir, "charts.bin"), Buffer.concat([first, second]));
+    await writeFile(join(dir, "audit.json"), "private");
+    const manifest = await send(indexPath);
+    expect(JSON.parse(manifest.text)).toEqual(index);
+    expect(manifest.headers["cache-control"]).toBe("no-store");
+    const response = await fetch(`http://127.0.0.1:${port}${packPath}`, {
+      headers: { Range: `bytes=${first.length}-${size - 1}` },
+    });
+    expect(response.status).toBe(206);
+    expect(response.headers.get("content-range")).toBe(`bytes ${first.length}-${size - 1}/${size}`);
+    expect(response.headers.get("content-length")).toBe(String(second.length));
+    expect(response.headers.get("content-encoding")).toBeNull();
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(gunzipSync(Buffer.from(await response.arrayBuffer())).toString()).toBe("second");
+    expect((await send("/chart-preview/audit.json")).status).toBe(404);
+    expect((await send(indexPath, { headers: { "Sec-Fetch-Site": "cross-site" } })).status).toBe(403);
+    expect((await send(packPath, { method: "POST" })).status).toBe(405);
+    expect((await send(packPath)).status).toBe(416);
+    for (const range of ["bytes=-1", "bytes=1-", "bytes=2-1", "bytes=0-2,4-6", `bytes=0-${size}`, "bytes=1-1.5"]) {
+      expect(await send(packPath, { headers: { Range: range } })).toMatchObject({
+        status: 416, text: "", headers: { "content-range": `bytes */${size}` },
+      });
+    }
+    await writeFile(join(dir, "charts.bin"), Buffer.alloc(1024 * 1024 + 1));
+    expect((await send(packPath, { headers: { Range: "bytes=0-1048576" } })).status).toBe(416);
+  });
+
   it("shares JP jacket URLs, downloads and cached images across regions", async () => {
     const directory = await mkdtemp(join(tmpdir(), "machun-http-covers-"));
     directories.push(directory);
     const coverDirectory = join(directory, "cover-cache");
     const coverUrl = "https://otoge-db.net/chunithm/jacket/jacket.jpg";
     const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0xff, 0xd9]);
-    const covers = new CoverCache(coverDirectory, [{ id: "2746", coverUrl }], async () => new Response(jpeg));
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(jpeg));
+    const covers = new CoverCache(coverDirectory, [{ id: "2746", coverUrl }], fetcher);
     const { send } = await setup({ covers });
     try {
+      expect(JSON.parse((await send("/api/covers/cached")).text)).toEqual([]);
+      expect(fetcher).not.toHaveBeenCalled();
       expect(await send("/api/covers/jacket.jpg")).toMatchObject({
-        status: 302, headers: { location: coverUrl, "cache-control": "no-store" },
+        status: 200, text: Buffer.from(jpeg).toString(), headers: { "content-type": "image/jpeg" },
       });
-      expect((await send("/api/covers/jacket.jpg?region=jp")).headers.location).toBe(coverUrl);
+      expect(await readFile(join(coverDirectory, "2746.jpg"))).toEqual(Buffer.from(jpeg));
+      expect(JSON.parse((await send("/api/covers/cached?region=jp")).text)).toEqual(["jacket.jpg"]);
+      expect((await send("/api/covers/jacket.jpg?region=jp")).status).toBe(200);
       expect((await send("/api/covers/other.jpg")).status).toBe(404);
       expect((await send("/api/covers/2746.png")).status).toBe(404);
       expect((await send("/api/covers/download", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status).toBe(403);
@@ -320,6 +374,7 @@ describe("local HTTP boundary", () => {
         },
       });
       expect(await send("/api/covers/jacket.jpg", { method: "HEAD" })).toMatchObject({ status: 200, text: "" });
+      expect(fetcher).toHaveBeenCalledTimes(1);
     } finally {
       await covers.close();
     }
@@ -337,7 +392,7 @@ describe("local HTTP boundary", () => {
   it("accepts same-origin writes, rejects arbitrary sources and invalid methods", async () => {
     const { send, manager, port } = await setup();
     expect((await send("/api/sources/lxns/sync", { method: "POST", headers: { ...writeHeaders, Origin: `http://127.0.0.1:${port}` }, body: "{}" })).status).toBe(200);
-    expect(manager.sync).toHaveBeenCalledWith();
+    expect(manager.sync).toHaveBeenCalledWith(expect.any(Function));
     expect(JSON.parse((await send("/api/sources")).text).sources.map((source: SourceConnection) => source.source)).toEqual(["lxns"]);
     for (const source of ["unknown", "rin", "munet", "otogame"]) {
       expect((await send(`/api/sources/${source}/sync`, { method: "POST", headers: writeHeaders, body: "{}" })).status).toBe(404);
