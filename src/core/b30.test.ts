@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SingleRating } from "../types";
-import { B30_SIZE, getB30, getB30Summary } from "./b30";
+import { B30_SIZE, getB30, getB30Summary, getRatingGains } from "./b30";
+import { calculateRating } from "./rating";
 
 function record(index: number, rating = index): SingleRating {
   return {
@@ -29,5 +30,27 @@ describe("B30", () => {
     expect(summary.count).toBe(2);
     expect(summary.average).toBeCloseTo(31 / 30);
     expect(summary).not.toHaveProperty("total");
+  });
+});
+
+describe("rating gains", () => {
+  const played = (index: number, score: number, constant = 15): SingleRating => ({
+    ...record(index), constant, score, rating: calculateRating(score, constant),
+  });
+
+  it("compares a BEST 30 chart with itself and an outside chart with the lowest slot", () => {
+    const table = Array.from({ length: B30_SIZE }, (_, index) => played(index, 1_009_000));
+    table[0] = played(0, 1_007_000);
+    const outside = played(99, 1_007_400, 14.8);
+    const gains = getRatingGains([...table, outside]);
+    expect(gains.map(({ record: { id }, target, gap }) => [id, target, gap])).toEqual([["0", 1_007_500, 500]]);
+    expect(gains[0].gain).toBeCloseTo((17 - calculateRating(1_007_000, 15)) / 30);
+    const raised = getB30Summary([...table.slice(1), played(0, 1_007_500)]).average - getB30Summary(table).average;
+    expect(gains[0].gain).toBeCloseTo(raised);
+  });
+
+  it("ignores finished charts and targets out of reach, largest gain first", () => {
+    const gains = getRatingGains([played(1, 1_009_500), played(2, 1_002_000), played(3, 1_004_900), played(4, 1_006_100)]);
+    expect(gains.map(gain => gain.record.id)).toEqual(["4", "3"]);
   });
 });

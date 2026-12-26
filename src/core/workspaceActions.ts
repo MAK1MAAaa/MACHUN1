@@ -42,7 +42,7 @@ export function applyWorkspaceAction(
       const chart = charts.get(input.key);
       if (!chart) invalid('谱面不在当前曲库中。');
       const next = input.type === 'edit' ? correctScore(state, chart, input.score) : enterManualScore(state, chart, input.score);
-      return { state: next, notice: '分数已保存，来源标记为神秘游客。' };
+      return { state: next, notice: '分数已保存，来源标记为手动。' };
     }
     case 'delete': {
       if (typeof input.key !== 'string') invalid();

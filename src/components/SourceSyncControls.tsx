@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createSyncClient } from "../core/syncClient";
 import { otogamePlaySummary, type SyncHistory } from "../core/syncHistory";
 import type { ExternalScoreSource, SourceImportReport } from "../core/sources";
@@ -130,13 +130,17 @@ export function useSourceSync(onSynced: (result: SyncResult) => void, enabled = 
 
 type SourceSyncController = ReturnType<typeof useSourceSync>;
 
-export function SourceSyncControls({ source, controller, history }: {
+export function SourceSyncControls({ source, controller, history, importLabel, onImport }: {
   source: ExternalScoreSource;
+  importLabel: string;
+  onImport: () => void;
   controller: SourceSyncController;
   history?: SyncHistory;
 }) {
   const [token, setToken] = useState("");
   const [editingToken, setEditingToken] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreId = useId();
   const connection = controller.connections[source];
   const operation = controller.pending[source];
   const usesToken = source === SYNC_SOURCE;
@@ -168,7 +172,8 @@ export function SourceSyncControls({ source, controller, history }: {
     }
   };
 
-  const bindButton = <button type="button" disabled={busy || controller.loading || (showToken && !token.trim())} onClick={() => { void bind(); }}>
+  const bindButton = (primary: boolean) => <button type="button" className={primary ? "primary" : undefined}
+    disabled={busy || controller.loading || (showToken && !token.trim())} onClick={() => { void bind(); }}>
     {usesToken ? (showToken ? "保存 Token" : "更换 Token")
       : connection.bound || connection.status === "auth_required" ? "重新登录" : "绑定账号"}
   </button>;
@@ -177,6 +182,9 @@ export function SourceSyncControls({ source, controller, history }: {
     onClick={async () => {
       if (await controller.run(source, "unbind")) { setToken(""); setEditingToken(false); }
     }}>{!usesToken && connection.status === "binding" ? "取消绑定" : "解绑"}</button>;
+  const importButton = <button type="button" onClick={onImport} aria-label={importLabel} title={importLabel}>导入文件</button>;
+  // One main action per source: sync a working connection, otherwise restore it.
+  const canSync = connection.bound && connection.status !== "auth_required" && !showToken;
 
   return <div className="source-sync-controls">
     <div className="source-connection-heading">
@@ -192,19 +200,26 @@ export function SourceSyncControls({ source, controller, history }: {
       已读取 {connection.progress.completedPages} 页。
       {connection.progress.retryAt && `下次尝试 ${new Date(connection.progress.retryAt).toLocaleTimeString("zh-CN", { hour12: false })}`}
     </p>}
-    {isOtogame && <div className="source-actions source-sync-actions">{bindButton}{unbindButton}</div>}
     <div className="source-actions source-sync-actions">
-      {!isOtogame && bindButton}
-      <button type="button" className="primary" disabled={syncDisabled} onClick={() => { void controller.run(source, "sync"); }}>
-        {operation === "sync" || (!isOtogame && connection.status === "syncing") ? "正在同步" : isOtogame ? "同步全部" : "同步成绩"}
-      </button>
-      {isOtogame ? <button type="button" disabled={syncDisabled} onClick={() => { void controller.run(source, "b50"); }}>
-        {operation === "b50" ? "正在同步 B50" : "同步 B50"}
-      </button> : unbindButton}
+      {canSync ? <>
+        <button type="button" className="primary" disabled={syncDisabled} onClick={() => { void controller.run(source, "sync"); }}>
+          {operation === "sync" || (!isOtogame && connection.status === "syncing") ? "正在同步" : isOtogame ? "同步全部" : "同步成绩"}
+        </button>
+        {isOtogame && <button type="button" disabled={syncDisabled} onClick={() => { void controller.run(source, "b50"); }}>
+          {operation === "b50" ? "正在同步 B50" : "同步 B50"}
+        </button>}
+      </> : bindButton(true)}
+      {editingToken && connection.bound && <button type="button" onClick={() => { setToken(""); setEditingToken(false); }}>取消</button>}
+      {canUnbind
+        ? <button type="button" className="source-more-button" aria-expanded={moreOpen} aria-controls={moreId} onClick={() => setMoreOpen(!moreOpen)}>更多</button>
+        : importButton}
     </div>
+    {canUnbind && <div id={moreId} className="source-actions source-more" hidden={!moreOpen}>
+      {importButton}{canSync && bindButton(false)}{unbindButton}
+    </div>}
     <div className="source-sync-history">
-      <span>最近成功：{lastSuccessAt ? new Date(lastSuccessAt).toLocaleString("zh-CN") : "尚未同步"}</span>
-      {connection.lastAttemptAt && <span>最近尝试：{new Date(connection.lastAttemptAt).toLocaleString("zh-CN")}</span>}
+      <span>上次同步：{lastSuccessAt ? new Date(lastSuccessAt).toLocaleString("zh-CN") : "尚未同步"}</span>
+      {connection.lastAttemptAt && connection.lastAttemptAt !== lastSuccessAt && <span>最近尝试：{new Date(connection.lastAttemptAt).toLocaleString("zh-CN")}</span>}
       {isOtogame && <span className="source-latest-play">
         同步全部 · 最近一首：{latest ? <>
           <span title={latest.title}>{latest.title}</span>

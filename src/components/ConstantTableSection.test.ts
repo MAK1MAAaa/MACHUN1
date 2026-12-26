@@ -44,70 +44,37 @@ describe("constant table cards", () => {
     expect(card({ ...entry, chart: { ...chart, difficulty } })).toContain(`--constant-difficulty-color:${color}`);
   });
 
-  it.each(["fc", "aj", "ajc"] as const)("retains the %s lamp and score in the two-tier rectangle", combo => {
+  it.each(["fc", "aj", "ajc"] as const)("lists the grade, %s lamp and score below the cover without grade colors", combo => {
     const html = card({ ...entry, record: { ...record, combo } }, true);
     expect(html).toContain(`lamp-${combo} score-tier-sss_plus with-score`);
-    expect(html).toContain('class="constant-table-score-tier"');
-    expect(html).toContain('class="constant-table-lamp-tier"');
     expect(html).toContain('class="constant-table-score">1,009,123</strong>');
     expect(html).toContain('class="constant-table-grade">SSS+</span>');
-    expect(html).toContain(`class="constant-table-lamp">${{ fc: "FULL COMBO", aj: "ALL JUSTICE", ajc: "AJC" }[combo]}</span>`);
+    expect(html).toContain(`title="${{ fc: "FULL COMBO", aj: "ALL JUSTICE", ajc: "AJC" }[combo]}">${combo.toUpperCase()}</span>`);
+    expect(html).not.toContain("linear-gradient(");
   });
 
-  it("assigns the max score tier to 1,010,000 scores", () => {
-    const html = card({ ...entry, record: { ...record, score: 1_010_000, combo: "ajc" } }, true);
-    expect(html).toContain("lamp-ajc score-tier-max with-score");
-    expect(html).toContain('data-sparkles="panel"');
-    expect(html).toContain('class="constant-table-score">1,010,000</strong>');
-  });
-
-  it.each([
-    [1_007_500, "fc", "#85dfff"], [1_009_000, "aj", "#ffdf3d"], [1_010_000, "ajc", "#ffdf3d"],
-  ] as const)("shares a single Rating gradient for %i and %s", (score, combo, firstColor) => {
-    const html = card({ ...entry, record: { ...record, score, combo } }, true);
-    expect(html.match(/linear-gradient\(/g)).toHaveLength(1);
-    const panel = html.match(/<span class="constant-table-score-panel"[^>]*>/)?.[0];
-    expect(panel).toContain(`linear-gradient(110deg, ${firstColor}`);
-  });
-
-  it("retains separate backgrounds for SSS+ with FULL COMBO", () => {
-    const html = card({ ...entry, record: { ...record, combo: "fc" } }, true);
-    expect(html).toContain("linear-gradient(110deg, #ffdf3d");
-    expect(html).toContain("linear-gradient(110deg, #85dfff");
-  });
-
-  it("uses the default CLEAR visual group for played scores without combo", () => {
-    const html = card(entry, true);
-    expect(html).toContain("lamp-clear score-tier-sss_plus with-score");
-    expect(html).toContain("#ecfdf5");
-    expect(html).toContain('class="constant-table-lamp">CLEAR</span>');
-  });
-
-  it("keeps unplayed charts distinct from zero scores or CLEAR", () => {
+  it("keeps unplayed charts distinct from zero scores", () => {
     const html = card({ ...entry, record: undefined, releaseDate: null }, true);
     expect(html).toContain("lamp-unplayed score-tier-unplayed with-score");
     expect(html).toContain("上线日期未知");
     expect(html).toContain('class="constant-table-score">—</strong>');
-    expect(html).toContain('class="constant-table-lamp">未游玩</span>');
-    expect(html).not.toContain(">CLEAR</span>");
+    expect(html).toContain('class="constant-table-grade">未游玩</span>');
     expect(html).not.toContain(">D</span>");
   });
 });
 
 describe("constant table section", () => {
-  it("starts with a generated 14.0 cover table and five ordered single-select filters", () => {
+  it("starts with a generated 14.0 cover table a constant ruler and four ordered filters", () => {
     const html = renderToStaticMarkup(createElement(ConstantTableSection, { scores: {}, onOpenSong }));
     const selects = [...html.matchAll(/<select\b[^>]*aria-label="([^"]*)"[^>]*>[\s\S]*?<\/select>/g)];
-    expect(selects.map(match => match[1])).toEqual(["定数表难度", "定数表等级", "定数表定数", "定数表分类", "定数表版本"]);
+    expect(selects.map(match => match[1])).toEqual(["定数表难度", "定数表等级", "定数表分类", "定数表版本"]);
     expect(html).not.toMatch(/<span>(难度|等级|定数|分类|版本)<\/span>/);
     expect([...selects[0][0].matchAll(/<option value="([A-Z]*)"/g)].map(match => match[1])).toEqual(["", "ULT", "MAS", "EXP", "ADV", "BAS"]);
     expect(selects[1][0]).toContain('<option value="15+">15+</option>');
     expect(selects[1][0]).not.toContain('<option value="16">');
-    const constantSelect = selects[2][0];
-    expect(constantSelect).toContain('<option value="">选择定数</option>');
-    expect(constantSelect).toContain('<option value="all" disabled="">全部定数</option>');
-    expect(constantSelect).toContain('<option value="14.0" selected="">14.0</option>');
-    expect(constantSelect).not.toContain("multiple");
+    const total = catalog.filter(chart => chart.constant === 14).length;
+    expect(html).toContain(`aria-label="定数 14.0，${total} 张，已游玩 0 张" aria-pressed="true"`);
+    expect(html.match(/data-constant-option="[^"]+"[^>]*aria-pressed="true"/g)).toHaveLength(1);
     expect(html).toContain('data-constant="14.0"');
     expect(html.match(/class="constant-table-card /g)).toHaveLength(catalog.filter(chart => chart.constant === 14).length);
     expect(html).toContain('aria-pressed="false">显示成绩</button>');

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CatalogChart, SingleRating } from "../types";
 import { chartKey } from "./b30";
-import { buildConstantTableGroups, constantTableLamp, DEFAULT_CONSTANT_TABLE_FILTERS, reconcileConstantSelection, resolveConstantTableSelection, toggleConstantSelection, validateConstantSelection, validateConstantTableSelection } from "./constantTable";
+import { buildConstantTableGroups, countConstantCharts, constantTableLamp, DEFAULT_CONSTANT_TABLE_FILTERS, reconcileConstantSelection, resolveConstantTableSelection, toggleConstantSelection, validateConstantSelection, validateConstantTableSelection } from "./constantTable";
 
 const dates = vi.hoisted(() => ({ old: "2020-01-01", new: "2026-01-01", "2": "2020-01-01", "10": "2020-01-01" } as Record<string, string>));
 vi.mock("./chartReleaseDates", () => ({ getChartReleaseDate: (chart: CatalogChart) => dates[chart.id] ?? null }));
@@ -146,5 +146,15 @@ describe("constant table groups", () => {
     expect(constantTableLamp(undefined)).toBe("unplayed");
     expect(constantTableLamp(record(data))).toBe("clear");
     for (const combo of ["fc", "aj", "ajc"] as const) expect(constantTableLamp(record(data, { combo }))).toBe(combo);
+  });
+});
+
+describe("constant ruler counts", () => {
+  it("counts total and played charts per constant under the current filters", () => {
+    const charts = [chart("1"), chart("2"), chart("3", { constant: 14.5 }), chart("4", { constant: 14.5, version: "SUN" }), chart("5", { constant: null })];
+    const scores = { [chartKey(charts[1])]: record(charts[1]) };
+    expect(countConstantCharts(charts, scores, { ...DEFAULT_CONSTANT_TABLE_FILTERS, version: "MATE" })).toEqual([
+      { constant: "14.0", total: 2, played: 1 }, { constant: "14.5", total: 1, played: 0 },
+    ]);
   });
 });

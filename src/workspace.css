@@ -3,7 +3,7 @@
   .modal-actions button { min-height: 44px; }
   .toast {
     top: auto;
-    bottom: calc(72px + var(--safe-area-bottom));
+    bottom: calc(var(--tab-bar-height) + 12px + var(--safe-area-bottom));
     right: calc(12px + var(--safe-area-right));
     max-width: calc(var(--safe-viewport-width) - 24px);
   }

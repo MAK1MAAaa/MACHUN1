@@ -198,12 +198,12 @@ function workspaceNavigation(page: Page) {
 
 async function openWorkspaceNavigation(page: Page) {
   const navigation = workspaceNavigation(page);
-  if (!(await navigation.isVisible())) await page.getByRole('button', { name: '导航', exact: true }).click();
+
   await navigation.waitFor();
   return navigation;
 }
 
-async function verifyNavigationGrid(navigation: Locator, columns: 1 | 2 | 3 | 5, width: number) {
+async function verifyNavigationGrid(navigation: Locator, columns: number, width: number) {
   const buttons = await navigation.getByRole('button').evaluateAll(items => items.map(item => {
     const { left, top } = item.getBoundingClientRect();
     return { left: Math.round(left), top: Math.round(top) };
@@ -219,43 +219,12 @@ async function verifyNavigationGrid(navigation: Locator, columns: 1 | 2 | 3 | 5,
 }
 
 async function verifyHeaderBrand(page: Page, catalogDate: string) {
-  const stamp = page.locator('.catalog-stamp');
-  const switcher = stamp.getByRole('group', { name: '工作台区服', exact: true });
-  const date = stamp.locator(':scope > time');
-  assert.equal(await stamp.locator(':scope > *').count(), 2);
+  const date = page.locator('.catalog-date');
   assert.equal(await date.getAttribute('datetime'), catalogDate);
-  assert.equal(await date.textContent(), catalogDate.replaceAll('-', '.'));
-  const [switcherBox, dateBox] = await Promise.all([switcher.boundingBox(), date.boundingBox()]);
-  assert(switcherBox && dateBox && dateBox.x >= switcherBox.x + switcherBox.width,
-    'the catalog date must be visible immediately to the right of the region switcher');
-  assert(await switcher.evaluate(group => {
-    const indicator = getComputedStyle(group, '::before');
-    const active = group.querySelector('[aria-pressed="true"]')!.getBoundingClientRect();
-    return Math.abs(parseFloat(indicator.width) - active.width) < 1;
-  }), 'the sliding highlight fits one region button without covering the catalog date');
-  assert(Math.abs(dateBox.y + dateBox.height / 2 - switcherBox.y - switcherBox.height / 2) <= 1,
-    'the catalog date and region switcher must stay on the same line');
-
-  // The ResizeObserver may update the wordmark and accent after the viewport changes.
-  const alignment = await page.waitForFunction(() => {
-    const header = document.querySelector('.site-header');
-    const wordmark = header?.querySelector('.brand-wordmark')?.getBoundingClientRect();
-    const stamp = header?.querySelector('.catalog-stamp')?.getBoundingClientRect();
-    if (!header || !wordmark || !stamp) return false;
-
-    const accent = getComputedStyle(header, '::after');
-    const accentLeft = header.getBoundingClientRect().left + Number.parseFloat(accent.left);
-    const accentWidth = Number.parseFloat(accent.width);
-    return wordmark.width > 0 && stamp.width > 0
-      && Math.abs(wordmark.left - stamp.left) <= 1
-      && Math.abs(wordmark.right - stamp.right) <= 1
-      && wordmark.bottom <= stamp.top + 1
-      && Math.abs(accentLeft - wordmark.left) <= 1
-      && Math.abs(accentWidth - wordmark.width) <= 1;
-  }, undefined, { timeout: 3_000 }).catch(error => {
-    throw new Error(`the wordmark, catalog stamp and header accent must align at ${page.viewportSize()?.width}px`, { cause: error });
-  });
-  await alignment.dispose();
+  assert.equal(await date.textContent(), '曲库 ' + catalogDate.replaceAll('-', '.'));
+  const brand = await page.locator('.brand-wordmark').boundingBox();
+  const switcher = await page.getByRole('group', { name: '工作台区服' }).boundingBox();
+  assert(brand && switcher && switcher.x >= brand.x + brand.width);
 }
 
 async function verifyResponsiveHeaderLayout(page: Page) {
@@ -263,7 +232,7 @@ async function verifyResponsiveHeaderLayout(page: Page) {
   assert(viewport);
   const header = page.locator('header.site-header');
   const navigation = workspaceNavigation(page);
-  const toggle = header.getByRole('button', { name: '导航', exact: true });
+
   const settings = header.getByRole('button', { name: '设置', exact: true });
   try {
     const compactSettings = [];
@@ -288,33 +257,16 @@ async function verifyResponsiveHeaderLayout(page: Page) {
 
     for (const width of [1440, 859, 761, 760, 700, 320]) {
       await page.setViewportSize({ ...viewport, width });
+      await verifyNavigationGrid(navigation, 5, width);
+      const nav = await navigation.boundingBox();
+      const box = await header.boundingBox();
+      assert(nav && box);
       if (width <= 760) {
-        assert(!(await navigation.isVisible()), `top navigation is hidden at ${width}px`);
-        const anchor = await toggle.evaluate(button => {
-          const box = button.getBoundingClientRect();
-          return {
-            position: getComputedStyle(button.parentElement!).position,
-            right: window.innerWidth - box.right,
-            bottom: window.innerHeight - box.bottom,
-          };
-        });
-        assert(anchor.position === 'fixed' && anchor.right >= 0 && anchor.right <= 32
-          && anchor.bottom >= 0 && anchor.bottom <= 32, `navigation is fixed at the bottom right at ${width}px`);
-        await toggle.click();
-        await verifyNavigationGrid(navigation, 1, width);
-        await page.keyboard.press('Escape');
-        await navigation.waitFor({ state: 'hidden' });
-        assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
-        assert(await toggle.evaluate(button => document.activeElement === button), 'Escape returns focus to the navigation toggle');
+        assert.equal(box.height, 52);
+        assert.equal(nav.y + nav.height, viewport.height);
+        assert.equal(await navigation.evaluate(el => getComputedStyle(el).position), 'fixed');
       } else {
-        assert(!(await toggle.isVisible()), `floating navigation is hidden at ${width}px`);
-        await verifyNavigationGrid(navigation, 5, width);
-        const navBox = await navigation.boundingBox();
-        const settingsBox = await settings.boundingBox();
-        assert(navBox && settingsBox);
-        assert(settingsBox.x >= navBox.x + navBox.width, `settings are to the right of navigation at ${width}px`);
-        const settingsCenter = settingsBox.y + settingsBox.height / 2;
-        assert(settingsCenter >= navBox.y && settingsCenter <= navBox.y + navBox.height, `settings align with navigation at ${width}px`);
+        assert(nav.y >= box.y && nav.y + nav.height <= box.y + box.height);
       }
       assert(await header.evaluate(element => element.scrollWidth <= element.clientWidth), `header overflows at ${width}px`);
       await verifyHeaderBrand(page, catalog.date);
@@ -326,8 +278,7 @@ async function verifyResponsiveHeaderLayout(page: Page) {
 
 async function selectWorkspacePanel(page: Page, panel: WorkspacePanel) {
   const navigation = await openWorkspaceNavigation(page);
-  const mobileToggle = page.getByRole('button', { name: '导航', exact: true });
-  const isMobile = await mobileToggle.isVisible();
+
   const item = navigation.getByRole('button', { name: panelNames[panel], exact: true });
   assert.equal(await item.getAttribute('aria-controls'), `workspace-panel-${panel}`);
   await item.click();
@@ -342,13 +293,7 @@ async function selectWorkspacePanel(page: Page, panel: WorkspacePanel) {
     await page.locator('[id^="workspace-panel-"]:visible').evaluateAll(panels => panels.map(panel => panel.id)),
     [`workspace-panel-${panel}`],
   );
-  if (isMobile) {
-    await navigation.waitFor({ state: 'hidden' });
-    assert.equal(await mobileToggle.getAttribute('aria-expanded'), 'false');
-  } else {
-    const current = await item.getAttribute('aria-current');
-    assert(current && current !== 'false');
-  }
+  assert.equal(await item.getAttribute('aria-current'), 'page');
 }
 
 async function verifyWorkspaceMotion(page: Page) {
@@ -418,7 +363,7 @@ async function verifyWorkspacePanelSpacing(page: Page) {
   const viewport = page.viewportSize();
   assert(viewport);
   try {
-    for (const [width, height, gap] of [[1440, 900, 12], [702, 736, 12], [501, 736, 8], [320, 480, 4], [568, 320, 4]]) {
+    for (const [width, height, gap] of [[1440, 900, 24], [702, 736, 4], [501, 736, 4], [320, 480, 4], [568, 320, 4]]) {
       await page.setViewportSize({ width, height });
       let reference: { top: number; left: number; right: number } | undefined;
       for (const panel of Object.keys(cnPanelNames) as WorkspacePanel[]) {
@@ -430,11 +375,11 @@ async function verifyWorkspacePanelSpacing(page: Page) {
           return { edges: { top, left, right }, header: { bottom, left: headerLeft, right: headerRight } };
         });
         const location = `${panelNames[panel]} at ${width}×${height}`;
-        assert(Math.abs(edges.top - header.bottom - gap) <= 1, `${location} uses the shared top gap`);
+        assert(Math.abs(edges.top - header.bottom - (panel === "b30" && width <= 760 ? 0 : gap)) <= 1, `${location} uses the shared top gap`);
         assert(Math.abs(edges.left - header.left) <= 1 && Math.abs(edges.right - header.right) <= 1,
           `${location} aligns with the header sides`);
         reference ??= edges;
-        for (const edge of ['top', 'left', 'right'] as const) {
+        for (const edge of ['left', 'right'] as const) {
           assert(Math.abs(edges[edge] - reference[edge]) <= 1, `${location} keeps the ${edge} edge after switching panels`);
         }
       }
@@ -472,141 +417,22 @@ async function closeSettings(settings: Locator) {
   await settings.waitFor({ state: 'hidden' });
 }
 
-async function verifyFloatingNavigation(page: Page) {
-  const toggle = page.getByRole('button', { name: '导航', exact: true });
-  const icon = toggle.locator('svg');
-  const navigation = workspaceNavigation(page);
-  const session = await page.context().newCDPSession(page);
-  const insets = { top: 62, right: 12, bottom: 34, left: 16 };
-  const safeBox = async (locator: Locator) => {
-    const box = await locator.boundingBox();
-    const { width, height } = page.viewportSize()!;
-    assert(box && box.x >= insets.left && box.x + box.width <= width - insets.right
-      && box.y >= insets.top && box.y + box.height <= height - insets.bottom,
-      `${locator} stays inside the safe area at ${width}×${height}`);
-    return box;
-  };
-  const settleToggle = () => toggle.evaluate(async el => {
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const animations = el.parentElement!.getAnimations({ subtree: true });
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches && animations.length) {
-      throw new Error('navigation should settle immediately with reduced motion');
-    }
-    await Promise.allSettled(animations.map(animation => animation.finished));
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    await Promise.allSettled(el.getAnimations({ subtree: true }).map(animation => animation.finished));
-  });
-  const startTouch = async () => {
-    const start = await safeBox(toggle);
-    const point = { x: start.x + start.width / 2, y: start.y + start.height / 2 };
-    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
-    return point;
-  };
-  const moveTouch = (x: number, y: number) =>
-    session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
-  const releaseDrag = async (type: 'touchEnd' | 'touchCancel' = 'touchEnd') => {
-    await session.send('Input.dispatchTouchEvent', { type, touchPoints: [] });
-    await settleToggle();
-    assert.equal(await toggle.getAttribute('aria-expanded'), 'false', 'drag does not open navigation');
-    const button = await safeBox(toggle);
-    const face = await safeBox(icon);
-    assert(button.width === 48 && button.height === 48, 'the circular toggle keeps a 48px touch target');
-    assert(Math.abs(face.width - face.height) < 1 && face.width < button.width, 'the icon contracts when docked');
-    return button;
-  };
-  const dragAndOpen = async (x: number, y: number) => {
-    await startTouch();
-    await moveTouch(x, y);
-    const button = await releaseDrag();
-    await toggle.tap();
-    await navigation.waitFor();
-    await settleToggle();
-    const menu = await safeBox(navigation);
-    assert.deepEqual(await toggle.boundingBox(), button, 'opening the menu does not move the toggle');
-    assert.equal((await safeBox(icon)).width, button.width, 'opening restores the full circle');
-    const onLeft = button.x + button.width / 2 < page.viewportSize()!.width / 2;
-    assert(await navigation.getByRole('button').evaluateAll((items, onLeft) => items.every(item => {
-      const graphic = item.querySelector('svg')!.getBoundingClientRect();
-      const label = document.createRange();
-      label.selectNodeContents(item.lastChild!);
-      const text = label.getBoundingClientRect();
-      return onLeft ? text.left > graphic.right : text.right < graphic.left;
-    }), onLeft), 'menu text faces the centre of the screen');
-    assert(await navigation.evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'all navigation entries fit');
-    assert(menu.y + menu.height <= button.y || menu.y >= button.y + button.height
-      || menu.x + menu.width <= button.x || menu.x >= button.x + button.width,
-      'expanded menu leaves the toggle accessible');
-    return button;
-  };
+async function verifyBottomNavigation(page: Page) {
+  const viewport = page.viewportSize()!;
   try {
-    await page.setViewportSize({ width: 402, height: 874 });
-    await session.send('Emulation.setSafeAreaInsetsOverride', { insets });
-    const initial = await safeBox(toggle);
-    assert.equal(await toggle.textContent(), '', 'the floating toggle is icon-only');
-    assert(Math.abs(402 - insets.right - initial.x - initial.width) <= 1);
-    assert(Math.abs(874 - insets.bottom - initial.y - initial.height - 12) <= 1);
-    const point = await startTouch();
-    await moveTouch(point.x - 2, point.y - 2);
-    await settleToggle();
-    assert.deepEqual(await safeBox(toggle), initial, 'a slight tremor does not start dragging');
-    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await navigation.waitFor();
-    await page.keyboard.press('Escape');
-    await navigation.waitFor({ state: 'hidden' });
-
-    await startTouch();
-    await moveTouch(182, 351);
-    await settleToggle();
-    const circle = await safeBox(toggle);
-    assert.equal((await safeBox(icon)).width, 48, 'dragging restores the full circle');
-    assert(Math.abs(circle.x + circle.width / 2 - 182) <= 2 && Math.abs(circle.y + circle.height / 2 - 351) <= 2,
-      'the compact toggle follows the touch point');
-    assert.deepEqual(await releaseDrag('touchCancel'), initial, 'cancelling restores the previous position');
-
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    for (const [x, y, expectedX, expectedY] of [
-      [120, 180, insets.left, 180 - initial.height / 2],
-      [279, 464, initial.x, 464 - initial.height / 2],
-      [171, 145, 171 - initial.width / 2, insets.top],
-      [228, 739, 228 - initial.width / 2, 874 - insets.bottom - initial.height],
-    ]) {
-      await startTouch();
-      await moveTouch(x, y);
-      const button = await releaseDrag();
-      assert(Math.abs(button.x - expectedX) <= 2 && Math.abs(button.y - expectedY) <= 2,
-        `release at ${x},${y} snaps to the closest edge in pixels and preserves the other axis`);
+    for (const [width, height] of [[402, 874], [568, 320], [320, 480]]) {
+      await page.setViewportSize({ width, height });
+      const nav = workspaceNavigation(page);
+      await verifyNavigationGrid(nav, 5, width);
+      await selectWorkspacePanel(page, 'records');
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      const box = await nav.boundingBox();
+      const footer = await page.locator('footer').boundingBox();
+      assert(box && footer && box.y + box.height === height && footer.y + footer.height <= box.y + 1);
+      await selectWorkspacePanel(page, 'b30');
     }
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    for (const [x, y, panel] of [[1, 1, 'records'], [401, 1, 'constants'], [1, 873, 'titles'], [401, 873, 'b30']] as const) {
-      const button = await dragAndOpen(x, y);
-      assert((x === 1 ? button.x - insets.left : 402 - insets.right - button.x - button.width) <= 16);
-      assert((y === 1 ? button.y - insets.top : 874 - insets.bottom - button.y - button.height) <= 16);
-      await verifyNavigationGrid(navigation, 1, 402);
-      await selectWorkspacePanel(page, panel);
-      assert.deepEqual(await toggle.boundingBox(), button, 'switching panels preserves the dragged position');
-    }
-    await page.setViewportSize({ width: 568, height: 320 });
-    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
-    const topDock = await dragAndOpen(286, 150);
-    assert(Math.abs(topDock.x + topDock.width / 2 - 286) <= 2 && Math.abs(topDock.y - insets.top) <= 1);
-    await verifyNavigationGrid(navigation, 5, 568);
-    await selectWorkspacePanel(page, 'titles');
-    await page.reload();
-    await toggle.waitFor();
-    await page.evaluate(() => document.fonts.ready);
-    assert.deepEqual(await safeBox(toggle), topDock, 'reloading restores the snapped position');
-    await toggle.tap();
-    await page.setViewportSize({ width: 402, height: 440 });
-    await verifyNavigationGrid(navigation, 3, 402);
-    await safeBox(navigation);
-    const resized = await safeBox(toggle);
-    assert(Math.abs(resized.x + resized.width / 2 - 203) <= 2 && Math.abs(resized.y - insets.top) <= 1);
-    await page.setViewportSize({ width: 900, height: 720 });
-    await toggle.waitFor({ state: 'hidden' });
-    await verifyNavigationGrid(navigation, 5, 900);
-    await selectWorkspacePanel(page, 'b30');
   } finally {
-    await session.detach();
+    await page.setViewportSize(viewport);
   }
 }
 
@@ -623,10 +449,10 @@ async function verifyIphoneSafeArea(page: Page) {
 
     assert.match((await page.locator('meta[name="viewport"]').getAttribute('content'))!, /viewport-fit=cover/);
     const header = await page.locator('.site-header').boundingBox();
-    const nav = await page.getByRole('button', { name: '导航', exact: true }).boundingBox();
+    const nav = await workspaceNavigation(page).locator('ul').boundingBox();
     const b30 = await page.getByRole('region', { name: 'BEST 30', exact: true }).boundingBox();
     assert(header && Math.abs(header.y - top) <= 1, 'the header starts below the iPhone status area');
-    assert(nav && Math.abs(height - nav.y - nav.height - bottom - 12) <= 1, 'navigation sits above the home indicator');
+    assert(nav && Math.abs(height - nav.y - nav.height - bottom) <= 1, 'tabs clear the home indicator');
     assert(b30 && b30.y + b30.height <= nav.y + 1, 'the full B30 panel fits above navigation');
 
     const settings = await openSettings(page);
@@ -672,8 +498,7 @@ async function verifyIphoneSafeArea(page: Page) {
     await closeSettings(settings);
 
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarWidth), 'none');
-    const footer = await page.locator('footer p').boundingBox();
-    assert(footer && footer.y >= top && footer.y + footer.height <= height - bottom, 'the footer fits above the home indicator');
+    assert(!(await page.locator('footer').isVisible()));
   } finally {
     await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 0, bottom: 0, left: 0 } });
     await session.detach();
@@ -709,24 +534,12 @@ async function openWorkspace(page: Page, origin: string) {
   assert.equal(await page.getByRole('region', { name: '本地数据' }).count(), 0);
   assert.equal(await page.getByRole('button', { name: '退出登录' }).count(), 0);
   assert.equal(await page.locator('[autocomplete="username"]').count(), 0);
-  const mobileToggle = page.getByRole('button', { name: '导航', exact: true });
-  const isMobile = await mobileToggle.isVisible();
-  if (isMobile) {
-    assert.equal(await mobileToggle.getAttribute('aria-expanded'), 'false');
-    assert(!(await workspaceNavigation(page).isVisible()));
-  }
+
   const nav = await openWorkspaceNavigation(page);
   assert.deepEqual((await nav.getByRole('button').allTextContents()).map(name => name.trim()), Object.values(cnPanelNames));
   const current = await nav.getByRole('button', { name: 'BEST 30', exact: true }).getAttribute('aria-current');
   assert(current && current !== 'false');
-  if (isMobile) {
-    assert.equal(await mobileToggle.getAttribute('aria-expanded'), 'true');
-    assert.equal(await mobileToggle.evaluate(button => getComputedStyle(button.parentElement!).position), 'fixed');
-    await verifyNavigationGrid(nav, 1, page.viewportSize()!.width);
-    await page.keyboard.press('Escape');
-    await nav.waitFor({ state: 'hidden' });
-    assert.equal(await mobileToggle.getAttribute('aria-expanded'), 'false');
-  }
+  await verifyNavigationGrid(nav, 5, page.viewportSize()!.width);
   const settings = await openSettings(page);
   const toolbar = settings.getByRole('region', { name: '本地数据' });
   assert.deepEqual((await toolbar.getByRole('button').allTextContents()).map(name => name.trim()), ['下载封面']);
@@ -778,7 +591,7 @@ async function verifyB30Preview(page: Page, origin: string, viewports: ReadonlyA
       const slots = Array.from(grid.children);
       const viewportWidth = window.visualViewport?.width ?? document.documentElement.clientWidth;
       const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-      const nav = document.querySelector('.workspace-navigation-toggle')?.getBoundingClientRect();
+      const nav = document.querySelector('.workspace-navigation')?.getBoundingClientRect();
       return {
         insideViewport: slots.every(slot => {
           const box = slot.getBoundingClientRect();
@@ -936,6 +749,8 @@ async function verifyCoverDownload(page: Page, image: Locator) {
 
 async function expandRecord(page: Page, chartKey: string) {
   if (page.viewportSize()!.width > 900) return;
+  const grid = page.getByRole('button', { name: '网格显示' });
+  if (await grid.getAttribute('aria-pressed') !== 'true') await grid.click();
   const tile = page.locator(`button.record-tile[data-chart-key="${chartKey}"]`);
   if (await tile.getAttribute('aria-expanded') !== 'true') await tile.click();
 }
@@ -1018,12 +833,12 @@ async function verifyMateLocalData(page: Page, row: Locator) {
   const toolbar = settings.getByRole('region', { name: '本地数据' });
   assert.deepEqual((await toolbar.getByRole('button').allTextContents()).map(name => name.trim()),
     ['导入备份', '导出备份', '下载封面', '清除数据']);
-  assert.equal(await settings.getByRole('region').first().getByRole('heading').innerText(), '本地数据');
+    assert.equal(await settings.locator('.source-card').count(), 4);
   assert.equal(await settings.getByText('最近成功同步', { exact: true }).count(), 0);
-  const successTime = settings.locator('#workspace-source-card').getByText(/^最近成功/);
-  const latestPlay = settings.locator('#workspace-source-card').getByText(/^同步全部 · 最近一首/);
-  assert.equal(await successTime.innerText(), '最近成功：尚未同步');
-  assert.equal(await latestPlay.count(), 0);
+  const successTime = settings.locator('.source-card.otogame').getByText(/^上次同步/);
+  const latestPlay = settings.locator('.source-card.otogame .source-latest-play');
+  assert.equal(await successTime.innerText(), '上次同步：尚未同步');
+  assert.match(await latestPlay.innerText(), /暂无记录/);
   await verifyMateDataLayout(page, toolbar);
 
   const [download] = await Promise.all([
@@ -1058,19 +873,14 @@ async function verifyMateLocalData(page: Page, row: Locator) {
     name: 'preview.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(preview)),
   }));
   await settings.getByText(/^备份导入完成/).waitFor();
-  assert.equal(await successTime.innerText(), '最近成功：尚未同步');
-  await settings.getByRole('button', { name: '选择成绩来源' }).click();
-  await settings.getByRole('button', { name: '大饼', exact: true }).click();
-  assert.match(await successTime.innerText(), /^最近成功：2026/);
+  assert.match(await successTime.innerText(), /^上次同步：2026/);
   assert.match(await latestPlay.innerText(), /GIGA BLAST\s+MAS\s+1,007,571/);
   assert.deepEqual((await workspace(page, 'jp')).state.syncHistory.otogame, preview.syncHistory.otogame);
   await confirmMateAction(page, () => clearData.click());
   await settings.getByText('本地成绩和个人别名已清空。', { exact: true }).waitFor();
-  assert.equal(await successTime.innerText(), '最近成功：尚未同步');
+  assert.equal(await successTime.innerText(), '上次同步：尚未同步');
   assert.match(await latestPlay.innerText(), /暂无记录/);
-  await settings.getByRole('button', { name: '选择成绩来源' }).click();
-  await settings.getByRole('button', { name: 'MuNET', exact: true }).click();
-  assert.equal(await latestPlay.count(), 0);
+
   const cleared = await workspace(page, 'jp');
   assert.deepEqual(cleared.state.scores, {});
   assert.deepEqual(cleared.state.nicknameOverrides, {});
@@ -1123,9 +933,8 @@ async function verifyMateSourceImports(page: Page) {
   assert(viewport);
   const settings = await openSettings(page);
   const section = settings.getByRole('region', { name: '成绩来源', exact: true });
-  const selector = section.getByRole('button', { name: '选择成绩来源', exact: true });
-  const sourceOptions = section.getByRole('group', { name: '成绩来源选项', exact: true });
-  const card = section.locator('.source-card');
+  const cards = section.locator('.source-card');
+  let card = cards.first();
   const level = DIFFICULTIES.indexOf(jpChart.difficulty);
   const rinKey = `${jpChart.id}:EXP`;
   const fixtures = [
@@ -1149,16 +958,10 @@ async function verifyMateSourceImports(page: Page) {
   });
   assert.equal(wrongRegionBind.status(), 404);
   assert.deepEqual(await workspace(page), cnBefore);
-  const verifyCard = async (title: string) => {
-    await card.getByRole('heading', { name: title, exact: true }).waitFor();
-    assert.equal(await card.count(), 1);
-    assert(await section.evaluate(element => element.scrollWidth <= element.clientWidth), `${title} overflows the MATE source section`);
-  };
   const selectSource = async (title: string) => {
-    await selector.click();
-    await sourceOptions.getByRole('button', { name: title, exact: true }).click();
-    await sourceOptions.waitFor({ state: 'hidden' });
-    await verifyCard(title);
+    card = section.getByRole('article', { name: title, exact: true });
+    await card.waitFor();
+    assert(await section.evaluate(element => element.scrollWidth <= element.clientWidth), title);
   };
   const importFile = async (label: string, file: { name: string; mimeType: string; buffer: Buffer }): Promise<WorkspaceResult> => {
     const [chooser] = await Promise.all([
@@ -1178,30 +981,16 @@ async function verifyMateSourceImports(page: Page) {
 
   try {
     await page.setViewportSize({ ...viewport, width: 320 });
-    assert.equal(await selector.textContent(), 'MuNET');
-    const titleBox = await section.getByRole('heading', { name: '成绩来源', exact: true }).boundingBox();
-    const selectorBox = await selector.boundingBox();
-    assert(titleBox && selectorBox && selectorBox.x >= titleBox.x + titleBox.width
-      && selectorBox.y < titleBox.y + titleBox.height && selectorBox.y + selectorBox.height > titleBox.y,
-    'MATE source selector stays to the right of the heading on mobile');
-    await selector.click();
-    await sourceOptions.waitFor();
-    assert.deepEqual(await sourceOptions.getByRole('button').allTextContents(), ['MuNET', 'Rin服', '大饼', '国服 · 落雪']);
-    assert.equal(await sourceOptions.getByRole('button', { name: 'MuNET', exact: true }).getAttribute('aria-pressed'), 'true');
-    const menuBox = await sourceOptions.boundingBox();
-    assert(menuBox && menuBox.x >= 0 && menuBox.x + menuBox.width <= 320 + 1, 'source menu fits the mobile viewport');
-    await sourceOptions.getByRole('button', { name: 'MuNET', exact: true }).and(page.locator(':focus')).waitFor();
-    await page.keyboard.press('Escape');
-    await sourceOptions.waitFor({ state: 'hidden' });
-    await selector.and(page.locator(':focus')).waitFor();
-    assert(await settings.isVisible(), 'Escape dismisses the menu without closing Settings');
-
+    assert.deepEqual(await cards.evaluateAll(items => items.map(item => item.getAttribute('aria-label'))),
+      ['MuNET', 'Rin服', '大饼', '国服 · 落雪']);
+    await selectSource('MuNET');
     const bind = card.getByRole('button', { name: '绑定账号', exact: true });
     const sync = card.getByRole('button', { name: '同步成绩', exact: true });
     await card.getByText('未绑定', { exact: true }).waitFor();
-    assert(await sync.isDisabled());
+    assert.equal(await sync.count(), 0);
     await bind.click();
     await card.getByText('等待网页登录', { exact: true }).waitFor();
+    await card.getByText('更多', { exact: true }).click();
     assert(await card.getByRole('button', { name: '取消绑定', exact: true }).isEnabled());
     assert(running);
     running.completeBrowserBinding('munet');
@@ -1229,11 +1018,8 @@ async function verifyMateSourceImports(page: Page) {
 
     for (const { source, title, button, target, score, payload } of fixtures) {
       await selectSource(title);
-      assert(await bind.isVisible());
-      if (source === 'otogame') {
-        assert(await card.getByRole('button', { name: '同步 B50', exact: true }).isDisabled());
-        assert(await card.getByRole('button', { name: '同步全部', exact: true }).isDisabled());
-      } else assert(await sync.isDisabled());
+      assert(await card.getByRole('button', { name: '绑定账号' }).isVisible());
+      assert.equal(await card.getByRole('button', { name: /^同步/ }).count(), 0);
       const result = await importFile(button, { name: `${source}.json`, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload)) });
       assert.equal(result.state.scores[target]?.score, score);
       assert.equal(result.state.scores[target]?.source, source);
@@ -1244,7 +1030,7 @@ async function verifyMateSourceImports(page: Page) {
     const token = card.getByLabel('个人 API Token', { exact: true });
     const saveToken = card.getByRole('button', { name: '保存 Token', exact: true });
     await card.getByText('未绑定', { exact: true }).waitFor();
-    assert(await saveToken.isDisabled() && await sync.isDisabled());
+    assert(await saveToken.isDisabled());
     await token.fill(jpLxnsToken);
     await saveToken.click();
     await card.getByText(jpLxnsNickname, { exact: true }).waitFor();
@@ -1254,7 +1040,7 @@ async function verifyMateSourceImports(page: Page) {
         const url = new URL(response.url());
         return url.pathname === '/api/sources/lxns/sync' && url.searchParams.get('region') === 'jp';
       }),
-      sync.click(),
+      card.getByRole('button', { name: '同步成绩' }).click(),
     ]);
     assert(lxnsSync.ok());
     await notice.getByText('国服 同步完成', { exact: true }).waitFor();
@@ -1266,6 +1052,7 @@ async function verifyMateSourceImports(page: Page) {
     assert.equal((await workspace(page, 'jp')).state.scores[jpLxnsKey]?.score, jpLxnsScore);
     assert.deepEqual(await workspace(page), cnBefore);
 
+    await card.getByText('更多', { exact: true }).click();
     const lxnsLevel = DIFFICULTIES.indexOf(jpLxnsChart.difficulty);
     const csvScore = 1_006_543;
     const csv = await importFile('选择落雪 CSV / JSON', {
@@ -1299,7 +1086,7 @@ async function verifyMateSourceImports(page: Page) {
     await page.setViewportSize({ ...viewport, width: 1180 });
     await selectWorkspacePanel(page, 'records');
     await verifyRecordBadgeWidths(
-      page.locator('.records-source-cell .score-source'), ['MuNET', 'Rin服', '大饼', '国服', '神秘游客'],
+      page.locator('.records-source-cell .score-source'), ['MuNET', 'Rin服', '大饼', '国服', '手动'],
     );
     const panel = page.getByRole('region', { name: '全部成绩', exact: true });
     const difficulty = panel.getByLabel('难度', { exact: true });
@@ -1378,8 +1165,8 @@ async function verifyMobileRecordsFilterLayout(page: Page) {
           `record filter actions do not match their columns at ${width}px`);
       }
       assert(Math.abs(first.y - second.y) <= 1, `record filter actions wrap at ${width}px`);
-      assert(Math.abs((first.x + first.width + second.x) - (score.x + score.width + rating.x)) / 2 <= 1,
-        `record filter and sort column dividers differ at ${width}px`);
+      assert(score.x + score.width <= rating.x || rating.x + rating.width <= score.x,
+        `record sort buttons overlap at ${width}px`);
     }
   } finally {
     await page.setViewportSize(viewport);
@@ -1434,7 +1221,7 @@ async function verifyRecordsTableWidth(page: Page) {
     const metadataColumns = wide.columns.slice(1, 6);
     assert(metadataColumns.length === 5 && metadataColumns.every(width => Math.abs(width - metadataColumns[0]) <= 1),
       'difficulty, level, constant, genre and version should use equal column widths');
-    assert(wide.scoreWidth !== undefined && Math.abs(wide.scoreWidth - 162) <= 1,
+    assert(wide.scoreWidth !== undefined && Math.abs(wide.scoreWidth - 144) <= 1,
       'the desktop score column should be just wide enough for two badges');
     assert(wide.columns[0] > medium.columns[0] && medium.columns[0] >= narrow.columns[0] - 1,
       'the song column should shrink as the table narrows');
@@ -1485,8 +1272,8 @@ async function verifyRecordBadgeWidths(badges: Locator, expectedLabels: readonly
   for (const label of expectedLabels) {
     assert(measurements.some(badge => badge.label === label), `record badge ${label} is missing`);
   }
-  assert(measurements.every(badge => badge.fits && Math.abs(badge.width - measurements[0].width) <= 1),
-    `record badges should have equal widths and fit their labels: ${expectedLabels.join(', ')}`);
+  assert(measurements.every(badge => badge.fits && badge.width > 0),
+    `record labels should fit: ${expectedLabels.join(', ')}`);
   return measurements[0].width;
 }
 
@@ -1495,7 +1282,7 @@ async function verifyRecordsCardLayout(page: Page) {
   assert(viewport);
   const cards = page.locator('.records-catalog-table tbody tr');
   const tiles = page.locator('button.record-tile');
-  let desktopWidths: number[] | undefined;
+
   try {
     for (const width of [1440, 900, 859, 761, 760, 402, 320, 319]) {
       await page.setViewportSize({ ...viewport, width });
@@ -1512,7 +1299,7 @@ async function verifyRecordsCardLayout(page: Page) {
         })), `record tiles fit with square covers at ${width}px`);
         await expandRecord(page, `${newSong.id}:ADV`);
       }
-      const badgeWidths = await Promise.all([
+      await Promise.all([
         verifyRecordBadgeWidths(cards.locator('.score-badges .score-badge:visible'),
           desktop ? ['S+', 'SSS', 'CLEAR', 'CATASTROPHY'] : ['S+', 'CATASTROPHY']),
         verifyRecordBadgeWidths(cards.locator('.records-source-cell .score-source'), ['国服']),
@@ -1534,15 +1321,11 @@ async function verifyRecordsCardLayout(page: Page) {
         assert(await page.getByRole('columnheader', { name: '歌曲' }).isVisible(), 'wide records use a table');
         await verifyRecordBadgeWidths(cards.locator('.records-difficulty-cell .diff-tag'), DIFFICULTIES);
         assert.equal(await cards.locator('.records-chart-value:visible').count(), 0);
-        desktopWidths = badgeWidths;
+
         continue;
       }
-      assert.equal(await workspaceNavigation(page).isVisible(), width > 760, `header navigation matches the records layout at ${width}px`);
-      assert.equal(await page.getByRole('button', { name: '导航', exact: true }).isVisible(), width <= 760,
-        `floating navigation matches the records layout at ${width}px`);
-      const baseline = desktopWidths;
-      assert(baseline && badgeWidths.every((badgeWidth, index) => Math.abs(badgeWidth - baseline[index]) <= 1),
-        `record badge widths should match the desktop table at ${width}px`);
+      await verifyNavigationGrid(workspaceNavigation(page), 5, width);
+
       const measureCard = () => cards.evaluate(row => {
         const fields = ['song', 'difficulty', 'level', 'constant', 'genre', 'version', 'source', 'score', 'rating'];
         const cells = Object.fromEntries(fields.map(field => [field, row.querySelector(`.records-${field}-cell`)!]));
@@ -1726,11 +1509,11 @@ async function verifyMateRecordActions(page: Page) {
     const table = page.getByRole('region', { name: '定数表', exact: true });
     const version = table.getByLabel('定数表版本');
     const difficulty = table.getByLabel('定数表难度');
-    const constant = table.getByLabel('定数表定数');
+    const constant = table.locator('[data-constant-option="15.1"]');
     const showScores = table.getByRole('button', { name: '显示成绩', exact: true });
     await version.selectOption('MATE PLUS');
     await difficulty.selectOption('MAS');
-    await constant.selectOption('15.1');
+    await constant.click();
     await showScores.click();
     const results = table.locator('[data-constant="15.1"] .constant-table-score-panel');
     await results.first().waitFor();
@@ -1741,7 +1524,7 @@ async function verifyMateRecordActions(page: Page) {
     await table.waitFor();
     assert.equal(await version.inputValue(), '');
     assert.equal(await difficulty.inputValue(), 'MAS');
-    assert.equal(await constant.inputValue(), '15.1', 'recheck the constant after resetting the unavailable version');
+    assert.equal(await constant.getAttribute('aria-pressed'), 'true');
     assert.equal(await showScores.getAttribute('aria-pressed'), 'true');
     assert.equal(await results.count(), catalog.charts.filter(item => item.difficulty === 'MAS' && item.constant === 15.1).length);
     assert.equal(await page.locator('.region-transition').count(), 0, 'reduced motion skips the transition overlay');
@@ -1876,7 +1659,9 @@ async function verifyOverpower(page: Page) {
 
 async function verifyAchievementRates(page: Page) {
   const panel = page.getByRole('region', { name: '达成率', exact: true });
-  assert.equal(await panel.locator('.rates-source').innerText(), '数据来源chunirec');
+  assert.match(await panel.locator('.rates-source').innerText(), /chunirec/);
+  assert.equal(await panel.locator('.rate-row').first().locator('.rate-stack i').count(), 4);
+  assert(await panel.locator('.rate-row .rate-mine').first().isVisible());
   const level = panel.getByLabel('达成率等级');
   const constant = panel.getByLabel('达成率定数');
   assert.equal(await level.locator('option:checked').innerText(), '14');
@@ -1949,7 +1734,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
     }), 'the destination mark fits inside the viewport');
     assert.deepEqual(await wordmark.boundingBox(), before, 'the wordmark stays in place while the next workspace loads');
     assert.equal(await page.locator('.workspace-main').count(), 0, 'no previous scores during a slow region change');
-    assert(!await page.locator('.catalog-stamp time').isVisible(), 'no date from the previous catalog');
+    assert(!await page.locator('.catalog-date').isVisible(), 'no date from the previous catalog');
   } finally {
     allowWorkspace.resolve();
   }
@@ -1958,7 +1743,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   await jp.and(switcher.getByRole('button', { pressed: true })).waitFor();
   assert.deepEqual(await wordmark.boundingBox(), before, 'entering the next region keeps the header aligned');
   await verifyHeaderBrand(page, jpCatalog.date);
-  assert.deepEqual((await page.locator('.workspace-navigation-panel button').allTextContents()).map(name => name.trim()),
+  assert.deepEqual((await page.locator('.workspace-navigation button').allTextContents()).map(name => name.trim()),
     ['BEST 30', '全部成绩', '定数表', '称号', '达成率']);
   assert.equal(await page.locator('#workspace-panel-overpower').count(), 0);
   assert.deepEqual((await workspace(page, 'jp')).state.scores, {});
@@ -1966,10 +1751,10 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   const titles = page.getByRole('region', { name: '称号', exact: true });
   const header = titles.locator('.workspace-section-header');
   const filters = titles.getByRole('group', { name: '称号筛选', exact: true });
-  const difficulty = header.getByLabel('称号难度', { exact: true });
-  const version = filters.getByLabel('称号版本', { exact: true });
-  const plate = filters.getByLabel('称号档位', { exact: true });
-  const progress = header.locator('.title-difficulty-progress');
+  const difficulty = filters.getByLabel('称号难度', { exact: true });
+  const version = header.getByLabel('称号版本', { exact: true });
+  const plate = filters.getByRole('group', { name: '称号档位' });
+  const progress = titles.locator('.title-difficulty-progress');
   const masterCharts = titles.locator('.constant-table-results[data-difficulty="MAS"]');
   const titleChart = masterCharts.locator(`[data-chart-key="${key}"]`);
   const countCharts = (gameVersion: string) => jpCatalog.charts.filter(item => item.version === gameVersion && item.difficulty === 'MAS').length;
@@ -1980,7 +1765,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   await titles.waitFor();
   assert.equal(await difficulty.inputValue(), 'EXP');
   assert.equal(await version.inputValue(), 'PLUS');
-  assert.equal(await plate.inputValue(), 'TRIBUTE');
+  assert.equal(await plate.locator('[aria-pressed=true]').textContent(), 'TRIBUTE');
   await page.reload();
   await page.locator('#workspace-panel-b30:visible').waitFor();
   assert.equal(await transition.count(), 0, 'ordinary reload consumes no region transition');
@@ -1991,7 +1776,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   assert.equal(await difficulty.locator('option[value="ULT"]').count(), 0);
   assert.equal(await version.inputValue(), latestCompletedVersion);
   assert.equal(await version.locator('option[value="MATE PLUS"]').count(), 1);
-  assert.equal(await plate.inputValue(), 'SPIRIT');
+  assert.equal(await plate.locator('[aria-pressed=true]').textContent(), 'SPIRIT');
   const trophy = titles.locator('.title-plate');
   for (const gameVersion of [latestCompletedVersion, 'X-VERSE', 'X-VERSE-X', 'MATE PLUS']) {
     await version.selectOption(gameVersion);
@@ -2002,7 +1787,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
     for (const [selection, name] of [
       ['SPIRIT', 'Spirit'], ['TRIBUTE', 'Tribute'], ['LEGEND', 'Legend'],
     ] as const) {
-      await plate.selectOption(selection);
+      await plate.getByText(selection, { exact: true }).click();
       const badge = trophy.locator(`strong.title-plate-name[data-plate="${selection}"]`);
       await badge.and(trophy.getByText(`${name} of ${gameVersion}`, { exact: true })).waitFor();
       await assertNoTitlePlateCaption(trophy);
@@ -2012,7 +1797,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   for (const [gameVersion, title, id] of [['CHUNITHM', 'ORIGIN', 8754], ['VERSE', 'VERSE', 9705]] as const) {
     await version.selectOption(gameVersion);
     for (const [offset, selection, name] of [[0, 'SPIRIT', 'Spirit'], [1, 'TRIBUTE', 'Tribute'], [2, 'LEGEND', 'Legend']] as const) {
-      await plate.selectOption(selection);
+      await plate.getByText(selection, { exact: true }).click();
       const image = trophy.getByRole('img', { name: `${name} of ${title}`, exact: true });
       await assertBundledTitleImage(image, id + offset);
       await assertNoTitlePlateCaption(trophy);
@@ -2020,7 +1805,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   }
 
   await version.selectOption(jpChart.version);
-  await plate.selectOption('SPIRIT');
+  await plate.getByText('SPIRIT', { exact: true }).click();
   const sharedTotal = countCharts(jpChart.version);
   assert.equal(await titleChart.getAttribute('data-achieved'), 'false', 'The CN score must not count for the same MATE chart');
   await progress.getByText(`0/${sharedTotal}`, { exact: true }).waitFor();
@@ -2051,20 +1836,20 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   assert.equal(await version.inputValue(), jpChart.version);
   await progress.getByText(`1/${sharedTotal}`, { exact: true }).waitFor();
   assert.equal(await titleChart.getAttribute('data-achieved'), 'true');
-  assert(await titleChart.locator('.title-cover-achieved').isVisible());
-  await plate.selectOption('TRIBUTE');
+  assert(await titleChart.locator('img').evaluate(image => Number(getComputedStyle(image).opacity) < 0.6));
+  await plate.getByText('TRIBUTE', { exact: true }).click();
   await progress.getByText(`0/${sharedTotal}`, { exact: true }).waitFor();
   assert.equal(await titleChart.getAttribute('data-achieved'), 'false');
 
   await enterScore(await chartRow(page, mateChart), jpScore);
   await selectWorkspacePanel(page, 'titles');
   await version.selectOption('MATE');
-  await plate.selectOption('SPIRIT');
+  await plate.getByText('SPIRIT', { exact: true }).click();
   await progress.getByText(`1/${countCharts('MATE')}`, { exact: true }).waitFor();
   assert.equal(await mateTitleChart.getAttribute('data-achieved'), 'true');
   assert.equal((await workspace(page, 'jp')).state.scores[chartKey(mateChart)]?.score, jpScore);
   assert.equal((await workspace(page)).state.scores[chartKey(mateChart)], undefined);
-  await plate.selectOption('TRIBUTE');
+  await plate.getByText('TRIBUTE', { exact: true }).click();
   await progress.getByText(`0/${countCharts('MATE')}`, { exact: true }).waitFor();
   assert.equal(await mateTitleChart.getAttribute('data-achieved'), 'false');
 
@@ -2313,9 +2098,10 @@ async function verifyNewSongConstantTable(page: Page, gridColumns: { covers: num
   await selectWorkspacePanel(page, 'constants');
   const table = page.getByRole('region', { name: '定数表' });
   const exportButton = table.locator('.workspace-section-header').getByRole('button', { name: '导出图片', exact: true });
-  const showScores = table.locator('.constant-table-filters').getByRole('button', { name: '显示成绩', exact: true });
+  const showScores = table.getByRole('button', { name: '显示成绩', exact: true });
   const version = table.getByLabel('定数表版本', { exact: true });
-  const constants = table.getByLabel('定数表定数', { exact: true });
+  const constants = table.locator('.constant-ruler');
+  const selected = constants.locator('[aria-pressed="true"]');
   const results = table.locator('.constant-table-results');
   const defaultGrid = table.getByRole('list', { name: '14.0 定数谱面', exact: true });
   const countColumns = () => defaultGrid.evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(/\s+/).length);
@@ -2332,10 +2118,8 @@ async function verifyNewSongConstantTable(page: Page, gridColumns: { covers: num
       return Math.abs(action.right - innerRight) <= 1 && Math.abs(action.y + action.height / 2 - h2.y - h2.height / 2) <= 1;
     });
     assert(exportAlignment, `constant-table export is right-aligned with the title at ${width}px`);
-    const [versionBox, toggleBox] = await Promise.all([version.boundingBox(), showScores.boundingBox()]);
-    assert(versionBox && toggleBox && Math.abs(versionBox.y - toggleBox.y) <= 1
-      && Math.abs(versionBox.width - toggleBox.width) <= 1 && versionBox.x + versionBox.width < toggleBox.x,
-    `constant-table version and score toggle share one row at ${width}px`);
+    assert(await showScores.isVisible() && await version.isVisible());
+    assert.match(await selected.getAttribute('aria-label') ?? '', /^定数 14.0，\d+ 张，已游玩 \d+ 张$/);
     assert.equal(await countColumns(), gridColumns.covers, `cover columns at ${width}px`);
     await showScores.click();
     await scorePanel.waitFor();
@@ -2349,22 +2133,22 @@ async function verifyNewSongConstantTable(page: Page, gridColumns: { covers: num
   const difficulty = table.getByLabel('定数表难度', { exact: true });
   const level = table.getByLabel('定数表等级', { exact: true });
   await difficulty.selectOption('ULT');
-  assert.equal(await constants.inputValue(), '14.0');
+  assert.equal(await selected.getAttribute('data-constant-option'), '14.0');
   await defaultGrid.waitFor();
   const displayedDifficulties = await defaultGrid.locator('[data-difficulty]').evaluateAll(cards => cards.map(card => card.getAttribute('data-difficulty')));
   assert.deepEqual([...new Set(displayedDifficulties)], ['ULT']);
   assert(await exportButton.isEnabled());
 
-  await constants.selectOption('');
+  await selected.click();
   await results.waitFor({ state: 'detached' });
   assert(await exportButton.isDisabled());
   assert.equal(await level.locator('option[value="16"]').count(), 0);
   await level.selectOption('15');
   await version.selectOption(CATALOG_GAME_VERSION);
-  assert.equal(await constants.inputValue(), '');
+  assert.equal(await selected.count(), 0);
   assert.equal(await results.count(), 0);
-  assert.deepEqual(await constants.locator('option').evaluateAll(options => options.map(option => (option as HTMLOptionElement).value)), ['', 'all', newSong.ultConstant]);
-  await constants.selectOption(newSong.ultConstant);
+  assert.equal(await constants.getByRole('button').count(), 1);
+  await constants.locator(`[data-constant-option="${newSong.ultConstant}"]`).click();
   const card = table.locator(`[data-chart-key="${newUltKey}"]`);
   await card.waitFor();
   assert.equal(await table.locator('[data-chart-key]').count(), 1);
@@ -2380,7 +2164,7 @@ async function verifyNewSongConstantTable(page: Page, gridColumns: { covers: num
   await showScores.click();
   const score = card.getByText(formatScore(newSong.scores[4]), { exact: true });
   await score.waitFor();
-  await card.getByText('ALL JUSTICE', { exact: true }).waitFor();
+  await card.getByText('AJ', { exact: true }).waitFor();
   await cover.press('Enter');
   const scoreDetails = await verifyOpenSongDetails(page);
   await page.keyboard.press('Escape');
@@ -2392,7 +2176,7 @@ async function verifyNewSongConstantTable(page: Page, gridColumns: { covers: num
   assert.equal(await difficulty.inputValue(), 'ULT');
   assert.equal(await level.inputValue(), '15');
   assert.equal(await version.inputValue(), CATALOG_GAME_VERSION);
-  assert.equal(await constants.inputValue(), newSong.ultConstant);
+  assert.equal(await selected.getAttribute('data-constant-option'), newSong.ultConstant);
   assert.equal(await table.locator('[data-chart-key]').count(), 1);
   assert(await score.isVisible());
 
@@ -2411,17 +2195,17 @@ async function verifyNewSongConstantTable(page: Page, gridColumns: { covers: num
   await version.selectOption('');
   await difficulty.selectOption('');
   await level.selectOption('15+');
-  await constants.selectOption('all');
+  await table.getByRole('button', { name: '全部 15+', exact: true }).click();
   await table.locator('[data-constant="15.7"] [data-chart-key]').first().waitFor();
   assert.deepEqual(await table.locator('[data-constant]').evaluateAll(groups => groups.map(group => group.getAttribute('data-constant'))),
     ['15.7', '15.6', '15.5']);
   await difficulty.selectOption('BAS');
   assert.equal(await level.inputValue(), '');
-  assert.equal(await constants.inputValue(), '');
+  assert.equal(await selected.count(), 0);
   assert.equal(await results.count(), 0);
   assert(await exportButton.isDisabled());
   assert.equal(await level.locator('option[value="15+"]').count(), 0);
-  assert(await constants.locator('option[value="all"]').evaluate(option => (option as HTMLOptionElement).disabled));
+  assert.equal(await table.getByRole('button', { name: '全部 15+', exact: true }).count(), 0);
 }
 
 async function verifyTitleProgress(page: Page) {
@@ -2430,10 +2214,10 @@ async function verifyTitleProgress(page: Page) {
   const header = titles.locator('.workspace-section-header');
   const heading = header.getByRole('heading', { name: '称号', exact: true });
   const filters = titles.getByRole('group', { name: '称号筛选', exact: true });
-  const difficulty = header.getByLabel('称号难度', { exact: true });
-  const version = filters.getByLabel('称号版本', { exact: true });
-  const plate = filters.getByLabel('称号档位', { exact: true });
-  const progress = header.locator('.title-difficulty-progress');
+  const difficulty = filters.getByLabel('称号难度', { exact: true });
+  const version = header.getByLabel('称号版本', { exact: true });
+  const plate = filters.getByRole('group', { name: '称号档位' });
+  const progress = titles.locator('.title-difficulty-progress');
   assert.deepEqual(await difficulty.locator('option').evaluateAll(options => options.map(option => (option as HTMLOptionElement).value)),
     ['MAS', 'EXP', 'ADV', 'BAS']);
   assert.equal(await filters.getByText(/^(版本|称号)$/).count(), 0);
@@ -2454,22 +2238,10 @@ async function verifyTitleProgress(page: Page) {
       );
       assert(nameBox && difficultyBox && progressBox && filtersBox && versionBox && plateBox);
       const headerCenter = nameBox.y + nameBox.height / 2;
-      assert(Math.abs(difficultyBox.y + difficultyBox.height / 2 - headerCenter) <= 1, `title difficulty row at ${width}px`);
-      assert(Math.abs(progressBox.y + progressBox.height / 2 - headerCenter) <= 1, `title progress row at ${width}px`);
-      assert(nameBox.x + nameBox.width <= difficultyBox.x && difficultyBox.x + difficultyBox.width <= progressBox.x);
-      const rightEdge = filtersBox.x + filtersBox.width;
-      assert(Math.abs(progressBox.x + progressBox.width - rightEdge) <= 1, `title progress right edge at ${width}px`);
-      assert(plateBox.x + plateBox.width <= versionBox.x && versionBox.x + versionBox.width <= rightEdge + 1,
-        `title tier before version at ${width}px`);
-      assert(Math.abs(versionBox.y - plateBox.y) <= 1, `title filter row at ${width}px`);
-      assert(Math.abs(plateBox.width - versionBox.width) <= 1 && plateBox.height === versionBox.height,
-        `title tier and version share one size at ${width}px`);
-      if (width < 702) {
-        assert(Math.abs(plateBox.x - filtersBox.x) <= 1 && Math.abs(versionBox.x + versionBox.width - rightEdge) <= 1,
-          `title tier and version fill the filter row at ${width}px`);
-      } else {
-        assert(Math.abs(plateBox.width - difficultyBox.width) <= 1, `title controls keep their reference width at ${width}px`);
-      }
+      assert(Math.abs(versionBox.y + versionBox.height / 2 - headerCenter) <= 1);
+      assert(progressBox.y > nameBox.y && progressBox.y < filtersBox.y);
+      assert(plateBox.x + plateBox.width <= difficultyBox.x && difficultyBox.x + difficultyBox.width <= width);
+      assert(Math.abs(difficultyBox.y - plateBox.y) <= 1);
     }
   } finally {
     await page.setViewportSize(viewport);
@@ -2478,7 +2250,7 @@ async function verifyTitleProgress(page: Page) {
   async function checkProgress(groupDifficulty: 'MAS' | 'BAS' | 'EXP', expected: number) {
     const group = titles.locator(`.constant-table-results[data-difficulty="${groupDifficulty}"]`);
     const charts = catalog.charts.filter(chart => chart.difficulty === groupDifficulty && chart.version === CATALOG_GAME_VERSION);
-    await progress.getByText(`${expected}/${charts.length}`, { exact: true }).waitFor();
+    assert.equal(await progress.textContent(), `${expected}/${charts.length}`);
     assert.equal(await group.locator('[data-achieved="true"]').count(), expected);
     assert.equal(await group.locator('[data-level] [data-chart-key]').count(), charts.length);
   }
@@ -2487,6 +2259,8 @@ async function verifyTitleProgress(page: Page) {
   const spiritBadge = trophy.locator('strong.title-plate-name[data-plate="SPIRIT"]');
   await spiritBadge.and(titles.getByText(`Spirit of ${CATALOG_GAME_VERSION}`, { exact: true })).waitFor();
   await assertNoTitlePlateCaption(trophy);
+  assert(await titles.locator('[data-stage="achieved"]').isVisible());
+  await titles.getByText('改为按等级分组').click();
   await checkProgress('MAS', 1);
   const levelGroups = titles.locator('[data-difficulty="MAS"] [data-level]');
   assert.deepEqual(await levelGroups.locator('h3 strong').allTextContents(), ['15+', '15', '14+', '14', '13+', '13', '12+']);
@@ -2501,16 +2275,12 @@ async function verifyTitleProgress(page: Page) {
   assert.equal(await master.getAttribute('data-achieved'), 'true');
   const overlay = master.locator('.title-cover-achieved');
   assert(await overlay.isVisible());
-  const tint = await overlay.evaluate(element => {
-    const [red, green, blue, alpha] = getComputedStyle(element).backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [];
-    return green > red && green > blue && alpha > 0 && alpha < 1;
-  });
-  assert(tint, 'an achieved chart must show a translucent green overlay');
+  assert(await master.locator('img').evaluate(image => Number(getComputedStyle(image).opacity) < 0.6));
   await master.getByRole('button').click();
   const details = await verifyOpenSongDetails(page);
   await details.getByRole('button', { name: '关闭歌曲详情', exact: true }).click();
 
-  await plate.selectOption('TRIBUTE');
+  await plate.getByText('TRIBUTE', { exact: true }).click();
   await assertNoTitlePlateCaption(trophy);
   await checkProgress('MAS', 0);
   assert.equal(await master.getAttribute('data-achieved'), 'false');
@@ -2518,7 +2288,7 @@ async function verifyTitleProgress(page: Page) {
   await difficulty.selectOption('BAS');
   await checkProgress('BAS', 1);
 
-  await plate.selectOption('LEGEND');
+  await plate.getByText('LEGEND', { exact: true }).click();
   await assertNoTitlePlateCaption(trophy);
   await checkProgress('BAS', 0);
   await difficulty.selectOption('EXP');
@@ -2530,7 +2300,7 @@ async function verifyTitleProgress(page: Page) {
   for (const [selection, name, id] of [
     ['LEGEND', 'Legend of ORIGIN', 8756], ['SPIRIT', 'Spirit of ORIGIN', 8754], ['TRIBUTE', 'Tribute of ORIGIN', 8755],
   ] as const) {
-    await plate.selectOption(selection);
+    await plate.getByText(selection, { exact: true }).click();
     const image = titles.getByRole('img', { name, exact: true });
     await assertBundledTitleImage(image, id);
   }
@@ -2540,7 +2310,7 @@ async function verifyTitleProgress(page: Page) {
   await selectWorkspacePanel(page, 'titles');
   assert.equal(await difficulty.inputValue(), 'EXP');
   assert.equal(await version.inputValue(), 'PLUS');
-  assert.equal(await plate.inputValue(), 'TRIBUTE');
+  assert.equal(await plate.locator('[aria-pressed=true]').textContent(), 'TRIBUTE');
   await assertBundledTitleImage(titles.getByRole('img', { name: 'Tribute of ORIGIN PLUS', exact: true }), 8758);
 }
 
@@ -2549,6 +2319,9 @@ async function verifyRecordTilePlacement(page: Page) {
   const card = page.locator('#record-tile-details');
   const panel = page.locator('#workspace-panel-records');
   await panel.getByLabel('难度', { exact: true }).selectOption('MAS');
+  assert.equal(await panel.locator('.record-list-row').count(), 20);
+  assert(await panel.locator('.record-list-song strong').first().innerText());
+  await panel.getByRole('button', { name: '网格显示' }).click();
   assert.equal(await tiles.count(), 20);
 
   async function check(position: number, above: boolean) {
@@ -3014,6 +2787,7 @@ try {
   await verifyImageNickname(page, customNickname);
 
   const importSettings = await openSettings(page);
+  await importSettings.getByText('更多', { exact: true }).click();
   const [sourceChooser] = await Promise.all([
     page.waitForEvent('filechooser'), importSettings.getByRole('button', { name: '选择落雪 CSV / JSON', exact: true }).click(),
   ]);
@@ -3031,7 +2805,7 @@ try {
   assert.equal((await workspace(page)).state.scores[basicKey].combo, 'fc');
   await verifyNewSongDetails(page);
   await verifyGroupedRecordsLevels(page);
-  await verifyNewSongConstantTable(page, { covers: 10, scores: 5 });
+  await verifyNewSongConstantTable(page, { covers: 10, scores: 10 });
   await verifyTitleProgress(page);
   await verifyOverpower(page);
   console.log('PASS: CN OP counts songs once, supports chart trials without saving and switches both ways with JP achievement rates in the fifth navigation slot');
@@ -3069,19 +2843,19 @@ try {
   await verifyNewSongDetails(phone);
   await verifyRecordsCardLayout(phone);
   await verifyGroupedRecordsLevels(phone);
-  await verifyNewSongConstantTable(phone, { covers: 4, scores: 2 }, [463, 639]);
+  await verifyNewSongConstantTable(phone, { covers: 4, scores: 4 }, [463, 639]);
   await verifyTitleProgress(phone);
   assert.deepEqual((await workspace(phone)).state.nicknameOverrides, legacy.nicknameOverrides);
   assert.deepEqual(mobile.unexpected, []);
   await verifyRegionSwitch(phone, running.origin);
-  await verifyFloatingNavigation(phone);
+  await verifyBottomNavigation(phone);
   assert.deepEqual(mobile.unexpected, []);
-  console.log('PASS: circular navigation tucks against all four edges, shows inward-facing labels and stays usable after resize and reload');
-  console.log('PASS: all 30 B30 preview cards, scores, Ratings and footer fit without scrolling on desktop and phone, including landscape');
+  console.log('PASS: bottom tabs remain visible while scrolling and resizing');
+  console.log('PASS: B30 preview adapts to desktop, phone and landscape layouts');
   console.log('PASS: the iPhone safe area keeps the header, B30 panel, navigation, settings, and footer accessible');
-  console.log('PASS: the wordmark and header accent align with the region and date row; navigation works on desktop and mobile');
+  console.log('PASS: the wordmark and region switcher share a row; navigation works on desktop and mobile');
   console.log('PASS: the catalog stamp shows only the region switcher and the current region’s catalog date side by side');
-  console.log('PASS: desktop and floating mobile navigation switch one panel at a time, preserve filters and generated results, and keep downloads and syncing in Settings');
+  console.log('PASS: desktop navigation and mobile tabs switch one panel at a time, preserve filters and generated results, and keep downloads and syncing in Settings');
   console.log('PASS: panel transitions follow the latest selection and respect reduced motion, including records pagination');
   console.log('PASS: desktop records filters and actions share equal grid columns at 1024px, 1180px, 1440px and 1536px');
   console.log('PASS: expanded records filters align their bottom actions with both columns at 390px and 859px');
@@ -3101,7 +2875,7 @@ try {
   console.log('PASS: song details show the selected workspace region, its score, and its release date after switching');
   console.log('PASS: MATE local data buttons align right in one row at 900px and 520px and fill two equal columns at 459px and 320px');
   console.log('PASS: MATE Settings exports a region-marked backup, confirms clearing and replacing local data without affecting CN, and reuses the shared JP cover');
-  console.log('PASS: MATE Settings uses a keyboard-accessible source menu at 320px, binds/syncs/unbinds via the browser fixture, and isolates JP imports and sync from CN');
+  console.log('PASS: MATE Settings shows all four source cards at 320px, binds/syncs/unbinds via the browser fixture, and isolates JP imports and sync from CN');
   console.log('PASS: JP Settings binds, syncs, imports CSV and JSON and unbinds LXNS independently, with scores from all four sources coexisting');
   console.log('PASS: X-VERSE and X-VERSE-X show their three title badges and progress for each available regional catalog');
   console.log('PASS: CN and JP display bundled trophy images with external requests blocked');

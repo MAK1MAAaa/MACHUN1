@@ -232,7 +232,7 @@ describe("records section", () => {
     expect(html).not.toContain("第 1 优先");
     expect(html).not.toContain("数字越小越优先");
     expect(html).not.toContain('aria-label="排序方式"');
-    const mobile = html.match(/<div class="records-mobile-sort"[\s\S]*?<\/div>/)?.[0] ?? "";
+    const mobile = html.match(/<div class="records-mobile-sort"[\s\S]*?(?=<div class="records-layout")/)?.[0] ?? "";
     expect(mobile).toContain('aria-label="成绩排序"');
     for (const label of ["分数", "Rating"]) expect(mobile).toContain(`aria-label="按${label}排序"`);
     expect(mobile.match(/<button\b/g)).toHaveLength(2);
@@ -275,9 +275,9 @@ describe("records section", () => {
       };
     });
     const html = renderRecords(records, "cn");
-    expect(html).toContain('data-tier="kiwami">17.0000</strong>');
-    expect(html).toContain('data-tier="rainbow">16.0000</strong>');
-    expect(html).toContain('data-tier="green">0.0000</strong>');
+    expect(html).toContain('class="rating-cell">17.0000</strong>');
+    expect(html).toContain('class="rating-cell">16.0000</strong>');
+    expect(html).toContain('class="rating-cell">0.0000</strong>');
     expect(html).toContain('data-label="Rating">—</td>');
   });
 
@@ -294,7 +294,7 @@ describe("records section", () => {
       expect(html).toContain(`data-label="${label}"`);
     }
     expect(html).toContain('class="records-score-value">1,009,000</span>');
-    expect(html).toContain('data-tier="rainbow">16.9000</strong>');
+    expect(html).toContain('class="rating-cell">16.9000</strong>');
     expect(html).toContain('title="评级 SSS+"');
     expect(html).toContain('score-combo-aj');
     expect(html).not.toContain('score-chain-');

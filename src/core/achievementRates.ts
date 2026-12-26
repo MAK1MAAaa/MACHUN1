@@ -1,6 +1,7 @@
-import type { CatalogChart } from "../types";
+import type { CatalogChart, SingleRating } from "../types";
 import { chartKey } from "./b30";
 import { rateCounts, type RateCounts } from "./chunirecSnapshot";
+import { SSS_PLUS_SCORE_MINIMUM, SSS_SCORE_MINIMUM } from "./rating";
 import { getChartLevel } from "./recordsView";
 
 export const RATE_DIFFICULTIES = ["EXP", "MAS", "ULT"] as const;
@@ -75,4 +76,27 @@ export function rankRateCharts(charts: readonly CatalogChart[], { metric, ascend
   const median = count ? (ratePercent(ranked[Math.floor((count - 1) / 2)].counts, metric)
     + ratePercent(ranked[Math.floor(count / 2)].counts, metric)) / 2 : null;
   return { rows: [...ranked, ...missing], count, median };
+}
+
+const METRIC_SCORES = { ssPlus: 1_005_000, sss: SSS_SCORE_MINIMUM, sssPlus: SSS_PLUS_SCORE_MINIMUM } as const;
+
+export type RateStanding = { state: "unplayed" } | { state: "achieved" } | { state: "missed"; gap: number | null };
+
+/** The player's own result against a community metric. AJ has no score gap to report. */
+export function rateStanding(record: SingleRating | undefined, metric: Metric): RateStanding {
+  if (!record) return { state: "unplayed" };
+  if (metric === "aj") {
+    return record.combo === "aj" || record.combo === "ajc" ? { state: "achieved" } : { state: "missed", gap: null };
+  }
+  const gap = METRIC_SCORES[metric] - record.score;
+  return gap <= 0 ? { state: "achieved" } : { state: "missed", gap };
+}
+
+/** Charts that at least half of the sampled players have cleared at this metric and the player has not. */
+export function majorityTargets(rows: readonly RateRow[], metric: Metric, scores: Readonly<Record<string, SingleRating>>) {
+  return rows.flatMap(({ chart, key, counts }) => {
+    const standing = rateStanding(scores[key], metric);
+    const percent = counts ? ratePercent(counts, metric) : 0;
+    return percent >= 50 && standing.state !== "achieved" ? [{ chart, key, percent, standing }] : [];
+  }).sort((left, right) => right.percent - left.percent);
 }

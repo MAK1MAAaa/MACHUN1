@@ -1,0 +1,57 @@
+.record-list { margin: 0; padding: 0; border-top: 1px solid var(--line); list-style: none; overflow-anchor: none; }
+.record-list > li { border-bottom: 1px solid var(--line); }
+/* Rows and the expanded panel reach the screen edges while their text keeps the page inset. */
+.record-list > [data-expanded] {
+  margin-inline: calc(-1 * var(--shell-gutter));
+  padding-inline: var(--shell-gutter);
+  background: var(--surface-solid);
+}
+.record-list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+}
+.record-list-row:active { scale: 1; }
+.record-list-cover { width: 50px; height: 50px; border-radius: 6px; }
+.record-list-cover::before { content: "—"; }
+.record-list-song { display: grid; flex: 1; gap: 4px; min-width: 0; }
+.record-list-song strong { overflow: hidden; font-size: 0.94rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+[data-expanded] .record-list-song strong { white-space: normal; overflow-wrap: anywhere; }
+.record-list-song > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
+.record-list-song b { font-weight: 700; }
+.record-list-score { color: var(--text); font: 500 0.8rem var(--font-numeric); letter-spacing: -0.03em; }
+.record-list .score-source { font-size: 0.75rem; }
+.record-list-result { display: grid; gap: 4px; justify-items: end; color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
+.record-list-result strong { color: var(--text); font: 700 1.03rem var(--font-numeric); letter-spacing: -0.04em; }
+
+.record-list-details { padding: 4px 0 14px; animation: reveal var(--motion-base) var(--ease-out); }
+.record-next-track { position: relative; height: 6px; margin: 4px 0 26px; border-radius: 3px; background: var(--bg-subtle); }
+.record-next-track i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--cyan); }
+.record-next-track span { position: absolute; top: 13px; translate: -50% 0; color: var(--muted); font-size: 0.72rem; }
+.record-next-track span::before { content: ""; position: absolute; top: -16px; left: 50%; width: 2px; height: 12px; translate: -50% 0; background: var(--text); }
+.record-next p { margin: 0 0 12px; font-size: 0.88rem; }
+.record-next b { font: 700 1em var(--font-numeric); letter-spacing: -0.03em; }
+.record-next-gain { color: var(--cyan); }
+.record-list-actions { display: flex; gap: 8px; }
+.record-list-actions button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.record-list-actions .delete { color: var(--danger); }
+.record-list-actions button:disabled { opacity: 0.45; }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_RATE_FILTERS, rankRateCharts, selectRateCharts } from "./achievementRates";
+import { DEFAULT_RATE_FILTERS, majorityTargets, rankRateCharts, rateStanding, selectRateCharts } from "./achievementRates";
 import { chartKey } from "./b30";
+import type { SingleRating } from "../types";
 import { bundledCnCatalog, bundledJpCatalog } from "./catalog";
 
 describe("达成率排行", () => {
@@ -35,5 +36,30 @@ describe("达成率排行", () => {
       expect(rows.map(row => row.rank)).toEqual([1, 2, undefined]);
       expect(rows[2].key).toBe("2999:ULT");
     }
+  });
+});
+
+describe("自己的成绩与达成率对照", () => {
+  const record = (score: number, combo?: SingleRating["combo"]): SingleRating => ({
+    id: "1", title: "1", difficulty: "MAS", constant: 14, score, rating: null, combo, source: "munet", updatedAt: "2026-12-26T00:00:00Z",
+  });
+
+  it("按所选指标给出分差，AJ 只看达成标记", () => {
+    expect(rateStanding(undefined, "sss")).toEqual({ state: "unplayed" });
+    expect(rateStanding(record(1_007_499), "sss")).toEqual({ state: "missed", gap: 1 });
+    expect(rateStanding(record(1_007_500), "sss")).toEqual({ state: "achieved" });
+    expect(rateStanding(record(1_007_500), "sssPlus")).toEqual({ state: "missed", gap: 1_500 });
+    expect(rateStanding(record(1_009_900), "aj")).toEqual({ state: "missed", gap: null });
+    expect(rateStanding(record(1_009_900, "ajc"), "aj")).toEqual({ state: "achieved" });
+  });
+
+  it("只推荐至少半数人达成且自己未达成的谱面，与排行升降序无关", () => {
+    const { charts, filters } = selectRateCharts(bundledJpCatalog, DEFAULT_RATE_FILTERS);
+    const { rows } = rankRateCharts(charts, { ...filters, ascending: true });
+    const all = majorityTargets(rows, "ssPlus", {});
+    expect(all.length).toBeGreaterThan(1);
+    expect(all.every((item, index) => item.percent >= 50 && (!index || item.percent <= all[index - 1].percent))).toBe(true);
+    const rest = majorityTargets(rows, "ssPlus", { [all[0].key]: record(1_005_000), [all[1].key]: record(1_004_000) });
+    expect(rest[0]).toMatchObject({ key: all[1].key, standing: { state: "missed", gap: 1_000 } });
   });
 });

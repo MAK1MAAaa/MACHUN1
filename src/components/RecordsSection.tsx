@@ -3,7 +3,7 @@ import { chartKey } from "../core/b30";
 import { catalog } from "../core/catalog";
 import { CONSTANT_TABLE_DIFFICULTY_COLORS } from "../core/constantTable";
 import { coverImageUrl } from "../core/coverUrls";
-import { formatScore, ratingTier } from "../core/rating";
+import { formatScore } from "../core/rating";
 import type { WorkspaceRegion } from "../core/regions";
 import { restoreRecordsFilters } from "../core/regionView";
 import { AJ_HIGH, AJ_LOW, TOLERANCE_DIFFICULTIES } from "../core/scoreTolerance";
@@ -23,6 +23,7 @@ import {
 } from "../core/recordsView";
 import { SCORE_SOURCE_LABELS } from "../core/sources";
 import { DIFFICULTIES, SCORE_SOURCES, type CatalogChart, type SingleRating } from "../types";
+import { RecordList } from "./RecordList";
 import { RecordsPagination } from "./RecordsPagination";
 import { ScoreBadges } from "./ScoreBadges";
 import { ScoreToleranceDialog } from "./ScoreToleranceDialog";
@@ -39,6 +40,19 @@ const wideTiles = typeof window !== "undefined" ? window.matchMedia("(min-width:
 function tileColumns() {
   return tileLayout?.matches ? (wideTiles?.matches ? 10 : 5) : 0;
 }
+
+const LAYOUT_KEY = "machun1-records-layout";
+type NarrowLayout = "list" | "grid";
+
+function savedLayout(): NarrowLayout {
+  try { return localStorage.getItem(LAYOUT_KEY) === "grid" ? "grid" : "list"; }
+  catch { return "list"; }
+}
+
+const LAYOUTS = [
+  { id: "list", label: "列表显示", icon: "M7 5h9M7 10h9M7 15h9M3.5 5h.01M3.5 10h.01M3.5 15h.01" },
+  { id: "grid", label: "网格显示", icon: "M4 4h5v5H4zM11 4h5v5h-5zM4 11h5v5H4zM11 11h5v5h-5z" },
+] as const;
 
 function watchTileLayout(update: () => void) {
   tileLayout?.addEventListener("change", update);
@@ -72,8 +86,7 @@ function RecordTile({ row: { chart, record }, showRating, expanded, onToggle }: 
       <span className="record-tile-difficulty" style={{ backgroundColor: CONSTANT_TABLE_DIFFICULTY_COLORS[chart.difficulty] }}>{chart.difficulty}</span>
       <RecordCoverImage chart={chart} />
     </span>
-    <strong key={metric} className={`record-tile-value${showRating ? " rating-cell" : ""}`}
-      data-tier={showRating && record?.rating != null ? ratingTier(record.rating) : undefined}>{value ?? "—"}</strong>
+    <strong key={metric} className={`record-tile-value${showRating ? " rating-cell" : ""}`}>{value ?? "—"}</strong>
   </button>;
 }
 
@@ -91,6 +104,7 @@ export interface RecordsSectionProps extends RegionViewProps<"records"> {
 
 export function RecordsSection({ region, scores, nicknameOverrides, scoreActions, onOpenSong, disabled, initialView, viewRef }: RecordsSectionProps) {
   const columns = useSyncExternalStore(watchTileLayout, tileColumns, () => 0);
+  const [layout, setLayout] = useState(savedLayout);
   const coverRevision = useContext(CoverRevisionContext);
   const [showTolerance, setShowTolerance] = useState(() => initialView?.showTolerance === true);
   const [calculator, setCalculator] = useState<CatalogChart>();
@@ -143,6 +157,13 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
     pageDirection.current = Math.sign(page - pagination.page);
     setSelection(null);
     setRequestedPage(page);
+  }
+
+  function changeLayout(next: NarrowLayout) {
+    setSelection(null);
+    setLayout(next);
+    try { localStorage.setItem(LAYOUT_KEY, next); }
+    catch { /* Keep the choice for the current page. */ }
   }
 
   function toggleTile(key: string, tile: HTMLButtonElement) {
@@ -294,9 +315,18 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
       </div> : <div className="records-mobile-sort" role="group" aria-label="成绩排序" data-sort={filters.sort}>
         {renderSortButton("score", "分数")}
         {renderSortButton("rating", "Rating")}
+        <div className="records-layout" role="group" aria-label="显示方式">
+          {LAYOUTS.map(({ id, label, icon }) => <button key={id} type="button" aria-label={label} title={label}
+            aria-pressed={layout === id} onClick={() => { if (layout !== id) changeLayout(id); }}>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d={icon} /></svg>
+          </button>)}
+        </div>
       </div>}
       <div className={showTolerance ? "records-tolerance-results" : "record-table-wrap"} ref={results}>
         {showTolerance ? <ScoreToleranceTable rows={pagination.rows} onOpen={setCalculator} />
+          : columns > 0 && layout === "list" && pagination.rows.length > 0
+          ? <RecordList rows={pagination.rows} selected={selection} showSource={region === "jp"} disabled={disabled} actions={actions}
+            onToggle={key => setSelection(selection === key ? null : key)} onOpenSong={onOpenSong} onTolerance={setCalculator} />
           : columns > 0 && pagination.rows.length > 0
           ? <div className="record-tiles" role="group" aria-label="成绩列表"
             style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
@@ -398,7 +428,7 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
               <td className="records-score-cell" data-label="分数">{record ? <><span className="records-score-value">{formatScore(record.score)}</span><ScoreBadges record={record} /></> : "—"}</td>
               <td className="records-rating-cell" data-label="Rating">
                 {record && record.rating !== null
-                  ? <strong className="rating-cell" data-tier={ratingTier(record.rating)}>{record.rating.toFixed(4)}</strong>
+                  ? <strong className="rating-cell">{record.rating.toFixed(4)}</strong>
                   : "—"}
               </td>
               {actions && <td className="records-actions-cell">

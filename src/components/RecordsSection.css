@@ -1,6 +1,6 @@
 .records-browser {
   --records-filter-gap: 10px;
-  --records-score-badge-width: 73px;
+  --records-score-badge-width: 64px;
   min-width: 0;
 }
 .records-tolerance-toggle {
@@ -13,7 +13,7 @@
   border: 0;
   border-radius: var(--radius-sm);
   color: var(--cyan);
-  background: var(--cyan-soft);
+  background: transparent;
   font-size: 0.83rem;
   font-weight: 800;
 }
@@ -207,15 +207,6 @@
   text-underline-offset: 3px;
 }
 .records-browser .diff-tag { margin-right: 0; }
-.records-browser .records-source-cell .score-source {
-  /* Four ideographs fit the longest source label, 神秘游客. */
-  width: calc(4ic + 18px);
-  max-width: 100%;
-  justify-content: center;
-  padding: 3px 8px;
-  letter-spacing: normal;
-}
-
 .records-column-sort {
   display: inline-flex;
   align-items: center;
@@ -282,7 +273,6 @@
   border: 1px solid var(--line-soft);
   border-radius: 13px;
   background: #ffffff;
-  box-shadow: var(--shadow-sm);
 }
 .records-page-controls button {
   display: grid;
@@ -346,14 +336,7 @@
   border: 0;
 }
 
-.records-browser .records-score-cell .score-badges { margin-top: 5px; }
-.records-browser .records-score-cell .score-badges .score-badge {
-  /* Fit CATASTROPHY without widening the score column. */
-  width: var(--records-score-badge-width);
-  flex: none;
-  justify-content: center;
-  padding-inline: 2px;
-}
+.records-browser .records-score-cell .score-badges { margin-top: 3px; }
 
 @media (width > 900px) {
   .records-browser .record-table {
@@ -384,10 +367,10 @@
     width: 100%;
     min-height: 44px;
     padding: 8px 12px;
-    border: 1px solid transparent;
+    border: 1px solid var(--line);
     border-radius: 10px;
-    background: var(--cyan-soft);
-    color: var(--cyan);
+    background: var(--surface-solid);
+    color: var(--text-secondary);
     font: inherit;
     font-size: 0.82rem;
     font-weight: 700;
@@ -451,53 +434,23 @@
     border: 0;
   }
   .records-browser .record-table thead { display: none; }
-  .records-browser .records-mobile-sort {
-    position: relative;
-    isolation: isolate;
-    gap: 0;
-    margin-top: 10px;
-    padding: 3px;
-    border-radius: 12px;
-    background: var(--surface-2);
-  }
-  .records-mobile-sort::before {
-    content: "";
-    position: absolute;
-    inset: 3px 50% 3px 3px;
-    z-index: -1;
-    border-radius: 9px;
-    background: var(--primary-fill);
-    box-shadow: 0 3px 8px #393fce30;
-    transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
-  }
-  .records-mobile-sort[data-sort^="rating-"]::before { transform: translateX(100%); }
-  .records-browser .records-mobile-sort .records-column-sort {
-    justify-content: center;
-    gap: 8px;
-    margin-left: 0;
-    min-width: 0;
+  .records-browser .records-mobile-sort { display: flex; gap: 8px; margin-top: 10px; }
+  .records-browser .records-mobile-sort .records-column-sort,
+  .records-layout button {
     min-height: 44px;
-    padding: 8px 6px;
-    border: 0;
-    border-radius: 9px;
-    background: transparent;
-    color: var(--muted);
-    font-size: 0.84rem;
-    font-weight: 700;
-    transition: color 100ms ease 50ms, scale var(--motion-fast);
+    margin: 0;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface-solid);
+    color: var(--text-secondary);
   }
-  .records-mobile-sort .records-column-sort svg {
-    width: 16px;
-    height: 16px;
-    transition: opacity var(--motion-fast), margin 230ms var(--ease-out), scale 230ms var(--ease-out);
-  }
-  .records-mobile-sort .records-column-sort svg:not([data-direction]) {
-    opacity: 0;
-    margin-inline-start: -24px;
-    scale: 0.65;
-  }
-  .records-browser .records-mobile-sort .records-column-sort[aria-pressed="true"] { color: white; }
-  .records-mobile-sort .records-column-sort:active { scale: 0.96; }
+  .records-browser .records-mobile-sort .records-column-sort { gap: 6px; padding: 0 14px; font-size: 0.82rem; font-weight: 600; }
+  .records-mobile-sort .records-column-sort svg:not([data-direction]) { display: none; }
+  .records-browser .records-mobile-sort .records-column-sort[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: #fff; font-weight: 700; }
+  .records-layout { display: flex; gap: 6px; margin-inline-start: auto; }
+  .records-layout button { display: grid; place-items: center; width: 44px; padding: 0; }
+  .records-layout button[aria-pressed="true"] { border-color: transparent; background: var(--bg-subtle); color: var(--cyan); }
+  .records-layout svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .records-browser .record-table-wrap { margin-top: 12px; }
   .record-tiles {
     display: grid;
@@ -594,8 +547,7 @@
     padding: 12px;
     border: 1px solid var(--line-soft);
     border-radius: 14px;
-    background: linear-gradient(130deg, #f5f7ff, white 48%);
-    box-shadow: var(--shadow-sm);
+    background: var(--surface-solid);
   }
   .records-browser .record-table tbody td {
     display: block;

@@ -10,7 +10,7 @@ export type TitlePlate = (typeof TITLE_PLATES)[number];
 export const TITLE_DIFFICULTIES = ["MAS", "EXP", "ADV", "BAS"] as const;
 export type TitleDifficulty = (typeof TITLE_DIFFICULTIES)[number];
 
-interface TitleChartProgress {
+export interface TitleChartProgress {
   chart: CatalogChart;
   achieved: boolean;
 }
@@ -22,6 +22,32 @@ function meetsTitleRequirement(record: SingleRating | undefined, plate: TitlePla
     case "TRIBUTE": return record.score >= SSS_SCORE_MINIMUM;
     case "LEGEND": return record.combo === "aj" || record.combo === "ajc";
   }
+}
+
+const PLATE_SCORES = { SPIRIT: S_SCORE_MINIMUM, TRIBUTE: SSS_SCORE_MINIMUM } as const;
+
+/** Points left before the plate's score requirement. LEGEND depends on All Justice, not on a score. */
+export function titleScoreGap(record: SingleRating, plate: TitlePlate): number | null {
+  return plate === "LEGEND" ? null : Math.max(0, PLATE_SCORES[plate] - record.score);
+}
+
+/** Splits a difficulty by how close each chart is to the plate, closest first. */
+export function groupTitleChartsByDistance(entries: readonly TitleChartProgress[], scores: Readonly<Record<string, SingleRating>>) {
+  const near: (TitleChartProgress & { record: SingleRating })[] = [];
+  const unplayed: TitleChartProgress[] = [];
+  const achieved: TitleChartProgress[] = [];
+  for (const entry of entries) {
+    const record = scores[chartKey(entry.chart)];
+    if (entry.achieved) achieved.push(entry);
+    else if (record) near.push({ ...entry, record });
+    else unplayed.push(entry);
+  }
+  const constant = ({ chart }: TitleChartProgress) => chart.constant ?? 0;
+  return {
+    near: near.sort((left, right) => right.record.score - left.record.score || constant(left) - constant(right)),
+    unplayed: unplayed.sort((left, right) => constant(left) - constant(right)),
+    achieved: achieved.sort((left, right) => constant(right) - constant(left)),
+  };
 }
 
 export function buildTitleProgress(

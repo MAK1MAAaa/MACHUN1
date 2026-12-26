@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogChart, SingleRating } from "../types";
 import { chartKey } from "./b30";
-import { buildTitleProgress, groupTitleChartsByLevel } from "./titleProgress";
+import { buildTitleProgress, groupTitleChartsByDistance, groupTitleChartsByLevel, titleScoreGap } from "./titleProgress";
 
 function chart(id: string, difficulty: CatalogChart["difficulty"], version = "X-VERSE"): CatalogChart {
   return {
@@ -81,5 +81,18 @@ describe("title progress", () => {
       ["15+", ["90004"], 0], ["15", ["90003", "90002", "90010", "90005"], 1],
       ["14+", ["90006"], 0], ["9+", ["90007"], 0], [null, ["90008"], 0],
     ]);
+  });
+});
+
+describe("title distance", () => {
+  it("puts the closest played chart first and separates unplayed and achieved charts", () => {
+    const charts = ["1", "2", "3", "4"].map(id => chart(id, "MAS"));
+    const scores = scoreMap(record(charts[0], 1_000_000), record(charts[1], 1_007_400), record(charts[3], 1_008_000));
+    const [group] = buildTitleProgress(charts, scores, "X-VERSE", "TRIBUTE").groups;
+    const { near, unplayed, achieved } = groupTitleChartsByDistance(group.entries, scores);
+    expect(near.map(entry => [entry.chart.id, titleScoreGap(entry.record, "TRIBUTE")])).toEqual([["2", 100], ["1", 7_500]]);
+    expect(unplayed.map(entry => entry.chart.id)).toEqual(["3"]);
+    expect(achieved.map(entry => entry.chart.id)).toEqual(["4"]);
+    expect(titleScoreGap(near[0].record, "LEGEND")).toBeNull();
   });
 });

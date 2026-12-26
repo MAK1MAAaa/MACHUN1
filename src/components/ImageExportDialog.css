@@ -70,13 +70,13 @@
   background: var(--surface-hover);
 }
 .image-export-actions .primary {
-  background: linear-gradient(135deg, var(--cyan), #6366f1);
+  background: var(--primary-fill);
   border-color: transparent;
   color: #ffffff;
   box-shadow: var(--shadow-hover);
 }
 .image-export-actions .primary:hover {
-  background: linear-gradient(135deg, var(--cyan-hover), var(--cyan));
+  background: var(--cyan-hover);
   color: #ffffff;
 }
 .image-export-actions button:disabled { opacity: 0.55; cursor: wait; }

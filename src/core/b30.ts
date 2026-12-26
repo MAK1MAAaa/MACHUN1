@@ -1,4 +1,5 @@
 import type { Difficulty, SingleRating } from "../types";
+import { calculateRating, SSS_PLUS_SCORE_MINIMUM, SSS_SCORE_MINIMUM } from "./rating";
 
 export const B30_SIZE = 30;
 
@@ -46,4 +47,28 @@ export function getB30Summary(scores: Iterable<SingleRating>): {
     count: b30.length,
     average: ratingSum / B30_SIZE,
   };
+}
+
+const GAIN_TARGETS = [1_000_000, 1_005_000, SSS_SCORE_MINIMUM, SSS_PLUS_SCORE_MINIMUM];
+const GAIN_MAX_GAP = 1_500;
+
+export interface RatingGain {
+  record: RankedScore;
+  target: number;
+  gap: number;
+  /** Increase of the BEST 30 average once the target is reached. */
+  gain: number;
+}
+
+/** Charts within reach of their next grade, ordered by how much they would raise the average. */
+export function getRatingGains(scores: Iterable<SingleRating>): RatingGain[] {
+  const ranked = rankScores(scores);
+  const floor = ranked[B30_SIZE - 1]?.rating ?? 0;
+  return ranked.flatMap((record, index) => {
+    const target = GAIN_TARGETS.find(score => score > record.score);
+    if (!target || target - record.score > GAIN_MAX_GAP) return [];
+    const replaced = index < B30_SIZE ? record.rating : floor;
+    const gain = (calculateRating(target, record.constant) - replaced) / B30_SIZE;
+    return gain > 0 ? [{ record, target, gap: target - record.score, gain }] : [];
+  }).sort((left, right) => right.gain - left.gain || left.gap - right.gap);
 }

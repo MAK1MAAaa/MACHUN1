@@ -85,3 +85,10 @@ export function scoreGrade(score: number): string {
   if (score >= 500_000) return "C";
   return "D";
 }
+
+const GRADE_MINIMUMS = [S_SCORE_MINIMUM, 990_000, 1_000_000, 1_005_000, SSS_SCORE_MINIMUM, SSS_PLUS_SCORE_MINIMUM];
+
+/** The next grade boundary from S upward, or undefined at SSS+. */
+export function nextGradeScore(score: number): number | undefined {
+  return GRADE_MINIMUMS.find(minimum => minimum > score);
+}

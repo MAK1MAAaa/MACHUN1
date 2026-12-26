@@ -17,7 +17,7 @@ import { mergeScoreAchievements, readScoreAchievements } from "./scoreAchievemen
 export type ExternalScoreSource = Exclude<ScoreSource, "manual">;
 
 export const SCORE_SOURCE_LABELS: Record<ScoreSource, string> = {
-  manual: "神秘游客",
+  manual: "手动",
   rin: "Rin服",
   otogame: "大饼",
   lxns: "国服",

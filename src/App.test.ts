@@ -20,7 +20,7 @@ describe("workspace layout", () => {
 
     expect(html).toContain('aria-controls="workspace-settings"');
     expect(settings).toContain('<h3 id="workspace-sources-title">成绩来源</h3>');
-    expect(settings.indexOf("导出昵称")).toBeGreaterThan(settings.indexOf("workspace-source-card"));
+    expect(settings.indexOf("导出昵称")).toBeGreaterThan(settings.indexOf("source-card"));
     expect(settings).toContain('<label for="workspace-export-nickname">导出昵称</label>');
     expect(settings).toMatch(/<input id="workspace-export-nickname"[^>]*placeholder="神秘游客"[^>]*value=""/);
     expect(settings).toMatch(/<button[^>]*disabled=""[^>]*>保存昵称<\/button>/);
@@ -73,7 +73,7 @@ describe("workspace B30 display", () => {
 
     expect(html).not.toContain("柱状分析");
     expect(html).toContain('aria-label="B30 分表预览"');
-    expect(html).toContain(`class="b30-rating" data-tier="${ratingTier(Number(expectedRating))}"><span>Rating</span><strong>${expectedRating}</strong>`);
+    expect(html).toMatch(new RegExp(`class="b30-rating" data-tier="${ratingTier(Number(expectedRating))}"[^>]*><span>平均 Rating</span><strong>${expectedRating}</strong>`));
     expect([...preview.matchAll(/data-rank="(\d+)"/g)].map(match => Number(match[1])))
       .toEqual(Array.from({ length: 30 }, (_, index) => index + 1));
     expect([...preview.matchAll(/class="b30-preview-rating rating-cell" data-tier="([^"]+)">([^<]+)/g)].map(match => match.slice(1)))

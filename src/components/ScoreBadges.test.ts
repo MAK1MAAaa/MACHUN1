@@ -8,13 +8,11 @@ import { ScoreBadges } from "./ScoreBadges";
 
 describe("score badge palette", () => {
   it.each([
-    [974_999, "AAA", "#f1f5f9"], [975_000, "S", "#f3e8ff"], [990_000, "S+", "#f3e8ff"],
-    [1_000_000, "SS", "#e0e7ff"], [1_005_000, "SS+", "#e0f2fe"],
-    [1_007_500, "SSS", "linear-gradient(110deg, #85dfff"], [1_009_000, "SSS+", "linear-gradient(110deg, #ffdf3d"],
-  ] as const)("uses the constant table palette for %i (%s)", (score, grade, background) => {
+    [974_999, "AAA"], [975_000, "S"], [1_005_000, "SS+"], [1_007_500, "SSS"], [1_009_000, "SSS+"],
+  ] as const)("shows %i as the plain label %s so only the average Rating is colored", (score, grade) => {
     const html = renderToStaticMarkup(createElement(ScoreBadges, { record: { score } }));
     expect(html).toContain(`>${grade}</span>`);
-    expect(html).toContain(`background:${background}`);
+    expect(html).not.toContain("style=");
   });
 
   it("uses the same Rating gradients for matching grades and lamps", () => {
@@ -35,8 +33,6 @@ describe("score badge palette", () => {
   it("distinguishes a perfect SSS+ and AJC independently with sparkles", () => {
     expect(scoreBadges({ score: 1_009_999, combo: "ajc" }).map(badge => !!badge.sparkles)).toEqual([false, true]);
     expect(scoreBadges({ score: 1_010_000, combo: "aj" }).map(badge => !!badge.sparkles)).toEqual([true, false]);
-    const html = renderToStaticMarkup(createElement(ScoreBadges, { record: { score: 1_010_000, combo: "ajc" } }));
-    expect(html.match(/data-sparkles="true"/g)).toHaveLength(2);
   });
 });
 

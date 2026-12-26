@@ -151,3 +151,20 @@ export function buildConstantTableGroups(
       || chartKey(left.chart).localeCompare(chartKey(right.chart))),
   }));
 }
+
+/** Chart totals for every constant the current filters can select. */
+export function countConstantCharts(
+  charts: readonly CatalogChart[],
+  scores: Readonly<Record<string, SingleRating>>,
+  filters: ConstantTableFilters,
+) {
+  const counts = new Map(getAvailableChartConstants(charts, filters).map(constant => [constant, { constant, total: 0, played: 0 }]));
+  for (const chart of charts) {
+    if (chart.constant === null || !matchesChartFilters(chart, filters)) continue;
+    const count = counts.get(chart.constant.toFixed(1));
+    if (!count) continue;
+    count.total++;
+    if (scores[chartKey(chart)]) count.played++;
+  }
+  return [...counts.values()].sort((left, right) => Number(left.constant) - Number(right.constant));
+}

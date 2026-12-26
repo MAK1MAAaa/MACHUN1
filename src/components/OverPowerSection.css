@@ -76,7 +76,7 @@
 .op-progress span {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(100deg, #345bed, #7148e7 60%, #0ea5e9);
+  background: var(--cyan);
   transition: width var(--motion-base) var(--ease-out);
 }
 .op-summary-meta b, .op-trial-result b {

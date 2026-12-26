@@ -8,9 +8,9 @@ import {
   useState,
 } from "react";
 import type { CatalogChart, SingleRating } from "./types";
-import { chartKey } from "./core/b30";
+import { chartKey, getRatingGains } from "./core/b30";
 import { createFullBackup, downloadFullBackup } from "./core/backup";
-import { CATALOG_VERSION, catalog, catalogByKey } from "./core/catalog";
+import { CATALOG_DATE, CATALOG_VERSION, catalog, catalogByKey } from "./core/catalog";
 import { createB30Export, createB30CandidatesExport, createAjB30Export, createB50Export, generateB30Png } from "./core/b30Export";
 import { createDownloadResource, type DownloadResource } from "./core/fileDelivery";
 import { ImageExportDialog } from "./components/ImageExportDialog";
@@ -129,6 +129,9 @@ function App({ initial, initialNotice }: AppProps) {
     [localState.scores],
   );
   const b30 = useMemo(() => createB30Export(records, catalogByKey, CATALOG_VERSION), [records]);
+  const gains = useMemo(() => getRatingGains(records).slice(0, 4).map(gain => ({
+    ...gain, coverUrl: catalogByKey.get(chartKey(gain.record))?.coverUrl ?? "",
+  })), [records]);
   const exportB30Image = async (mode: B30ImageMode) => {
     if (imageGeneration.current.running) return;
     imageGeneration.current.running = true;
@@ -272,7 +275,7 @@ function App({ initial, initialNotice }: AppProps) {
             selectPanel(panel);
           }} />
           <div className="site-header-settings">
-            <WorkspaceSettings region={workspaceRegion} covers={covers} sourceSync={sourceSync} onOpenChange={setSettingsOpen}
+            <WorkspaceSettings region={workspaceRegion} scores={localState.scores} covers={covers} sourceSync={sourceSync} onOpenChange={setSettingsOpen}
               exportNickname={{ value: workspace.snapshot.exportNickname, busy: dataActionsBusy, save: saveExportNickname }}
               onImportSource={(source, file) => { void handleSourceImport(source, file); }}
               dataActions={isChina ? undefined : {
@@ -301,10 +304,10 @@ function App({ initial, initialNotice }: AppProps) {
         {sourceSync.outcome && <SyncNotice key={sourceSync.outcome.source} outcome={sourceSync.outcome} onDismiss={sourceSync.dismissOutcome} />}
 
         <main className="workspace-main" data-direction={direction}>
-          <B30Section id={workspacePanelId("b30")} active={activePanel === "b30"} data={b30}
+          <B30Section id={workspacePanelId("b30")} active={activePanel === "b30"} data={b30} gains={gains}
             exporting={exportingImage} exportDisabled={imageExportDisabled}
             onExport={mode => { void exportB30Image(mode); }}
-            onOpenSong={slot => { setSelectedSong(catalogByKey.get(chartKey(slot)) ?? null); }} />
+            onOpenSong={chart => { setSelectedSong(catalogByKey.get(chartKey(chart)) ?? null); }} />
 
           <div id={workspacePanelId("records")} hidden={activePanel !== "records"}>
             <RecordsSection
@@ -338,13 +341,13 @@ function App({ initial, initialNotice }: AppProps) {
             {regionalPanelVisited && (isChina
               ? <OverPowerSection scores={localState.scores} nicknameOverrides={localState.nicknameOverrides} />
               : <Suspense fallback={<p role="status">正在读取达成率…</p>}>
-                <RatesSection onOpenSong={setSelectedSong} />
+                <RatesSection scores={localState.scores} onOpenSong={setSelectedSong} />
               </Suspense>)}
           </div>
         </main>
         <footer>
           <span>UNOFFICIAL FAN TOOL</span>
-          <p>{isChina ? "曲库和定数来自落雪，曲绘来自 OTOGE DB。" : "曲库数据来自 CHUNITHM 官方与 OTOGE DB。"}</p>
+          <p><span className="footer-date">曲库 {CATALOG_DATE.replaceAll("-", ".")}。</span>{isChina ? "曲库和定数来自落雪，曲绘来自 OTOGE DB。" : "曲库数据来自 CHUNITHM 官方与 OTOGE DB。"}</p>
         </footer>
       </div>
 
@@ -373,7 +376,7 @@ function App({ initial, initialNotice }: AppProps) {
           try {
             const result = await workspace.action({ type: scoreEntry.mode, key: chartKey(scoreEntry.chart), score: scoreEntry.score });
             setScoreEntry(null);
-            setNotice({ kind: "success", text: result.notice ?? "分数已保存，来源标记为神秘游客" });
+            setNotice({ kind: "success", text: result.notice ?? "分数已保存，来源标记为手动" });
           } catch (error) {
             setScoreEntryError(error instanceof Error ? error.message : "分数保存失败");
           }
