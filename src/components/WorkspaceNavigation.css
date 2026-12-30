@@ -1,275 +1,116 @@
-.workspace-navigation {
-  min-width: 0;
-}
-
 .workspace-navigation-panel {
-  padding: 5px;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  --nav-motion: 310ms cubic-bezier(0.26, 0.06, 0.19, 1);
+  --nav-expand: calc((var(--nav-letters) + 0.35) * 1em);
+  --nav-slot: calc((100% - var(--nav-expand)) / var(--nav-count));
+  min-width: 0;
+  height: var(--nav-height);
+  padding: 6px;
+  border-radius: 999px;
+  background: linear-gradient(175deg, #fff 24%, #fbfbfe);
+  box-shadow: inset 0 1px 1px #fff, 0 0 0 1px #2330590b, 0 2px 3px #26345616, 0 9px 18px -10px #25386340;
+  isolation: isolate;
+  font-size: 0.9375rem;
 }
 
 .workspace-navigation-panel ul {
-  display: grid;
-  grid-template-columns: repeat(var(--nav-count), minmax(0, 1fr));
-  gap: 4px;
+  position: relative;
+  display: flex;
+  height: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.workspace-navigation button {
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  border: 1px solid transparent;
-  font-size: 0.86rem;
-  font-weight: 800;
-  white-space: nowrap;
+/* The extra space moves from the old tab to the new one. The capsule follows
+   the same geometry, so neither the dock nor its neighbours need measuring. */
+.workspace-navigation-panel ul::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--nav-index) * var(--nav-slot));
+  width: calc(var(--nav-slot) + var(--nav-expand));
+  border-radius: 999px;
+  background: linear-gradient(115deg, #303039, #16161d 68%, #111117);
+  box-shadow: inset 0 1px 1px #ffffff29, inset 0 -1px 1px #08081633, 0 2px 4px #18182c18;
+  transition: left var(--nav-motion), width var(--nav-motion);
 }
+
+.workspace-navigation-panel li {
+  position: relative;
+  flex: 1 0 0px;
+  min-width: 0;
+  transition: flex-basis var(--nav-motion);
+}
+.workspace-navigation-panel .is-current { flex-basis: var(--nav-expand); }
 
 .workspace-navigation-panel button {
-  display: inline-flex;
+  display: flex;
+  justify-content: center;
+  align-items: center;
   width: 100%;
-  min-height: 40px;
-  padding: 6px;
-  border-radius: var(--radius-sm);
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
   background: transparent;
-  color: var(--text-secondary);
+  /* Ink reverses precisely where the moving capsule crosses an icon. */
+  color: white;
+  mix-blend-mode: difference;
+  --focus-color: #adada4;
+  white-space: nowrap;
+  line-height: 1.25;
+  font-weight: 750;
+  touch-action: manipulation;
 }
 
-.workspace-navigation-panel button:not([aria-current]):hover { background: var(--surface-2); color: var(--cyan); }
-
-@media (min-width: 760.02px) {
-  .workspace-navigation { container: desktop-nav / inline-size; }
-  @container desktop-nav (max-width: 510px) {
-    .workspace-navigation-panel[data-count="5"] button { padding-inline: 2px; gap: 4px; font-size: 0.8125rem; }
-    .workspace-navigation-panel[data-count="5"] svg { width: 16px; height: 16px; }
-  }
-  @container desktop-nav (max-width: 425px) {
-    .workspace-navigation-panel[data-count="5"] svg { display: none; }
-  }
-
-  .workspace-navigation-panel ul { position: relative; isolation: isolate; }
-  .workspace-navigation-panel ul::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: 0 auto 0 0;
-    width: calc((100% + 4px) / var(--nav-count) - 4px);
-    transform: translateX(calc(var(--nav-index) * (100% + 4px)));
-    border-radius: var(--radius-sm);
-    background: var(--primary-fill);
-    box-shadow: 0 3px 8px #353cc42b;
-    transition: transform 300ms var(--ease-out);
-  }
-  .workspace-navigation-panel button[aria-current] {
-    color: #fff;
-    transition-delay: 50ms;
-  }
-}
-
-.workspace-navigation svg {
-  width: 18px;
-  height: 18px;
+.workspace-navigation-panel svg {
   flex: none;
+  width: 26px;
+  height: 26px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.6;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+  opacity: 0.86;
+  transition: opacity 140ms, transform 180ms var(--ease-out);
+}
+.workspace-navigation-panel button[aria-current] svg { opacity: 1; }
+.workspace-navigation-panel button:active svg { transform: scale(0.9); }
+@media (hover: hover) {
+  .workspace-navigation-panel button:not([aria-current]):hover { background: #ffffff0e; }
+  .workspace-navigation-panel button:hover svg { opacity: 1; }
 }
 
-.workspace-navigation-toggle { display: none; }
+.workspace-navigation-panel span {
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: max-width var(--nav-motion), margin-left var(--nav-motion), opacity 70ms ease-in;
+}
+.workspace-navigation-panel button[aria-current] span {
+  max-width: var(--nav-expand);
+  margin-left: 7px;
+  opacity: 1;
+  transition: max-width var(--nav-motion), margin-left var(--nav-motion), opacity 140ms ease-out 125ms;
+}
 
-/* Match the breakpoint that splits a record card into two metadata rows. */
-@media (max-width: 760px) {
-  .workspace-navigation {
-    --nav-size: 48px;
-    --nav-inset: 12px;
-    --nav-x: calc(100% * var(--nav-ratio-x));
-    position: fixed;
-    inset: calc(var(--safe-area-top) + var(--nav-inset)) calc(var(--safe-area-right) + var(--nav-inset))
-      calc(var(--safe-area-bottom) + var(--nav-inset)) calc(var(--safe-area-left) + var(--nav-inset));
-    z-index: 40;
-    pointer-events: none;
-    container: floating-nav / size;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, var(--nav-above)) var(--nav-size) minmax(0, var(--nav-below));
-  }
-
-  /* Only the toggle reaches the safe edge. Keep the menu inset on every side. */
-  .workspace-navigation-toggle[data-edge="left"] { --dock-x: calc(-1 * var(--nav-inset)); }
-  .workspace-navigation-toggle[data-edge="right"] { --dock-x: var(--nav-inset); }
-  .workspace-navigation-toggle[data-edge="top"] { --dock-y: calc(-1 * var(--nav-inset)); }
-  .workspace-navigation-toggle[data-edge="bottom"] { --dock-y: var(--nav-inset); }
-
-  .workspace-navigation .workspace-navigation-toggle {
-    --drag-offset: clamp(-1 * var(--nav-inset), var(--drag-x), 100cqw - 100% + var(--nav-inset))
-      clamp(-1 * var(--nav-inset), var(--drag-y), 100cqh - 100% + var(--nav-inset));
-    position: absolute;
-    inset: 0 auto auto 0;
-    translate: calc((100cqw - 100%) * var(--nav-ratio-x) + var(--dock-x, 0px))
-      calc((100cqh - 100%) * var(--nav-ratio-y) + var(--dock-y, 0px));
-    pointer-events: auto;
-    cursor: grab;
-    display: inline-flex;
-    width: var(--nav-size);
-    height: var(--nav-size);
-    padding: 0;
-    touch-action: none;
-    -webkit-touch-callout: none;
-    -webkit-user-select: none;
-    user-select: none;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    color: #fff;
-  }
-
-  .workspace-navigation-toggle[data-motion="dragging"] {
-    cursor: grabbing;
-    translate: var(--drag-offset);
-  }
-
-  /* Shrink the face only, leaving the full 48px target available for taps and drags. */
-  .workspace-navigation-toggle svg {
-    width: 100%;
-    height: 100%;
-    padding: 11px;
-    border-radius: 50%;
-    background: var(--primary-fill);
-    box-shadow: inset 0 1px 1px #ffffff52, 0 6px 18px -4px #333bbf61;
-    pointer-events: none;
-    transform-origin: var(--nav-x) calc(100% * var(--nav-ratio-y));
-    transition: scale 160ms var(--ease-out), box-shadow 180ms var(--ease-out);
-  }
-  .workspace-navigation-toggle[data-edge][data-motion="idle"][aria-expanded="false"]:not(:active) svg {
-    scale: 0.8;
-    transition: scale 260ms var(--ease-out) 220ms, box-shadow 180ms var(--ease-out);
-  }
-  .workspace-navigation-toggle[data-motion="dragging"] svg {
-    box-shadow: inset 0 1px 1px #ffffff66, 0 10px 24px -5px #333bbf80;
-  }
-  .workspace-navigation-toggle path { transform-origin: center; transition: rotate 260ms var(--ease-out); }
-  .workspace-navigation-toggle[aria-expanded="true"] path { rotate: 90deg; }
-
-  .workspace-navigation-toggle[data-motion="settling"] {
-    animation: nav-settle 280ms var(--ease-out);
-  }
-  @keyframes nav-settle {
-    from { translate: var(--drag-offset); }
-  }
-
+@media (max-width: 760px), (max-width: 960px) and (max-height: 500px) and (pointer: coarse) {
   .workspace-navigation-panel {
-    grid-column: 1;
-    justify-self: start;
-    position: relative;
-    left: var(--nav-x);
-    translate: calc(0% - var(--nav-x)) 0;
-    pointer-events: auto;
-    display: none;
-    grid-row: 1;
-    align-self: end;
-    margin-bottom: 8px;
-    width: max-content;
-    max-width: 100%;
-    max-height: calc(100% - 8px);
-    overflow: auto;
-    overscroll-behavior: contain;
-    padding: 6px;
-    border-radius: 17px;
-    background: #fffffff5;
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
-    box-shadow: 0 8px 32px -6px #15235338, var(--shadow-sm);
-    transform-origin: var(--nav-x) bottom;
-    animation: menu-in 190ms var(--ease-out);
-  }
-
-  .workspace-navigation[data-open-below="true"] .workspace-navigation-panel {
-    grid-row: 3;
-    align-self: start;
-    margin: 8px 0 0;
-    transform-origin: var(--nav-x) top;
-  }
-
-  @keyframes menu-in { from { opacity: 0; transform: scale(0.94); } }
-
-  /* Older WebViews can position the toggle using its fixed size and the grid bounds. */
-  @supports not (width: 1cqw) {
-    .workspace-navigation .workspace-navigation-toggle {
-      left: calc((100% - var(--nav-size)) * var(--nav-ratio-x) + var(--dock-x, 0px));
-      top: calc((100% - var(--nav-size)) * var(--nav-ratio-y) + var(--dock-y, 0px));
-    }
-    .workspace-navigation .workspace-navigation-toggle[data-motion="dragging"] {
-      left: 0;
-      top: 0;
-      translate: none;
-      transform: translate(calc(var(--drag-x)), calc(var(--drag-y)));
-    }
-    .workspace-navigation-panel {
-      animation: none;
-      translate: none;
-      transform: translateX(calc(0% - var(--nav-x)));
-    }
-  }
-
-  .workspace-navigation[data-expanded="true"] .workspace-navigation-panel { display: block; }
-  @supports (transition-behavior: allow-discrete) {
-    .workspace-navigation-panel {
-      animation: none;
-      opacity: 0;
-      transform: scale(0.95);
-      pointer-events: none;
-    }
-    /* Only collapse toward the toggle when focus returns there, never on a viewport resize. */
-    .workspace-navigation-toggle:focus + .workspace-navigation-panel {
-      transition: opacity 120ms ease-in, transform 150ms ease-in, display 150ms allow-discrete;
-    }
-    .workspace-navigation[data-expanded="true"] .workspace-navigation-panel {
-      pointer-events: auto;
-      opacity: 1;
-      transform: scale(1);
-      transition: opacity 140ms ease-out, transform 210ms var(--ease-out), display 210ms allow-discrete;
-    }
-    @starting-style {
-      .workspace-navigation[data-expanded="true"] .workspace-navigation-panel {
-        opacity: 0;
-        transform: scale(0.94);
-      }
-    }
-  }
-  .workspace-navigation-panel ul { grid-template-columns: minmax(0, 1fr); }
-  .workspace-navigation-panel button {
-    min-height: 44px;
-    justify-content: flex-start;
-    padding-inline: 8px;
-  }
-  .workspace-navigation[data-side="right"] .workspace-navigation-panel button { flex-direction: row-reverse; }
-  .workspace-navigation-panel button[aria-current] { color: var(--cyan); background: var(--cyan-soft); }
-
-  /* A centered toggle needs 48px plus room for the menu and its gap on either side. */
-  @container floating-nav (max-height: 564px) {
-    .workspace-navigation-panel:where([data-count="5"]) ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .workspace-navigation-panel[data-count="5"] button { justify-content: center; padding-inline: 4px; }
-  }
-  @container floating-nav (max-height: 468px) {
-    .workspace-navigation-panel ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .workspace-navigation-panel button { justify-content: center; padding-inline: 4px; }
-  }
-
-  @container floating-nav (max-height: 372px) and (min-width: 315px) {
-    .workspace-navigation-panel:where([data-count="5"]) ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-  @container floating-nav (max-height: 276px) and (min-width: 440px) {
-    .workspace-navigation-panel ul { grid-template-columns: repeat(var(--nav-count), minmax(0, 1fr)); }
-    .workspace-navigation-panel[data-count="5"] button { gap: 3px; padding-inline: 1px; font-size: 0.8125rem; }
+    position: fixed;
+    z-index: 40;
+    left: var(--safe-area-left);
+    right: var(--safe-area-right);
+    bottom: calc(var(--safe-area-bottom) + var(--nav-inset));
+    width: var(--nav-width);
+    margin-inline: auto;
+    padding: clamp(4px, (var(--nav-height) - 44px) / 2, 6px);
+    box-shadow: inset 0 1px 1px #fff, 0 0 0 1px #2330590b, 0 2px 3px #26345621, 0 10px 24px -8px #25386342;
   }
 }
-
-@media (max-width: 760px) and (max-height: 560px) {
-  .workspace-navigation { --nav-inset: 4px; }
+@media (max-width: 359px), (max-height: 520px) {
+  .workspace-navigation-panel { font-size: 0.875rem; }
+  .workspace-navigation-panel svg { width: 22px; height: 22px; }
+  .workspace-navigation-panel button[aria-current] span { margin-left: 5px; }
 }

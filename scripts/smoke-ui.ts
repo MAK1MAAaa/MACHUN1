@@ -197,26 +197,32 @@ function workspaceNavigation(page: Page) {
   return page.getByRole('navigation', { name: '工作台导航', exact: true });
 }
 
-async function openWorkspaceNavigation(page: Page) {
-  const navigation = workspaceNavigation(page);
-  if (!(await navigation.isVisible())) await page.getByRole('button', { name: '导航', exact: true }).click();
-  await navigation.waitFor();
-  return navigation;
-}
-
-async function verifyNavigationGrid(navigation: Locator, columns: 1 | 2 | 3 | 5, width: number) {
-  const buttons = await navigation.getByRole('button').evaluateAll(items => items.map(item => {
-    const { left, top } = item.getBoundingClientRect();
-    return { left: Math.round(left), top: Math.round(top) };
-  }));
-  const rowTops = [...new Set(buttons.map(button => button.top))];
-  assert.deepEqual(
-    rowTops.map(top => buttons.filter(button => button.top === top).length),
-    Array.from({ length: Math.ceil(buttons.length / columns) }, (_, row) => Math.min(columns, buttons.length - row * columns)),
-    `navigation rows at ${width}px`,
-  );
-  assert.equal(new Set(buttons.map(button => button.left)).size, columns, `navigation columns at ${width}px`);
-  assert(await navigation.evaluate(element => element.scrollWidth <= element.clientWidth), `navigation overflows at ${width}px`);
+async function verifyNavigationLayout(navigation: Locator, width: number) {
+  const buttons = await navigation.evaluate(async element => {
+    await Promise.allSettled(element.getAnimations({ subtree: true }).map(animation => animation.finished));
+    const row = element.getBoundingClientRect();
+    return Array.from(element.querySelectorAll('button'), button => {
+      const box = button.getBoundingClientRect();
+      const icon = button.querySelector('svg')!.getBoundingClientRect();
+      const label = button.querySelector('span')!;
+      const style = getComputedStyle(label);
+      const text = label.getBoundingClientRect();
+      return {
+        current: button.getAttribute('aria-current') === 'page',
+        expanded: text.width > 0 && style.visibility !== 'hidden' && Number(style.opacity) > 0,
+        width: box.width, left: box.left, right: box.right,
+        fits: box.left >= row.left - 1 && box.right <= row.right + 1 && icon.width > 0 && icon.height > 0
+          && Math.abs(box.top + box.height / 2 - row.top - row.height / 2) <= 1,
+      };
+    });
+  });
+  assert.equal(buttons.length, 5);
+  const active = buttons.filter(button => button.current);
+  assert.equal(active.length, 1);
+  assert(buttons.every((button, index) => button.fits && (!index || button.left >= buttons[index - 1].right - 1)),
+    `all five icons fit in a single row at ${width}px`);
+  assert(buttons.every(button => button.current === button.expanded && (button.current || button.width < active[0].width)),
+    `only the current navigation item expands to show its label at ${width}px`);
 }
 
 async function verifyHeaderBrand(page: Page, catalogDate: string) {
@@ -264,7 +270,6 @@ async function verifyResponsiveHeaderLayout(page: Page) {
   assert(viewport);
   const header = page.locator('header.site-header');
   const navigation = workspaceNavigation(page);
-  const toggle = header.getByRole('button', { name: '导航', exact: true });
   const settings = header.getByRole('button', { name: '设置', exact: true });
   try {
     const compactSettings = [];
@@ -289,30 +294,16 @@ async function verifyResponsiveHeaderLayout(page: Page) {
 
     for (const width of [1440, 859, 761, 760, 700, 320]) {
       await page.setViewportSize({ ...viewport, width });
+      await verifyNavigationLayout(navigation, width);
+      const navBox = await navigation.boundingBox();
+      assert(navBox);
       if (width <= 760) {
-        assert(!(await navigation.isVisible()), `top navigation is hidden at ${width}px`);
-        const anchor = await toggle.evaluate(button => {
-          const box = button.getBoundingClientRect();
-          return {
-            position: getComputedStyle(button.parentElement!).position,
-            right: window.innerWidth - box.right,
-            bottom: window.innerHeight - box.bottom,
-          };
-        });
-        assert(anchor.position === 'fixed' && anchor.right >= 0 && anchor.right <= 32
-          && anchor.bottom >= 0 && anchor.bottom <= 32, `navigation is fixed at the bottom right at ${width}px`);
-        await toggle.click();
-        await verifyNavigationGrid(navigation, 1, width);
-        await page.keyboard.press('Escape');
-        await navigation.waitFor({ state: 'hidden' });
-        assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
-        assert(await toggle.evaluate(button => document.activeElement === button), 'Escape returns focus to the navigation toggle');
+        const bottom = viewport.height - navBox.y - navBox.height;
+        assert(Math.abs(navBox.x + navBox.width / 2 - width / 2) <= 1 && bottom >= 0 && bottom <= 32,
+          `navigation is centered along the bottom at ${width}px`);
       } else {
-        assert(!(await toggle.isVisible()), `floating navigation is hidden at ${width}px`);
-        await verifyNavigationGrid(navigation, 5, width);
-        const navBox = await navigation.boundingBox();
         const settingsBox = await settings.boundingBox();
-        assert(navBox && settingsBox);
+        assert(settingsBox);
         assert(settingsBox.x >= navBox.x + navBox.width, `settings are to the right of navigation at ${width}px`);
         const settingsCenter = settingsBox.y + settingsBox.height / 2;
         assert(settingsCenter >= navBox.y && settingsCenter <= navBox.y + navBox.height, `settings align with navigation at ${width}px`);
@@ -326,9 +317,7 @@ async function verifyResponsiveHeaderLayout(page: Page) {
 }
 
 async function selectWorkspacePanel(page: Page, panel: WorkspacePanel) {
-  const navigation = await openWorkspaceNavigation(page);
-  const mobileToggle = page.getByRole('button', { name: '导航', exact: true });
-  const isMobile = await mobileToggle.isVisible();
+  const navigation = workspaceNavigation(page);
   const item = navigation.getByRole('button', { name: panelNames[panel], exact: true });
   assert.equal(await item.getAttribute('aria-controls'), `workspace-panel-${panel}`);
   await item.click();
@@ -343,22 +332,17 @@ async function selectWorkspacePanel(page: Page, panel: WorkspacePanel) {
     await page.locator('[id^="workspace-panel-"]:visible').evaluateAll(panels => panels.map(panel => panel.id)),
     [`workspace-panel-${panel}`],
   );
-  if (isMobile) {
-    await navigation.waitFor({ state: 'hidden' });
-    assert.equal(await mobileToggle.getAttribute('aria-expanded'), 'false');
-  } else {
-    const current = await item.getAttribute('aria-current');
-    assert(current && current !== 'false');
-  }
+  assert.equal(await item.getAttribute('aria-current'), 'page');
 }
 
 async function verifyWorkspaceMotion(page: Page) {
   const main = page.locator('.workspace-main');
-  const interrupted = await main.evaluate(async element => {
+  const { interrupted, moving } = await main.evaluate(async element => {
     const records = document.querySelector<HTMLButtonElement>('[aria-controls="workspace-panel-records"]')!;
     const titles = document.querySelector<HTMLButtonElement>('[aria-controls="workspace-panel-titles"]')!;
     records.click();
     await Promise.resolve();
+    const moving = records.closest('nav')!.getAnimations({ subtree: true }).length > 0;
     const departure = element.getAnimations({ subtree: true }).find(animation => animation.id === 'panel-depart');
     const incoming = element.querySelector<HTMLElement>('#workspace-panel-records')!;
     const previous = element.querySelector<HTMLElement>('#workspace-panel-b30')!;
@@ -366,10 +350,13 @@ async function verifyWorkspaceMotion(page: Page) {
       && incoming.getBoundingClientRect().width > 0 && previous.getBoundingClientRect().width > 0;
     titles.click();
     await Promise.resolve();
-    return simultaneous && departure?.playState === 'idle' && !previous.inert && !previous.getClientRects().length;
+    const interrupted = simultaneous && departure?.playState === 'idle' && !previous.inert && !previous.getClientRects().length;
+    return { interrupted, moving };
   });
+  assert(moving, 'the navigation animates when changing panels');
   assert(interrupted, 'navigation shows the destination immediately and cancels an interrupted exit');
   await page.locator('#workspace-panel-titles:visible').waitFor();
+  await verifyNavigationLayout(workspaceNavigation(page), page.viewportSize()!.width);
   assert.equal(await main.getAttribute('data-direction'), 'forward');
   await selectWorkspacePanel(page, 'records');
   assert.equal(await main.getAttribute('data-direction'), 'backward');
@@ -473,141 +460,60 @@ async function closeSettings(settings: Locator) {
   await settings.waitFor({ state: 'hidden' });
 }
 
-async function verifyFloatingNavigation(page: Page) {
-  const toggle = page.getByRole('button', { name: '导航', exact: true });
-  const icon = toggle.locator('svg');
+async function verifyBottomNavigation(page: Page) {
+  const viewport = page.viewportSize()!;
   const navigation = workspaceNavigation(page);
   const session = await page.context().newCDPSession(page);
   const insets = { top: 62, right: 12, bottom: 34, left: 16 };
-  const safeBox = async (locator: Locator) => {
-    const box = await locator.boundingBox();
-    const { width, height } = page.viewportSize()!;
-    assert(box && box.x >= insets.left && box.x + box.width <= width - insets.right
-      && box.y >= insets.top && box.y + box.height <= height - insets.bottom,
-      `${locator} stays inside the safe area at ${width}×${height}`);
-    return box;
-  };
-  const settleToggle = () => toggle.evaluate(async el => {
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const animations = el.parentElement!.getAnimations({ subtree: true });
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches && animations.length) {
-      throw new Error('navigation should settle immediately with reduced motion');
-    }
-    await Promise.allSettled(animations.map(animation => animation.finished));
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    await Promise.allSettled(el.getAnimations({ subtree: true }).map(animation => animation.finished));
-  });
-  const startTouch = async () => {
-    const start = await safeBox(toggle);
-    const point = { x: start.x + start.width / 2, y: start.y + start.height / 2 };
-    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
-    return point;
-  };
-  const moveTouch = (x: number, y: number) =>
-    session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
-  const releaseDrag = async (type: 'touchEnd' | 'touchCancel' = 'touchEnd') => {
-    await session.send('Input.dispatchTouchEvent', { type, touchPoints: [] });
-    await settleToggle();
-    assert.equal(await toggle.getAttribute('aria-expanded'), 'false', 'drag does not open navigation');
-    const button = await safeBox(toggle);
-    const face = await safeBox(icon);
-    assert(button.width === 48 && button.height === 48, 'the circular toggle keeps a 48px touch target');
-    assert(Math.abs(face.width - face.height) < 1 && face.width < button.width, 'the icon contracts when docked');
-    return button;
-  };
-  const dragAndOpen = async (x: number, y: number) => {
-    await startTouch();
-    await moveTouch(x, y);
-    const button = await releaseDrag();
-    await toggle.tap();
-    await navigation.waitFor();
-    await settleToggle();
-    const menu = await safeBox(navigation);
-    assert.deepEqual(await toggle.boundingBox(), button, 'opening the menu does not move the toggle');
-    assert.equal((await safeBox(icon)).width, button.width, 'opening restores the full circle');
-    const onLeft = button.x + button.width / 2 < page.viewportSize()!.width / 2;
-    assert(await navigation.getByRole('button').evaluateAll((items, onLeft) => items.every(item => {
-      const graphic = item.querySelector('svg')!.getBoundingClientRect();
-      const label = document.createRange();
-      label.selectNodeContents(item.lastChild!);
-      const text = label.getBoundingClientRect();
-      return onLeft ? text.left > graphic.right : text.right < graphic.left;
-    }), onLeft), 'menu text faces the centre of the screen');
-    assert(await navigation.evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'all navigation entries fit');
-    assert(menu.y + menu.height <= button.y || menu.y >= button.y + button.height
-      || menu.x + menu.width <= button.x || menu.x >= button.x + button.width,
-      'expanded menu leaves the toggle accessible');
-    return button;
-  };
   try {
     await page.setViewportSize({ width: 402, height: 874 });
     await session.send('Emulation.setSafeAreaInsetsOverride', { insets });
-    const initial = await safeBox(toggle);
-    assert.equal(await toggle.textContent(), '', 'the floating toggle is icon-only');
-    assert(Math.abs(402 - insets.right - initial.x - initial.width) <= 1);
-    assert(Math.abs(874 - insets.bottom - initial.y - initial.height - 12) <= 1);
-    const point = await startTouch();
-    await moveTouch(point.x - 2, point.y - 2);
-    await settleToggle();
-    assert.deepEqual(await safeBox(toggle), initial, 'a slight tremor does not start dragging');
-    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await navigation.waitFor();
-    await page.keyboard.press('Escape');
-    await navigation.waitFor({ state: 'hidden' });
-
-    await startTouch();
-    await moveTouch(182, 351);
-    await settleToggle();
-    const circle = await safeBox(toggle);
-    assert.equal((await safeBox(icon)).width, 48, 'dragging restores the full circle');
-    assert(Math.abs(circle.x + circle.width / 2 - 182) <= 2 && Math.abs(circle.y + circle.height / 2 - 351) <= 2,
-      'the compact toggle follows the touch point');
-    assert.deepEqual(await releaseDrag('touchCancel'), initial, 'cancelling restores the previous position');
-
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    for (const [x, y, expectedX, expectedY] of [
-      [120, 180, insets.left, 180 - initial.height / 2],
-      [279, 464, initial.x, 464 - initial.height / 2],
-      [171, 145, 171 - initial.width / 2, insets.top],
-      [228, 739, 228 - initial.width / 2, 874 - insets.bottom - initial.height],
-    ]) {
-      await startTouch();
-      await moveTouch(x, y);
-      const button = await releaseDrag();
-      assert(Math.abs(button.x - expectedX) <= 2 && Math.abs(button.y - expectedY) <= 2,
-        `release at ${x},${y} snaps to the closest edge in pixels and preserves the other axis`);
-    }
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    for (const [x, y, panel] of [[1, 1, 'records'], [401, 1, 'constants'], [1, 873, 'titles'], [401, 873, 'b30']] as const) {
-      const button = await dragAndOpen(x, y);
-      assert((x === 1 ? button.x - insets.left : 402 - insets.right - button.x - button.width) <= 16);
-      assert((y === 1 ? button.y - insets.top : 874 - insets.bottom - button.y - button.height) <= 16);
-      await verifyNavigationGrid(navigation, 1, 402);
-      await selectWorkspacePanel(page, panel);
-      assert.deepEqual(await toggle.boundingBox(), button, 'switching panels preserves the dragged position');
-    }
-    await page.setViewportSize({ width: 568, height: 320 });
-    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
-    const topDock = await dragAndOpen(286, 150);
-    assert(Math.abs(topDock.x + topDock.width / 2 - 286) <= 2 && Math.abs(topDock.y - insets.top) <= 1);
-    await verifyNavigationGrid(navigation, 5, 568);
-    await selectWorkspacePanel(page, 'titles');
     await page.reload();
-    await toggle.waitFor();
+    await navigation.waitFor();
     await page.evaluate(() => document.fonts.ready);
-    assert.deepEqual(await safeBox(toggle), topDock, 'reloading restores the snapped position');
-    await toggle.tap();
-    await page.setViewportSize({ width: 402, height: 440 });
-    await verifyNavigationGrid(navigation, 3, 402);
-    await safeBox(navigation);
-    const resized = await safeBox(toggle);
-    assert(Math.abs(resized.x + resized.width / 2 - 203) <= 2 && Math.abs(resized.y - insets.top) <= 1);
+    const dock = await navigation.boundingBox();
+    assert(dock && dock.x >= insets.left && dock.x + dock.width <= 402 - insets.right
+      && dock.y + dock.height <= 874 - insets.bottom, 'the dock stays inside asymmetric safe areas');
+    for (const panel of ['records', 'constants', 'titles', 'overpower', 'b30'] as const) {
+      const item = navigation.getByRole('button', { name: panelNames[panel], exact: true });
+      await item.tap();
+      await page.getByRole('heading', { name: panelHeadings[panel], exact: true }).waitFor();
+      await verifyNavigationLayout(navigation, 402);
+      assert.equal(await item.getAttribute('aria-current'), 'page');
+      const box = await navigation.boundingBox();
+      assert(box && Math.abs(box.y - dock.y) <= 1 && Math.abs(box.x + box.width / 2 - dock.x - dock.width / 2) <= 1,
+        'the dock stays centered as the selection moves');
+      if (panel === 'records') {
+        await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+        assert(await page.evaluate(() => scrollY > 0), 'records are long enough to scroll');
+        assert.deepEqual(await navigation.boundingBox(), box, 'scrolling the page leaves the dock in place');
+        const pagination = await page.getByRole('navigation', { name: '成绩分页' }).boundingBox();
+        assert(pagination && pagination.y + pagination.height <= box.y + 1, 'the dock leaves pagination accessible');
+        const text = await page.locator('footer p').boundingBox();
+        assert(text && text.y + text.height <= box.y + 1, 'the dock leaves the end of the page readable');
+      }
+    }
+
+    await page.setViewportSize({ width: 568, height: 320 });
+    await verifyNavigationLayout(navigation, 568);
+    const landscape = await navigation.boundingBox();
+    assert(landscape && landscape.y >= insets.top && landscape.y + landscape.height <= 320 - insets.bottom,
+      'the dock stays inside the safe area after rotation');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const titles = navigation.getByRole('button', { name: '称号', exact: true });
+    await titles.press('Enter');
+    await page.getByRole('heading', { name: '称号', exact: true }).waitFor();
+    assert.equal(await titles.getAttribute('aria-current'), 'page');
+    assert.equal(await navigation.evaluate(element => element.getAnimations({ subtree: true }).length), 0,
+      'keyboard activation respects reduced motion');
     await page.setViewportSize({ width: 900, height: 720 });
-    await toggle.waitFor({ state: 'hidden' });
-    await verifyNavigationGrid(navigation, 5, 900);
+    await verifyNavigationLayout(navigation, 900);
+    assert.equal(await titles.getAttribute('aria-current'), 'page', 'the header retains the selection after resizing');
     await selectWorkspacePanel(page, 'b30');
   } finally {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await session.detach();
+    await page.setViewportSize(viewport);
   }
 }
 
@@ -624,10 +530,11 @@ async function verifyIphoneSafeArea(page: Page) {
 
     assert.match((await page.locator('meta[name="viewport"]').getAttribute('content'))!, /viewport-fit=cover/);
     const header = await page.locator('.site-header').boundingBox();
-    const nav = await page.getByRole('button', { name: '导航', exact: true }).boundingBox();
+    const nav = await workspaceNavigation(page).boundingBox();
     const b30 = await page.getByRole('region', { name: 'BEST 30', exact: true }).boundingBox();
     assert(header && Math.abs(header.y - top) <= 1, 'the header starts below the iPhone status area');
-    assert(nav && Math.abs(height - nav.y - nav.height - bottom - 12) <= 1, 'navigation sits above the home indicator');
+    assert(nav && nav.y + nav.height <= height - bottom && nav.y + nav.height >= height - bottom - 32,
+      'navigation sits above the home indicator');
     assert(b30 && b30.y + b30.height <= nav.y + 1, 'the full B30 panel fits above navigation');
 
     const settings = await openSettings(page);
@@ -674,7 +581,7 @@ async function verifyIphoneSafeArea(page: Page) {
 
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarWidth), 'none');
     const footer = await page.locator('footer p').boundingBox();
-    assert(footer && footer.y >= top && footer.y + footer.height <= height - bottom, 'the footer fits above the home indicator');
+    assert(footer && footer.y >= top && footer.y + footer.height <= nav.y + 1, 'the footer fits above the dock');
   } finally {
     await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 0, bottom: 0, left: 0 } });
     await session.detach();
@@ -710,24 +617,11 @@ async function openWorkspace(page: Page, origin: string) {
   assert.equal(await page.getByRole('region', { name: '本地数据' }).count(), 0);
   assert.equal(await page.getByRole('button', { name: '退出登录' }).count(), 0);
   assert.equal(await page.locator('[autocomplete="username"]').count(), 0);
-  const mobileToggle = page.getByRole('button', { name: '导航', exact: true });
-  const isMobile = await mobileToggle.isVisible();
-  if (isMobile) {
-    assert.equal(await mobileToggle.getAttribute('aria-expanded'), 'false');
-    assert(!(await workspaceNavigation(page).isVisible()));
-  }
-  const nav = await openWorkspaceNavigation(page);
+  const nav = workspaceNavigation(page);
+  await verifyNavigationLayout(nav, page.viewportSize()!.width);
   assert.deepEqual((await nav.getByRole('button').allTextContents()).map(name => name.trim()), Object.values(cnPanelNames));
   const current = await nav.getByRole('button', { name: 'BEST 30', exact: true }).getAttribute('aria-current');
   assert(current && current !== 'false');
-  if (isMobile) {
-    assert.equal(await mobileToggle.getAttribute('aria-expanded'), 'true');
-    assert.equal(await mobileToggle.evaluate(button => getComputedStyle(button.parentElement!).position), 'fixed');
-    await verifyNavigationGrid(nav, 1, page.viewportSize()!.width);
-    await page.keyboard.press('Escape');
-    await nav.waitFor({ state: 'hidden' });
-    assert.equal(await mobileToggle.getAttribute('aria-expanded'), 'false');
-  }
   const settings = await openSettings(page);
   const toolbar = settings.getByRole('region', { name: '本地数据' });
   assert.deepEqual((await toolbar.getByRole('button').allTextContents()).map(name => name.trim()), ['下载封面']);
@@ -779,7 +673,7 @@ async function verifyB30Preview(page: Page, origin: string, viewports: ReadonlyA
       const slots = Array.from(grid.children);
       const viewportWidth = window.visualViewport?.width ?? document.documentElement.clientWidth;
       const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-      const nav = document.querySelector('.workspace-navigation-toggle')?.getBoundingClientRect();
+      const nav = document.querySelector('.workspace-navigation-panel')!.getBoundingClientRect();
       return {
         insideViewport: slots.every(slot => {
           const box = slot.getBoundingClientRect();
@@ -803,7 +697,7 @@ async function verifyB30Preview(page: Page, origin: string, viewports: ReadonlyA
               && rect.right <= box.right + 1 && rect.bottom <= box.bottom + 1;
           });
         }),
-        navClear: !nav || !nav.width || slots.every(slot => {
+        navClear: [...slots, ...document.querySelectorAll('footer span, footer p')].every(slot => {
           const box = slot.getBoundingClientRect();
           return nav.left >= box.right || nav.right <= box.left || nav.top >= box.bottom || nav.bottom <= box.top;
         }),
@@ -1538,9 +1432,7 @@ async function verifyRecordsCardLayout(page: Page) {
         desktopWidths = badgeWidths;
         continue;
       }
-      assert.equal(await workspaceNavigation(page).isVisible(), width > 760, `header navigation matches the records layout at ${width}px`);
-      assert.equal(await page.getByRole('button', { name: '导航', exact: true }).isVisible(), width <= 760,
-        `floating navigation matches the records layout at ${width}px`);
+      assert(await workspaceNavigation(page).isVisible(), `navigation remains visible on records at ${width}px`);
       const baseline = desktopWidths;
       assert(baseline && badgeWidths.every((badgeWidth, index) => Math.abs(badgeWidth - baseline[index]) <= 1),
         `record badge widths should match the desktop table at ${width}px`);
@@ -3313,14 +3205,14 @@ try {
   assert.deepEqual((await workspace(phone)).state.nicknameOverrides, legacy.nicknameOverrides);
   assert.deepEqual(mobile.unexpected, []);
   await verifyRegionSwitch(phone, running.origin);
-  await verifyFloatingNavigation(phone);
+  await verifyBottomNavigation(phone);
   assert.deepEqual(mobile.unexpected, []);
-  console.log('PASS: circular navigation tucks against all four edges, shows inward-facing labels and stays usable after resize and reload');
+  console.log('PASS: only the current label expands and all five navigation items stay accessible after scrolling, reload and rotation');
   console.log('PASS: all 30 B30 preview cards, scores, Ratings and footer fit without scrolling on desktop and phone, including landscape');
   console.log('PASS: the iPhone safe area keeps the header, B30 panel, navigation, settings, and footer accessible');
   console.log('PASS: the wordmark and header accent align with the region and date row; navigation works on desktop and mobile');
   console.log('PASS: the catalog stamp shows only the region switcher and the current region’s catalog date side by side');
-  console.log('PASS: desktop and floating mobile navigation switch one panel at a time, preserve filters and generated results, and keep downloads and syncing in Settings');
+  console.log('PASS: desktop and bottom mobile navigation switch one panel at a time, preserve filters and generated results, and keep downloads and syncing in Settings');
   console.log('PASS: panel transitions follow the latest selection and respect reduced motion, including records pagination');
   console.log('PASS: desktop records filters and actions share equal grid columns at 1024px, 1180px, 1440px and 1536px');
   console.log('PASS: expanded records filters align their bottom actions with both columns at 390px and 859px');
