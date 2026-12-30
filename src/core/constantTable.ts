@@ -1,6 +1,7 @@
 import type { CatalogChart, Difficulty, SingleRating } from "../types";
 import { GRADE_COLORS, LAMP_COLORS, scoreTier } from "./scoreColors";
 import { chartKey } from "./b30";
+import { scoreGrade } from "./rating";
 import { getAvailableChartConstants, matchesChartFilters } from "./recordsView";
 import { getChartReleaseDate } from "./chartReleaseDates";
 
@@ -54,6 +55,17 @@ export const CONSTANT_TABLE_LAMP_LABELS: Record<ConstantTableLamp, string> = {
 /** This table's four visual achievement groups do not change source clear lamps. */
 export function constantTableLamp(record: SingleRating | undefined): ConstantTableLamp {
   return record?.combo ?? (record ? "clear" : "unplayed");
+}
+
+export function constantTableStats(entries: readonly ConstantTableEntry[]) {
+  const grades: Record<string, number> = { "SSS+": 0, SSS: 0, "SS+": 0, SS: 0, "S+": 0, S: 0, below_s: 0, unplayed: 0 };
+  const lamps: Record<ConstantTableLamp, number> = { ajc: 0, aj: 0, fc: 0, clear: 0, unplayed: 0 };
+  for (const { record } of entries) {
+    const grade = record ? scoreGrade(record.score) : "unplayed";
+    grades[grade in grades ? grade : "below_s"]++;
+    lamps[constantTableLamp(record)]++;
+  }
+  return { grades, lamps };
 }
 
 export function constantTableAppearance(record: SingleRating | undefined) {

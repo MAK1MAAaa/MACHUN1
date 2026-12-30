@@ -20,6 +20,7 @@ import { catalogCoverFilename } from '../src/core/catalogCoverFilename';
 import { encodeChart } from '../src/core/chartCodec';
 import { scrollSpeeds } from '../src/core/chartPlayback';
 import { calculateChartRating, calculateRating, formatScore } from '../src/core/rating';
+import { cssBackground, GRADE_COLORS, LAMP_COLORS } from '../src/core/scoreColors';
 import { STORAGE_KEY } from '../src/core/storage';
 import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SyncResult } from '../src/syncTypes';
 import { DIFFICULTIES, type CatalogChart, type LocalState, type ScoreSource } from '../src/types';
@@ -2216,6 +2217,52 @@ async function verifyNewSongConstantTable(page: Page, gridColumns: { covers: num
   const scorePanel = defaultGrid.locator('.constant-table-score-panel').first();
   const viewport = page.viewportSize();
   assert(viewport);
+
+  async function verifyStats() {
+    const groups = await results.locator('.constant-table-group[data-constant]').evaluateAll(elements => elements.map(group => {
+      const count = group.querySelectorAll('.constant-table-card').length;
+      const stats = group.querySelector('h3 + .constant-table-stats[role="group"]');
+      const sections = Array.from(group.querySelectorAll<HTMLElement>('.constant-stat'), section => {
+        const rect = section.getBoundingClientRect();
+        const bar = section.querySelector('.constant-stat-bar')?.getBoundingClientRect();
+        const entries = Array.from(section.querySelectorAll<HTMLElement>('.constant-stat-bar > [data-band]'), segment =>
+          [segment.dataset.band!, Number(segment.style.flexGrow)] as const);
+        return {
+          kind: section.dataset.stat, title: section.querySelector('.constant-stat-heading')!.textContent!, counts: Object.fromEntries(entries),
+          fits: bar && bar.width > 0 && bar.height > 0 && rect.left >= -1 && rect.right <= innerWidth + 1
+            && section.scrollWidth <= section.clientWidth + 1,
+          top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right, width: rect.width, height: rect.height,
+        };
+      });
+      return { constant: group.getAttribute('data-constant'), count, sections,
+        placed: stats?.nextElementSibling?.matches('.constant-table-grid') && stats.scrollWidth <= stats.clientWidth + 1 };
+    }));
+    assert(groups.length > 0);
+    for (const { constant, count, sections, placed } of groups) {
+      if (!count) {
+        assert.equal(sections.length, 0);
+        continue;
+      }
+      assert(placed, `statistics precede the ${constant} chart grid without overflow`);
+      assert.deepEqual(sections.map(section => section.kind), ['grade', 'lamp']);
+      const [grade, lamp] = sections;
+      assert(grade.title.includes('分数达成') && lamp.title.includes('完成情况'));
+      for (const section of sections) {
+        assert(section.fits, `${constant} ${section.kind} bar is visible and fits its column`);
+        const values = Object.values(section.counts);
+        assert(values.every(value => Number.isInteger(value) && value > 0));
+        assert.equal(values.reduce((sum, value) => sum + value, 0), count, `${constant} ${section.kind} counts only this group`);
+      }
+      const width = page.viewportSize()!.width;
+      assert(Math.abs(grade.width - lamp.width) <= 1 && Math.abs(grade.height - lamp.height) <= 1,
+        `constant-table statistics have equal dimensions at ${width}px`);
+      assert(width > 760 ? Math.abs(grade.top - lamp.top) <= 1 && grade.right <= lamp.left + 1
+        : grade.bottom <= lamp.top + 1 && Math.abs(grade.left - lamp.left) <= 1,
+        `constant-table statistics layout at ${width}px`);
+    }
+    return groups.map(group => group.sections.map(section => section.counts));
+  }
+
   for (const width of [viewport.width, ...extraWidths]) {
     if (width !== viewport.width) await page.setViewportSize({ ...viewport, width });
     const exportAlignment = await exportButton.evaluate(button => {
@@ -2231,14 +2278,22 @@ async function verifyNewSongConstantTable(page: Page, gridColumns: { covers: num
       && Math.abs(versionBox.width - toggleBox.width) <= 1 && versionBox.x + versionBox.width < toggleBox.x,
     `constant-table version and score toggle share one row at ${width}px`);
     assert.equal(await countColumns(), gridColumns.covers, `cover columns at ${width}px`);
+    const stats = await verifyStats();
     await showScores.click();
     await scorePanel.waitFor();
+    assert.deepEqual(await verifyStats(), stats, 'displaying scores preserves the group statistics');
     assert.equal(await countColumns(), gridColumns.scores, `score columns at ${width}px`);
     await showScores.click();
     await scorePanel.waitFor({ state: 'detached' });
     assert.equal(await countColumns(), gridColumns.covers, `cover columns after toggling scores at ${width}px`);
   }
-  if (extraWidths.length > 0) await page.setViewportSize(viewport);
+  if (extraWidths.length > 0) {
+    for (const width of [320, 760, 761]) {
+      await page.setViewportSize({ ...viewport, width });
+      await verifyStats();
+    }
+    await page.setViewportSize(viewport);
+  }
 
   const difficulty = table.getByLabel('定数表难度', { exact: true });
   const level = table.getByLabel('定数表等级', { exact: true });
@@ -2262,6 +2317,76 @@ async function verifyNewSongConstantTable(page: Page, gridColumns: { covers: num
   const card = table.locator(`[data-chart-key="${newUltKey}"]`);
   await card.waitFor();
   assert.equal(await table.locator('[data-chart-key]').count(), 1);
+  const [[grade, lamp]] = await verifyStats();
+  assert.equal(grade.SSS, 1);
+  assert.equal(lamp.aj, 1);
+  const stats = results.locator('.constant-table-stats');
+  const gradeToggle = stats.getByRole('button', { name: '分数达成' });
+  const lampToggle = stats.getByRole('button', { name: '完成情况' });
+  const gridTop = await card.evaluate(el => el.offsetTop);
+  async function checkLegend(kind: 'grade' | 'lamp' | null, pinned = false) {
+    const legends = stats.getByRole('tooltip');
+    if (kind) {
+      await stats.locator(`[data-stat="${kind}"]`).getByRole('tooltip').waitFor();
+      const box = await legends.boundingBox();
+      const viewportSize = page.viewportSize()!;
+      assert(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= viewportSize.width && box.y + box.height <= viewportSize.height);
+      const labels = await legends.locator('.constant-stat-label').allTextContents();
+      assert.deepEqual(labels, kind === 'grade' ? ['SSS+', 'SSS', 'SS+', 'SS', 'S+', 'S', '<S', '未打']
+        : ['AJC', 'AJ', 'FC', 'CLEAR', '未打']);
+      const counts = await legends.locator('strong').allTextContents();
+      assert.equal(counts[1], '1');
+      assert.equal(counts.filter(value => value === '0').length, labels.length - 1);
+    } else {
+      await legends.waitFor({ state: 'hidden' });
+    }
+    assert.equal(await legends.count(), kind ? 1 : 0);
+    assert.equal(await stats.locator('[aria-pressed="true"]').count(), pinned ? 1 : 0);
+    assert.equal(await card.evaluate(el => el.offsetTop), gridTop, 'floating counts do not shift covers');
+  }
+  const touch = await page.evaluate(() => navigator.maxTouchPoints > 0);
+  await page.mouse.move(0, 0);
+  await checkLegend(null);
+  if (!touch) {
+    await gradeToggle.hover();
+    await checkLegend('grade');
+    await lampToggle.hover();
+    await checkLegend('lamp');
+    await page.mouse.move(0, 0);
+    await checkLegend(null);
+  }
+  const pressStats = (toggle: Locator) => touch ? toggle.tap() : toggle.click();
+  await pressStats(gradeToggle);
+  if (!touch) await page.mouse.move(0, 0);
+  await checkLegend('grade', true);
+  await verifyStats();
+  for (const [band, colors] of [['SSS', GRADE_COLORS.sss], ['aj', LAMP_COLORS.aj]] as const) {
+    if (band === 'aj') {
+      await pressStats(lampToggle);
+      await checkLegend('lamp', true);
+    }
+    const segment = stats.locator(`.constant-stat-bar > [data-band="${band}"]`);
+    const label = stats.getByRole('tooltip').locator(`[data-band="${band}"] .constant-stat-label`);
+    assert(await segment.isVisible());
+    const expected = await page.evaluate(({ background, color, borderColor }) => {
+      const style = document.createElement('span').style;
+      Object.assign(style, { background, color, borderColor });
+      return [style.backgroundImage, style.color, style.borderColor];
+    }, { background: cssBackground(colors.background), color: colors.color, borderColor: colors.border });
+    assert.deepEqual(await label.evaluate(el => {
+      const style = getComputedStyle(el);
+      return [style.backgroundImage, style.color, style.borderTopColor];
+    }), expected);
+    assert.equal(await segment.evaluate(el => getComputedStyle(el).backgroundImage), expected[0]);
+  }
+  await pressStats(lampToggle);
+  await checkLegend(null);
+  await pressStats(gradeToggle);
+  await page.keyboard.press('Escape');
+  await checkLegend(null);
+  await pressStats(lampToggle);
+  await table.getByRole('heading', { name: '定数表', exact: true }).click();
+  await checkLegend(null);
   assert.equal(await card.getAttribute('data-release-date'), newSong.releaseDate);
   assert.equal(await card.getAttribute('title'), `${newSong.title} · ULT ${newSong.ultConstant} · ${newSong.releaseDate}`);
   const cover = card.getByRole('button', { name: `查看歌曲详情：${newSong.title}`, exact: true });
@@ -2309,6 +2434,7 @@ async function verifyNewSongConstantTable(page: Page, gridColumns: { covers: num
   await table.locator('[data-constant="15.7"] [data-chart-key]').first().waitFor();
   assert.deepEqual(await table.locator('[data-constant]').evaluateAll(groups => groups.map(group => group.getAttribute('data-constant'))),
     ['15.7', '15.6', '15.5']);
+  await verifyStats();
   await difficulty.selectOption('BAS');
   assert.equal(await level.inputValue(), '');
   assert.equal(await constants.inputValue(), '');

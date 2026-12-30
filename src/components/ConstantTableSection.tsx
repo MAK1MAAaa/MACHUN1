@@ -1,9 +1,10 @@
-import { useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { catalog } from "../core/catalog";
 import { chartKey } from "../core/b30";
 import {
   buildConstantTableGroups,
   constantTableAppearance,
+  constantTableStats,
   CONSTANT_TABLE_DIFFICULTY_COLORS,
   CONSTANT_TABLE_DIFFICULTY_ORDER,
   CONSTANT_TABLE_LAMP_LABELS,
@@ -11,13 +12,14 @@ import {
   resolveConstantTableSelection,
   type ConstantTableEntry,
   type ConstantTableFilters,
+  type ConstantTableGroup,
 } from "../core/constantTable";
 import { generateConstantTablePng } from "../core/constantTableExport";
 import { coverImageUrl } from "../core/coverUrls";
 import { createDownloadResource, type DownloadResource } from "../core/fileDelivery";
 import { getAvailableChartConstants, getAvailableChartLevels, getRecordsFilterOptions, resolveChartLevelSelection } from "../core/recordsView";
 import { formatScore, scoreGrade } from "../core/rating";
-import { cssBackground } from "../core/scoreColors";
+import { cssBackground, GRADE_COLORS, LAMP_COLORS, type ScoreColors } from "../core/scoreColors";
 import { restoreConstantFilters } from "../core/regionView";
 import type { RegionViewProps } from "./RegionSwitcher";
 import type { CatalogChart, Difficulty, SingleRating } from "../types";
@@ -27,6 +29,109 @@ import { CoverRevisionContext } from "./coverRevision";
 import "./ConstantTableSection.css";
 
 const difficultyLabels: Record<Difficulty, string> = { ULT: "黑谱", MAS: "紫谱", EXP: "红谱", ADV: "黄谱", BAS: "绿谱" };
+
+const gradePalette = {
+  unplayed: GRADE_COLORS.unplayed, below_s: GRADE_COLORS.below_s,
+  S: GRADE_COLORS.s, "S+": GRADE_COLORS.s, SS: GRADE_COLORS.ss, "SS+": GRADE_COLORS.ss_plus,
+  SSS: GRADE_COLORS.sss, "SSS+": GRADE_COLORS.sss_plus,
+};
+
+type StatKind = "grade" | "lamp";
+interface StatPopup {
+  group: ConstantTableGroup;
+  kind: StatKind;
+  pinned: boolean;
+}
+
+function statItems(counts: Record<string, number>, palette: Record<string, ScoreColors>) {
+  return Object.entries(counts).map(([key, count]) => {
+    const { background, color, border } = palette[key];
+    return {
+      key, count, label: key === "unplayed" ? "未打" : key === "below_s" ? "<S" : key.toUpperCase(),
+      style: { background: cssBackground(background), color, borderColor: border },
+    };
+  });
+}
+
+function ConstantTableStats({ group, popup, onChange }: {
+  group: ConstantTableGroup;
+  popup: StatPopup | null;
+  onChange: (popup: StatPopup | null) => void;
+}) {
+  const stats = useRef<HTMLDivElement>(null);
+  const detail = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+  const active = popup?.group === group ? popup.kind : null;
+  const strips = useMemo(() => {
+    const { grades, lamps } = constantTableStats(group.entries);
+    return [
+      { kind: "grade", title: "分数达成", items: statItems(grades, gradePalette) },
+      { kind: "lamp", title: "完成情况", items: statItems(lamps, LAMP_COLORS) },
+    ] as const;
+  }, [group.entries]);
+
+  useLayoutEffect(() => {
+    if (!active) return;
+    const anchor = stats.current!;
+    const panel = detail.current!;
+    function position() {
+      const bounds = anchor.getBoundingClientRect();
+      // The mobile navigation reserves the bottom of the viewport.
+      const clearance = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
+      const below = window.innerHeight - clearance - bounds.bottom;
+      const side = below < panel.offsetHeight + 12 && below < bounds.top ? "above" : "below";
+      if (anchor.dataset.side !== side) anchor.dataset.side = side;
+    }
+    function closeOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !anchor.contains(event.target)) onChange(null);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") onChange(null);
+    }
+    position();
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, { passive: true });
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position);
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [active, onChange]);
+
+  return <div className="constant-table-stats" role="group" aria-label={`${group.constant} 定数统计`} ref={stats}
+    onPointerLeave={() => { if (active && !popup?.pinned) onChange(null); }}
+    onBlur={event => {
+      if (active && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) onChange(null);
+    }}>
+    {strips.map(({ kind, title, items }) => {
+      const expanded = active === kind;
+      const pinned = expanded && popup?.pinned === true;
+      return <div className="constant-stat" key={kind} data-stat={kind}>
+        <button type="button" className="constant-stat-heading" aria-expanded={expanded} aria-pressed={pinned}
+          aria-controls={expanded ? panelId : undefined} aria-describedby={expanded ? panelId : undefined}
+          onPointerEnter={event => {
+            if (event.pointerType === "mouse" && !popup?.pinned) onChange({ group, kind, pinned: false });
+          }}
+          onClick={() => onChange(pinned ? null : { group, kind, pinned: true })}>
+          {title}
+          <span className="constant-stat-bar" aria-hidden="true">
+            {items.map(({ key, count, style }) => count > 0 &&
+              <span key={key} data-band={key} style={{ ...style, flexGrow: count }} />)}
+          </span>
+        </button>
+        {expanded && <div className="constant-stat-counts" ref={detail} id={panelId} role="tooltip">
+          {items.map(({ key, count, label, style }) => <span key={key} data-band={key}>
+            <span className="constant-stat-label" style={style}>{label}</span>
+            <strong>{count}</strong>
+          </span>)}
+        </div>}
+      </div>;
+    })}
+  </div>;
+}
 
 export function ConstantTableCard({ entry, showScores, onOpenSong }: {
   entry: ConstantTableEntry;
@@ -61,6 +166,17 @@ export function ConstantTableCard({ entry, showScores, onOpenSong }: {
   </li>;
 }
 
+// Moving between statistics should not re-render the chart covers.
+const ConstantTableGrid = memo(function ConstantTableGrid({ group, showScores, onOpenSong }: {
+  group: ConstantTableGroup;
+  showScores: boolean;
+  onOpenSong: (chart: CatalogChart) => void;
+}) {
+  return <ol className="constant-table-grid" aria-label={`${group.constant} 定数谱面`}>
+    {group.entries.map(entry => <ConstantTableCard key={chartKey(entry.chart)} entry={entry} showScores={showScores} onOpenSong={onOpenSong} />)}
+  </ol>;
+});
+
 export function ConstantTableSection({ scores, onOpenSong, active = true, initialView, viewRef }: RegionViewProps<"constants"> & {
   scores: Record<string, SingleRating>;
   onOpenSong: (chart: CatalogChart) => void;
@@ -71,6 +187,7 @@ export function ConstantTableSection({ scores, onOpenSong, active = true, initia
   const [filters, setFilters] = useState<ConstantTableFilters>(() => initialView
     ? restoreConstantFilters(confirmedCharts, initialView.filters) : DEFAULT_CONSTANT_TABLE_FILTERS);
   const [showScores, setShowScores] = useState(initialView?.showScores === true);
+  const [statPopup, setStatPopup] = useState<StatPopup | null>(null);
   useImperativeHandle(viewRef, () => ({ panel: "constants" as const, filters, showScores }), [filters, showScores]);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -82,6 +199,8 @@ export function ConstantTableSection({ scores, onOpenSong, active = true, initia
   const constantOptions = useMemo(() => getAvailableChartConstants(catalog, filters),
     [catalog, filters.difficulty, filters.level, filters.genre, filters.version]);
   const groups = useMemo(() => buildConstantTableGroups(catalog, scores, filters), [catalog, scores, filters]);
+
+  useEffect(() => { setStatPopup(null); }, [active, groups]);
 
   useEffect(() => () => {
     generation.current.version++;
@@ -181,9 +300,10 @@ export function ConstantTableSection({ scores, onOpenSong, active = true, initia
     {groups.length > 0 && <div className={`constant-table-results${showScores ? " show-scores" : ""}`} aria-label="定数表结果" aria-busy={exporting}>
       {groups.map(group => <div key={group.constant} className="constant-table-group" data-constant={group.constant}>
         <h3><strong>{group.constant}</strong><span>{group.entries.length} 张</span></h3>
-        {group.entries.length > 0 ? <ol className="constant-table-grid" aria-label={`${group.constant} 定数谱面`}>
-          {group.entries.map(entry => <ConstantTableCard key={chartKey(entry.chart)} entry={entry} showScores={showScores} onOpenSong={onOpenSong} />)}
-        </ol> : <p className="constant-table-empty">此定数下没有符合筛选条件的谱面。</p>}
+        {group.entries.length > 0 ? <>
+          <ConstantTableStats group={group} popup={statPopup} onChange={setStatPopup} />
+          <ConstantTableGrid group={group} showScores={showScores} onOpenSong={onOpenSong} />
+        </> : <p className="constant-table-empty">此定数下没有符合筛选条件的谱面。</p>}
       </div>)}
     </div>}
   </WorkspaceSection>
