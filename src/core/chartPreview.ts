@@ -76,18 +76,30 @@ function elapsed(tempo: Tempo, tick: number, resolution: number) {
   return tempo.seconds + (tick - tempo.tick) * 240 / (resolution * tempo.bpm);
 }
 
-export function tempoAt(chart: PreviewChart, tick: number): Tempo {
+function tempoSegment(chart: PreviewChart, axis: "tick" | "seconds", position: number): Tempo {
   let lower = 0, upper = chart.tempos.length;
   while (lower + 1 < upper) {
     const mid = (lower + upper) >> 1;
-    if (chart.tempos[mid].tick <= tick) lower = mid;
+    if (chart.tempos[mid][axis] <= position) lower = mid;
     else upper = mid;
   }
   return chart.tempos[lower];
 }
 
+export function tempoAt(chart: PreviewChart, tick: number): Tempo {
+  return tempoSegment(chart, "tick", tick);
+}
+
 export function secondsAt(chart: PreviewChart, tick: number) {
   return elapsed(tempoAt(chart, tick), tick, chart.resolution);
+}
+
+export function tickAt(chart: PreviewChart, seconds: number): number {
+  const tempo = tempoSegment(chart, "seconds", seconds);
+  const tick = tempo.tick + (seconds - tempo.seconds) * chart.resolution * tempo.bpm / 240;
+  // A time round trip must not move a bar boundary into the preceding column.
+  const integral = Math.round(tick);
+  return Math.max(0, Math.min(chart.finalTick, Math.abs(tick - integral) < 1e-6 ? integral : tick));
 }
 
 // C2S positions are in whole-note ticks, independent of the time signature.
@@ -132,7 +144,8 @@ export function prepareChart(raw: RawChart): PreviewChart {
 
   for (const row of raw.rows) {
     const [kind, tick] = row;
-    if (tick > finalTick) continue;
+    // Decoration beyond the last judgment can already be on screen before it.
+    if (tick > finalTick && !(kind === "ALD" && row[4] === 0)) continue;
     if (kind === "BPM") {
       if (row[2] > 0) bpms.set(tick, row[2]);
       continue;

@@ -1,12 +1,35 @@
 import { describe, expect, it } from "vitest";
 import type { ChartRow, RawChart } from "./chartCodec";
-import { prepareChart, secondsAt, tempoAt } from "./chartPreview";
+import { prepareChart, secondsAt, tempoAt, tickAt } from "./chartPreview";
 
 function fixture(rows: ChartRow[]): RawChart {
   return { resolution: 384, bpmDef: [120, 120, 240, 120], metDef: [4, 4], total: 32, finalTick: 768, rows };
 }
 
 describe("离线谱面时间轴", () => {
+  it("按小节内的 BPM 变化还原暂停位置，停止和倒退不改变时间轴", () => {
+    const chart = prepareChart(fixture([
+      ["BPM", 96, 240], ["BPM", 192, 60], ["SFL", 0, 192, 0], ["SFL", 192, 192, -1],
+    ]));
+    expect(tickAt(chart, 0.25)).toBe(48);
+    expect(tickAt(chart, 0.5)).toBe(96);
+    expect(tickAt(chart, 0.625)).toBe(144);
+    expect(tickAt(chart, 0.75)).toBe(192);
+    expect(tickAt(chart, 1)).toBe(216);
+  });
+
+  it("小节边界往返不漂移，保留拍内精度且位置不超出末次判定", () => {
+    const chart = prepareChart({ ...fixture([
+      ["BPM", 0, 90.125], ["BPM", 117, 173.3], ["MET", 480, 8, 3],
+    ]), finalTick: 708 });
+    for (const tick of [0, 117, 384, 480, 624, 708]) {
+      expect(tickAt(chart, secondsAt(chart, tick))).toBe(tick);
+    }
+    expect(tickAt(chart, secondsAt(chart, 623.75))).toBeCloseTo(623.75, 8);
+    expect(tickAt(chart, -0.1)).toBe(0);
+    expect(tickAt(chart, 999)).toBe(708);
+  });
+
   it("同一时刻采用最后一条 BPM，重复设定不产生切换标记", () => {
     const chart = prepareChart(fixture([
       ["BPM", 0, 150], ["BPM", 96, 150], ["BPM", 192, 180], ["BPM", 192, 150],
@@ -83,5 +106,18 @@ describe("离线谱面时间轴", () => {
     expect(chart.notes.map(n => [n.tick, n.height])).toEqual([
       [0, 5], [48, 5], [96, 5], [288, 4], [384, 7], [408, 5.5], [432, 4], [456, 2.5],
     ]);
+  });
+
+  it("保留末次判定前能进入视野的后续彩色表演线，不添加判定或延长谱面", () => {
+    const chart = prepareChart(fixture([
+      ["TAP", 768, 0, 4],
+      ["ALD", 774, 4, 2, 0, 5, 24, 8, 2, 9, "ORN", "DEF"],
+      ["ALD", 798, 8, 2, 0, 9, 24, 12, 2, 5, "YEL"],
+      ["ALD", 798, 8, 2, 12, 9, 24, 12, 2, 5, "RED"],
+    ]));
+    expect(chart.paths.map(p => [p.tick, p.airColor])).toEqual([[774, "ORN"], [798, "YEL"]]);
+    expect(chart.notes.map(n => n.tick)).toEqual([768]);
+    expect(chart.finalTick).toBe(768);
+    expect(chart.measures).toHaveLength(2);
   });
 });

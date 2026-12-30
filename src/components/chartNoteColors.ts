@@ -8,6 +8,7 @@ export const noteColors = {
 
 export const flickStripe = "#46ecff";
 export const airPath = "#a7ff35";
+export const blackLineRim = "#cbc8d2";
 
 // Explicit C2S colors use the same palette in both views. DEF retains
 // the renderer's usual illuminated ACTION or CRUSH line.

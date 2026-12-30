@@ -18,6 +18,7 @@ import { B30_SIZE, chartKey } from '../src/core/b30';
 import { CATALOG_GAME_VERSION } from '../src/core/catalog';
 import { catalogCoverFilename } from '../src/core/catalogCoverFilename';
 import { encodeChart } from '../src/core/chartCodec';
+import { scrollSpeeds } from '../src/core/chartPlayback';
 import { calculateChartRating, calculateRating, formatScore } from '../src/core/rating';
 import { STORAGE_KEY } from '../src/core/storage';
 import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SyncResult } from '../src/syncTypes';
@@ -2581,13 +2582,22 @@ async function verifyChartPreview(page: Page) {
   // Synthetic notes keep this test independent of the private MATE files.
   await page.route('**/api/covers/**', route => route.fulfill({ contentType: 'image/jpeg', body: coverJpeg }));
   const block = gzipSync(encodeChart({
-    resolution: 384, bpmDef: [120, 120, 240, 80], metDef: [4, 4], total: 4, finalTick: 384 * 16,
+    resolution: 384, bpmDef: [120, 120, 240, 80], metDef: [4, 4], total: 10, finalTick: 384 * 16,
     rows: [['SFL', 384, 384, 0.5], ['ALD', 384, 7, 2, 0, 4, 384, 11, 2, 8, 'VLT'],
       ['ALD', 384, 2, 2, 0, 1, 384, 4, 2, 5, 'DEF'],
       ['TAP', 768, 0, 4], ['HLD', 960, 4, 4, 384], ['AUL', 1344, 4, 4, 'HLD'],
       ['BPM', 384 * 4 + 48, 80], ['SFL', 384 * 4 + 48, 384, 2],
       ['BPM', 384 * 5 + 48, 240], ['BPM', 384 * 6 + 48, 120],
-      ['SFL', 384 * 9, 384 * 2, 0], ['TAP', 384 * 16, 0, 16]],
+      ['CHR', 384 * 7, 6, 4, 'UP'], ['ASD', 384 * 7, 6, 4, 'CHR', 5, 384, 6, 4, 5, 'DEF'],
+      // The join at 16.75 s must leave the previous segment below judgment.
+      ['ALD', 384 * 8, 1, 2, 0, 5, 144, 1, 2, 5, 'BLK'],
+      ['ALD', 384 * 8 + 144, 1, 2, 0, 5, 240, 1, 2, 5, 'BLK'],
+      ['ALD', 384 * 8, 13, 2, 0, 5, 384, 13, 2, 5, 'RED'],
+      ['SFL', 384 * 9, 384 * 2, 0],
+      // Three adjacent slide ends with AIR triggers spanning all 16 lanes.
+      ['SLD', 384 * 12, 0, 5, 384, 0, 5], ['SLD', 384 * 12, 5, 6, 384, 5, 6], ['SLD', 384 * 12, 11, 5, 384, 11, 5],
+      ['AIR', 384 * 13, 0, 5, 'SLD'], ['AIR', 384 * 13, 5, 6, 'SLD'], ['AIR', 384 * 13, 11, 5, 'SLD'],
+      ['TAP', 384 * 16, 0, 16]],
   }));
   const ranges: string[] = [];
   await page.route('**/chart-preview/index.json', route => route.fulfill({
@@ -2728,10 +2738,34 @@ async function verifyChartPreview(page: Page) {
   await canvas.waitFor();
   assert.match((await canvas.getAttribute('aria-label'))!, /EXP 小节/);
   const selectedMeasure = await position.inputValue();
+  const scoreLayer = await canvas.elementHandle();
   await button('播放谱面').click();
   await button('暂停').click();
+  assert.equal(await scoreLayer.evaluate(el => (el as HTMLCanvasElement).width), 0, 'release the hidden static canvas');
+  await scoreLayer.dispose();
+  assert(await dialog.evaluate(el => [el, el.closest('.song-details-dialog')!].every(layer =>
+    getComputedStyle(layer, '::backdrop').backdropFilter === 'none')), 'playback avoids full-window backdrop blurs');
   assert.equal(await intervals.count(), 0, 'note intervals are a static preview aid only');
-  assert.equal(await airHeight.getAttribute('aria-checked'), 'true');
+  const trigger = button('播放设置');
+  const panel = dialog.locator('.chart-player-settings');
+  const openSettings = async () => {
+    await trigger.click();
+    assert.equal(await trigger.getAttribute('aria-expanded'), 'true');
+    await panel.waitFor();
+  };
+  const closeSettings = async () => {
+    await button('收起播放设置').click();
+    assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
+    await panel.waitFor({ state: 'hidden' });
+  };
+  const motion = panel.getByRole('combobox', { name: '谱面运动' });
+  const bpmHint = panel.getByRole('combobox', { name: 'BPM 提示' });
+  const scrollHint = panel.getByRole('combobox', { name: '变速提示' });
+  const brightness = panel.getByRole('group', { name: '背景亮度' });
+  const wall = dialog.getByRole('slider', { name: '挡板' });
+  const speed = panel.getByRole('slider', { name: '流速' });
+  const speedText = () => speed.getAttribute('aria-valuetext');
+  const setSpeed = (value: number) => speed.fill(String(scrollSpeeds.indexOf(value)));
   assert.equal(await dialog.locator('.chart-player-measure').textContent(), '#' + selectedMeasure.padStart(3, '0'));
   for (const [width, height] of [[320, 735], [335, 735], [568, 320], [844, 390], [1000, 521], [1180, 735], [1440, 900], [390, 844]]) {
     await page.setViewportSize({ width, height });
@@ -2742,11 +2776,8 @@ async function verifyChartPreview(page: Page) {
     const coverBox = await jacket.boundingBox();
     assert(coverBox && coverBox.width > 30 && Math.abs(coverBox.width - coverBox.height) < 1);
     assert.equal(await jacket.getAttribute('src'), originalCover, 'switching difficulty and mode keeps the song cover');
-    const settings = await dialog.locator('.chart-player-options').boundingBox();
-    const screen = await dialog.locator('.chart-player-viewport').boundingBox();
-    assert(settings && screen);
-    assert(width > height ? settings.x >= screen.x + screen.width - 1 : settings.y >= screen.y + screen.height - 1,
-      'settings should sit beside the picture on wide screens and below it on phones');
+    assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
+    assert.equal(await panel.count(), 0);
     const layers = await canvas.evaluateAll(nodes => nodes.map(node => {
       const layer = node as HTMLCanvasElement;
       const rect = layer.getBoundingClientRect();
@@ -2764,6 +2795,19 @@ async function verifyChartPreview(page: Page) {
     assert(layer.height > 100 && Math.abs(layer.width - layer.available) < 1 && !layer.clipped);
     assert(Math.abs(layer.width * 9 / 16 - layer.height) < 1, 'playback must fit at 16:9');
     assert.equal(layer.pixels[0] * 9, layer.pixels[1] * 16);
+    await openSettings();
+    const settings = await panel.boundingBox();
+    const live = await canvas.first().boundingBox();
+    const seek = await dialog.locator('.chart-player-progress').boundingBox();
+    const controls = await dialog.locator('.chart-player-controls').boundingBox();
+    assert(settings && live && seek && controls && live.height > 100 && live.y + live.height <= seek.y + 1,
+      `settings preserve the live preview above the seek bar at ${width}×${height}`);
+    assert(Math.abs(live.width * 9 / 16 - live.height) < 1, 'opening settings preserves the 16:9 playfield');
+    assert(width > height ? settings.x >= live.x + live.width - 1 : settings.y >= controls.y + controls.height - 1,
+      'settings sit beside the picture in landscape and below the controls in portrait');
+    assert(await dialog.locator('.chart-settings-list, .chart-player-controls').evaluateAll(nodes =>
+      nodes.length === 2 && nodes.every(el => el.scrollWidth <= el.clientWidth + 1)), `controls fit at ${width}×${height}`);
+    await closeSettings();
   }
   const progress = dialog.getByRole('slider', { name: '播放进度' });
   assert.equal(await progress.getAttribute('max'), '32', 'playback ends on the final judgment');
@@ -2776,9 +2820,23 @@ async function verifyChartPreview(page: Page) {
   assert.equal(await cue.textContent(), 'BPM120→ 80');
   const cueKinds = () => dialog.locator('.chart-player-cue').evaluateAll(nodes => nodes.map(el => el.getAttribute('data-kind')));
   assert.deepEqual(await cueKinds(), [], 'ordinary display modes do not enable effects');
-  await cycleAid(bpm, 'effects');
+  await openSettings();
+  assert.equal(await motion.count(), 0, 'advanced controls start collapsed');
+  assert.equal(await airHeight.count(), 0, 'AIR height is in more settings');
+  assert.deepEqual(await panel.locator('.chart-setting-heading strong').allTextContents(), ['流速', '挡板', '轨道等分', '背景亮度']);
+  assert.equal(await speedText(), '8.00');
+  assert.equal(await wall.inputValue(), '0');
+  assert.equal(await button('4 等分').getAttribute('aria-pressed'), 'true');
+  assert.equal(await brightness.getByRole('button').count(), 6);
+  assert.equal(await button('背景亮度 0').getAttribute('aria-pressed'), 'true');
+  await panel.locator('summary').press('Space');
+  assert(await button('播放').isVisible(), 'expanding more options with Space keeps the player paused');
+  assert.equal(await panel.getByText(/视角|背景色/).count(), 0);
+  assert.equal(await airHeight.getAttribute('aria-checked'), 'true');
+  assert.equal(await motion.inputValue(), 'original');
+  await bpmHint.selectOption('effects');
   assert.deepEqual(await cueKinds(), ['tempo']);
-  await cycleAid(scroll, 'effects');
+  await scrollHint.selectOption('effects');
   assert.deepEqual(await cueKinds(), ['tempo', 'scroll']);
   for (let i = 0; i < 4; i++) await button('下一小节').click();
   assert.deepEqual(await directions(), [], 'jumping over earlier speed changes does not trigger a pulse');
@@ -2797,10 +2855,10 @@ async function verifyChartPreview(page: Page) {
   await button('下一小节').click();
   assert.equal(await progress.inputValue(), '2');
   assert.equal(await cue.textContent(), 'BPM120→ 80', 'seeking back restores the previous tempo');
-  await cycleAid(bpm, 'off');
+  await bpmHint.selectOption('off');
   assert.equal(await cue.count(), 0);
   assert.equal(await dialog.locator('.chart-player-cue[data-kind="tempo"]').count(), 0);
-  await cycleAid(bpm, 'on');
+  await bpmHint.selectOption('on');
   assert.equal(await cue.textContent(), 'BPM120→ 80');
   assert.equal(await dialog.locator('.chart-player-velocity').textContent(), '×0.5');
   const foreground = canvas.last();
@@ -2813,14 +2871,20 @@ async function verifyChartPreview(page: Page) {
   assert((await frame()) !== slowed, 'flattening the AIR path redraws the paused frame');
   await airHeight.click();
   assert((await frame()) === slowed, 'restoring AIR height preserves the projection and playback position');
-  await cycleAid(scroll, 'off');
+  await scrollHint.selectOption('off');
   assert.equal(await dialog.locator('.chart-player-velocity').count(), 0);
   assert.equal(await dialog.locator('.chart-player-cue[data-kind="scroll"]').count(), 0);
-  assert((await frame()) !== slowed, 'changing scroll speed redraws a paused chart');
-  await cycleAid(scroll, 'on');
+  assert.equal(await frame(), slowed, 'hiding the readout preserves the original motion');
+  await motion.selectOption('flat');
+  const fixed = await frame();
+  assert.notEqual(fixed, slowed, 'constant practice changes motion even with the readout off');
+  await scrollHint.selectOption('on');
+  assert.equal(await dialog.locator('.chart-player-velocity').textContent(), '×0.5', 'readout reports the original scroll');
+  assert.equal(await frame(), fixed, 'enabling the readout does not re-enable original motion');
+  await motion.selectOption('original');
   assert((await frame()) === slowed, 'the same paused frame can be restored without seeking');
   assert.deepEqual(await cueKinds(), []);
-  await cycleAid(scroll, 'effects');
+  await scrollHint.selectOption('effects');
   assert.deepEqual(await cueKinds(), ['scroll'], 'scroll effects work independently of BPM effects');
   assert.equal(await progress.inputValue(), '2');
   assert((await frame()) === slowed, 'enabling effects preserves the paused notes and scroll profile');
@@ -2829,33 +2893,167 @@ async function verifyChartPreview(page: Page) {
   const stopped = await frame();
   await progress.fill('21');
   assert.equal(await frame(), stopped, 'a stop must not draw moving streaks beside the lanes');
-  // The up arrow at the end of the hold reaches judgment at 7 seconds.
-  await progress.fill('7');
-  const tipY = await foreground.evaluate((el: HTMLCanvasElement) => {
+  const airSpan = async (time: string) => {
+    await progress.fill(time);
+    const { widths, span, track } = await foreground.evaluate((el: HTMLCanvasElement) => {
+      const { width, height } = el;
+      const { data } = el.getContext('2d')!.getImageData(0, 0, width, height);
+      // Find the widest row of three distinct green bases, ignoring antialiased edges.
+      let widths: number[] = [], span = 0, row = 0;
+      for (let y = 0; y < height; y++) {
+        const runs: number[] = [];
+        let run = 0;
+        for (let x = 0; x <= width; x++) {
+          const i = (y * width + x) * 4;
+          const green = data[i + 1];
+          if (x < width && data[i + 3] > 145 && green > 145 && green - data[i] > 60 && green - data[i + 2] > 80) {
+            run++;
+          } else {
+            if (run > 2) runs.push(run);
+            run = 0;
+          }
+        }
+        if (runs.length !== 3) continue;
+        const total = runs[0] + runs[1] + runs[2];
+        if (total > span) {
+          widths = runs;
+          span = total;
+          row = y;
+        }
+      }
+      const depth = ((row + 0.5) * 1080 / height - 176) / (1001 - 176);
+      return { widths, span, track: width * (282 + depth * (1173 - 282)) / 1920 };
+    });
+    assert.equal(widths.length, 3, 'all three AIR bases are visible at ' + time);
+    const [left, center, right] = widths;
+    assert(Math.abs(left - right) <= 2 && center > left && Math.abs(center - (left + right) * 0.6) < 3,
+      'AIR bases retain the 5:6:5 lane ratio at ' + time + 's: ' + widths);
+    assert(span > track * 0.9 && span < track * 1.03, 'AIR bases span their slide ends');
+    return span;
+  };
+  const farSpan = await airSpan('25.7');
+  assert(await airSpan('25.95') > farSpan, 'AIR bases widen with the track as they approach judgment');
+  // Compare the green trigger itself. The line connected to it can move independently.
+  const triggerShape = () => foreground.evaluate((el: HTMLCanvasElement) => {
     const { data } = el.getContext('2d')!.getImageData(0, 0, el.width, el.height);
+    const pixels: number[] = [];
     for (let i = 0; i < data.length; i += 4) {
       if (data[i] === 114 && data[i + 1] === 245 && data[i + 2] === 37 && data[i + 3] === 255) {
-        return Math.floor(i / 4 / el.width) / el.height;
+        pixels.push(i / 4);
       }
     }
-    return -1;
+    return { pixels, tipY: Math.floor(pixels[0] / el.width) / el.height };
   });
-  assert(Math.abs(500 / 540 - tipY - 0.25) < 0.02, 'AIR reaches a quarter screen above the judgment line');
-  await dialog.getByRole('combobox', { name: '挡板' }).selectOption('14');
-  assert(await hasColor(foreground, [114, 245, 37]), 'AIR arrow remains visible at judgment under the lowest open cover');
+  for (const time of ['7', '13.8']) {
+    await progress.fill(time);
+    const raised = await triggerShape();
+    assert(raised.pixels.length > 50, 'the angled hold end and the long AIR start both have trigger heads');
+    if (time === '7') assert(raised.tipY > 0.77 && raised.tipY < 0.90, 'the angled AIR head sits just above the hold at judgment');
+    await airHeight.click();
+    assert.deepEqual(await triggerShape(), raised, 'AIR height does not move or reshape the trigger at ' + time);
+    await airHeight.click();
+  }
+  await progress.fill('15.5');
+  const railReachesBottom = () => foreground.evaluate((el: HTMLCanvasElement) =>
+    el.getContext('2d')!.getImageData(el.width / 2, el.height - 1, 1, 1).data[3] > 0);
+  const raisedRail = await frame();
+  assert(await railReachesBottom(), 'active AIR continues through judgment to the bottom of the screen');
+  await airHeight.click();
+  assert(await railReachesBottom() && (await frame()) !== raisedRail, 'flattening the path preserves its landing');
+  await airHeight.click();
+  await progress.fill('16.75');
+  const [bottom, far] = await foreground.evaluate((el: HTMLCanvasElement) =>
+    [el.height - 1, Math.floor(el.height * 0.35)].map(y => {
+      const { data } = el.getContext('2d')!.getImageData(0, y, el.width, 1);
+      const colors: string[] = [];
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] < 35) continue;
+        if (data[i] > 220 && data[i + 1] < 20) colors.push('red');
+        else if (data[i] < 20 && data[i + 2] < 20) colors.push('black');
+        else if (data[i] > 65 && data[i + 2] > 65) colors.push('edge');
+      }
+      return colors;
+    }));
+  const core = bottom.indexOf('black');
+  assert(core > 0 && bottom.lastIndexOf('edge') > core && bottom.indexOf('edge') < core,
+    'black decoration has a light edge on both sides below judgment');
+  assert(bottom.includes('red') && far.includes('red'), 'colored lines keep their own hue through judgment');
+  assert(bottom.filter(c => c === 'black').length > far.filter(c => c === 'black').length,
+    'the black core narrows toward the horizon');
+  await progress.fill('7');
+  const background = canvas.first();
+  const sample = (x: number, y: number) => background.evaluate((el: HTMLCanvasElement, [x, y]) =>
+    Array.from(el.getContext('2d')!.getImageData(el.width * x, el.height * y, 1, 1).data.slice(0, 3)), [x, y]);
+  const exterior = await sample(0.05, 0.6);
+  let previous = await sample(0.46, 0.6);
+  for (const level of [-1, -2, -3, -4, -5]) {
+    await button('背景亮度 ' + level).click();
+    const current = await sample(0.46, 0.6);
+    assert(current.every((value, i) => value < previous[i]), 'each brightness step darkens the lane');
+    previous = current;
+  }
+  assert.deepEqual(await sample(0.05, 0.6), exterior, 'brightness changes only the track');
+  assert.deepEqual(await sample(0.46, 0.6), [0, 0, 0]);
+  assert.notDeepEqual(await sample(0.5, 0.6), [0, 0, 0]);
+  await button('关闭等分').click();
+  assert.deepEqual(await sample(0.5, 0.6), [0, 0, 0]);
+  const hit = 1001 / 1080;
+  const lineColor = await sample(0.46, hit);
+  assert(lineColor.every(value => value >= 230), 'the judgment stripe is at the reference height');
+  for (const level of ['14', '15', '16']) {
+    await wall.fill(level);
+    assert(await hasColor(foreground, [114, 245, 37]), 'AIR remains visible at judgment with cover ' + level);
+    assert.equal((await sample(0.46, hit)).every(value => value >= 230), level !== '16',
+      'only the final cover hides the judgment stripe');
+  }
+  await wall.fill('0');
   await progress.fill('2');
-  await dialog.getByRole('combobox', { name: '流速' }).selectOption('6.75');
-  await dialog.getByRole('combobox', { name: '挡板' }).selectOption('5');
+  await setSpeed(14.75);
+  await speed.press('PageUp');
+  assert.equal(await speedText(), '15.00');
+  await button('流速提高一档').click();
+  assert.equal(await speedText(), '16.00');
+  await button('流速降低一档').click();
+  assert.equal(await speedText(), '15.00');
+  await speed.press('PageDown');
+  assert.equal(await speedText(), '14.00');
+  await speed.press('End');
+  assert.equal(await speedText(), 'SONIC');
+  await setSpeed(6.5);
+  await button('流速提高一档').click();
+  assert.equal(await speedText(), '6.75');
+  await wall.fill('5');
   await dialog.getByRole('combobox', { name: '播放倍速' }).selectOption('0.5');
   assert.equal(await progress.inputValue(), '2', 'display options must not seek the playback clock');
   assert.equal(await mirror.getAttribute('aria-checked'), 'true');
   await mirror.press('m');
   assert.equal(await mirror.getAttribute('aria-checked'), 'false');
+  await page.keyboard.press('Escape');
+  await panel.waitFor({ state: 'hidden' });
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
+  await button('全屏播放').click();
+  await button('退出全屏').waitFor();
+  assert.equal(await button('关闭谱面预览').isVisible(), false);
+  assert.equal(await progress.inputValue(), '2');
+  await button('退出全屏').click();
+  await button('播放设置').waitFor();
+  assert.equal(await progress.inputValue(), '2', 'fullscreen never resets transport');
   await button('播放').click();
+  await openSettings();
+  await button('4 等分').click();
+  await button('关闭等分').click();
+  await trigger.click();
+  await panel.waitFor({ state: 'hidden' });
+  assert(await button('暂停').isVisible(), 'adjusting settings and folding the panel keeps playback running');
   await page.waitForFunction(() => Number(document.querySelector<HTMLInputElement>('[aria-label="播放进度"]')?.value) > 2.05);
   await button('暂停').click();
   await button('上一小节').click();
+  const playerLayers = await canvas.elementHandles();
   await button('返回静态谱面').click();
+  for (const layer of playerLayers) {
+    assert.equal(await layer.evaluate(el => (el as HTMLCanvasElement).width), 0, 'release both playback buffers');
+    await layer.dispose();
+  }
   assert.equal(await intervals.getAttribute('aria-checked'), 'true', 'the static setting survives playback');
   assert.match((await canvas.getAttribute('aria-label'))!, /EXP 小节 0 至/);
   await button('播放谱面').click();
@@ -2869,6 +3067,21 @@ async function verifyChartPreview(page: Page) {
   await button('上一小节').click();
   await button('下一小节').click();
   assert.equal(await progress.inputValue(), '30');
+  await progress.fill('30.25');
+  await button('返回静态谱面').click();
+  assert.equal(await position.inputValue(), '15', 'the final page keeps its selected measure');
+  assert.match((await canvas.getAttribute('aria-label'))!, /小节 12 至 15/);
+  await canvas.press('ArrowUp');
+  await dialog.getByRole('button', { name: /^定位小节/ }).click();
+  await dialog.getByRole('spinbutton', { name: '定位小节' }).press('Enter');
+  await button('缩小').click();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await position.inputValue(), '15');
+  await button('播放谱面').click();
+  await button('暂停').click();
+  assert(Number(await progress.inputValue()) >= 30.25 && Number(await progress.inputValue()) < 31,
+    'a round trip at the last bar preserves the exact sub-measure time across zoom and resize');
   await progress.fill('31.8');
   assert((await frame()) !== endFrame, 'the final chord is visible before the judgment');
   await button('播放').click();
@@ -2877,7 +3090,9 @@ async function verifyChartPreview(page: Page) {
   assert((await frame()) === endFrame, 'the final judgment clears immediately without a hit flash');
   await button('重新播放').click();
   await button('暂停').waitFor();
-  assert.equal(await dialog.getByRole('combobox', { name: '挡板' }).inputValue(), '5');
+  await openSettings();
+  assert.equal(await wall.inputValue(), '5');
+  await closeSettings();
   assert.deepEqual(ranges, [`bytes=0-${block.length - 1}`, `bytes=${block.length}-${block.length * 2 - 1}`]);
   await progress.press('End');
   await page.keyboard.press('Escape');
@@ -2889,6 +3104,30 @@ async function verifyChartPreview(page: Page) {
   await assertAid(bpm, 'on');
   await assertAid(scroll, 'effects');
   await intervals.click();
+  await dialog.getByRole('button', { name: /^定位小节/ }).click();
+  const measureInput = dialog.getByRole('spinbutton', { name: '定位小节' });
+  await measureInput.fill('15');
+  await measureInput.press('Enter');
+  assert.equal(await position.inputValue(), '15');
+  await button('播放谱面').click();
+  await button('暂停').click();
+  assert.equal(await dialog.locator('.chart-player-measure').textContent(), '#015');
+  assert.equal(await dialog.getByRole('combobox', { name: '播放倍速' }).inputValue(), '1', 'rate is per preview');
+  await openSettings();
+  assert.equal(await speedText(), '6.75');
+  assert.equal(await wall.inputValue(), '5');
+  assert.equal(await button('关闭等分').getAttribute('aria-pressed'), 'true');
+  assert.equal(await button('背景亮度 -5').getAttribute('aria-pressed'), 'true');
+  await button('重置播放设置').click();
+  assert.equal(await speedText(), '8.00');
+  assert.equal(await wall.inputValue(), '0');
+  assert.equal(await button('4 等分').getAttribute('aria-pressed'), 'true');
+  assert.equal(await button('背景亮度 0').getAttribute('aria-pressed'), 'true');
+  await panel.locator('summary').click();
+  assert.equal(await bpmHint.inputValue(), 'off');
+  assert.equal(await scrollHint.inputValue(), 'off');
+  assert.equal(await dialog.locator('.chart-player-bpm, .chart-player-velocity, .chart-player-cue').count(), 0);
+  await closeSettings();
   await button('关闭谱面预览').tap();
   await button('关闭歌曲详情').tap();
   await search.fill(newSong.title);
@@ -2898,8 +3137,8 @@ async function verifyChartPreview(page: Page) {
   const other = page.getByRole('dialog', { name: `${newSong.title} 谱面预览` });
   await other.getByRole('slider', { name: '谱面进度' }).waitFor();
   assert.equal(await other.getByRole('switch', { name: '节奏' }).getAttribute('aria-checked'), 'false');
-  await assertAid(aid(other, 'BPM 变化'), 'on');
-  await assertAid(aid(other, '变速'), 'effects');
+  await assertAid(aid(other, 'BPM 变化'), 'off');
+  await assertAid(aid(other, '变速'), 'off');
   assert.equal(await other.getByRole('slider', { name: '谱面进度' }).inputValue(), '0');
   await button('关闭谱面预览').tap();
   await button('关闭歌曲详情').tap();
