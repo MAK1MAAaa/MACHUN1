@@ -1,15 +1,19 @@
 package com.mak1ma.machun1;
 
 import android.content.Context;
+import android.content.res.AssetManager;
 import android.net.Uri;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.AtomicFile;
+import android.util.Base64;
 import android.webkit.WebResourceResponse;
 
 import org.json.JSONObject;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
@@ -20,6 +24,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.Arrays;
+import java.util.zip.GZIPInputStream;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
@@ -29,6 +34,8 @@ import javax.crypto.spec.GCMParameterSpec;
 final class MachunNativeServices {
     private static final int WORKSPACE_LIMIT = 32 * 1024 * 1024;
     private static final int RESPONSE_LIMIT = 16 * 1024 * 1024;
+    private static final int CHART_BLOCK_LIMIT = 1024 * 1024;
+    private static final String CHART_PACK = "chart-preview/charts.bin";
     private static final int TOKEN_LIMIT = 4096;
     private static final int NONCE_BYTES = 12;
     private static final String PLAYER_URL = "https://maimai.lxns.net/api/v0/user/chunithm/player";
@@ -36,10 +43,12 @@ final class MachunNativeServices {
     private static MachunCoverCache sharedCovers;
 
     private final File dataDirectory;
+    private final AssetManager assets;
     private final MachunCoverCache covers;
 
     MachunNativeServices(Context context) {
         dataDirectory = context.getNoBackupFilesDir();
+        assets = context.getAssets();
         synchronized (STORAGE_LOCK) {
             if (sharedCovers == null) sharedCovers = new MachunCoverCache(new File(context.getCacheDir(), "jackets"));
             covers = sharedCovers;
@@ -77,8 +86,34 @@ final class MachunNativeServices {
             case "covers.cached":
             case "covers.start":
                 return covers.request(operation, params.has("filenames") ? params.getJSONArray("filenames") : null);
+            case "chartPreview.index":
+                try (var pack = assets.openFd(CHART_PACK);
+                     InputStream index = assets.open("chart-preview/index.json")) {
+                    if (pack.getLength() == 0) return JSONObject.NULL;
+                    return new JSONObject(new String(readBounded(index, CHART_BLOCK_LIMIT), StandardCharsets.UTF_8));
+                } catch (FileNotFoundException missing) {
+                    return JSONObject.NULL;
+                }
+            case "chartPreview.inflate":
+                return inflateChart(params);
             default:
                 throw new IllegalArgumentException("该操作在 Android 版上不可用。");
+        }
+    }
+
+    private String inflateChart(JSONObject params) throws IOException {
+        if (!(params.opt("offset") instanceof Integer offset) || offset < 0
+                || !(params.opt("length") instanceof Integer length) || length < 1 || length > CHART_BLOCK_LIMIT) {
+            throw new IllegalArgumentException("谱面读取范围无效。");
+        }
+        // Read just one gzip member. Adjacent entries are independent songs and difficulties.
+        byte[] block = new byte[length];
+        try (var input = new DataInputStream(assets.open(CHART_PACK, AssetManager.ACCESS_RANDOM))) {
+            if (input.skipBytes(offset) != offset) throw new IOException("谱面偏移无效。");
+            input.readFully(block);
+        }
+        try (var chart = new GZIPInputStream(new ByteArrayInputStream(block))) {
+            return Base64.encodeToString(readBounded(chart, 4 * CHART_BLOCK_LIMIT), Base64.NO_WRAP);
         }
     }
 

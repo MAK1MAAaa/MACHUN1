@@ -191,6 +191,11 @@
   letter-spacing: -0.04em;
 }
 
+@supports not (color: color-mix(in srgb, red, white)) {
+  .b30-preview-card { background: var(--surface-solid); }
+  .b30-preview-rank { background: var(--b30-accent); }
+}
+
 .b30-preview-info { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; min-inline-size: 0; }
 .b30-preview-title {
   overflow: hidden;
@@ -256,9 +261,9 @@
     border: solid currentColor;
     border-width: 0 1.5px 1.5px 0;
     transform: rotate(45deg);
-    transition: rotate var(--motion-base) var(--ease-out);
+    transition: transform var(--motion-base) var(--ease-out);
   }
-  .b30-export-control[data-expanded="true"] .b30-export-toggle::after { rotate: 180deg; }
+  .b30-export-control[data-expanded="true"] .b30-export-toggle::after { transform: rotate(225deg); }
   .b30-export-actions {
     position: absolute;
     z-index: 5;
@@ -369,21 +374,32 @@
 
 /* Reserve a separate metrics row in WebViews without container units. */
 @supports not (width: 1cqi) {
+  .b30-preview-slot { contain: size; }
+  .b30-preview-card, .b30-preview-empty {
+    --score-size: clamp(0.5rem, 2.8vw, 0.75rem);
+    --rating-size: clamp(0.5rem, 2.5vw, 0.68rem);
+  }
   .b30-preview-rank { font: 800 0.5rem/1 var(--font-numeric); }
-  .b30-preview-score { font: 800 clamp(0.5rem, 2.8vw, 0.75rem)/1 var(--font-sans); }
-  .b30-preview-rating { font: 800 clamp(0.5rem, 2.5vw, 0.68rem)/1 var(--font-numeric); }
+  .b30-preview-score { font: 800 var(--score-size)/1 var(--font-sans); }
+  .b30-preview-rating { font: 800 var(--rating-size)/1 var(--font-numeric); }
   @media (max-width: 760px), (max-height: 560px) {
     .b30-preview { --b30-gap: 4px; }
     .b30-preview-card, .b30-preview-empty {
       --art-gap: 2px;
-      --metrics-height: 24px;
       grid-template-rows: minmax(0, 1fr) auto;
     }
     .b30-preview-cover, .b30-preview-empty .b30-preview-rank {
+      position: relative;
+      place-self: normal;
       inline-size: auto;
+      block-size: auto;
       max-inline-size: 100%;
-      block-size: 100%;
+      max-block-size: 100%;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
     }
+    .b30-preview-empty .b30-preview-rank { font-size: clamp(9px, 2.8vw, 13px); }
   }
   @media (min-width: 761px) and (min-height: 561px) {
     .b30-preview-card { grid-template-columns: min(33%, 56px) minmax(0, 1fr); gap: 4px; padding: 3px; }

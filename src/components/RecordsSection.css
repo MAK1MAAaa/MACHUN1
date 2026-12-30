@@ -139,7 +139,7 @@
     + var(--records-score-width) + var(--records-rating-width) + var(--records-actions-width)
   );
 }
-.records-browser .record-table:has(.records-col-actions) { --records-actions-width: 136px; }
+.records-browser .record-table[data-actions="true"] { --records-actions-width: 136px; }
 .records-col-difficulty,
 .records-col-level,
 .records-col-constant,
@@ -355,7 +355,7 @@
   padding-inline: 2px;
 }
 
-@media (width > 900px) {
+@media (min-width: 900.02px) {
   .records-browser .record-table {
     /* Keep cell borders attached to the pinned column when the table scrolls. */
     border-collapse: separate;
@@ -401,9 +401,9 @@
     border: solid currentColor;
     border-width: 0 1.5px 1.5px 0;
     transform: rotate(45deg);
-    transition: rotate var(--motion-base) var(--ease-out);
+    transition: transform var(--motion-base) var(--ease-out);
   }
-  .records-filter-toggle[aria-expanded="true"]::after { rotate: 180deg; }
+  .records-filter-toggle[aria-expanded="true"]::after { transform: rotate(225deg); }
   .records-filter-count {
     display: grid;
     place-items: center;
@@ -500,9 +500,17 @@
   .records-mobile-sort .records-column-sort:active { scale: 0.96; }
   .records-browser .record-table-wrap { margin-top: 12px; }
   .record-tiles {
+    --tile-width: 100cqi;
     display: grid;
     overflow-anchor: none;
     gap: 14px clamp(5px, 1.85vw, 10px);
+  }
+  @supports not (width: 1cqi) {
+    /* Approximate the tile width after panel padding and gaps at each column count. */
+    .record-tiles { --tile-width: 15.5vw; }
+    @media (min-width: 660px) {
+      .record-tiles { --tile-width: 7.5vw; }
+    }
   }
   .record-tile {
     container-type: inline-size;
@@ -520,7 +528,7 @@
   .record-tile-cover {
     width: 100%;
     aspect-ratio: 1;
-    border-radius: clamp(7px, 14cqi, 12px);
+    border-radius: clamp(7px, var(--tile-width) * 0.14, 12px);
     box-shadow: var(--shadow-sm);
   }
   .record-tile-cover.cover-image::before {
@@ -530,7 +538,7 @@
     -webkit-line-clamp: 2;
     inset: auto 4px 6px;
     color: var(--muted);
-    font-size: clamp(9px, 16cqi, 12px);
+    font-size: clamp(9px, var(--tile-width) * 0.16, 12px);
     line-height: 1.15;
     letter-spacing: normal;
     overflow-wrap: anywhere;
@@ -544,18 +552,18 @@
     border-bottom-right-radius: 6px;
     box-shadow: 0 1px 4px #09143a38;
     color: white;
-    font: 800 clamp(8px, 15cqi, 11px)/1.1 var(--font-numeric);
+    font: 800 clamp(8px, var(--tile-width) * 0.15, 11px)/1.1 var(--font-numeric);
   }
   .record-tile-value {
     white-space: nowrap;
-    font: 800 clamp(8.5px, 18.25cqi, 14px)/clamp(12px, 24cqi, 18px) var(--font-sans);
+    font: 800 clamp(8.5px, var(--tile-width) * 0.1825, 14px)/clamp(12px, var(--tile-width) * 0.24, 18px) var(--font-sans);
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.035em;
     animation: fade-in 180ms var(--ease-out);
   }
   .record-tile-value.rating-cell {
     font-family: var(--font-numeric);
-    font-size: clamp(10px, 21cqi, 15px);
+    font-size: clamp(10px, var(--tile-width) * 0.21, 15px);
   }
   .record-tile[aria-expanded="true"]::after {
     content: "";

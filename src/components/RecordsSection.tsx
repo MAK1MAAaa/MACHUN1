@@ -331,7 +331,7 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
 
   function renderTable(tableRows: RecordsRow[]) {
     return (
-      <table className="record-table records-catalog-table">
+      <table className="record-table records-catalog-table" data-actions={Boolean(actions)}>
         <caption className="records-sr-only">按曲库条件筛选的谱面</caption>
         <colgroup>
           <col className="records-col-song" />

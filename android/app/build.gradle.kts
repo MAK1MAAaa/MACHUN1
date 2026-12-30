@@ -17,7 +17,7 @@ android {
         applicationId = "com.mak1ma.machun1"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
+        versionCode = 7
         versionName = releaseInfo["version"] as String
     }
 

@@ -36,8 +36,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
-import java.io.DataInputStream;
-import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -48,14 +46,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.regex.Pattern;
 
 public final class MainActivity extends Activity {
     private static final String HOST = WebViewAssetLoader.DEFAULT_DOMAIN;
     private static final String ORIGIN = "https://" + HOST;
     private static final String PAGE = "/index.html";
-    private static final String CHART_PACK = "chart-preview/charts.bin";
-    private static final Pattern CHART_RANGE = Pattern.compile("bytes=([0-9]{1,10})-([0-9]{1,10})");
     private static final String REGION_PREFERENCE = "workspaceRegion";
     private static final String[] EXTERNAL_HOSTS = {
             "maimai.lxns.net", "portal.mumur.net", "portal.naominet.live", "u.otogame.net"
@@ -217,10 +212,8 @@ public final class MainActivity extends Activity {
                 WebResourceResponse cover = services.coverResponse(url);
                 return cover == null ? unavailable(404) : cover;
             }
-            if (("/" + CHART_PACK).equals(path)) return chartBlock(request);
             boolean page = "/".equals(path) || PAGE.equals(path);
-            if (!page && !path.startsWith("/assets/") && !path.startsWith("/fonts/")
-                    && !"/chart-preview/index.json".equals(path)) return unavailable(404);
+            if (!page && !path.startsWith("/assets/") && !path.startsWith("/fonts/")) return unavailable(404);
             if (page && regionOf(url.toString()) == null) return unavailable(403);
             Uri asset = "/".equals(path) ? url.buildUpon().path(PAGE).build() : url;
             WebResourceResponse result = assets.shouldInterceptRequest(asset);
@@ -275,36 +268,9 @@ public final class MainActivity extends Activity {
         }
     }
 
-    // WebViewAssetLoader serves whole files. The preview reader requests one gzip block at a time.
-    private WebResourceResponse chartBlock(WebResourceRequest request) {
-        String range = "";
-        for (var header : request.getRequestHeaders().entrySet()) {
-            if ("Range".equalsIgnoreCase(header.getKey())) range = header.getValue();
-        }
-        var match = CHART_RANGE.matcher(range);
-        if (!match.matches()) return unavailable(416);
-        long offset = Long.parseLong(match.group(1));
-        long end = Long.parseLong(match.group(2));
-        long length = end - offset + 1;
-        if (length <= 0 || length > 1024 * 1024) return unavailable(416);
-        try (var asset = getAssets().openFd(CHART_PACK);
-             var stream = new DataInputStream(asset.createInputStream())) {
-            if (end >= asset.getLength() || stream.skip(offset) != offset) return unavailable(416);
-            byte[] block = new byte[(int) length];
-            stream.readFully(block);
-            var headers = new HashMap<String, String>();
-            headers.put("Content-Range", "bytes " + offset + "-" + end + "/" + asset.getLength());
-            headers.put("Cache-Control", "no-store");
-            return new WebResourceResponse("application/octet-stream", null, 206, "Partial Content",
-                    headers, new ByteArrayInputStream(block));
-        } catch (IOException unavailable) {
-            return unavailable(404);
-        }
-    }
-
     private static WebResourceResponse unavailable(int status) {
         return new WebResourceResponse("text/plain", "UTF-8", status,
-                status == 403 ? "Forbidden" : status == 416 ? "Range Not Satisfiable" : "Not Found", Collections.emptyMap(),
+                status == 403 ? "Forbidden" : "Not Found", Collections.emptyMap(),
                 new ByteArrayInputStream(new byte[0]));
     }
 

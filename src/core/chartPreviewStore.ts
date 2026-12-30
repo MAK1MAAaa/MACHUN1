@@ -1,20 +1,29 @@
+import { callAndroid, isAndroidApp } from "./androidBridge";
 import { callIos, isIosApp } from "./iosBridge";
 import { decodeChart } from "./chartCodec";
 import { prepareChart, type PreviewChart } from "./chartPreview";
+import { workspaceRegion } from "./regions";
 
 export type PreviewRange = readonly [offset: number, length: number];
 export type PreviewIndex = ReadonlyMap<string, PreviewRange>;
 
 const maxBlock = 1024 * 1024;
-const indexRequests = new Map<boolean, Promise<PreviewIndex>>();
+type PreviewSource = "web" | "ios" | "android";
+const indexRequests = new Map<PreviewSource, Promise<PreviewIndex>>();
 const inFlight = new Map<string, Promise<PreviewChart>>();
 const recent = new Map<string, PreviewChart>();
 const maxRecent = 3;
 
-async function fetchIndex(ios: boolean): Promise<PreviewIndex> {
+function previewSource(): PreviewSource {
+  return isAndroidApp() ? "android" : isIosApp() ? "ios" : "web";
+}
+
+async function fetchIndex(source: PreviewSource): Promise<PreviewIndex> {
   const result = new Map<string, PreviewRange>();
-  let data: { version: number; entries: Record<string, unknown> };
-  if (ios) {
+  let data: { version: number; entries: Record<string, unknown> } | null;
+  if (source === "android") {
+    data = await callAndroid("chartPreview.index", { region: workspaceRegion });
+  } else if (source === "ios") {
     data = await callIos("chartPreview.index");
   } else {
     const response = await fetch("/chart-preview/index.json", { cache: "no-store" });
@@ -34,21 +43,26 @@ async function fetchIndex(ios: boolean): Promise<PreviewIndex> {
 
 // The pack is optional. A missing index must never prevent opening a song.
 export function previewIndex(): Promise<PreviewIndex> {
-  if (typeof DecompressionStream === "undefined") return Promise.resolve(new Map());
-  const ios = isIosApp();
-  const existing = indexRequests.get(ios);
+  const source = previewSource();
+  if (source !== "android" && typeof DecompressionStream === "undefined") return Promise.resolve(new Map());
+  const existing = indexRequests.get(source);
   if (existing) return existing;
-  const indexRequest = fetchIndex(ios).catch(() => {
-    indexRequests.delete(ios);
+  const indexRequest = fetchIndex(source).catch(() => {
+    indexRequests.delete(source);
     return new Map<string, PreviewRange>();
   });
-  indexRequests.set(ios, indexRequest);
+  indexRequests.set(source, indexRequest);
   return indexRequest;
 }
 
-async function readBlock([offset, length]: PreviewRange): Promise<PreviewChart> {
+async function readBlock(source: PreviewSource, [offset, length]: PreviewRange): Promise<PreviewChart> {
+  // Android reads and inflates a single asset block outside WebView's HTTP range handling.
+  if (source === "android") {
+    const base64 = await callAndroid<string>("chartPreview.inflate", { region: workspaceRegion, offset, length });
+    return prepareChart(decodeChart(Uint8Array.from(atob(base64), c => c.charCodeAt(0))));
+  }
   let compressed: Uint8Array<ArrayBuffer>;
-  if (isIosApp()) {
+  if (source === "ios") {
     const base64 = await callIos<string>("chartPreview.read", { offset, length });
     compressed = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
   } else {
@@ -69,7 +83,8 @@ async function readBlock([offset, length]: PreviewRange): Promise<PreviewChart> 
 }
 
 export function loadPreview(range: PreviewRange): Promise<PreviewChart> {
-  const key = `${isIosApp() ? "ios" : "web"}:${range[0]}:${range[1]}`;
+  const source = previewSource();
+  const key = `${source}:${range[0]}:${range[1]}`;
   const cached = recent.get(key);
   if (cached) {
     recent.delete(key);
@@ -78,7 +93,7 @@ export function loadPreview(range: PreviewRange): Promise<PreviewChart> {
   }
   const existing = inFlight.get(key);
   if (existing) return existing;
-  const pending = readBlock(range).then(chart => {
+  const pending = readBlock(source, range).then(chart => {
     recent.set(key, chart);
     if (recent.size > maxRecent) recent.delete(recent.keys().next().value!);
     return chart;

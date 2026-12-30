@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { regionArrival } from "./components/RegionSwitcher";
 import { WorkspaceApp } from "./components/WorkspaceApp";
-import { connectAndroidBridge } from "./core/androidBridge";
+import { connectAndroidBridge, isAndroidApp } from "./core/androidBridge";
 import { isIosApp } from "./core/iosBridge";
 import "./styles.css";
 import "./mobile.css";
@@ -26,6 +26,9 @@ const render = () => root.render(
 
 // Commit the destination header before the browser paints the new document.
 void connectAndroidBridge().then(
-  () => { if (regionArrival) flushSync(render); else render(); },
+  () => {
+    if (isAndroidApp()) document.documentElement.classList.add("machun-android");
+    if (regionArrival) flushSync(render); else render();
+  },
   error => root.render(<main role="alert">{error.message}</main>),
 );

@@ -109,7 +109,12 @@
 .chart-preview-dialog .chart-preview-switch [aria-pressed="true"]:enabled {
   background: var(--chart-color);
   color: white;
-  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--chart-color), transparent 48%);
+  box-shadow: 0 4px 12px -4px #111a3752;
+}
+@supports (color: color-mix(in srgb, black, white)) {
+  .chart-preview-dialog .chart-preview-switch [aria-pressed="true"]:enabled {
+    box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--chart-color), transparent 48%);
+  }
 }
 .chart-preview-status {
   grid-row: 2 / -1;
