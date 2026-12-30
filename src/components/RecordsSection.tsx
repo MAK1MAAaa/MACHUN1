@@ -1,9 +1,11 @@
-import { Fragment, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { chartKey } from "../core/b30";
 import { catalog } from "../core/catalog";
+import { previewIndex, type PreviewIndex } from "../core/chartPreviewStore";
 import { CONSTANT_TABLE_DIFFICULTY_COLORS } from "../core/constantTable";
 import { coverImageUrl } from "../core/coverUrls";
-import { formatScore, ratingTier } from "../core/rating";
+import { formatScore, ratingTier, SCORE_MAX } from "../core/rating";
+import { recordProgress } from "../core/recordProgress";
 import type { WorkspaceRegion } from "../core/regions";
 import { restoreRecordsFilters } from "../core/regionView";
 import { AJ_HIGH, AJ_LOW, TOLERANCE_DIFFICULTIES } from "../core/scoreTolerance";
@@ -22,7 +24,9 @@ import {
   type RecordsSortField,
 } from "../core/recordsView";
 import { SCORE_SOURCE_LABELS } from "../core/sources";
+import { getSongCharts } from "../core/songDetails";
 import { DIFFICULTIES, SCORE_SOURCES, type CatalogChart, type SingleRating } from "../types";
+import { ChartPreviewDialog } from "./ChartPreviewDialog";
 import { RecordsPagination } from "./RecordsPagination";
 import { ScoreBadges } from "./ScoreBadges";
 import { ScoreToleranceDialog } from "./ScoreToleranceDialog";
@@ -32,21 +36,12 @@ import { WorkspaceSection } from "./WorkspaceSection";
 import { CoverRevisionContext } from "./coverRevision";
 import "./RecordsSection.css";
 
-const TILE_PAGE_SIZE = 20;
-const tileLayout = typeof window !== "undefined" ? window.matchMedia("(max-width: 900px)") : null;
-const wideTiles = typeof window !== "undefined" ? window.matchMedia("(min-width: 660px)") : null;
+const MOBILE_PAGE_SIZE = 20;
+const mobileLayout = typeof window !== "undefined" ? window.matchMedia("(max-width: 900px)") : null;
 
-function tileColumns() {
-  return tileLayout?.matches ? (wideTiles?.matches ? 10 : 5) : 0;
-}
-
-function watchTileLayout(update: () => void) {
-  tileLayout?.addEventListener("change", update);
-  wideTiles?.addEventListener("change", update);
-  return () => {
-    tileLayout?.removeEventListener("change", update);
-    wideTiles?.removeEventListener("change", update);
-  };
+function watchMobileLayout(update: () => void) {
+  mobileLayout?.addEventListener("change", update);
+  return () => mobileLayout?.removeEventListener("change", update);
 }
 
 function RecordCoverImage({ chart }: { chart: CatalogChart }) {
@@ -56,25 +51,40 @@ function RecordCoverImage({ chart }: { chart: CatalogChart }) {
     onError={event => { event.currentTarget.style.opacity = "0"; }} /> : null;
 }
 
-function RecordTile({ row: { chart, record }, showRating, expanded, onToggle }: {
-  row: RecordsRow;
-  showRating: boolean;
-  expanded: boolean;
-  onToggle: (tile: HTMLButtonElement) => void;
-}) {
-  const value = showRating ? record?.rating?.toFixed(4) : record && formatScore(record.score);
-  const metric = showRating ? "Rating" : "分数";
-  return <button type="button" className="record-tile" data-chart-key={chartKey(chart)} data-difficulty={chart.difficulty}
-    aria-label={`${chart.title}，${chart.difficulty} ${chart.constant?.toFixed(1) ?? getChartLevel(chart) ?? ""}，${record ? metric + " " + (value ?? "未知") : "未游玩"}`}
-    aria-expanded={expanded} aria-controls={expanded ? "record-tile-details" : undefined}
-    onClick={event => onToggle(event.currentTarget)}>
-    <span className="cover-image record-tile-cover" data-title={chart.title} aria-hidden="true">
-      <span className="record-tile-difficulty" style={{ backgroundColor: CONSTANT_TABLE_DIFFICULTY_COLORS[chart.difficulty] }}>{chart.difficulty}</span>
-      <RecordCoverImage chart={chart} />
+function RecordGoal({ score, constant }: { score: number; constant: number | null }) {
+  const { percent, marks, next } = recordProgress(score, constant);
+  return <div className="record-goal">
+    <div className="record-goal-track" aria-hidden="true">
+      <div className="record-goal-fill" style={{ width: `${percent}%` }} />
+      {marks.map(mark => <span key={mark.grade} style={{ left: `${mark.percent}%` }}>{mark.grade}</span>)}
+    </div>
+    <p>{next ? <>
+      再加 <strong>{formatScore(next.points)}</strong> 分到 {next.grade}
+      {next.gain !== null && <>，单曲 Rating <strong className="record-goal-gain">+{next.gain}</strong></>}
+    </> : <>
+      {score === SCORE_MAX ? "已达满分" : <>距满分还差 <strong>{formatScore(SCORE_MAX - score)}</strong> 分</>}
+      {constant !== null && "，单曲 Rating 已达上限"}
+    </>}</p>
+  </div>;
+}
+
+function RecordSummary({ chart, record }: RecordsRow) {
+  return <>
+    <strong className="record-list-title" title={chart.title}>{chart.title}</strong>
+    <strong className="rating-cell" data-tier={record?.rating != null ? ratingTier(record.rating) : undefined}>
+      {record?.rating?.toFixed(4) ?? "—"}
+    </strong>
+    <span className="record-list-values">
+      <span className="record-list-difficulty" style={{ color: CONSTANT_TABLE_DIFFICULTY_COLORS[chart.difficulty] }}>
+        {chart.difficulty} <span className="record-list-constant">{chart.constant?.toFixed(1) ?? getChartLevel(chart) ?? "—"}</span>
+      </span>
+      <span className="record-list-score">{record ? formatScore(record.score) : "—"}</span>
     </span>
-    <strong key={metric} className={`record-tile-value${showRating ? " rating-cell" : ""}`}
-      data-tier={showRating && record?.rating != null ? ratingTier(record.rating) : undefined}>{value ?? "—"}</strong>
-  </button>;
+    {record ? <>
+      <span className={`score-source ${record.source}`}>{SCORE_SOURCE_LABELS[record.source]}</span>
+      <ScoreBadges record={record} />
+    </> : <span className="records-unplayed">未游玩</span>}
+  </>;
 }
 
 export interface RecordsSectionProps extends RegionViewProps<"records"> {
@@ -90,14 +100,16 @@ export interface RecordsSectionProps extends RegionViewProps<"records"> {
 }
 
 export function RecordsSection({ region, scores, nicknameOverrides, scoreActions, onOpenSong, disabled, initialView, viewRef }: RecordsSectionProps) {
-  const columns = useSyncExternalStore(watchTileLayout, tileColumns, () => 0);
+  const mobile = useSyncExternalStore(watchMobileLayout, () => mobileLayout?.matches ?? false, () => false);
   const coverRevision = useContext(CoverRevisionContext);
   const [showTolerance, setShowTolerance] = useState(() => initialView?.showTolerance === true);
   const [calculator, setCalculator] = useState<CatalogChart>();
+  const [preview, setPreview] = useState<CatalogChart>();
+  const [chartIndex, setChartIndex] = useState<PreviewIndex>();
   const toleranceCharts = useMemo(() => catalog.filter(chart => TOLERANCE_DIFFICULTIES.includes(chart.difficulty)), [catalog]);
   const charts = showTolerance ? toleranceCharts : catalog;
   const [selection, setSelection] = useState<string | null>(null);
-  const anchor = useRef<{ tile: HTMLButtonElement; top: number } | null>(null);
+  const anchor = useRef<{ button: HTMLButtonElement; top: number } | null>(null);
   const details = useRef<HTMLDivElement>(null);
   const recordedSources = useMemo(() => new Set(Object.values(scores).map(record => record.source)), [scores]);
   function availableSources(selected: RecordsFilters["source"] = "") {
@@ -123,9 +135,7 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
     () => buildRecordsRows(charts, scores, nicknameOverrides, filters, showTolerance ? "chart" : "score"),
     [charts, scores, nicknameOverrides, filters, showTolerance],
   );
-  const pagination = paginateRecords(rows, requestedPage, columns && !showTolerance ? TILE_PAGE_SIZE : undefined);
-  const selectedIndex = selection === null ? -1 : pagination.rows.findIndex(row => chartKey(row.chart) === selection);
-  const expandAbove = selectedIndex >= TILE_PAGE_SIZE / 2;
+  const pagination = paginateRecords(rows, requestedPage, mobile && !showTolerance ? MOBILE_PAGE_SIZE : undefined);
   useImperativeHandle(viewRef, () => ({ panel: "records" as const, filters, page: pagination.page, filtersExpanded, showTolerance }),
     [filters, pagination.page, filtersExpanded, showTolerance]);
   const actions = region === "jp" ? scoreActions : undefined;
@@ -145,17 +155,31 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
     setRequestedPage(page);
   }
 
-  function toggleTile(key: string, tile: HTMLButtonElement) {
-    anchor.current = { tile, top: tile.getBoundingClientRect().top };
+  function toggleRecord(key: string, button: HTMLButtonElement) {
+    anchor.current = { button, top: button.getBoundingClientRect().top };
     setSelection(selection === key ? null : key);
   }
 
+  useEffect(() => {
+    if (!selection) return;
+    let active = true;
+    void previewIndex().then(value => { if (active) setChartIndex(value); });
+    return () => { active = false; };
+  }, [selection]);
+
   useLayoutEffect(() => {
-    // Keep the tapped row under the finger when a card is inserted or removed above it.
+    if (!preview) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [preview]);
+
+  useLayoutEffect(() => {
+    // Keep the tapped row under the finger when details above it are closed.
     const target = anchor.current;
     anchor.current = null;
     if (!target) return;
-    const delta = target.tile.getBoundingClientRect().top - target.top;
+    const delta = target.button.getBoundingClientRect().top - target.top;
     if (delta) window.scrollBy({ top: delta, behavior: "instant" });
     details.current?.scrollIntoView({ block: "nearest" });
   }, [selection]);
@@ -164,7 +188,11 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
     // Filtering and score updates can also change the page, without a navigation gesture.
     const direction = pageDirection.current;
     pageDirection.current = 0;
-    if (!direction || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!direction) return;
+    if (mobile && !showTolerance && results.current && results.current.getBoundingClientRect().top < 0) {
+      results.current.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     // Move the scroll container so the table's horizontal scroll range stays constant.
     const arrival = results.current?.animate?.([
       { opacity: 0.55, transform: `translateX(${direction * 8}px)` },
@@ -295,39 +323,63 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
         {renderSortButton("score", "分数")}
         {renderSortButton("rating", "Rating")}
       </div>}
-      <div className={showTolerance ? "records-tolerance-results" : "record-table-wrap"} ref={results}>
+      <div className={showTolerance ? "records-tolerance-results" : "record-table-wrap"} ref={results}
+        onKeyDown={event => {
+          if (event.key !== "Escape" || !selection) return;
+          const button = event.currentTarget.querySelector<HTMLButtonElement>('button[aria-expanded="true"]');
+          if (!button) return;
+          button.focus({ preventScroll: true });
+          toggleRecord(selection, button);
+        }}>
         {showTolerance ? <ScoreToleranceTable rows={pagination.rows} onOpen={setCalculator} />
-          : columns > 0 && pagination.rows.length > 0
-          ? <div className="record-tiles" role="group" aria-label="成绩列表"
-            style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-            data-placement={expandAbove ? "above" : "below"} onKeyDown={event => {
-              if (event.key !== "Escape" || !selection) return;
-              const tile = event.currentTarget.querySelector<HTMLButtonElement>('.record-tile[aria-expanded="true"]');
-              if (!tile) return;
-              tile.focus({ preventScroll: true });
-              toggleTile(selection, tile);
-            }}>
-              {pagination.rows.map((row, index) => {
-                const key = chartKey(row.chart);
-                const expanded = index === selectedIndex;
-                return <Fragment key={key}>
-                  <RecordTile row={row} showRating={Boolean(sortDirection("rating"))} expanded={expanded}
-                    onToggle={tile => toggleTile(key, tile)} />
-                  {expanded && <div id="record-tile-details" className="record-tile-details" ref={details}
-                    style={{ gridRowStart: Math.floor(index / columns) + (expandAbove ? 1 : 2) }}>
-                    {renderTable([row])}
-                  </div>}
-                </Fragment>;
-              })}
-            </div>
+          : mobile && pagination.rows.length > 0 ? renderList()
           : renderTable(pagination.rows)}
       </div>
 
       <RecordsPagination label="成绩分页" page={pagination.page} pageCount={pagination.pageCount} changePage={changePage} />
       {calculator && <ScoreToleranceDialog title={calculator.title} chart={calculator}
         coverUrl={coverImageUrl(calculator.coverUrl, coverRevision)} onClose={() => setCalculator(undefined)} />}
+      {chartIndex && preview && <ChartPreviewDialog title={preview.title} initial={preview} index={chartIndex}
+        charts={getSongCharts(preview.id).filter(chart => chartIndex.has(chartKey(chart)))}
+        coverUrl={coverImageUrl(preview.coverUrl, coverRevision)} onClose={() => setPreview(undefined)} />}
     </WorkspaceSection>
   );
+
+  function renderList() {
+    return <ul className="record-list" aria-label="成绩列表">
+      {pagination.rows.map(({ chart, record }) => {
+        const key = chartKey(chart);
+        const expanded = selection === key;
+        return <li className="record-list-item" key={key} data-chart-key={key}>
+          <div className="record-list-summary">
+            <button type="button" className="cover-image record-list-cover" aria-haspopup="dialog"
+              aria-label={`打开歌曲详情：${chart.title}`} onClick={() => onOpenSong(chart)}>
+              <RecordCoverImage chart={chart} />
+            </button>
+            <button type="button" className="record-list-toggle" aria-expanded={expanded}
+              aria-controls={expanded ? "record-list-details" : undefined} onClick={event => toggleRecord(key, event.currentTarget)}>
+              <RecordSummary chart={chart} record={record} />
+            </button>
+          </div>
+          {expanded && <div id="record-list-details" className="record-list-details" ref={details}>
+            {record && <RecordGoal score={record.score} constant={chart.constant} />}
+            <div className="record-list-actions">
+              <button type="button" aria-haspopup="dialog" onClick={() => setCalculator(chart)}>容错</button>
+              <button type="button" aria-haspopup="dialog" onClick={() => setPreview(chart)}
+                disabled={!chartIndex?.has(key)} title={chartIndex && !chartIndex.has(key) ? "本地未收录此谱面" : undefined}>谱面预览</button>
+              {actions && <>
+                <button type="button" aria-haspopup="dialog" disabled={disabled} onClick={() => actions.edit(chart, record)}>
+                  {record ? "修改分数" : "录入分数"}
+                </button>
+                {record && <button type="button" className="delete" aria-haspopup="dialog" disabled={disabled}
+                  onClick={() => actions.remove(record)}>删除</button>}
+              </>}
+            </div>
+          </div>}
+        </li>;
+      })}
+    </ul>;
+  }
 
   function renderTable(tableRows: RecordsRow[]) {
     return (

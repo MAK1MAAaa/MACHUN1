@@ -234,6 +234,8 @@ describe("records section", () => {
     expect(html).not.toContain('aria-label="排序方式"');
     const mobile = html.match(/<div class="records-mobile-sort"[\s\S]*?<\/div>/)?.[0] ?? "";
     expect(mobile).toContain('aria-label="成绩排序"');
+    expect(mobile).toContain(`data-sort="${sort}"`);
+    expect(html).not.toContain('aria-label="成绩视图"');
     for (const label of ["分数", "Rating"]) expect(mobile).toContain(`aria-label="按${label}排序"`);
     expect(mobile.match(/<button\b/g)).toHaveLength(2);
     expect(mobile.match(/aria-pressed="true"/g)).toHaveLength(1);
