@@ -1400,6 +1400,11 @@ async function verifyRecordsCardLayout(page: Page) {
         await page.getByRole('columnheader', { name: '歌曲' }).waitFor();
       } else {
         await tiles.first().waitFor();
+        // The tiles stay mounted while the media query updates the column count.
+        await page.waitForFunction(columns => {
+          const grid = document.querySelector('.record-tiles');
+          return grid && getComputedStyle(grid).gridTemplateColumns.split(' ').length === columns;
+        }, width >= 660 ? 10 : 5);
         assert.equal(await tiles.count(), DIFFICULTIES.length);
         assert(await tiles.evaluateAll(items => items.every(item => {
           const cover = item.querySelector('.record-tile-cover')!.getBoundingClientRect();
@@ -1514,6 +1519,21 @@ async function verifyRecordsCardLayout(page: Page) {
   } finally {
     await page.setViewportSize(viewport);
   }
+}
+
+function titleControls(page: Page) {
+  const titles = page.getByRole('region', { name: '称号', exact: true });
+  const filters = titles.getByRole('group', { name: '称号筛选', exact: true });
+  return {
+    titles, filters,
+    version: titles.locator('.workspace-section-header').getByLabel('称号版本', { exact: true }),
+    difficulty: filters.getByLabel('称号难度', { exact: true }),
+    plate: (name: string) => filters.getByRole('button', { name, exact: true }),
+    selectedPlate: filters.getByRole('button', { pressed: true }),
+    progress: titles.locator('.title-difficulty-progress'),
+    byLevel: titles.getByRole('button', { name: '改为按等级分组', exact: true }),
+    byProgress: titles.getByRole('button', { name: '改为按进度分组', exact: true }),
+  };
 }
 
 async function assertNoTitlePlateCaption(trophy: Locator) {
@@ -1856,13 +1876,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   assert.equal(await page.locator('#workspace-panel-overpower').count(), 0);
   assert.deepEqual((await workspace(page, 'jp')).state.scores, {});
 
-  const titles = page.getByRole('region', { name: '称号', exact: true });
-  const header = titles.locator('.workspace-section-header');
-  const filters = titles.getByRole('group', { name: '称号筛选', exact: true });
-  const difficulty = header.getByLabel('称号难度', { exact: true });
-  const version = filters.getByLabel('称号版本', { exact: true });
-  const plate = filters.getByLabel('称号档位', { exact: true });
-  const progress = header.locator('.title-difficulty-progress');
+  const { titles, difficulty, version, plate, selectedPlate, progress, byLevel, byProgress } = titleControls(page);
   const masterCharts = titles.locator('.constant-table-results[data-difficulty="MAS"]');
   const titleChart = masterCharts.locator(`[data-chart-key="${key}"]`);
   const countCharts = (gameVersion: string) => jpCatalog.charts.filter(item => item.version === gameVersion && item.difficulty === 'MAS').length;
@@ -1873,7 +1887,8 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   await titles.waitFor();
   assert.equal(await difficulty.inputValue(), 'EXP');
   assert.equal(await version.inputValue(), 'PLUS');
-  assert.equal(await plate.inputValue(), 'TRIBUTE');
+  assert.equal(await selectedPlate.textContent(), 'TRIBUTE');
+  assert(await byProgress.isVisible(), 'the level view is preserved when switching region');
   await page.reload();
   await page.locator('#workspace-panel-b30:visible').waitFor();
   assert.equal(await transition.count(), 0, 'ordinary reload consumes no region transition');
@@ -1884,7 +1899,8 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   assert.equal(await difficulty.locator('option[value="ULT"]').count(), 0);
   assert.equal(await version.inputValue(), latestCompletedVersion);
   assert.equal(await version.locator('option[value="MATE PLUS"]').count(), 1);
-  assert.equal(await plate.inputValue(), 'SPIRIT');
+  assert.equal(await selectedPlate.textContent(), 'SPIRIT');
+  assert(await byLevel.isVisible(), 'ordinary reload starts with the progress view');
   const trophy = titles.locator('.title-plate');
   for (const gameVersion of [latestCompletedVersion, 'X-VERSE', 'X-VERSE-X', 'MATE PLUS']) {
     await version.selectOption(gameVersion);
@@ -1895,7 +1911,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
     for (const [selection, name] of [
       ['SPIRIT', 'Spirit'], ['TRIBUTE', 'Tribute'], ['LEGEND', 'Legend'],
     ] as const) {
-      await plate.selectOption(selection);
+      await plate(selection).click();
       const badge = trophy.locator(`strong.title-plate-name[data-plate="${selection}"]`);
       await badge.and(trophy.getByText(`${name} of ${gameVersion}`, { exact: true })).waitFor();
       await assertNoTitlePlateCaption(trophy);
@@ -1905,7 +1921,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   for (const [gameVersion, title, id] of [['CHUNITHM', 'ORIGIN', 8754], ['VERSE', 'VERSE', 9705]] as const) {
     await version.selectOption(gameVersion);
     for (const [offset, selection, name] of [[0, 'SPIRIT', 'Spirit'], [1, 'TRIBUTE', 'Tribute'], [2, 'LEGEND', 'Legend']] as const) {
-      await plate.selectOption(selection);
+      await plate(selection).click();
       const image = trophy.getByRole('img', { name: `${name} of ${title}`, exact: true });
       await assertBundledTitleImage(image, id + offset);
       await assertNoTitlePlateCaption(trophy);
@@ -1913,7 +1929,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   }
 
   await version.selectOption(jpChart.version);
-  await plate.selectOption('SPIRIT');
+  await plate('SPIRIT').click();
   const sharedTotal = countCharts(jpChart.version);
   assert.equal(await titleChart.getAttribute('data-achieved'), 'false', 'The CN score must not count for the same MATE chart');
   await progress.getByText(`0/${sharedTotal}`, { exact: true }).waitFor();
@@ -1944,20 +1960,21 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   assert.equal(await version.inputValue(), jpChart.version);
   await progress.getByText(`1/${sharedTotal}`, { exact: true }).waitFor();
   assert.equal(await titleChart.getAttribute('data-achieved'), 'true');
-  assert(await titleChart.locator('.title-cover-achieved').isVisible());
-  await plate.selectOption('TRIBUTE');
+  assert(await masterCharts.locator(`[data-group="achieved"] [data-chart-key="${key}"]`).isVisible());
+  await plate('TRIBUTE').click();
   await progress.getByText(`0/${sharedTotal}`, { exact: true }).waitFor();
   assert.equal(await titleChart.getAttribute('data-achieved'), 'false');
+  assert.equal((await titleChart.locator('.title-chart-meta').innerText()).replace(/\s/g, ''), '差6,266');
 
   await enterScore(await chartRow(page, mateChart), jpScore);
   await selectWorkspacePanel(page, 'titles');
   await version.selectOption('MATE');
-  await plate.selectOption('SPIRIT');
+  await plate('SPIRIT').click();
   await progress.getByText(`1/${countCharts('MATE')}`, { exact: true }).waitFor();
   assert.equal(await mateTitleChart.getAttribute('data-achieved'), 'true');
   assert.equal((await workspace(page, 'jp')).state.scores[chartKey(mateChart)]?.score, jpScore);
   assert.equal((await workspace(page)).state.scores[chartKey(mateChart)], undefined);
-  await plate.selectOption('TRIBUTE');
+  await plate('TRIBUTE').click();
   await progress.getByText(`0/${countCharts('MATE')}`, { exact: true }).waitFor();
   assert.equal(await mateTitleChart.getAttribute('data-achieved'), 'false');
 
@@ -2319,17 +2336,12 @@ async function verifyNewSongConstantTable(page: Page, gridColumns: { covers: num
 
 async function verifyTitleProgress(page: Page) {
   await selectWorkspacePanel(page, 'titles');
-  const titles = page.getByRole('region', { name: '称号' });
-  const header = titles.locator('.workspace-section-header');
-  const heading = header.getByRole('heading', { name: '称号', exact: true });
-  const filters = titles.getByRole('group', { name: '称号筛选', exact: true });
-  const difficulty = header.getByLabel('称号难度', { exact: true });
-  const version = filters.getByLabel('称号版本', { exact: true });
-  const plate = filters.getByLabel('称号档位', { exact: true });
-  const progress = header.locator('.title-difficulty-progress');
+  const { titles, filters, difficulty, version, plate, selectedPlate, progress, byLevel, byProgress } = titleControls(page);
+  const heading = titles.getByRole('heading', { name: '称号', exact: true });
   assert.deepEqual(await difficulty.locator('option').evaluateAll(options => options.map(option => (option as HTMLOptionElement).value)),
     ['MAS', 'EXP', 'ADV', 'BAS']);
-  assert.equal(await filters.getByText(/^(版本|称号)$/).count(), 0);
+  assert.deepEqual(await filters.getByRole('button').allTextContents(), ['SPIRIT', 'TRIBUTE', 'LEGEND']);
+  assert.equal(await selectedPlate.textContent(), 'SPIRIT');
   assert.match((await progress.textContent())?.trim() ?? '', /^\d+\/\d+$/);
   assert.equal(await titles.getByRole('button', { name: /生成|导出|显示成绩/ }).count(), 0);
   assert.equal(await difficulty.inputValue(), 'MAS');
@@ -2342,27 +2354,19 @@ async function verifyTitleProgress(page: Page) {
   try {
     for (const width of viewport.width <= 700 ? [320, 377, 418] : [701, 702, 859, viewport.width]) {
       await page.setViewportSize({ ...viewport, width });
-      const [nameBox, difficultyBox, progressBox, filtersBox, versionBox, plateBox] = await Promise.all(
-        [heading, difficulty, progress, filters, version, plate].map(locator => locator.boundingBox()),
+      const [nameBox, versionBox, progressBox, filtersBox, legendBox, difficultyBox] = await Promise.all(
+        [heading, version, progress, filters, plate('LEGEND'), difficulty].map(locator => locator.boundingBox()),
       );
-      assert(nameBox && difficultyBox && progressBox && filtersBox && versionBox && plateBox);
-      const headerCenter = nameBox.y + nameBox.height / 2;
-      assert(Math.abs(difficultyBox.y + difficultyBox.height / 2 - headerCenter) <= 1, `title difficulty row at ${width}px`);
-      assert(Math.abs(progressBox.y + progressBox.height / 2 - headerCenter) <= 1, `title progress row at ${width}px`);
-      assert(nameBox.x + nameBox.width <= difficultyBox.x && difficultyBox.x + difficultyBox.width <= progressBox.x);
-      const rightEdge = filtersBox.x + filtersBox.width;
-      assert(Math.abs(progressBox.x + progressBox.width - rightEdge) <= 1, `title progress right edge at ${width}px`);
-      assert(plateBox.x + plateBox.width <= versionBox.x && versionBox.x + versionBox.width <= rightEdge + 1,
-        `title tier before version at ${width}px`);
-      assert(Math.abs(versionBox.y - plateBox.y) <= 1, `title filter row at ${width}px`);
-      assert(Math.abs(plateBox.width - versionBox.width) <= 1 && plateBox.height === versionBox.height,
-        `title tier and version share one size at ${width}px`);
-      if (width < 702) {
-        assert(Math.abs(plateBox.x - filtersBox.x) <= 1 && Math.abs(versionBox.x + versionBox.width - rightEdge) <= 1,
-          `title tier and version fill the filter row at ${width}px`);
-      } else {
-        assert(Math.abs(plateBox.width - difficultyBox.width) <= 1, `title controls keep their reference width at ${width}px`);
-      }
+      assert(nameBox && versionBox && progressBox && filtersBox && legendBox && difficultyBox);
+      assert(nameBox.x + nameBox.width <= versionBox.x
+        && Math.abs(nameBox.y + nameBox.height / 2 - versionBox.y - versionBox.height / 2) <= 1,
+        `the title and version share the header at ${width}px`);
+      assert(versionBox.y + versionBox.height <= progressBox.y && progressBox.y + progressBox.height <= filtersBox.y,
+        `the progress summary sits between the header and filters at ${width}px`);
+      assert(legendBox.x + legendBox.width <= difficultyBox.x || difficultyBox.y >= legendBox.y + legendBox.height,
+        `the last tier and difficulty do not overlap at ${width}px`);
+      assert(await titles.evaluate(element => element.scrollWidth <= element.clientWidth + 1),
+        `the title view fits without horizontal scrolling at ${width}px`);
     }
   } finally {
     await page.setViewportSize(viewport);
@@ -2373,7 +2377,16 @@ async function verifyTitleProgress(page: Page) {
     const charts = catalog.charts.filter(chart => chart.difficulty === groupDifficulty && chart.version === CATALOG_GAME_VERSION);
     await progress.getByText(`${expected}/${charts.length}`, { exact: true }).waitFor();
     assert.equal(await group.locator('[data-achieved="true"]').count(), expected);
-    assert.equal(await group.locator('[data-level] [data-chart-key]').count(), charts.length);
+    assert.equal(await group.locator('[data-chart-key]').count(), charts.length);
+  }
+
+  async function checkConstantOrder(group: Locator, charts: CatalogChart[]) {
+    const keys = await group.locator('[data-chart-key]').evaluateAll(cards => cards.map(card => card.getAttribute('data-chart-key')!));
+    const constants = new Map(charts.map(chart => [chartKey(chart), chart.constant]));
+    assert.deepEqual([...keys].sort(), [...constants.keys()].sort());
+    assert.deepEqual(keys.map(key => constants.get(key)),
+      [...constants.values()].sort((left, right) => (right ?? 0) - (left ?? 0)),
+      'charts are ordered by descending constant, with unknown constants last');
   }
 
   const trophy = titles.locator('.title-plate');
@@ -2381,15 +2394,20 @@ async function verifyTitleProgress(page: Page) {
   await spiritBadge.and(titles.getByText(`Spirit of ${CATALOG_GAME_VERSION}`, { exact: true })).waitFor();
   await assertNoTitlePlateCaption(trophy);
   await checkProgress('MAS', 1);
+  const achieved = titles.locator('[data-group="achieved"]');
+  assert(await achieved.locator(`[data-chart-key="${newSong.id}:MAS"]`).isVisible(), 'achieved charts start expanded');
+  assert.equal(await achieved.getByRole('button', { name: /收起|展开/ }).count(), 0);
+  assert.equal(await titles.locator('[data-group="remaining"]').count(), 0);
+  const unplayed = catalog.charts.filter(chart => chart.version === CATALOG_GAME_VERSION
+    && chart.difficulty === 'MAS' && chart.id !== newSong.id);
+  await checkConstantOrder(titles.locator('[data-group="unplayed"]'), unplayed);
+
+  await byLevel.click();
   const levelGroups = titles.locator('[data-difficulty="MAS"] [data-level]');
   assert.deepEqual(await levelGroups.locator('h3 strong').allTextContents(), ['15+', '15', '14+', '14', '13+', '13', '12+']);
-  const level15Keys = await titles.getByRole('list', { name: 'MAS 15 称号谱面', exact: true }).locator('[data-chart-key]')
-    .evaluateAll(cards => cards.map(card => card.getAttribute('data-chart-key')));
   const level15Charts = catalog.charts.filter(chart => chart.difficulty === 'MAS'
     && chart.level === '15' && chart.version === CATALOG_GAME_VERSION);
-  assert.deepEqual([...level15Keys].sort(), level15Charts.map(chartKey).sort());
-  assert.deepEqual(level15Keys.map(key => catalog.charts.find(chart => chartKey(chart) === key)?.constant),
-    level15Charts.map(chart => chart.constant).sort((left, right) => (right ?? 0) - (left ?? 0)));
+  await checkConstantOrder(titles.getByRole('list', { name: 'MAS 15 称号谱面', exact: true }), level15Charts);
   const master = titles.locator(`[data-level="13+"] [data-chart-key="${newSong.id}:MAS"]`);
   assert.equal(await master.getAttribute('data-achieved'), 'true');
   const overlay = master.locator('.title-cover-achieved');
@@ -2403,15 +2421,21 @@ async function verifyTitleProgress(page: Page) {
   const details = await verifyOpenSongDetails(page);
   await details.getByRole('button', { name: '关闭歌曲详情', exact: true }).click();
 
-  await plate.selectOption('TRIBUTE');
+  await plate('TRIBUTE').click();
   await assertNoTitlePlateCaption(trophy);
   await checkProgress('MAS', 0);
   assert.equal(await master.getAttribute('data-achieved'), 'false');
   assert.equal(await overlay.count(), 0);
+  await byProgress.click();
+  await checkProgress('MAS', 0);
+  assert.equal(await selectedPlate.textContent(), 'TRIBUTE');
+  const remaining = titles.locator(`[data-group="remaining"] [data-chart-key="${newSong.id}:MAS"]`);
+  assert.equal((await remaining.locator('.title-chart-meta').innerText()).replace(/\s/g, ''), '差7,000');
+  assert.equal(await achieved.count(), 0);
   await difficulty.selectOption('BAS');
   await checkProgress('BAS', 1);
 
-  await plate.selectOption('LEGEND');
+  await plate('LEGEND').click();
   await assertNoTitlePlateCaption(trophy);
   await checkProgress('BAS', 0);
   await difficulty.selectOption('EXP');
@@ -2423,17 +2447,19 @@ async function verifyTitleProgress(page: Page) {
   for (const [selection, name, id] of [
     ['LEGEND', 'Legend of ORIGIN', 8756], ['SPIRIT', 'Spirit of ORIGIN', 8754], ['TRIBUTE', 'Tribute of ORIGIN', 8755],
   ] as const) {
-    await plate.selectOption(selection);
+    await plate(selection).click();
     const image = titles.getByRole('img', { name, exact: true });
     await assertBundledTitleImage(image, id);
   }
 
   await version.selectOption('PLUS');
+  await byLevel.click();
   await selectWorkspacePanel(page, 'b30');
   await selectWorkspacePanel(page, 'titles');
   assert.equal(await difficulty.inputValue(), 'EXP');
   assert.equal(await version.inputValue(), 'PLUS');
-  assert.equal(await plate.inputValue(), 'TRIBUTE');
+  assert.equal(await selectedPlate.textContent(), 'TRIBUTE');
+  assert(await byProgress.isVisible(), 'the selected grouping survives panel changes');
   await assertBundledTitleImage(titles.getByRole('img', { name: 'Tribute of ORIGIN PLUS', exact: true }), 8758);
 }
 
@@ -3224,7 +3250,7 @@ try {
   console.log('PASS: song details use compact BAS and ADV rows, aligned constants and equal badge widths down to 320px');
   console.log('PASS: difficulty-specific level options, stale filter reset and current 15+ constants on desktop and mobile');
   console.log('PASS: constant-table filters update immediately, clear an empty constant selection, and export the current table on desktop and mobile');
-  console.log('PASS: title header and filters align from 320px through desktop; progress, trophy previews and achieved covers still update');
+  console.log('PASS: title progress, descending unplayed constants, score gaps, expanded achievements and level grouping work from 320px through desktop');
   console.log('PASS: cover download progress is shared across regions and the JP JPEG is stored once by song ID and reused after restart');
   console.log('PASS: 国服 / 日服 switches the catalog and preserves separate scores for the same chart, including after reload and JP manual entry');
   console.log('PASS: switching regions keeps the active panel and valid filters, clears unavailable versions and sources, and leaves ordinary reloads on BEST 30');

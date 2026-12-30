@@ -10,7 +10,7 @@ export type RegionView =
   | { panel: "overpower" | "rates" }
   | { panel: "records"; filters: RecordsFilters; page: number; filtersExpanded: boolean; showTolerance?: boolean }
   | { panel: "constants"; filters: ConstantTableFilters; showScores: boolean }
-  | { panel: "titles"; version: string; difficulty: TitleDifficulty; plate: TitlePlate };
+  | { panel: "titles"; version: string; difficulty: TitleDifficulty; plate: TitlePlate; groupByLevel?: boolean };
 
 const TRANSITION_KEY = "machun1-region-transition";
 
