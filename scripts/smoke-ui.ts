@@ -1863,7 +1863,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   assert.equal(await page.locator('#workspace-panel-overpower').count(), 0);
   assert.deepEqual((await workspace(page, 'jp')).state.scores, {});
 
-  const { titles, difficulty, version, plate, selectedPlate, progress, byLevel, byProgress } = titleControls(page);
+  const { titles, filters, difficulty, version, plate, selectedPlate, progress, byLevel, byProgress } = titleControls(page);
   const masterCharts = titles.locator('.constant-table-results[data-difficulty="MAS"]');
   const titleChart = masterCharts.locator(`[data-chart-key="${key}"]`);
   const countCharts = (gameVersion: string) => jpCatalog.charts.filter(item => item.version === gameVersion && item.difficulty === 'MAS').length;
@@ -1889,6 +1889,8 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   assert.equal(await selectedPlate.textContent(), 'SPIRIT');
   assert(await byLevel.isVisible(), 'ordinary reload starts with the progress view');
   const trophy = titles.locator('.title-plate');
+  const plateSizes = new Set<string>();
+  const plateColors = new Set<string>();
   for (const gameVersion of [latestCompletedVersion, 'X-VERSE', 'X-VERSE-X', 'MATE PLUS']) {
     await version.selectOption(gameVersion);
     const chartTotal = countCharts(gameVersion);
@@ -1901,9 +1903,18 @@ async function verifyRegionSwitch(page: Page, origin: string) {
       await plate(selection).click();
       const badge = trophy.locator(`strong.title-plate-name[data-plate="${selection}"]`);
       await badge.and(trophy.getByText(`${name} of ${gameVersion}`, { exact: true })).waitFor();
+      const fill = await badge.evaluate(el => getComputedStyle(el).backgroundImage);
+      assert.notEqual(fill, 'none');
+      assert.equal(await selectedPlate.evaluate(el => getComputedStyle(el).backgroundImage), fill);
+      assert(await filters.getByRole('button', { pressed: false }).evaluateAll(buttons =>
+        buttons.length === 2 && buttons.every(button => getComputedStyle(button).backgroundImage === 'none')));
+      plateColors.add(fill);
+      plateSizes.add(await badge.evaluate(el => `${el.clientWidth}x${el.clientHeight}`));
       await assertNoTitlePlateCaption(trophy);
     }
   }
+  assert.equal(plateSizes.size, 1, 'text plates keep the same size across tiers and versions');
+  assert.equal(plateColors.size, 3, 'each tier has its own color');
 
   for (const [gameVersion, title, id] of [['CHUNITHM', 'ORIGIN', 8754], ['VERSE', 'VERSE', 9705]] as const) {
     await version.selectOption(gameVersion);
@@ -2473,8 +2484,13 @@ async function verifyTitleProgress(page: Page) {
         `the title and version share the header at ${width}px`);
       assert(versionBox.y + versionBox.height <= progressBox.y && progressBox.y + progressBox.height <= filtersBox.y,
         `the progress summary sits between the header and filters at ${width}px`);
-      assert(legendBox.x + legendBox.width <= difficultyBox.x || difficultyBox.y >= legendBox.y + legendBox.height,
-        `the last tier and difficulty do not overlap at ${width}px`);
+      const tiers = await filters.getByRole('button').evaluateAll(buttons => buttons.map(button => {
+        const { width, height, y } = button.getBoundingClientRect();
+        return { width, height, y, fits: button.scrollWidth <= button.clientWidth + 1 };
+      }));
+      assert(tiers.every(tier => tier.fits && Math.abs(tier.width - legendBox.width) < 1
+        && tier.height === legendBox.height && tier.y === difficultyBox.y) && legendBox.x + legendBox.width <= difficultyBox.x,
+      `equal title buttons fit beside the difficulty at ${width}px`);
       assert(await titles.evaluate(element => element.scrollWidth <= element.clientWidth + 1),
         `the title view fits without horizontal scrolling at ${width}px`);
     }

@@ -6,6 +6,7 @@ import { coverImageUrl } from "../core/coverUrls";
 import { formatScore } from "../core/rating";
 import { getRecordsFilterOptions } from "../core/recordsView";
 import type { WorkspaceRegion } from "../core/regions";
+import { cssBackground, RATING_GRADIENTS } from "../core/scoreColors";
 import { formatVersionTitleName, getOfficialTitlePreview } from "../core/titlePreviews";
 import {
   buildTitleProgress, groupTitleChartsByLevel, groupTitleChartsByProgress,
@@ -21,6 +22,11 @@ import "./TitleSection.css";
 
 const difficultyLabels: Record<TitleDifficulty, string> = { MAS: "紫谱", EXP: "红谱", ADV: "黄谱", BAS: "绿谱" };
 const requirements = { SPIRIT: "达到 S", TRIBUTE: "达到 SSS", LEGEND: "达成 AJ 或 AJC" };
+const plateBackgrounds: Record<TitlePlate, string> = {
+  SPIRIT: "linear-gradient(115deg, #b8c4d5, #edf2fa, #b3bfcf)",
+  TRIBUTE: "linear-gradient(115deg, #ffca52, #fff5ad, #ffc549)",
+  LEGEND: cssBackground(RATING_GRADIENTS.rainbow),
+};
 
 function chartMetric({ chart, score, achieved }: TitleChartProgress, target: number | null) {
   if (achieved) return null;
@@ -43,6 +49,8 @@ export function TitleSection({ region, scores, onOpenSong, initialView, viewRef 
   const [plate, setPlate] = useState<TitlePlate>(initialView && TITLE_PLATES.includes(initialView.plate) ? initialView.plate : "SPIRIT");
   const [groupByLevel, setGroupByLevel] = useState(initialView?.groupByLevel === true);
   const [failedPreview, setFailedPreview] = useState<string>();
+  const difficultyStyle = { "--constant-difficulty-color": CONSTANT_TABLE_DIFFICULTY_COLORS[difficulty] } as CSSProperties;
+  const plateStyle = { backgroundImage: plateBackgrounds[plate] };
   const version = versions.includes(selectedVersion) ? selectedVersion : versions[0] ?? "";
   useImperativeHandle(viewRef, () => ({ panel: "titles" as const, version, difficulty, plate, groupByLevel }), [version, difficulty, plate, groupByLevel]);
   const { groups, earned } = useMemo(() => buildTitleProgress(catalog, scores, version, plate), [catalog, scores, version, plate]);
@@ -91,7 +99,7 @@ export function TitleSection({ region, scores, onOpenSong, initialView, viewRef 
           ? <img className="title-plate-preview" key={preview.url} src={preview.url} alt={preview.name}
             width={608} height={74} decoding="async"
             onError={() => setFailedPreview(preview.url)} />
-          : <strong className="title-plate-name" data-plate={useTierBadge ? plate : undefined}>{titleName}</strong>}
+          : <strong className="title-plate-name" data-plate={plate} style={plateStyle}>{titleName}</strong>}
         <span className="title-plate-state">{progressPreview ? "完成条件" : "称号"}{earned ? "已达成" : "未达成"}</span>
       </div>
       <div className="title-progress">
@@ -114,15 +122,17 @@ export function TitleSection({ region, scores, onOpenSong, initialView, viewRef 
     <div className="title-filters" role="group" aria-label="称号筛选">
       <div className="title-plates" role="group" aria-label="称号档位">
         {TITLE_PLATES.map(value => <button key={value} type="button" aria-pressed={plate === value}
+          style={plate === value ? plateStyle : undefined}
           onClick={() => setPlate(value)}>{value}</button>)}
       </div>
-      <select className="constant-table-filter-select" aria-label="称号难度" value={difficulty}
+      <select className="constant-table-filter-select" aria-label="称号难度" value={difficulty} style={difficultyStyle}
         onChange={event => setDifficulty(event.target.value as TitleDifficulty)}>
-        {TITLE_DIFFICULTIES.map(value => <option key={value} value={value}>{value} {difficultyLabels[value]}</option>)}
+        {TITLE_DIFFICULTIES.map(value => <option key={value} value={value} style={{ color: CONSTANT_TABLE_DIFFICULTY_COLORS[value] }}>
+          {value} {difficultyLabels[value]}
+        </option>)}
       </select>
     </div>
-    <div className="constant-table-results" data-difficulty={difficulty} aria-label="称号进度"
-      style={{ "--constant-difficulty-color": CONSTANT_TABLE_DIFFICULTY_COLORS[difficulty] } as CSSProperties}>
+    <div className="constant-table-results" data-difficulty={difficulty} aria-label="称号进度" style={difficultyStyle}>
       <button type="button" className="title-group-toggle" onClick={() => setGroupByLevel(value => !value)}>
         {groupByLevel ? "改为按进度分组" : "改为按等级分组"}
       </button>
