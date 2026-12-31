@@ -20,7 +20,7 @@ describe("workspace layout", () => {
 
     expect(html).toContain('aria-controls="workspace-settings"');
     expect(settings).toContain('<h3 id="workspace-sources-title">成绩来源</h3>');
-    expect(settings.indexOf("导出昵称")).toBeGreaterThan(settings.indexOf("workspace-source-card"));
+    expect(settings).toMatch(/成绩来源<\/h3>[\s\S]*国服 · 落雪<\/h3>[\s\S]*导出昵称<\/label>/);
     expect(settings).toContain('<label for="workspace-export-nickname">导出昵称</label>');
     expect(settings).toMatch(/<input id="workspace-export-nickname"[^>]*placeholder="神秘游客"[^>]*value=""/);
     expect(settings).toMatch(/<button[^>]*disabled=""[^>]*>保存昵称<\/button>/);

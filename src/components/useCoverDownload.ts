@@ -8,7 +8,7 @@ export function useCoverDownload(notify: (notice: { kind: 'success' | 'warning' 
   const [status, setStatus] = useState<CoverDownloadStatus>();
   const [starting, setStarting] = useState(false);
   const [revision, setRevision] = useState(0);
-  const initialRead = useRef<AbortController | null>(null);
+  const statusRequest = useRef<AbortController | null>(null);
   const startRequest = useRef<AbortController | null>(null);
   const cachedBeforeDownload = useRef(0);
   const downloading = status?.state === 'downloading';
@@ -23,20 +23,25 @@ export function useCoverDownload(notify: (notice: { kind: 'success' | 'warning' 
       : { kind: 'success', text: `封面下载完成，已保存 ${progress} 张。` });
   }, [notify]);
 
-  useEffect(() => {
-    if (!enabled) return;
+  const refresh = useCallback(() => {
+    if (!enabled || startRequest.current) return;
+    statusRequest.current?.abort();
     const controller = new AbortController();
-    initialRead.current = controller;
+    statusRequest.current = controller;
     void workspaceClient.coverStatus(controller.signal).then(next => {
       if (controller.signal.aborted) return;
       cachedBeforeDownload.current = next.cached;
       setStatus(next);
     }).catch(() => { /* The button remains available to retry the request. */ });
+  }, [enabled]);
+
+  useEffect(() => {
+    refresh();
     return () => {
-      controller.abort();
+      statusRequest.current?.abort();
       startRequest.current?.abort();
     };
-  }, [enabled]);
+  }, [refresh]);
 
   useEffect(() => {
     if (!enabled || !downloading) return;
@@ -68,7 +73,7 @@ export function useCoverDownload(notify: (notice: { kind: 'success' | 'warning' 
 
   async function start() {
     if (!enabled || startRequest.current || downloading) return;
-    initialRead.current?.abort();
+    statusRequest.current?.abort();
     const controller = new AbortController();
     startRequest.current = controller;
     cachedBeforeDownload.current = status?.cached ?? 0;
@@ -85,9 +90,12 @@ export function useCoverDownload(notify: (notice: { kind: 'success' | 'warning' 
     }
   }
 
+  // A fresh process can report idle even when the complete catalog is already cached.
+  const complete = !starting && !downloading && !!status && status.total > 0
+    && status.cached === status.total && status.failed === 0;
   const label = starting ? '正在开始下载'
     : downloading && status.retryAt && status.retryAt > Date.now() ? `已暂停 · ${Math.ceil((status.retryAt - Date.now()) / 1000)} 秒`
     : downloading ? `下载中 ${status.cached}/${status.total}`
     : status?.failed ? '继续下载封面' : '下载封面';
-  return { label, disabled: starting || downloading, revision, start };
+  return { label, complete, disabled: starting || downloading, revision, start, refresh: downloading ? undefined : refresh };
 }

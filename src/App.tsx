@@ -10,6 +10,7 @@ import {
 import type { CatalogChart, SingleRating } from "./types";
 import { chartKey } from "./core/b30";
 import { createFullBackup, downloadFullBackup } from "./core/backup";
+import { downloadMunetSongData } from "./core/munetExport";
 import { CATALOG_VERSION, catalog, catalogByKey } from "./core/catalog";
 import { createB30Export, createB30CandidatesExport, createAjB30Export, createB50Export, generateB30Png } from "./core/b30Export";
 import { createDownloadResource, type DownloadResource } from "./core/fileDelivery";
@@ -123,11 +124,8 @@ function App({ initial, initialNotice }: AppProps) {
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
-  const records = useMemo(
-    () => Object.values(localState.scores)
-      .filter((record) => catalogByKey.has(chartKey(record))),
-    [localState.scores],
-  );
+  const savedRecords = useMemo(() => Object.values(localState.scores), [localState.scores]);
+  const records = useMemo(() => savedRecords.filter(record => catalogByKey.has(chartKey(record))), [savedRecords]);
   const b30 = useMemo(() => createB30Export(records, catalogByKey, CATALOG_VERSION), [records]);
   const exportB30Image = async (mode: B30ImageMode) => {
     if (imageGeneration.current.running) return;
@@ -234,13 +232,16 @@ function App({ initial, initialNotice }: AppProps) {
     }
   };
 
-  const exportMateBackup = async () => {
-    if (backupBusy) return;
+  const exportMateBackup = async (format: "machun1" | "munet") => {
+    if (isChina || backupBusy) return;
     setBackupPending(true);
     try {
-      const result = await downloadFullBackup(createFullBackup({ ...localState, syncHistory: backupHistory }, CATALOG_VERSION, workspaceRegion));
-      if (result === "completed") setNotice({ kind: "success", text: "备份已导出。" });
-      if (result === "started") setNotice({ kind: "success", text: "备份下载已开始。" });
+      const result = format === "munet"
+        ? await downloadMunetSongData(savedRecords)
+        : await downloadFullBackup(createFullBackup({ ...localState, syncHistory: backupHistory }, CATALOG_VERSION, workspaceRegion));
+      const label = format === "munet" ? `MuNET 歌曲数据（${savedRecords.length} 条）` : "备份";
+      if (result === "completed") setNotice({ kind: "success", text: label + "已导出。" });
+      if (result === "started") setNotice({ kind: "success", text: label + "下载已开始。" });
     } catch (error) {
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "备份导出失败。" });
     } finally {
@@ -266,21 +267,23 @@ function App({ initial, initialNotice }: AppProps) {
   return (<CoverRevisionContext.Provider value={covers.revision}>
     <div className="app-shell" inert={!!destination}>
       <div className={activePanel === "b30" ? "workspace-b30-view" : undefined}>
-        <WorkspaceHeader disabled={dataActionsBusy || sourceSync.busy} destination={destination} onSelect={switchRegion}>
+        <WorkspaceHeader disabled={scoreActionsBusy} destination={destination} onSelect={switchRegion}>
           <WorkspaceNavigation activePanel={activePanel} onSelect={panel => {
             if (panel === regionalPanel) setRegionalPanelVisited(true);
             selectPanel(panel);
           }} />
           <div className="site-header-settings">
-            <WorkspaceSettings region={workspaceRegion} covers={covers} sourceSync={sourceSync} onOpenChange={setSettingsOpen}
+            <WorkspaceSettings region={workspaceRegion} covers={covers} sourceSync={sourceSync}
+              open={settingsOpen} onOpenChange={setSettingsOpen}
               exportNickname={{ value: workspace.snapshot.exportNickname, busy: dataActionsBusy, save: saveExportNickname }}
               onImportSource={(source, file) => { void handleSourceImport(source, file); }}
               dataActions={isChina ? undefined : {
                 busy: backupBusy,
+                scoreCount: savedRecords.length,
                 history: backupHistory,
                 pending: dataActionsBusy,
                 importBackup: file => { void importMateBackup(file); },
-                exportBackup: () => { void exportMateBackup(); },
+                exportBackup: format => { void exportMateBackup(format); },
                 clear: () => { void clearMateData(); },
               }}
               feedback={settingsOpen && notice && <p className={`settings-feedback ${notice.kind}`} role="status">{notice.text}</p>} />

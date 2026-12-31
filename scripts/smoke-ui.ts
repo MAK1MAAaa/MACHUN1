@@ -448,6 +448,10 @@ async function openSettings(page: Page) {
   await page.getByRole('button', { name: '设置', exact: true }).click();
   const settings = page.getByRole('dialog', { name: '设置', exact: true });
   await settings.waitFor();
+  assert(await settings.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    return box.x === 0 && box.y === 0 && Math.abs(box.width - innerWidth) < 1 && Math.abs(box.height - innerHeight) < 1;
+  }), 'settings fills the entire viewport');
   return settings;
 }
 
@@ -535,8 +539,10 @@ async function verifyIphoneSafeArea(page: Page) {
     assert(b30 && b30.y + b30.height <= nav.y + 1, 'the full B30 panel fits above navigation');
 
     const settings = await openSettings(page);
-    const dialog = await settings.boundingBox();
-    assert(dialog && dialog.y >= top && dialog.y + dialog.height <= height - bottom, 'settings fits between the safe areas');
+    const heading = await settings.locator('.workspace-settings-heading').boundingBox();
+    const content = await settings.locator('.workspace-settings-content').boundingBox();
+    assert(heading && content && heading.y >= top && content.y + content.height <= height - bottom,
+      'full-screen settings keeps controls between the safe areas');
     assert.equal(await settings.locator('.workspace-settings-content').evaluate(el => getComputedStyle(el).scrollbarWidth), 'none');
     const sync = settings.getByRole('button', { name: '同步成绩', exact: true });
     const notice = page.locator('.sync-notice');
@@ -794,16 +800,22 @@ async function verifyImageNickname(page: Page, nickname: string) {
 
 async function verifyCoverDownload(page: Page, image: Locator) {
   await image.scrollIntoViewIfNeeded();
-  const settings = await openSettings(page);
-  await settings.getByRole('button', { name: '下载封面' }).click();
-  const progress = settings.getByRole('button', { name: '下载中 0/1' });
-  await progress.waitFor();
-  assert(await progress.isDisabled());
   const resumed = await page.context().newPage();
   const jpUrl = new URL(page.url());
   jpUrl.searchParams.set('region', 'jp');
   await resumed.goto(jpUrl.toString());
   const resumedSettings = await openSettings(resumed);
+  await resumedSettings.getByRole('button', { name: '下载封面', exact: true }).waitFor();
+  await closeSettings(resumedSettings);
+
+  const settings = await openSettings(page);
+  await settings.getByRole('button', { name: '下载封面' }).click();
+  const progress = settings.getByRole('button', { name: '下载中 0/1' });
+  await progress.waitFor();
+  assert(await progress.isDisabled());
+  assert.equal(await progress.getAttribute('data-complete'), null);
+  // Opening Settings in an existing JP tab should pick up the CN download.
+  await openSettings(resumed);
   const resumedProgress = resumedSettings.getByRole('button', { name: '下载中 0/1' });
   await resumedProgress.waitFor();
   assert(await resumedProgress.isDisabled());
@@ -812,6 +824,21 @@ async function verifyCoverDownload(page: Page, image: Locator) {
   allowCoverDownload.resolve();
   await settings.getByText('封面下载完成，已保存 1/1 张。').waitFor();
   await resumedSettings.getByText('封面下载完成，已保存 1/1 张。').waitFor();
+  for (const panel of [settings, resumedSettings]) {
+    const complete = panel.getByRole('button', { name: '下载封面', exact: true });
+    assert.equal(await complete.getAttribute('aria-description'), '已下载全部封面');
+    const background = await complete.evaluate(async el => {
+      await Promise.allSettled(el.getAnimations().map(animation => animation.finished));
+      return getComputedStyle(el).backgroundColor;
+    });
+    assert(['rgb(4, 120, 87)', 'rgb(6, 95, 70)'].includes(background), `expected a green download button, got ${background}`);
+  }
+  assert.equal(await settings.getByRole('button', { name: /^导出 MuNET 歌曲数据/ }).count(), 0);
+  await resumed.reload();
+  await resumed.getByRole('button', { name: '设置', exact: true }).waitFor();
+  assert(!await resumedSettings.isVisible(), 'a normal refresh does not reopen Settings');
+  await openSettings(resumed);
+  await resumedSettings.locator('.account-cover-download[data-complete]').waitFor();
   await resumed.close();
   await closeSettings(settings);
   assert.deepEqual(await readFile(coverFile), coverJpeg);
@@ -860,9 +887,34 @@ async function confirmMateAction(page: Page, action: () => Promise<unknown>, acc
 async function verifyMateDataLayout(page: Page, toolbar: Locator) {
   const viewport = page.viewportSize();
   assert(viewport);
+  const settings = page.getByRole('dialog', { name: '设置', exact: true });
+  const settingsHeading = settings.locator('.workspace-settings-heading');
+  const sources = settings.getByRole('region', { name: '成绩来源', exact: true });
   try {
-    for (const width of [900, 520, 459, 320]) {
+    for (const width of [1440, 900, 520, 459, 320]) {
       await page.setViewportSize({ ...viewport, width });
+      assert.equal((await settingsHeading.innerText()).trim(), '设置');
+      assert.equal(await settingsHeading.getByRole('button').count(), 1);
+      assert(await settingsHeading.getByRole('button', { name: '关闭设置', exact: true }).isVisible());
+      const cards = await sources.getByRole('article').evaluateAll(elements => elements.map(element => {
+        const { left, top, right, bottom, width } = element.getBoundingClientRect();
+        return { left, top, right, bottom, width };
+      }));
+      assert.equal(cards.length, 4);
+      assert(await sources.evaluate(el => el.scrollWidth <= el.clientWidth), `source cards fit at ${width}px`);
+      if (width === 1440) {
+        const local = await toolbar.boundingBox();
+        const nickname = await settings.locator('.workspace-export-nickname').boundingBox();
+        assert(local && nickname && local.x === nickname.x && nickname.y >= local.y + local.height
+          && local.x + local.width <= cards[0].left, 'local data and nickname stack on the left of sources');
+        const [munet, rin, otogame, lxns] = cards;
+        assert(munet.top === rin.top && otogame.top === lxns.top && munet.right <= rin.left
+          && munet.left === otogame.left && rin.left === lxns.left && otogame.top >= Math.max(munet.bottom, rin.bottom),
+          'all four sources form a two-by-two grid on desktop');
+      } else if (width <= 520) {
+        assert(cards.every((box, i) => box.left === cards[0].left && box.width === cards[0].width
+          && (i === 0 || box.top >= cards[i - 1].bottom)), `all sources stack on mobile at ${width}px`);
+      }
       const layout = await toolbar.evaluate(element => {
         const box = element.getBoundingClientRect();
         const style = getComputedStyle(element);
@@ -879,23 +931,19 @@ async function verifyMateDataLayout(page: Page, toolbar: Locator) {
           overflow: element.scrollWidth > element.clientWidth,
         };
       });
-      const { buttons: [first, second, third, fourth], heading, left, right } = layout;
+      const { buttons: [first, second, third, fourth, munet], heading, left, right } = layout;
       assert(!layout.overflow, `MATE local data toolbar overflows at ${width}px`);
       assert(layout.buttons.every(button => button.height >= 44), `MATE buttons remain at least 44px high at ${width}px`);
       assert(Math.abs(fourth.right - right) < 1, `MATE buttons align to the right edge at ${width}px`);
 
-      if (width >= 520) {
-        assert.equal(new Set(layout.buttons.map(button => button.top)).size, 1, 'MATE buttons form a single row');
-        assert(first.left >= heading.right && first.top < heading.bottom && first.bottom > heading.top, 'MATE heading is left of the buttons');
-        assert(first.width < (right - left) / 4, 'MATE buttons keep their natural width');
-      } else {
-        assert(heading.bottom <= first.top && first.top === second.top && third.top === fourth.top && third.top >= first.bottom,
-          `MATE buttons form two rows under the heading at ${width}px`);
-        assert(Math.abs(first.left - left) < 1 && first.left === third.left && second.left === fourth.left,
-          `MATE columns span the available width at ${width}px`);
-        assert(layout.buttons.every(button => Math.abs(button.width - first.width) < 1),
-          `MATE columns have equal widths at ${width}px`);
-      }
+      assert(heading.bottom <= first.top && first.top === second.top && third.top === fourth.top && third.top >= first.bottom,
+        `MATE buttons form two rows under the heading at ${width}px`);
+      assert(Math.abs(first.left - left) < 1 && first.left === third.left && second.left === fourth.left,
+        `MATE columns span the available width at ${width}px`);
+      assert([second, third, fourth].every(button => Math.abs(button.width - first.width) < 1),
+        `MATE columns have equal widths at ${width}px`);
+      assert(munet.top >= fourth.bottom && munet.left === first.left && munet.right === fourth.right,
+        `the dedicated MuNET export spans both columns at ${width}px`);
     }
   } finally {
     await page.setViewportSize(viewport);
@@ -914,15 +962,31 @@ async function verifyMateLocalData(page: Page, row: Locator) {
 
   const settings = await openSettings(page);
   const toolbar = settings.getByRole('region', { name: '本地数据' });
-  assert.deepEqual((await toolbar.getByRole('button').allTextContents()).map(name => name.trim()),
+  assert.deepEqual((await toolbar.locator('.account-data-actions button').allTextContents()).map(name => name.trim()),
     ['导入备份', '导出备份', '下载封面', '清除数据']);
+  const munet = toolbar.getByRole('button', { name: /^导出 MuNET 歌曲数据/ });
   assert.equal(await settings.getByRole('region').first().getByRole('heading').innerText(), '本地数据');
   assert.equal(await settings.getByText('最近成功同步', { exact: true }).count(), 0);
-  const successTime = settings.locator('#workspace-source-card').getByText(/^最近成功/);
-  const latestPlay = settings.locator('#workspace-source-card').getByText(/^同步全部 · 最近一首/);
+  const munetCard = settings.getByRole('article', { name: 'MuNET', exact: true });
+  const otogame = settings.getByRole('article', { name: '大饼', exact: true });
+  const successTime = otogame.getByText(/^最近成功/);
+  const latestPlay = otogame.getByText(/^同步全部 · 最近一首/);
   assert.equal(await successTime.innerText(), '最近成功：尚未同步');
-  assert.equal(await latestPlay.count(), 0);
+  assert.match(await latestPlay.innerText(), /暂无记录/);
   await verifyMateDataLayout(page, toolbar);
+
+  const [songDownload] = await Promise.all([page.waitForEvent('download'), munet.click()]);
+  assert.equal(songDownload.suggestedFilename(), 'machun1-munet-scores.json');
+  const songData = JSON.parse(await readFile(await songDownload.path(), 'utf8'));
+  assert.deepEqual(Object.keys(songData).sort(), ['gameId', 'userMusicDetailList']);
+  assert.equal(songData.gameId, 'SDHD');
+  assert.equal(songData.userMusicDetailList.length, Object.keys(jpBefore.state.scores).length);
+  for (const score of Object.values(jpBefore.state.scores)) {
+    const detail = songData.userMusicDetailList.find((entry: { musicId: number; level: number }) =>
+      entry.musicId === Number(score.id) && entry.level === DIFFICULTIES.indexOf(score.difficulty));
+    assert.equal(detail?.scoreMax, score.score);
+  }
+  assert.deepEqual(await workspace(page, 'jp'), jpBefore);
 
   const [download] = await Promise.all([
     page.waitForEvent('download'), toolbar.getByRole('button', { name: '导出备份', exact: true }).click(),
@@ -956,19 +1020,16 @@ async function verifyMateLocalData(page: Page, row: Locator) {
     name: 'preview.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(preview)),
   }));
   await settings.getByText(/^备份导入完成/).waitFor();
-  assert.equal(await successTime.innerText(), '最近成功：尚未同步');
-  await settings.getByRole('button', { name: '选择成绩来源' }).click();
-  await settings.getByRole('button', { name: '大饼', exact: true }).click();
+  assert.equal(await munetCard.getByText(/^最近成功/).innerText(), '最近成功：尚未同步');
+  assert.equal(await munetCard.getByText(/^同步全部 · 最近一首/).count(), 0);
   assert.match(await successTime.innerText(), /^最近成功：2026/);
   assert.match(await latestPlay.innerText(), /GIGA BLAST\s+MAS\s+1,007,571/);
   assert.deepEqual((await workspace(page, 'jp')).state.syncHistory.otogame, preview.syncHistory.otogame);
   await confirmMateAction(page, () => clearData.click());
   await settings.getByText('本地成绩和个人别名已清空。', { exact: true }).waitFor();
+  assert(await munet.isDisabled(), 'an empty JP workspace cannot export song data');
   assert.equal(await successTime.innerText(), '最近成功：尚未同步');
   assert.match(await latestPlay.innerText(), /暂无记录/);
-  await settings.getByRole('button', { name: '选择成绩来源' }).click();
-  await settings.getByRole('button', { name: 'MuNET', exact: true }).click();
-  assert.equal(await latestPlay.count(), 0);
   const cleared = await workspace(page, 'jp');
   assert.deepEqual(cleared.state.scores, {});
   assert.deepEqual(cleared.state.nicknameOverrides, {});
@@ -1020,9 +1081,7 @@ async function verifyMateSourceImports(page: Page) {
   assert(viewport);
   const settings = await openSettings(page);
   const section = settings.getByRole('region', { name: '成绩来源', exact: true });
-  const selector = section.getByRole('button', { name: '选择成绩来源', exact: true });
-  const sourceOptions = section.getByRole('group', { name: '成绩来源选项', exact: true });
-  const card = section.locator('.source-card');
+  const sourceCard = (title: string) => section.getByRole('article', { name: title, exact: true });
   const level = DIFFICULTIES.indexOf(jpChart.difficulty);
   const rinKey = `${jpChart.id}:EXP`;
   const fixtures = [
@@ -1046,18 +1105,7 @@ async function verifyMateSourceImports(page: Page) {
   });
   assert.equal(wrongRegionBind.status(), 404);
   assert.deepEqual(await workspace(page), cnBefore);
-  const verifyCard = async (title: string) => {
-    await card.getByRole('heading', { name: title, exact: true }).waitFor();
-    assert.equal(await card.count(), 1);
-    assert(await section.evaluate(element => element.scrollWidth <= element.clientWidth), `${title} overflows the MATE source section`);
-  };
-  const selectSource = async (title: string) => {
-    await selector.click();
-    await sourceOptions.getByRole('button', { name: title, exact: true }).click();
-    await sourceOptions.waitFor({ state: 'hidden' });
-    await verifyCard(title);
-  };
-  const importFile = async (label: string, file: { name: string; mimeType: string; buffer: Buffer }): Promise<WorkspaceResult> => {
+  const importFile = async (card: Locator, label: string, file: { name: string; mimeType: string; buffer: Buffer }): Promise<WorkspaceResult> => {
     const [chooser] = await Promise.all([
       page.waitForEvent('filechooser'), card.getByRole('button', { name: label, exact: true }).click(),
     ]);
@@ -1075,36 +1123,32 @@ async function verifyMateSourceImports(page: Page) {
 
   try {
     await page.setViewportSize({ ...viewport, width: 320 });
-    assert.equal(await selector.textContent(), 'MuNET');
-    const titleBox = await section.getByRole('heading', { name: '成绩来源', exact: true }).boundingBox();
-    const selectorBox = await selector.boundingBox();
-    assert(titleBox && selectorBox && selectorBox.x >= titleBox.x + titleBox.width
-      && selectorBox.y < titleBox.y + titleBox.height && selectorBox.y + selectorBox.height > titleBox.y,
-    'MATE source selector stays to the right of the heading on mobile');
-    await selector.click();
-    await sourceOptions.waitFor();
-    assert.deepEqual(await sourceOptions.getByRole('button').allTextContents(), ['MuNET', 'Rin服', '大饼', '国服 · 落雪']);
-    assert.equal(await sourceOptions.getByRole('button', { name: 'MuNET', exact: true }).getAttribute('aria-pressed'), 'true');
-    const menuBox = await sourceOptions.boundingBox();
-    assert(menuBox && menuBox.x >= 0 && menuBox.x + menuBox.width <= 320 + 1, 'source menu fits the mobile viewport');
-    await sourceOptions.getByRole('button', { name: 'MuNET', exact: true }).and(page.locator(':focus')).waitFor();
-    await page.keyboard.press('Escape');
-    await sourceOptions.waitFor({ state: 'hidden' });
-    await selector.and(page.locator(':focus')).waitFor();
-    assert(await settings.isVisible(), 'Escape dismisses the menu without closing Settings');
+    const titles = ['MuNET', 'Rin服', '大饼', '国服 · 落雪'];
+    assert.deepEqual(await section.getByRole('article').getByRole('heading').allTextContents(), titles);
+    for (const title of titles) {
+      const article = sourceCard(title);
+      const helpButton = article.getByRole('button', { name: /帮助/ });
+      await helpButton.click();
+      const help = page.getByRole('dialog', { name: title === '国服 · 落雪' ? '国服 · 落雪同步方法' : `${title} 同步与导入帮助`, exact: true });
+      await help.waitFor();
+      await page.keyboard.press('Escape');
+      await help.waitFor({ state: 'hidden' });
+      assert(await settings.isVisible(), 'Escape closes only the source help');
+    }
 
-    const bind = card.getByRole('button', { name: '绑定账号', exact: true });
-    const sync = card.getByRole('button', { name: '同步成绩', exact: true });
-    await card.getByText('未绑定', { exact: true }).waitFor();
+    const munet = sourceCard('MuNET');
+    const bind = munet.getByRole('button', { name: '绑定账号', exact: true });
+    const sync = munet.getByRole('button', { name: '同步成绩', exact: true });
+    await munet.getByText('未绑定', { exact: true }).waitFor();
     assert(await sync.isDisabled());
     await bind.click();
-    await card.getByText('等待网页登录', { exact: true }).waitFor();
-    assert(await card.getByRole('button', { name: '取消绑定', exact: true }).isEnabled());
+    await munet.getByText('等待网页登录', { exact: true }).waitFor();
+    assert(await munet.getByRole('button', { name: '取消绑定', exact: true }).isEnabled());
     assert(running);
     running.completeBrowserBinding('munet');
-    await card.getByText('已绑定', { exact: true }).waitFor();
-    await card.getByText('网页登录测试玩家', { exact: true }).waitFor();
-    assert(await card.getByRole('button', { name: '重新登录', exact: true }).isEnabled());
+    await munet.getByText('已绑定', { exact: true }).waitFor();
+    await munet.getByText('网页登录测试玩家', { exact: true }).waitFor();
+    assert(await munet.getByRole('button', { name: '重新登录', exact: true }).isEnabled());
     assert(await sync.isEnabled());
     const [syncResponse] = await Promise.all([
       page.waitForResponse(response => new URL(response.url()).pathname === '/api/sources/munet/sync'),
@@ -1121,37 +1165,38 @@ async function verifyMateSourceImports(page: Page) {
     assert.equal((await workspace(page, 'jp')).state.scores[key]?.score, browserSyncScore);
     assert.equal((await workspace(page, 'jp')).state.scores[key]?.source, 'munet');
     assert.deepEqual(await workspace(page), cnBefore);
-    await card.getByRole('button', { name: '解绑', exact: true }).click();
-    await card.getByText('未绑定', { exact: true }).waitFor();
+    await munet.getByRole('button', { name: '解绑', exact: true }).click();
+    await munet.getByText('未绑定', { exact: true }).waitFor();
 
     for (const { source, title, button, target, score, payload } of fixtures) {
-      await selectSource(title);
-      assert(await bind.isVisible());
+      const card = sourceCard(title);
+      assert(await card.getByRole('button', { name: '绑定账号', exact: true }).isVisible());
       if (source === 'otogame') {
         assert(await card.getByRole('button', { name: '同步 B50', exact: true }).isDisabled());
         assert(await card.getByRole('button', { name: '同步全部', exact: true }).isDisabled());
-      } else assert(await sync.isDisabled());
-      const result = await importFile(button, { name: `${source}.json`, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload)) });
+      } else assert(await card.getByRole('button', { name: '同步成绩', exact: true }).isDisabled());
+      const result = await importFile(card, button, { name: `${source}.json`, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload)) });
       assert.equal(result.state.scores[target]?.score, score);
       assert.equal(result.state.scores[target]?.source, source);
       assert.equal((await workspace(page, 'jp')).state.scores[target]?.score, score);
     }
 
-    await selectSource('国服 · 落雪');
-    const token = card.getByLabel('个人 API Token', { exact: true });
-    const saveToken = card.getByRole('button', { name: '保存 Token', exact: true });
-    await card.getByText('未绑定', { exact: true }).waitFor();
-    assert(await saveToken.isDisabled() && await sync.isDisabled());
+    const lxns = sourceCard('国服 · 落雪');
+    const syncLxns = lxns.getByRole('button', { name: '同步成绩', exact: true });
+    const token = lxns.getByLabel('个人 API Token', { exact: true });
+    const saveToken = lxns.getByRole('button', { name: '保存 Token', exact: true });
+    await lxns.getByText('未绑定', { exact: true }).waitFor();
+    assert(await saveToken.isDisabled() && await syncLxns.isDisabled());
     await token.fill(jpLxnsToken);
     await saveToken.click();
-    await card.getByText(jpLxnsNickname, { exact: true }).waitFor();
+    await lxns.getByText(jpLxnsNickname, { exact: true }).waitFor();
     assert(!(await token.isVisible()));
     const [lxnsSync] = await Promise.all([
       page.waitForResponse(response => {
         const url = new URL(response.url());
         return url.pathname === '/api/sources/lxns/sync' && url.searchParams.get('region') === 'jp';
       }),
-      sync.click(),
+      syncLxns.click(),
     ]);
     assert(lxnsSync.ok());
     await notice.getByText('国服 同步完成', { exact: true }).waitFor();
@@ -1165,14 +1210,14 @@ async function verifyMateSourceImports(page: Page) {
 
     const lxnsLevel = DIFFICULTIES.indexOf(jpLxnsChart.difficulty);
     const csvScore = 1_006_543;
-    const csv = await importFile('选择落雪 CSV / JSON', {
+    const csv = await importFile(lxns, '选择落雪 CSV / JSON', {
       name: 'chunithm-scores.csv', mimeType: 'text/csv',
       buffer: Buffer.from(`id,level_index,score\n${jpLxnsChart.id},${lxnsLevel},${csvScore}`),
     });
     assert.equal(csv.state.scores[jpLxnsKey]?.score, csvScore);
     const jsonScore = 1_007_654;
     const raw = JSON.stringify({ success: true, data: [{ id: jpLxnsChart.id, level_index: lxnsLevel, score: jsonScore }] });
-    const json = await importFile('选择落雪 CSV / JSON', {
+    const json = await importFile(lxns, '选择落雪 CSV / JSON', {
       name: 'chunithm-scores.json', mimeType: 'application/json', buffer: Buffer.from(raw),
     });
     assert.equal(json.state.scores[jpLxnsKey]?.score, jsonScore);
@@ -1183,8 +1228,8 @@ async function verifyMateSourceImports(page: Page) {
     assert.equal(wrongLxnsRegion.status(), 400);
     assert.deepEqual(await workspace(page), cnBefore);
 
-    await card.getByRole('button', { name: '解绑', exact: true }).click();
-    await card.getByText('未绑定', { exact: true }).waitFor();
+    await lxns.getByRole('button', { name: '解绑', exact: true }).click();
+    await lxns.getByText('未绑定', { exact: true }).waitFor();
     assert.deepEqual(await sources('cn'), cnSourcesBefore);
     const records = (await workspace(page, 'jp')).state.scores;
     assert.equal(records[jpLxnsKey]?.source, 'lxns');
@@ -3543,9 +3588,9 @@ try {
   console.log('PASS: switching regions keeps the active panel and valid filters, clears unavailable versions and sources, and leaves ordinary reloads on BEST 30');
   console.log('PASS: JP records can be edited from the desktop table and deleted from mobile cards without changing CN scores');
   console.log('PASS: song details show the selected workspace region, its score, and its release date after switching');
-  console.log('PASS: MATE local data buttons align right in one row at 900px and 520px and fill two equal columns at 459px and 320px');
+  console.log('PASS: full-screen Settings adapts local actions and expanded source cards from 320px to 1440px and exports only JP song data for MuNET');
   console.log('PASS: MATE Settings exports a region-marked backup, confirms clearing and replacing local data without affecting CN, and reuses the shared JP cover');
-  console.log('PASS: MATE Settings uses a keyboard-accessible source menu at 320px, binds/syncs/unbinds via the browser fixture, and isolates JP imports and sync from CN');
+  console.log('PASS: MATE Settings opens help for each source at 320px, binds/syncs/unbinds via the browser fixture, and isolates JP imports and sync from CN');
   console.log('PASS: JP Settings binds, syncs, imports CSV and JSON and unbinds LXNS independently, with scores from all four sources coexisting');
   console.log('PASS: X-VERSE and X-VERSE-X show their three title badges and progress for each available regional catalog');
   console.log('PASS: CN and JP display bundled trophy images with external requests blocked');
