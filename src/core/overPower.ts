@@ -46,6 +46,16 @@ export function calculateOverPower(score: number, constant: number, combo?: Comb
 // 定数精确到一位小数，最小分值步长为 0.25 / 300000。以整数求和避免总值截位误差。
 const OP_SCALE = 1_200_000;
 
+const decimal = new Intl.NumberFormat("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+export function formatOp(value: number) {
+  return decimal.format(Math.floor(value * 100 + 1e-8) / 100);
+}
+
+export function sumOverPower(entries: readonly OverPowerEntry[]) {
+  return entries.reduce((sum, entry) => sum + Math.round(entry.value * OP_SCALE), 0) / OP_SCALE;
+}
+
 export function projectOverPower(
   entry: OverPowerEntry,
   chart: CatalogChart,
@@ -92,14 +102,12 @@ export function buildOverPower(
   }
 
   const entries = [...groups.values()];
-  let total = 0;
   let maximum = 0;
   let played = 0;
   for (const entry of entries) {
     entry.charts.sort((a, b) => DIFFICULTIES.indexOf(a.difficulty) - DIFFICULTIES.indexOf(b.difficulty));
-    total += Math.round(entry.value * OP_SCALE);
     maximum += entry.maximum;
     if (entry.record) played++;
   }
-  return { entries, value: total / OP_SCALE, maximum, played };
+  return { entries, value: sumOverPower(entries), maximum, played };
 }

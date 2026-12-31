@@ -1,4 +1,4 @@
-import type { CatalogChart, ScoreAchievements, ScoreSource, SingleRating } from "../types";
+import type { CatalogChart, Difficulty, ScoreAchievements, ScoreSource, SingleRating } from "../types";
 import { B30_SIZE, chartKey, compareRatings, getB30, isRankedScore, rankScores, type RankedScore } from "./b30";
 import { SCORE_SOURCE_LABELS } from "./sources";
 import { scoreBadges, type ScoreBadge } from "./scoreBadges";
@@ -8,6 +8,7 @@ import { drawSparkles, roundRect, scoreFill, waitForFonts } from "./exportCanvas
 import { loadExportCovers } from "./exportCovers";
 import { GAME_VERSION_ORDER } from "./recordsView";
 import { CATALOG_GAME_VERSION } from "./catalog";
+import { buildOverPower, formatOp, sumOverPower, type OverPowerEntry } from "./overPower";
 
 export interface B30ExportSlot extends ScoreAchievements {
   rank: number;
@@ -35,6 +36,46 @@ export interface B30ExportV3 {
 
 export interface AjB30Export extends Omit<B30ExportV3, "type"> {
   type: "machun1-aj-b30";
+}
+
+export interface OpB30ExportSlot extends Omit<B30ExportSlot, "rating" | "difficulty"> {
+  difficulty: Difficulty;
+  op: number;
+  maximum: number;
+}
+
+export interface OpB30Export extends Omit<B30ExportV3, "type" | "summary" | "b30"> {
+  type: "machun1-op-b30";
+  summary: { filled: number; total: number; average: number };
+  b30: Array<OpB30ExportSlot | null>;
+}
+
+export function createOpB30Export(
+  scores: Record<string, SingleRating>,
+  charts: readonly CatalogChart[],
+  catalogVersion: string,
+  exportedAt = new Date().toISOString(),
+): OpB30Export {
+  // Rank distinct songs with the same unrounded contributions and tie-break as the OP page.
+  const ranked = buildOverPower(charts, scores).entries
+    .filter((entry): entry is OverPowerEntry & { record: SingleRating } => !!entry.record)
+    .sort((a, b) => b.value - a.value || b.maximum - a.maximum)
+    .slice(0, B30_SIZE);
+  const total = sumOverPower(ranked);
+  const b30 = Array.from({ length: B30_SIZE }, (_, index): OpB30ExportSlot | null => {
+    const entry = ranked[index];
+    if (!entry || entry.chart.constant === null) return null;
+    const { chart, record } = entry;
+    return {
+      rank: index + 1, id: chart.id, title: chart.title, difficulty: chart.difficulty,
+      constant: entry.chart.constant, coverUrl: chart.coverUrl, score: record.score, source: record.source,
+      op: entry.value, maximum: entry.maximum, ...mergeScoreAchievements(record, {}),
+    };
+  });
+  return {
+    schemaVersion: 3, type: "machun1-op-b30", catalogVersion, exportedAt,
+    summary: { filled: ranked.length, total, average: total / B30_SIZE }, b30,
+  };
 }
 
 export interface B50Export {
@@ -176,13 +217,17 @@ export function createB30CandidatesExport(
   return { ...data, candidates };
 }
 
-const DIFFICULTY_GRADIENTS: Record<RankedScore["difficulty"], readonly [string, string]> = {
+const DIFFICULTY_GRADIENTS: Record<Difficulty, readonly [string, string]> = {
+  BAS: ["#22b773", "#047857"],
+  ADV: ["#eca51c", "#b45309"],
   EXP: ["#f43f5e", "#be123c"],
   MAS: ["#8b5cf6", "#5b21b6"],
   ULT: ["#27272a", "#09090b"],
 };
 
-const DIFFICULTY_LABELS: Record<RankedScore["difficulty"], string> = {
+const DIFFICULTY_LABELS: Record<Difficulty, string> = {
+  BAS: "BASIC",
+  ADV: "ADVANCED",
   EXP: "EXPERT",
   MAS: "MASTER",
   ULT: "ULTIMA",
@@ -285,7 +330,7 @@ function drawCardBadge(
 
 function drawFilledCard(
   context: CanvasRenderingContext2D,
-  slot: B30ExportSlot,
+  slot: B30ExportSlot | OpB30ExportSlot,
   image: HTMLImageElement | null | undefined,
   x: number,
   y: number,
@@ -342,19 +387,34 @@ function drawFilledCard(
   context.font = '800 20px "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", sans-serif';
   context.fillText(titleLines(context, slot.title, contentWidth, 1)[0] ?? "", contentX, y + 54);
   const score = slot.score.toLocaleString("en-US");
-  let scoreSize = 40;
-  do {
-    context.font = `900 ${scoreSize}px "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace`;
-    if (context.measureText(score).width <= contentWidth) break;
-    scoreSize--;
-  } while (scoreSize > 28);
-  context.fillText(score, contentX, y + 104);
+  if ("op" in slot) {
+    context.font = '900 44px "JetBrains Mono", ui-monospace, monospace';
+    context.fillText(formatOp(slot.op), contentX, y + 104, contentWidth - 116);
+    context.font = '700 18px "JetBrains Mono", ui-monospace, monospace';
+    context.fillStyle = "rgba(255, 255, 255, 0.88)";
+    context.textAlign = "right";
+    context.fillText(`/ ${formatOp(slot.maximum)} OP`, x + width - 12, y + 102, 110);
+    context.textAlign = "left";
+  } else {
+    let scoreSize = 40;
+    do {
+      context.font = `900 ${scoreSize}px "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace`;
+      if (context.measureText(score).width <= contentWidth) break;
+      scoreSize--;
+    } while (scoreSize > 28);
+    context.fillText(score, contentX, y + 104);
+  }
   context.fillStyle = "rgba(255, 255, 255, 0.92)";
   context.font = '800 13px "Plus Jakarta Sans", "PingFang SC", sans-serif';
   context.fillText(`${DIFFICULTY_LABELS[slot.difficulty]} ${slot.constant.toFixed(1)}`, contentX, y + 133);
-  context.font = '800 12px "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace';
   context.textAlign = "right";
-  context.fillText(`Rating: ${slot.rating.toFixed(4)}`, x + width - 12, y + 133);
+  if ("op" in slot) {
+    context.font = '800 18px "JetBrains Mono", ui-monospace, monospace';
+    context.fillText(score, x + width - 12, y + 133);
+  } else {
+    context.font = '800 12px "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace';
+    context.fillText(`Rating: ${slot.rating.toFixed(4)}`, x + width - 12, y + 133);
+  }
 
   const badgeGap = 8;
   const badgeWidth = (contentWidth - badgeGap) / 2;
@@ -413,11 +473,30 @@ function exportNickname(context: CanvasRenderingContext2D, value: string | undef
   return `${characters.join("")}…`;
 }
 
-export async function generateB30Png(data: B30ExportV3 | B30CandidatesExport | AjB30Export | B50Export, options: B30PngOptions = {}): Promise<GeneratedB30Png> {
+function drawOpSummary(context: CanvasRenderingContext2D, summary: OpB30Export["summary"], right: number) {
+  context.save();
+  context.textAlign = "right";
+  for (const [label, value] of [["平均 OP", summary.average], ["合计 OP", summary.total]] as const) {
+    const text = formatOp(value);
+    context.font = '900 52px "JetBrains Mono", ui-monospace, monospace';
+    context.fillStyle = "#0f172a";
+    context.fillText(text, right, 85);
+    right -= context.measureText(text).width + 18;
+    context.font = '800 26px "Plus Jakarta Sans", "PingFang SC", sans-serif';
+    context.fillStyle = "#536481";
+    context.fillText(label, right, 81);
+    right -= context.measureText(label).width + 56;
+  }
+  context.restore();
+  return right;
+}
+
+export async function generateB30Png(data: B30ExportV3 | B30CandidatesExport | AjB30Export | OpB30Export | B50Export, options: B30PngOptions = {}): Promise<GeneratedB30Png> {
   const canvas = document.createElement("canvas");
   const withCandidates = "candidates" in data;
   const isB50 = data.type === "machun1-b50";
   const isAj = data.type === "machun1-aj-b30";
+  const isOp = data.type === "machun1-op-b30";
   const slots = isB50 ? [...data.old30, ...data.new20] : withCandidates ? [...data.b30, ...data.candidates] : data.b30;
   const columns = 5;
   const rows = Math.ceil(slots.length / columns);
@@ -464,23 +543,25 @@ export async function generateB30Png(data: B30ExportV3 | B30CandidatesExport | A
   context.fillStyle = "#0f172a";
   const brandWidth = drawExportBrand(context, margin, headerHeight / 2);
   const nicknameX = margin + brandWidth + 28;
-  const title = isB50 ? "B50" : isAj ? "AJ B30" : withCandidates ? "B30 + C20" : "B30";
-  const average = data.summary.average.toFixed(4);
+  const title = isB50 ? "B50" : isAj ? "AJ B30" : isOp ? "OP B30" : withCandidates ? "B30 + C20" : "B30";
+  const average = isOp ? "" : data.summary.average.toFixed(4);
   context.font = '900 48px "Plus Jakarta Sans", "PingFang SC", sans-serif';
   const titleAndGapWidth = context.measureText(`${title}  `).width;
   context.font = '900 52px "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace';
-  const averageWidth = context.measureText(average).width;
+  const titleRight = isOp ? drawOpSummary(context, data.summary, width - margin)
+    : width - margin - context.measureText(average).width;
   context.font = '800 44px "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", sans-serif';
-  const nickname = exportNickname(context, options.nickname, width - margin - nicknameX - 32 - titleAndGapWidth - averageWidth);
+  const nickname = exportNickname(context, options.nickname, titleRight - nicknameX - 32 - titleAndGapWidth);
   context.fillText(nickname, nicknameX, 85);
   const titleX = nicknameX + context.measureText(nickname).width + 32;
   context.fillStyle = isAj ? "#b45309" : "#4f46e5";
   context.font = '900 48px "Plus Jakarta Sans", "PingFang SC", sans-serif';
   context.fillText(title, titleX, 85);
-  const ratingX = titleX + titleAndGapWidth;
-  context.fillStyle = "#0f172a";
-  context.font = '900 52px "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace';
-  context.fillText(average, ratingX, 85);
+  if (!isOp) {
+    context.fillStyle = "#0f172a";
+    context.font = '900 52px "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace';
+    context.fillText(average, titleX + titleAndGapWidth, 85);
+  }
 
   if (isB50) {
     const sectionHeading = (label: string, average: number, y: number) => {
@@ -544,8 +625,7 @@ export async function generateB30Png(data: B30ExportV3 | B30CandidatesExport | A
 
     return {
       blob,
-      filename: isB50 ? `machun1-b50-${data.exportedAt.slice(0, 10)}.png`
-        : `machun1-${isAj ? "aj-" : ""}b30${withCandidates ? "-candidates20" : ""}-${data.exportedAt.slice(0, 10)}.png`,
+      filename: `${data.type}${withCandidates ? "-candidates20" : ""}-${data.exportedAt.slice(0, 10)}.png`,
       missingCovers: [...covers.values()].filter((image) => image === null).length,
     };
   } finally {

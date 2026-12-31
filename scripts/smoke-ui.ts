@@ -634,7 +634,7 @@ async function openWorkspace(page: Page, origin: string) {
   const b30 = page.getByRole('region', { name: 'BEST 30', exact: true });
   const exportActions = await openB30Exports(page);
   assert.deepEqual(await exportActions.getByRole('button').allTextContents(), [
-    '导出 B30 图片', '导出 B30 + 候选20 图片', '导出 AJ B30 图片', '导出 B50 图片',
+    '导出 B30 图片', '导出 B30 + 候选20 图片', '导出 AJ B30 图片', '导出 OP B30 图片', '导出 B50 图片',
   ]);
   if (await b30.getByRole('button', { name: '导出图片', exact: true }).isVisible()) {
     await page.keyboard.press('Escape');
@@ -718,12 +718,11 @@ async function verifyB30Preview(page: Page, origin: string, viewports: ReadonlyA
   }
 
   for (const [width, height] of viewports) await verifyLayout(width, height);
-  if (!difficultyVisible) {
-    const session = await page.context().newCDPSession(page);
+  const session = difficultyVisible ? null : await page.context().newCDPSession(page);
+  if (session) {
     const insets = { top: 62, right: 0, bottom: 34, left: 0 };
     await session.send('Emulation.setSafeAreaInsetsOverride', { insets });
     await verifyLayout(402, 874, insets.top, insets.bottom, 54);
-    await session.detach();
     await page.emulateMedia({ reducedMotion: 'reduce' });
   }
 
@@ -739,6 +738,26 @@ async function verifyB30Preview(page: Page, origin: string, viewports: ReadonlyA
   await details.waitFor({ state: 'hidden' });
   await lastCard.and(page.locator(':focus')).waitFor();
   await verifyImageNickname(page, '神秘游客');
+  if (session) {
+    // CDP keeps the portrait safe area when only the viewport is rotated.
+    await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 44, bottom: 21, left: 44 } });
+    await page.setViewportSize({ width: 568, height: 320 });
+  }
+  const actions = await openB30Exports(page);
+  assert(await actions.evaluate(menu => [...menu.querySelectorAll('button')].every(button => {
+    const box = button.getBoundingClientRect();
+    return box.bottom <= innerHeight && button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+  })), 'all five exports are reachable including on short landscape screens');
+  await actions.getByRole('button', { name: '导出 OP B30 图片', exact: true }).click();
+  const opPreview = page.getByRole('dialog', { name: 'OP B30 图片预览', exact: true });
+  await opPreview.waitFor();
+  assert.deepEqual(await opPreview.getByRole('img').evaluate(async (image: HTMLImageElement) => {
+    await image.decode();
+    return [image.naturalWidth, image.naturalHeight];
+  }), [2360, 1360]);
+  assert.match(await opPreview.locator('small').innerText(), /^machun1-op-b30-\d{4}-\d{2}-\d{2}\.png/);
+  await opPreview.getByRole('button', { name: '关闭图片预览' }).click();
+  await session?.detach();
   await page.close();
 }
 
@@ -1942,6 +1961,8 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   await page.locator('.workspace-main').waitFor();
   await transition.waitFor({ state: 'detached' });
   await jp.and(switcher.getByRole('button', { pressed: true })).waitFor();
+  assert.equal(await page.locator('#b30-export-actions button').count(), 4);
+  assert.equal(await page.locator('#b30-export-actions').getByText('导出 OP B30 图片').count(), 0);
   assert.deepEqual(await wordmark.boundingBox(), before, 'entering the next region keeps the header aligned');
   await verifyHeaderBrand(page, jpCatalog.date);
   assert.deepEqual((await page.locator('.workspace-navigation-panel button').allTextContents()).map(name => name.trim()),

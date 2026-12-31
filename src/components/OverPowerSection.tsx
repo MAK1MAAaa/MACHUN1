@@ -3,7 +3,7 @@ import type { CatalogChart, ComboStatus, SingleRating } from "../types";
 import { chartKey } from "../core/b30";
 import { catalog } from "../core/catalog";
 import { coverImageUrl } from "../core/coverUrls";
-import { buildOverPower, projectOverPower, type OverPowerEntry, type OverPowerFilter } from "../core/overPower";
+import { buildOverPower, formatOp, projectOverPower, type OverPowerEntry, type OverPowerFilter } from "../core/overPower";
 import { formatScore, SCORE_MAX, SSS_SCORE_MINIMUM, SSS_PLUS_SCORE_MINIMUM } from "../core/rating";
 import { getChartLevel, getRecordsFilterOptions } from "../core/recordsView";
 import { COMBO_LABELS } from "../core/scoreAchievements";
@@ -20,10 +20,6 @@ const sorts = {
   remaining: { label: "可提升", by: (entry: OverPowerEntry) => entry.maximum - entry.value },
   progress: { label: "达成率", by: (entry: OverPowerEntry) => entry.value / entry.maximum },
 };
-const decimal = new Intl.NumberFormat("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-function formatOp(value: number) {
-  return decimal.format(Math.floor(value * 100 + 1e-8) / 100);
-}
 function percentage(value: number, maximum: number) {
   return maximum ? formatOp(value / maximum * 100) + "%" : "—";
 }

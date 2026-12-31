@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CatalogChart, SingleRating } from "../types";
-import { CATALOG_GAME_VERSION } from "./catalog";
-import { createAjB30Export, createB30CandidatesExport, createB30Export, createB50Export, generateB30Png } from "./b30Export";
+import { bundledCnCatalog, CATALOG_GAME_VERSION } from "./catalog";
+import { createAjB30Export, createB30CandidatesExport, createB30Export, createB50Export, createOpB30Export, generateB30Png } from "./b30Export";
 
 describe("B30 PNG generation", () => {
   const drawnText: string[] = [];
@@ -178,6 +178,23 @@ describe("B30 PNG generation", () => {
     expect(createElement.mock.calls).toEqual([["canvas"]]);
     expect(canvas.width).toBe(0);
     expect(canvas.height).toBe(0);
+  });
+
+  it("renders OP instead of Rating, including BASIC and ADVANCED songs outside the Rating B30", async () => {
+    const advanced = { ...makeRecord("1", "fc"), difficulty: "ADV" as const, constant: 8, rating: null };
+    const basic = { ...makeRecord("2", undefined), difficulty: "BAS" as const, constant: 3, score: 1_007_500, rating: null };
+    const charts = [advanced, basic].map(record => ({ ...bundledCnCatalog[0], ...record, coverUrl: "" }));
+    const data = createOpB30Export({ "1:ADV": advanced, "2:BAS": basic }, charts, "test", "2026-12-31T00:00:00Z");
+    const result = await generateB30Png(data, { nickname: "我的昵称" });
+    expect(result.filename).toBe("machun1-op-b30-2026-12-31.png");
+    expect(encodedSizes).toEqual([{ width: 2360, height: 1360 }]);
+    expect(drawnText).toEqual(expect.arrayContaining([
+      "我的昵称", "OP B30", "合计 OP", "77.75", "平均 OP", "2.59",
+      "ADVANCED 8.0", "52.75", "/ 55.00 OP", "1,009,000", "FC",
+      "BASIC 3.0", "25.00", "/ 30.00 OP", "1,007,500",
+    ]));
+    expect(drawnText.some(text => text.includes("Rating"))).toBe(false);
+    expect(drawnText.filter(text => text === "EMPTY SLOT")).toHaveLength(28);
   });
 
   it("retains the 5×10 candidate image and candidate separator dimensions", async () => {

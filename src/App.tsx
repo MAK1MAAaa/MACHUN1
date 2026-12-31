@@ -12,7 +12,7 @@ import { chartKey } from "./core/b30";
 import { createFullBackup, downloadFullBackup } from "./core/backup";
 import { downloadMunetSongData } from "./core/munetExport";
 import { CATALOG_VERSION, catalog, catalogByKey } from "./core/catalog";
-import { createB30Export, createB30CandidatesExport, createAjB30Export, createB50Export, generateB30Png } from "./core/b30Export";
+import { createB30Export, createB30CandidatesExport, createAjB30Export, createOpB30Export, createB50Export, generateB30Png } from "./core/b30Export";
 import { createDownloadResource, type DownloadResource } from "./core/fileDelivery";
 import { ImageExportDialog } from "./components/ImageExportDialog";
 import { initialRegionView, useRegionTransition } from "./components/RegionSwitcher";
@@ -29,7 +29,7 @@ import { readSyncHistory, type SyncHistory } from "./core/syncHistory";
 import { SYNC_SOURCES } from "./syncTypes";
 import { WorkspaceSettings, backupSummaryRows } from "./components/WorkspaceSettings";
 import { OverPowerSection } from "./components/OverPowerSection";
-import { B30Section, type B30ImageMode } from "./components/B30Section";
+import { B30_IMAGE_LABELS, B30Section, type B30ImageMode } from "./components/B30Section";
 import { DeleteScoreDialog } from "./components/DeleteScoreDialog";
 import { RecordsSection } from "./components/RecordsSection";
 import { ConstantTableSection } from "./components/ConstantTableSection";
@@ -84,8 +84,8 @@ function App({ initial, initialNotice }: AppProps) {
   const [scoreEntryError, setScoreEntryError] = useState<string | null>(null);
   const [scoreToDelete, setScoreToDelete] = useState<SingleRating | null>(null);
   const scoreEntryDialogRef = useRef<HTMLDialogElement>(null);
-  const [exportingImage, setExportingImage] = useState(false);
-  const [imageExport, setImageExport] = useState<{ file: DownloadResource; label: string; missingCovers: number } | null>(null);
+  const [exportingImage, setExportingImage] = useState<B30ImageMode | null>(null);
+  const [imageExport, setImageExport] = useState<{ file: DownloadResource; mode: B30ImageMode; missingCovers: number } | null>(null);
   const imageExportRef = useRef<DownloadResource | null>(null);
   const imageGeneration = useRef({ version: 0, running: false });
   const sourceSync = useSourceSync((result) => {
@@ -98,7 +98,7 @@ function App({ initial, initialNotice }: AppProps) {
     lastSuccessAt: Object.fromEntries(SYNC_SOURCES.map(source => [source, sourceSync.connections[source].lastSuccessAt])),
   };
   const backupBusy = scoreActionsBusy || sourceSync.loading;
-  const imageExportDisabled = exportingImage || sourceSync.loading || workspace.busy;
+  const imageExportDisabled = exportingImage !== null || sourceSync.loading || workspace.busy;
 
   useEffect(() => {
     if (scoreEntry && !scoreEntryDialogRef.current?.open) scoreEntryDialogRef.current?.showModal();
@@ -128,20 +128,24 @@ function App({ initial, initialNotice }: AppProps) {
   const records = useMemo(() => savedRecords.filter(record => catalogByKey.has(chartKey(record))), [savedRecords]);
   const b30 = useMemo(() => createB30Export(records, catalogByKey, CATALOG_VERSION), [records]);
   const exportB30Image = async (mode: B30ImageMode) => {
-    if (imageGeneration.current.running) return;
+    if (imageGeneration.current.running || (mode === "op" && !isChina)) return;
     imageGeneration.current.running = true;
     const version = ++imageGeneration.current.version;
-    setExportingImage(true);
-    const imageLabel = mode === "b50" ? "B50" : mode === "aj" ? "AJ B30" : mode === "candidates" ? "B30 + 候选20" : "B30";
+    setExportingImage(mode);
+    const imageLabel = B30_IMAGE_LABELS[mode];
     setNotice({ kind: "success", text: `正在加载曲绘并生成 ${imageLabel} 图片` });
     try {
-      const data = mode === "b50"
-        ? createB50Export(records, catalogByKey, CATALOG_VERSION)
-        : mode === "aj"
-          ? createAjB30Export(records, catalogByKey, CATALOG_VERSION)
-          : mode === "candidates"
-            ? createB30CandidatesExport(records, catalogByKey, CATALOG_VERSION)
-            : { ...b30, exportedAt: new Date().toISOString() };
+      const data = {
+        b30: () => ({ ...b30, exportedAt: new Date().toISOString() }),
+        candidates: () => createB30CandidatesExport(records, catalogByKey, CATALOG_VERSION),
+        aj: () => createAjB30Export(records, catalogByKey, CATALOG_VERSION),
+        op: () => createOpB30Export(localState.scores, catalog, CATALOG_VERSION),
+        b50: () => createB50Export(records, catalogByKey, CATALOG_VERSION),
+      }[mode]();
+      if (mode === "op" && data.summary.filled === 0) {
+        setNotice({ kind: "warning", text: "暂无可计算 OP 的成绩。" });
+        return;
+      }
       if (mode === "aj" && data.summary.filled === 0) {
         setNotice({ kind: "warning", text: "暂无定数 13.0+ 的 AJ 或 AJC 成绩。" });
         return;
@@ -154,7 +158,7 @@ function App({ initial, initialNotice }: AppProps) {
       const file = createDownloadResource(result.blob, result.filename);
       imageExportRef.current?.dispose();
       imageExportRef.current = file;
-      setImageExport({ file, label: imageLabel, missingCovers: result.missingCovers });
+      setImageExport({ file, mode, missingCovers: result.missingCovers });
       setNotice({
         kind: result.missingCovers > 0 ? "warning" : "success",
         text: result.missingCovers > 0
@@ -170,7 +174,7 @@ function App({ initial, initialNotice }: AppProps) {
     } finally {
       if (version === imageGeneration.current.version) {
         imageGeneration.current.running = false;
-        setExportingImage(false);
+        setExportingImage(null);
       }
     }
   };
@@ -304,7 +308,7 @@ function App({ initial, initialNotice }: AppProps) {
         {sourceSync.outcome && <SyncNotice key={sourceSync.outcome.source} outcome={sourceSync.outcome} onDismiss={sourceSync.dismissOutcome} />}
 
         <main className="workspace-main" data-direction={direction}>
-          <B30Section id={workspacePanelId("b30")} active={activePanel === "b30"} data={b30}
+          <B30Section id={workspacePanelId("b30")} active={activePanel === "b30"} data={b30} includeOp={isChina}
             exporting={exportingImage} exportDisabled={imageExportDisabled}
             onExport={mode => { void exportB30Image(mode); }}
             onOpenSong={slot => { setSelectedSong(catalogByKey.get(chartKey(slot)) ?? null); }} />
@@ -366,7 +370,8 @@ function App({ initial, initialNotice }: AppProps) {
 
       {activePanel === "b30" && imageExport && <ImageExportDialog
         file={imageExport.file}
-        label={imageExport.label}
+        label={B30_IMAGE_LABELS[imageExport.mode]}
+        previewAlt={imageExport.mode === "op" ? "OP B30 分表，包含单曲 OP、理论值、分数、评级和达成标记" : undefined}
         missingCovers={imageExport.missingCovers}
         onClose={closeImageExport}
       />}

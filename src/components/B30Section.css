@@ -281,6 +281,16 @@
   .b30-export-actions button { min-height: 44px; text-align: start; }
 }
 
+@media (min-width: 480px) and (max-width: 900px) and (max-height: 480px) {
+  .b30-export-control[data-expanded="true"] .b30-export-actions {
+    display: flex;
+    flex-wrap: wrap;
+    inline-size: min(26rem, calc(var(--safe-viewport-width) - 56px));
+  }
+  .b30-export-actions button { flex: 1 0 30%; text-align: center; }
+  .b30-export-actions button:nth-child(-n+2) { flex-basis: 46%; }
+}
+
 @media (max-width: 760px) {
   .workspace-b30-view > .workspace-main { padding-block-end: 5px; }
   .b30-section { gap: 4px; padding: 3px 10px 8px; border-radius: var(--radius-lg); }
