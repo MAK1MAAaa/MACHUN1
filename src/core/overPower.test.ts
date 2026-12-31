@@ -65,8 +65,7 @@ describe("OVER POWER 汇总", () => {
     const scores = { [key]: record(cn, 1_007_500) };
     expect(buildOverPower([cn], scores)).toMatchObject({ value: 87.5, maximum: 92.5 });
     expect(buildOverPower([jp], scores)).toMatchObject({ value: 88, maximum: 93 });
-    const missing = bundledJpCatalog.find(chart => chartKey(chart) === "160:MAS")!;
-    expect(buildOverPower([missing], { "160:MAS": record(missing, 1_010_000) }).entries).toHaveLength(0);
+    expect(buildOverPower([{ ...jp, constant: null }], scores).entries).toHaveLength(0);
   });
 
   it("按曲取最高实得值和独立的理论上限，忽略已下架成绩和无定数谱面", () => {

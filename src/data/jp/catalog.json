@@ -735,7 +735,7 @@
       "预制谱"
     ],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/49f9b5bed3435175.jpg",
-    "bpm": 240,
+    "bpm": 234,
     "notes": {
       "total": 3194,
       "tap": 1615,
@@ -9248,7 +9248,7 @@
     "constant": 14.6,
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/de74f5f3ea113c7b.jpg",
-    "bpm": 102,
+    "bpm": 204,
     "notes": {
       "total": 2181,
       "tap": 1169,
@@ -12470,7 +12470,7 @@
     "constant": 14.4,
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/f58c61f0f40e07cf.jpg",
-    "bpm": 230,
+    "bpm": 115,
     "notes": {
       "total": 1276,
       "tap": 628,
@@ -15765,7 +15765,7 @@
     "constant": 14.2,
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/4db514baa6eac479.jpg",
-    "bpm": 122,
+    "bpm": 202,
     "notes": {
       "total": 2496,
       "tap": 1212,
@@ -18833,7 +18833,7 @@
       "预制谱"
     ],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/49f9b5bed3435175.jpg",
-    "bpm": 240,
+    "bpm": 234,
     "notes": {
       "total": 2243,
       "tap": 961,
@@ -28718,7 +28718,7 @@
     "version": "X-VERSE",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/33d2f048744c3dc7.jpg",
-    "bpm": 160,
+    "bpm": 180,
     "notes": {
       "total": 2039,
       "tap": 1056,
@@ -36533,11 +36533,11 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/140d3c0253db6498.jpg",
     "bpm": 111,
     "notes": {
-      "total": 865,
-      "tap": 225,
-      "hold": 126,
-      "slide": 390,
-      "air": 124,
+      "total": 845,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
       "flick": 0
     }
   },
@@ -40575,7 +40575,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/3b9d058936b771f9.jpg",
     "bpm": 154,
     "notes": {
-      "total": 784,
+      "total": 780,
       "tap": 422,
       "hold": 126,
       "slide": 151,
@@ -40993,11 +40993,11 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/74d7657d79febe1b.jpg",
     "bpm": 204,
     "notes": {
-      "total": 860,
-      "tap": 469,
-      "hold": 96,
-      "slide": 135,
-      "air": 161,
+      "total": 435,
+      "tap": 187,
+      "hold": 90,
+      "slide": 109,
+      "air": 49,
       "flick": 0
     }
   },
@@ -42562,7 +42562,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/75e430d9acd92efb.jpg",
     "bpm": 182,
     "notes": {
-      "total": 729,
+      "total": 792,
       "tap": 368,
       "hold": 105,
       "slide": 152,
@@ -47591,7 +47591,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/65007fbd8e46057f.jpg",
     "bpm": 155,
     "notes": {
-      "total": 987,
+      "total": 996,
       "tap": 395,
       "hold": 147,
       "slide": 360,
@@ -47630,7 +47630,7 @@
     "version": "X-VERSE-X",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/4db514baa6eac479.jpg",
-    "bpm": 122,
+    "bpm": 202,
     "notes": {
       "total": 625,
       "tap": 339,
@@ -47650,7 +47650,7 @@
     "version": "X-VERSE-X",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/4db514baa6eac479.jpg",
-    "bpm": 122,
+    "bpm": 202,
     "notes": {
       "total": 1115,
       "tap": 675,
@@ -47671,7 +47671,7 @@
     "version": "X-VERSE-X",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/4db514baa6eac479.jpg",
-    "bpm": 122,
+    "bpm": 202,
     "notes": {
       "total": 1511,
       "tap": 932,
@@ -48212,9 +48212,9 @@
     "version": "X-VERSE",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/33d2f048744c3dc7.jpg",
-    "bpm": 160,
+    "bpm": 180,
     "notes": {
-      "total": 525,
+      "total": 528,
       "tap": 252,
       "hold": 86,
       "slide": 144,
@@ -48232,9 +48232,9 @@
     "version": "X-VERSE",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/33d2f048744c3dc7.jpg",
-    "bpm": 160,
+    "bpm": 180,
     "notes": {
-      "total": 1022,
+      "total": 1021,
       "tap": 497,
       "hold": 146,
       "slide": 338,
@@ -48253,7 +48253,7 @@
     "version": "X-VERSE",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/33d2f048744c3dc7.jpg",
-    "bpm": 160,
+    "bpm": 180,
     "notes": {
       "total": 1322,
       "tap": 822,
@@ -48703,7 +48703,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/5e267d2979afc7f4.jpg",
     "bpm": 140,
     "notes": {
-      "total": 591,
+      "total": 601,
       "tap": 253,
       "hold": 82,
       "slide": 224,
@@ -51245,7 +51245,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/722f63247dec6910.jpg",
     "bpm": 152,
     "notes": {
-      "total": 873,
+      "total": 673,
       "tap": 369,
       "hold": 63,
       "slide": 218,
@@ -52542,7 +52542,7 @@
     "version": "LUMINOUS",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/bb0ae6b51e39a419.jpg",
-    "bpm": 262,
+    "bpm": 131,
     "notes": {
       "total": 249,
       "tap": 112,
@@ -52562,7 +52562,7 @@
     "version": "LUMINOUS",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/bb0ae6b51e39a419.jpg",
-    "bpm": 262,
+    "bpm": 131,
     "notes": {
       "total": 464,
       "tap": 203,
@@ -52583,7 +52583,7 @@
     "version": "LUMINOUS",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/bb0ae6b51e39a419.jpg",
-    "bpm": 262,
+    "bpm": 131,
     "notes": {
       "total": 684,
       "tap": 374,
@@ -52604,7 +52604,7 @@
     "version": "LUMINOUS",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/bb0ae6b51e39a419.jpg",
-    "bpm": 262,
+    "bpm": 131,
     "notes": {
       "total": 820,
       "tap": 514,
@@ -71234,11 +71234,11 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/6fc88f1824024028.jpg",
     "bpm": 188,
     "notes": {
-      "total": 579,
-      "tap": 222,
-      "hold": 138,
-      "slide": 152,
-      "air": 67,
+      "total": 444,
+      "tap": 174,
+      "hold": 98,
+      "slide": 96,
+      "air": 76,
       "flick": 0
     }
   },
@@ -86780,7 +86780,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/96dca6406e40c201.jpg",
     "bpm": 195,
     "notes": {
-      "total": 1208,
+      "total": 1268,
       "tap": 579,
       "hold": 206,
       "slide": 392,
@@ -88000,7 +88000,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/ce21ae87308e7599.jpg",
     "bpm": 321,
     "notes": {
-      "total": 1095,
+      "total": 1385,
       "tap": 852,
       "hold": 145,
       "slide": 350,
@@ -92921,7 +92921,7 @@
     "version": "X-VERSE",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/f58c61f0f40e07cf.jpg",
-    "bpm": 230,
+    "bpm": 115,
     "notes": {
       "total": 412,
       "tap": 120,
@@ -92941,7 +92941,7 @@
     "version": "X-VERSE",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/f58c61f0f40e07cf.jpg",
-    "bpm": 230,
+    "bpm": 115,
     "notes": {
       "total": 651,
       "tap": 199,
@@ -92962,7 +92962,7 @@
     "version": "X-VERSE",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/f58c61f0f40e07cf.jpg",
-    "bpm": 230,
+    "bpm": 115,
     "notes": {
       "total": 1088,
       "tap": 443,
@@ -100735,7 +100735,7 @@
     "version": "X-VERSE-X",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/de74f5f3ea113c7b.jpg",
-    "bpm": 102,
+    "bpm": 204,
     "notes": {
       "total": 539,
       "tap": 191,
@@ -100755,7 +100755,7 @@
     "version": "X-VERSE-X",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/de74f5f3ea113c7b.jpg",
-    "bpm": 102,
+    "bpm": 204,
     "notes": {
       "total": 897,
       "tap": 284,
@@ -100776,7 +100776,7 @@
     "version": "X-VERSE-X",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/de74f5f3ea113c7b.jpg",
-    "bpm": 102,
+    "bpm": 204,
     "notes": {
       "total": 1595,
       "tap": 444,
@@ -112987,7 +112987,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/2267b36fd4576199.jpg",
     "bpm": 216,
     "notes": {
-      "total": 561,
+      "total": 506,
       "tap": 222,
       "hold": 95,
       "slide": 132,
@@ -113505,7 +113505,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/72666e842e68af96.jpg",
     "bpm": 172,
     "notes": {
-      "total": 842,
+      "total": 841,
       "tap": 273,
       "hold": 89,
       "slide": 399,
@@ -114003,7 +114003,7 @@
     "title": "言ノ葉遊戯",
     "difficulty": "MAS",
     "noteDesigner": "ロシェ@ペンギン",
-    "constant": null,
+    "constant": 12.2,
     "level": "12",
     "genre": "ゲキマイ",
     "version": "CHUNITHM",
@@ -137909,11 +137909,11 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/ee13f7246697819c.jpg",
     "bpm": 120,
     "notes": {
-      "total": 356,
-      "tap": 146,
-      "hold": 89,
-      "slide": 58,
-      "air": 63,
+      "total": 700,
+      "tap": 258,
+      "hold": 123,
+      "slide": 243,
+      "air": 76,
       "flick": 0
     }
   },
@@ -147845,7 +147845,7 @@
       "预制谱"
     ],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/49f9b5bed3435175.jpg",
-    "bpm": 240,
+    "bpm": 234,
     "notes": {
       "total": 808,
       "tap": 310,
@@ -147878,7 +147878,7 @@
       "预制谱"
     ],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/49f9b5bed3435175.jpg",
-    "bpm": 240,
+    "bpm": 234,
     "notes": {
       "total": 1290,
       "tap": 600,
@@ -148066,8 +148066,8 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/49afe239be6b0c81.jpg",
     "bpm": 185,
     "notes": {
-      "total": 997,
-      "tap": 482,
+      "total": 1003,
+      "tap": 488,
       "hold": 212,
       "slide": 215,
       "air": 88,
@@ -154101,7 +154101,7 @@
     "version": "MATE PLUS",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/8f648853a59dd21c.jpg",
-    "bpm": null,
+    "bpm": 135,
     "notes": {
       "total": 192,
       "tap": 0,
@@ -154121,7 +154121,7 @@
     "version": "MATE PLUS",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/8f648853a59dd21c.jpg",
-    "bpm": null,
+    "bpm": 135,
     "notes": {
       "total": 297,
       "tap": 0,
@@ -154142,7 +154142,7 @@
     "version": "MATE PLUS",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/8f648853a59dd21c.jpg",
-    "bpm": null,
+    "bpm": 135,
     "notes": {
       "total": 675,
       "tap": 0,
@@ -154163,7 +154163,7 @@
     "version": "MATE PLUS",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/8f648853a59dd21c.jpg",
-    "bpm": null,
+    "bpm": 135,
     "notes": {
       "total": 883,
       "tap": 0,
@@ -155661,7 +155661,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/6c5bccf913f502f1.jpg",
     "bpm": 180,
     "notes": {
-      "total": 0,
+      "total": 511,
       "tap": 0,
       "hold": 0,
       "slide": 0,
@@ -155681,7 +155681,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/6c5bccf913f502f1.jpg",
     "bpm": 180,
     "notes": {
-      "total": 0,
+      "total": 810,
       "tap": 0,
       "hold": 0,
       "slide": 0,
@@ -155693,6 +155693,7 @@
     "id": "3109",
     "title": "薄明アーカイブ",
     "difficulty": "EXP",
+    "noteDesigner": "ミストルティン",
     "constant": 10,
     "level": "10",
     "genre": "ORIGINAL",
@@ -155701,7 +155702,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/6c5bccf913f502f1.jpg",
     "bpm": 180,
     "notes": {
-      "total": 0,
+      "total": 1203,
       "tap": 0,
       "hold": 0,
       "slide": 0,
@@ -155774,6 +155775,7 @@
     "id": "3110",
     "title": "冥王",
     "difficulty": "EXP",
+    "noteDesigner": "イノシカ提灯",
     "constant": 11.3,
     "level": "11",
     "genre": "ORIGINAL",
@@ -155821,7 +155823,7 @@
     "version": "MATE PLUS",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/0343bfe32849fafe.jpg",
-    "bpm": null,
+    "bpm": 174,
     "notes": {
       "total": 528,
       "tap": 0,
@@ -155841,7 +155843,7 @@
     "version": "MATE PLUS",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/0343bfe32849fafe.jpg",
-    "bpm": null,
+    "bpm": 174,
     "notes": {
       "total": 809,
       "tap": 0,
@@ -155855,15 +155857,16 @@
     "id": "3111",
     "title": "メイクアップ♡マイえんじぇる！",
     "difficulty": "EXP",
+    "noteDesigner": "ロシェ@ペンギン",
     "constant": 9,
     "level": "9",
     "genre": "ORIGINAL",
     "version": "MATE PLUS",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/0343bfe32849fafe.jpg",
-    "bpm": null,
+    "bpm": 174,
     "notes": {
-      "total": 0,
+      "total": 1212,
       "tap": 0,
       "hold": 0,
       "slide": 0,
@@ -155882,7 +155885,7 @@
     "version": "MATE PLUS",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/0343bfe32849fafe.jpg",
-    "bpm": null,
+    "bpm": 174,
     "notes": {
       "total": 1843,
       "tap": 0,
@@ -155945,7 +155948,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/9d95928326cc33bc.jpg",
     "bpm": 165,
     "notes": {
-      "total": 0,
+      "total": 1116,
       "tap": 0,
       "hold": 0,
       "slide": 0,
@@ -156066,7 +156069,7 @@
     "version": "MATE PLUS",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/ab6fc75f9294bdd6.jpg",
-    "bpm": null,
+    "bpm": 192,
     "notes": {
       "total": 637,
       "tap": 0,
@@ -156086,7 +156089,7 @@
     "version": "MATE PLUS",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/ab6fc75f9294bdd6.jpg",
-    "bpm": null,
+    "bpm": 192,
     "notes": {
       "total": 985,
       "tap": 0,
@@ -156100,13 +156103,14 @@
     "id": "3114",
     "title": "十万年の孤独",
     "difficulty": "EXP",
+    "noteDesigner": "イノシカ提灯",
     "constant": 10.2,
     "level": "10",
     "genre": "ORIGINAL",
     "version": "MATE PLUS",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/ab6fc75f9294bdd6.jpg",
-    "bpm": null,
+    "bpm": 192,
     "notes": {
       "total": 1653,
       "tap": 0,
@@ -156120,15 +156124,286 @@
     "id": "3114",
     "title": "十万年の孤独",
     "difficulty": "MAS",
+    "noteDesigner": "からくるみ",
     "constant": 14.6,
     "level": "14+",
     "genre": "ORIGINAL",
     "version": "MATE PLUS",
     "nickname": [],
     "coverUrl": "https://otoge-db.net/chunithm/jacket/ab6fc75f9294bdd6.jpg",
-    "bpm": null,
+    "bpm": 192,
     "notes": {
       "total": 2601,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3189",
+    "title": "ムリムリ進化論",
+    "difficulty": "BAS",
+    "constant": 3,
+    "level": "3",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://new.chunithm-net.com/chuni-mobile/html/mobile/img/8c5b5ed7a627e35f.jpg",
+    "bpm": 181,
+    "notes": {
+      "total": 528,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3189",
+    "title": "ムリムリ進化論",
+    "difficulty": "ADV",
+    "constant": 7,
+    "level": "7",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://new.chunithm-net.com/chuni-mobile/html/mobile/img/8c5b5ed7a627e35f.jpg",
+    "bpm": 181,
+    "notes": {
+      "total": 916,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3189",
+    "title": "ムリムリ進化論",
+    "difficulty": "EXP",
+    "noteDesigner": "イノシカ提灯",
+    "constant": 9.5,
+    "level": "9+",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://new.chunithm-net.com/chuni-mobile/html/mobile/img/8c5b5ed7a627e35f.jpg",
+    "bpm": 181,
+    "notes": {
+      "total": 1234,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3189",
+    "title": "ムリムリ進化論",
+    "difficulty": "MAS",
+    "noteDesigner": "※ミストルティンじゃなかった!?",
+    "constant": 13.6,
+    "level": "13+",
+    "genre": "POPS & ANIME",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://new.chunithm-net.com/chuni-mobile/html/mobile/img/8c5b5ed7a627e35f.jpg",
+    "bpm": 181,
+    "notes": {
+      "total": 2003,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3117",
+    "title": "クローバー♧クラブ -C♧C-",
+    "difficulty": "BAS",
+    "constant": 3,
+    "level": "3",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://new.chunithm-net.com/chuni-mobile/html/mobile/img/84b2d4c035907151.jpg",
+    "bpm": 172,
+    "notes": {
+      "total": 525,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3117",
+    "title": "クローバー♧クラブ -C♧C-",
+    "difficulty": "ADV",
+    "constant": 6,
+    "level": "6",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://new.chunithm-net.com/chuni-mobile/html/mobile/img/84b2d4c035907151.jpg",
+    "bpm": 172,
+    "notes": {
+      "total": 867,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3117",
+    "title": "クローバー♧クラブ -C♧C-",
+    "difficulty": "EXP",
+    "noteDesigner": "ロシェ@ペンギン",
+    "constant": 10.2,
+    "level": "10",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://new.chunithm-net.com/chuni-mobile/html/mobile/img/84b2d4c035907151.jpg",
+    "bpm": 172,
+    "notes": {
+      "total": 1248,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3117",
+    "title": "クローバー♧クラブ -C♧C-",
+    "difficulty": "MAS",
+    "noteDesigner": "じゃこ♧レモン",
+    "constant": 14.4,
+    "level": "14",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://new.chunithm-net.com/chuni-mobile/html/mobile/img/84b2d4c035907151.jpg",
+    "bpm": 172,
+    "notes": {
+      "total": 2053,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3118",
+    "title": "金の聖夜霜雪に朽ちて",
+    "difficulty": "BAS",
+    "constant": 3,
+    "level": "3",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://new.chunithm-net.com/chuni-mobile/html/mobile/img/2f3febe8a5cf99bf.jpg",
+    "bpm": 185,
+    "notes": {
+      "total": 515,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3118",
+    "title": "金の聖夜霜雪に朽ちて",
+    "difficulty": "ADV",
+    "constant": 7,
+    "level": "7",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://new.chunithm-net.com/chuni-mobile/html/mobile/img/2f3febe8a5cf99bf.jpg",
+    "bpm": 185,
+    "notes": {
+      "total": 851,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3118",
+    "title": "金の聖夜霜雪に朽ちて",
+    "difficulty": "EXP",
+    "noteDesigner": "みぞれヤナギ",
+    "constant": 10.3,
+    "level": "10",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://new.chunithm-net.com/chuni-mobile/html/mobile/img/2f3febe8a5cf99bf.jpg",
+    "bpm": 185,
+    "notes": {
+      "total": 1459,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "3118",
+    "title": "金の聖夜霜雪に朽ちて",
+    "difficulty": "MAS",
+    "noteDesigner": "壊れかけのペンギン",
+    "constant": 13.3,
+    "level": "13",
+    "genre": "niconico",
+    "version": "MATE PLUS",
+    "nickname": [],
+    "coverUrl": "https://new.chunithm-net.com/chuni-mobile/html/mobile/img/2f3febe8a5cf99bf.jpg",
+    "bpm": 185,
+    "notes": {
+      "total": 2007,
+      "tap": 0,
+      "hold": 0,
+      "slide": 0,
+      "air": 0,
+      "flick": 0
+    }
+  },
+  {
+    "id": "798",
+    "title": "デンパラダイム",
+    "difficulty": "ULT",
+    "noteDesigner": "010011010101100100001010",
+    "constant": 15,
+    "level": "15",
+    "genre": "niconico",
+    "version": "AMAZON PLUS",
+    "nickname": [
+      "电波范式",
+      "电波模范"
+    ],
+    "coverUrl": "https://otoge-db.net/chunithm/jacket/a97de8c3112a6c60.jpg",
+    "bpm": 220,
+    "notes": {
+      "total": 2670,
       "tap": 0,
       "hold": 0,
       "slide": 0,

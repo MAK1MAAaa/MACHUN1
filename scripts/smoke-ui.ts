@@ -2027,6 +2027,14 @@ async function verifyRegionSwitch(page: Page, origin: string) {
     assert(chartTotal > 0);
     await progress.getByText(`0/${chartTotal}`, { exact: true }).waitFor();
     assert.equal(await masterCharts.locator('[data-chart-key]').count(), chartTotal);
+    const bundled = jpCatalog.charts.filter(item => item.version === gameVersion && item.difficulty === 'MAS'
+      && item.coverUrl && !catalogCoverFilename(item.coverUrl));
+    for (const item of bundled) {
+      const image = masterCharts.locator(`[data-chart-key="${chartKey(item)}"] img`);
+      await image.scrollIntoViewIfNeeded();
+      assert.match(await image.getAttribute('src') ?? '', /^\/assets\/.+\.jpg$/);
+      await image.evaluate((img: HTMLImageElement) => img.decode());
+    }
     for (const [selection, name] of [
       ['SPIRIT', 'Spirit'], ['TRIBUTE', 'Tribute'], ['LEGEND', 'Legend'],
     ] as const) {

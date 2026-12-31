@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-10",
-  "version": "Mate-Plus-2026-12-10-all-difficulties",
+  "date": "2026-12-24",
+  "version": "Mate-Plus-2026-12-24-all-difficulties",
   "gameVersion": "MATE PLUS",
   "gameTitle": "CHUNITHM MATE PLUS",
   "cutoffTimeZone": "Asia/Tokyo",
@@ -17,10 +17,13 @@
     "https://info-chunithm.sega.jp/13060/",
     "https://x.com/chunithm/status/2125774053009129565",
     "https://info-chunithm.sega.jp/13218/",
-    "https://info-chunithm.sega.jp/12901/"
+    "https://info-chunithm.sega.jp/12901/",
+    "https://info-chunithm.sega.jp/13416/",
+    "https://info-chunithm.sega.jp/13423/"
   ],
-  "officialLiveCheckedAt": "2026-12-10",
-  "officialLiveSha256": "bce32fd60c2c3eb6784f772af6bd78cd5ee148ff107cfa29251aeb3369282664",
+  "officialLiveCheckedAt": "2026-12-31",
+  "officialLiveLastModified": "2026-12-24T02:57:54Z",
+  "officialLiveSha256": "806d009d92f48e2c8fdc6382c58e3d196ea15de618a401029da147b5a4f9a345",
   "upstream": "https://github.com/zvuc/otoge-db",
   "upstreamCommit": "f2f2f72e8a634ccc6bbb8a369abcc769e1f8165f",
   "upstreamCommittedAt": "2026-12-10T02:29:45Z",
@@ -30,9 +33,9 @@
   "constantSource": "https://static.chunisupport.net/v1/songs.json",
   "constantSourceGuide": "https://docs.chunisupport.net/api/songs/",
   "constantSourceRevision": {
-    "lastModified": "2026-12-20T03:30:02Z"
+    "lastModified": "2026-12-31T09:30:01Z"
   },
-  "constantSourceSha256": "0210ff1f51ddcaaa23f9ec6cfc7f21872564b80eb7144e08b2ac9859508baacb",
+  "constantSourceSha256": "dd78f6059f1f60d56f5a3d74c0f2edfa9380e5031d2f31221b27e057dd2b8b13",
   "constantSupplementPolicy": "优先采用 ChuniSupport 已确认且符合世嘉标级的定数。截图仅补录曲目、难度、改动前定数和当前标级均可核对的精确数值。其余谱面在标级匹配时沿用旧定数，未确认的新增或改级谱面记为 null。",
   "constantSupplement": {
     "source": "用户提供的 MATE PLUS 升降格截图",
@@ -94,16 +97,14 @@
     }
   },
   "constantAudit": {
-    "verifiedOn": "2026-12-20",
-    "support": 5917,
+    "verifiedOn": "2026-12-31",
+    "support": 6324,
     "supplement": 0,
-    "previous": 1048,
-    "unknown": 1,
-    "changedConfirmed": 74,
-    "changedFromPrevious": 74,
-    "unresolvedKeys": [
-      "160:MAS"
-    ],
+    "previous": 655,
+    "unknown": 0,
+    "changedConfirmed": 75,
+    "changedFromPrevious": 75,
+    "unresolvedKeys": [],
     "carriedForwardFrom": "2026-12-05"
   },
   "chartReleaseDates": {
@@ -118,6 +119,10 @@
     "3078:ULT": {
       "date": "2026-11-26",
       "source": "https://x.com/chunithm/status/2125774053009129565"
+    },
+    "798:ULT": {
+      "date": "2026-12-24",
+      "source": "https://info-chunithm.sega.jp/13423/"
     }
   },
   "songReleaseDates": {
@@ -168,6 +173,18 @@
     "3084": {
       "date": "2026-11-26",
       "source": "https://info-chunithm.sega.jp/13060/"
+    },
+    "3117": {
+      "date": "2026-12-24",
+      "source": "https://info-chunithm.sega.jp/13423/"
+    },
+    "3118": {
+      "date": "2026-12-24",
+      "source": "https://info-chunithm.sega.jp/13423/"
+    },
+    "3189": {
+      "date": "2026-12-24",
+      "source": "https://info-chunithm.sega.jp/13416/"
     }
   },
   "versionAudit": {
@@ -202,127 +219,81 @@
     "remainingDifferences": 0
   },
   "releaseDateMetadata": {
-    "charts": 6966,
-    "dated": 6966,
-    "chartDates": 3,
-    "songDates": 6963,
+    "charts": 6979,
+    "dated": 6979,
+    "chartDates": 4,
+    "songDates": 6975,
     "unknownDates": 0,
     "policy": "沿用已核实的既有谱面首发日期。新曲以官方新增标记及 ChuniSupport 首发日核对。"
   },
   "coverage": {
-    "expectedCharts": 6966,
-    "songs": 1713,
+    "expectedCharts": 6979,
+    "songs": 1716,
     "chartsByDifficulty": {
-      "BAS": 1713,
-      "ADV": 1713,
-      "EXP": 1713,
-      "MAS": 1713,
-      "ULT": 114
+      "BAS": 1716,
+      "ADV": 1716,
+      "EXP": 1716,
+      "MAS": 1716,
+      "ULT": 115
     },
     "unknownConstantsByDifficulty": {
       "BAS": 0,
       "ADV": 0,
       "EXP": 0,
-      "MAS": 2,
+      "MAS": 0,
       "ULT": 0
     },
-    "additionalPublishedKeys": [
-      "3078:ULT"
-    ]
+    "additionalPublishedKeys": []
   },
   "snapshotUpdate": {
-    "previousDate": "2026-12-05",
-    "firstPlayableDate": "2026-12-10",
+    "previousDate": "2026-12-10",
+    "firstPlayableDate": "2026-12-24",
     "addedSongIds": [
-      "3115",
-      "3116",
-      "3099",
-      "3100",
-      "3101",
-      "3187",
-      "3102",
-      "3103",
-      "3104",
-      "3105",
-      "3188",
-      "3106",
-      "3107",
-      "3119",
-      "3120",
-      "3121",
-      "3122",
-      "3096",
-      "3108",
-      "3131",
-      "3097",
-      "3109",
-      "3110",
-      "3111",
-      "3112",
-      "3195",
-      "3114"
+      "3189",
+      "3117",
+      "3118"
     ],
-    "removedSongIds": [
-      "515",
-      "560",
-      "561",
-      "595",
-      "1007",
-      "2490",
-      "2491",
-      "2492",
-      "2494",
-      "2495",
-      "2496",
-      "2497",
-      "2498",
-      "2499",
-      "2504",
-      "2508",
-      "2542",
-      "2543",
-      "2584",
-      "2585",
-      "2586",
-      "2587",
-      "2611",
-      "2618",
-      "2675"
-    ],
-    "addedCharts": 109,
-    "removedCharts": 101
+    "removedSongIds": [],
+    "addedCharts": 13,
+    "removedCharts": 0,
+    "addedChartsForExistingSongs": [
+      "798:ULT"
+    ]
   },
   "noteDesignerSource": {
     "songsUrl": "https://static.chunisupport.net/v1/songs.json",
-    "sha256": "88b50bae05a6001b9ce662c6ad56ce214ae9255a0da2552f412f7fa3901a8e40",
-    "missing": [
-      "3109:EXP",
-      "3110:EXP",
-      "3111:EXP",
-      "3114:EXP",
-      "3114:MAS"
-    ]
+    "sha256": "dd78f6059f1f60d56f5a3d74c0f2edfa9380e5031d2f31221b27e057dd2b8b13",
+    "missing": []
   },
   "matePlusMetadata": {
-    "source": "https://api.chunisupport.net/internal/songs",
-    "revision": 1624,
-    "verifiedOn": "2026-12-14",
-    "missingBpmSongIds": [
-      "3099",
-      "3111",
-      "3114"
+    "source": "https://static.chunisupport.net/v1/songs.json",
+    "verifiedOn": "2026-12-31",
+    "missingBpmSongIds": [],
+    "missingNoteTotals": [],
+    "localC2sNoteTotalOverrides": [
+      "2630:EXP",
+      "3061:EXP",
+      "3069:MAS",
+      "3072:MAS"
     ],
-    "noteTotalSupplement": {
-      "verifiedOn": "2026-12-15",
-      "3110:EXP": "https://wikiwiki.jp/chunithmwiki/冥王",
-      "3114:EXP": "https://wikiwiki.jp/chunithmwiki/十万年の孤独"
-    },
-    "missingNoteTotals": [
-      "3109:BAS",
-      "3109:ADV",
-      "3109:EXP",
-      "3111:EXP",
-      "3112:EXP"
+    "matchingCnNoteBreakdowns": [
+      "2629:ADV",
+      "2692:BAS",
+      "1030:ADV",
+      "2712:ADV"
+    ],
+    "discardedMismatchedBreakdowns": [
+      "3057:ADV"
+    ]
+  },
+  "bundledCoverSource": {
+    "baseUrl": "https://new.chunithm-net.com/chuni-mobile/html/mobile/img/",
+    "checkedAt": "2026-12-31",
+    "directory": "src/assets/chunithm-jackets/",
+    "songIds": [
+      "3189",
+      "3117",
+      "3118"
     ]
   },
   "matePlusCoverSource": {
