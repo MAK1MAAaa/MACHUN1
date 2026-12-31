@@ -45,6 +45,7 @@ test-results/
 blob-report/
 
 # OS and editor files
+/.better-tree.json
 .DS_Store
 .AppleDouble
 ._*

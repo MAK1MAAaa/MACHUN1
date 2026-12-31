@@ -6,35 +6,82 @@
 
 <p align="center">
   中二节奏国服与 CHUNITHM 日服的本地成绩工作台<br>
-  在浏览器、iPhone 或 Android 上查歌、离线看谱、同步成绩，导出 B30 和 B50。
+  在浏览器或 iPhone 上查歌、同步成绩、离线看谱，导出 B30 和 B50。
 </p>
 
 <p align="center">
   <a href="https://github.com/MAK1MAAaa/MACHUN1/releases/latest"><strong>下载 iPhone 版</strong></a> ·
+  <a href="#quick-start">快速开始</a> ·
   <a href="#regional-stats">OP 与达成率</a> ·
   <a href="#score-tolerance">容错计算</a> ·
   <a href="#chart-preview">离线看谱</a> ·
-  <a href="#playback">播放演示</a> ·
-  <a href="#quick-start">快速开始</a> ·
+  <a href="#playback">播放设置</a> ·
   <a href="docs/usage.md">使用指南</a> ·
   <a href="https://github.com/MAK1MAAaa/MACHUN1/releases">更新记录</a> ·
   <a href="LICENSE">Apache-2.0</a>
 </p>
 
-![国服 BEST 30 桌面预览，展示单曲成绩、Rating 和四种分表导出选项](docs/previews/desktop-b30.png)
+**v1.0.11** · 国服和日服都能查看 OP 与达成率。国服新增 OP B30 图片，日服曲库更新至 2026.12.24，并支持向 MuNET 导出歌曲成绩。
+
+![国服 BEST 30 桌面预览，展示单曲成绩、Rating 和五种分表导出选项](docs/previews/desktop-b30.png)
+
+<a id="quick-start"></a>
+
+## 快速开始
+
+### iPhone
+
+从 [GitHub Releases](https://github.com/MAK1MAAaa/MACHUN1/releases/latest) 下载文件名含 **`chart-preview`** 的 IPA，适用于 **iOS 17 及以上**。安装包未签名，需要自行签名后安装。主屏幕名称为 `machun1`。更新或重装前请先[备份日服成绩](docs/local.md#restore-data)。也可以在 Mac 上[使用 Xcode 构建](docs/local.md#ios-build)。
+
+### 本机网页
+
+准备 Git、Node.js 24.x 和 pnpm 10.15.0。
+
+```bash
+git clone https://github.com/MAK1MAAaa/MACHUN1.git
+cd MACHUN1
+pnpm install --frozen-lockfile
+pnpm start
+```
+
+打开 [127.0.0.1:4399](http://127.0.0.1:4399/)。服务仅监听本机，按 `Ctrl+C` 停止。[端口与数据目录配置](docs/local.md)
+
+源码仓库不含原始 C2S 文件或预览包。网页版如需看谱，可使用已获授权的谱面文件，按[本地谱面构建指南](docs/local.md#chart-preview)生成预览包。
+
+### 导入第一份成绩
+
+在页眉选择区服，打开全屏「设置」。在「成绩来源」中绑定账号或导入文件，完成后回到「BEST 30」查看分表。两服分别保存成绩和账号绑定。
+
+| 区服 | 账号同步 | 文件与手动录入 |
+| --- | --- | --- |
+| 国服 | 落雪个人 API Token | 落雪 CSV / JSON |
+| 日服 | 落雪个人 API Token、MuNET、Rin服、大饼（OtoGame） | 落雪 CSV / JSON、其他来源的 JSON，也可手动录入、修改和删除成绩 |
+
+日服来源需要网页登录时，iPhone 登录后点「确认绑定」。网页版使用本机 Chrome 或通过 `pnpm browser:install` 安装的 Chromium。大饼支持增量同步全部成绩，也可单独同步 B50。[各来源的权限和同步步骤](docs/usage.md#sync)
+
+### 日服备份与 MuNET 导出
+
+在日服「设置 → 本地数据」中，按用途选择导出方式。
+
+| 用途 | 选择 | 包含的数据 |
+| --- | --- | --- |
+| 换机、重装或在网页与 iPhone 间迁移 | [导出备份](docs/local.md#restore-data) | 日服成绩、达成标记、个人别名、同步时间和大饼的续读位置 |
+| 将歌曲成绩合入已有的 MuNET 存档 | [导出 MuNET 歌曲数据](docs/usage.md#导出到-munet) | 各谱面的本地最高分和可转换的达成标记，保存为 `machun1-munet-scores.json` |
+
+导入 MACHUN1 备份会替换本地日服数据。备份不含 Token 或网页登录会话，新设备需要重新绑定。MuNET 导出文件不含完整游玩历史，不能用来恢复工作台。
 
 ## 界面预览
 
 | 全部成绩 | 定数表 | 称号进度 |
 | :---: | :---: | :---: |
-| ![日服成绩按 Rating 排序，展开 ULT 谱面的分数与达成标记](docs/previews/mobile-records-expanded.png) | ![日服定数 15.5 的 16 张谱面](docs/previews/mobile-constants.png) | ![日服 STAR PLUS 的 SPIRIT 达成进度](docs/previews/mobile-titles.png) |
+| ![日服成绩按 Rating 排序，展开 ULT 谱面的分数与达成标记](docs/previews/mobile-records-expanded.png) | ![日服 14.0 定数的分数达成和完成情况](docs/previews/mobile-constants.png) | ![日服 PARADISE 的 TRIBUTE 达成进度与分差](docs/previews/mobile-titles.png) |
 
-**无需导入成绩即可查歌和看谱**。桌面通过顶部导航切换页面，手机可直接点按底部的六个入口。切换区服时保留当前页面和可用的筛选条件。截图使用演示成绩。
+无需导入成绩即可查歌、计算容错，或查看已安装的谱面。桌面使用顶部导航，手机使用底部导航。切换区服后保留当前页面和可用的筛选条件。截图使用演示成绩。
 
-- **BEST 30** 支持导出 B30、AJ B30、B30 + 候选 20 和 B50。国服还可导出 OP B30，展示 OP 贡献最高的 30 首歌。B50 按当前区服的游戏版本选取旧曲 30 张和新曲 20 张。
-- **全部成绩** 支持按曲名、别名或 ID 搜索，按分数或 Rating 排序。手机上点按成绩行可查看到下一评级还差多少分，打开容错计算或谱面预览。未游玩谱面排在已有成绩之后，可在筛选中关闭「显示未游玩谱面」。
-- **定数表** 可按难度、等级、定数、分类和版本筛选。导出时可只显示曲绘，也可叠加成绩和达成标记。
-- **称号** 按版本和难度展示 SPIRIT、TRIBUTE、LEGEND 的达成进度，方便查找还差哪些谱面。
+- **BEST 30** 可[导出图片](docs/usage.md#图片导出)，包括 B30、AJ B30、B30 + 候选 20 和 B50。B50 按当前区服的版本选取旧曲 30 张和新曲 20 张。国服还可导出 OP 贡献最高的 30 首歌。
+- **全部成绩** 支持按曲名、别名或 ID 搜索，按分数或 Rating 排序。手机上点成绩行可查看到下一评级的分差和 Rating 增量。成绩、容错表、OP 和达成率列表都可连续滚动，曲绘按需加载。
+- **定数表** 按每档定数分别统计分数评级和完成情况。悬停查看各档张数，点击或轻触可固定浮窗。导出时可只显示曲绘，也可叠加成绩和达成标记。
+- **称号** 默认按进度分组，先列出最接近目标的谱面。未游玩谱面按定数从高到低排列，已达成内容始终展开。点「改为按等级分组」可切换视图。
 
 <a id="regional-stats"></a>
 
@@ -65,13 +112,13 @@
 
 例如《Unwelcome School》ULT 有 2,173 个判定。预留 40 个小 J 后，AJ 参考分为 1,009,815，保住 SSS 最多允许 9 个 ATK，保住 SSS+ 最多允许 3 个 ATK。
 
-两服共 6,487 张红、紫、黑谱，其中 6,484 张已收录物量。其余 3 张日服 EXP 可手动输入物量，仅本次计算有效。
+按区服分别统计，国服 2,947 张、日服 3,547 张 EXP、MAS 和 ULT 谱面均已收录物量，共 6,494 张。同一谱面在两服各计一次。
 
 <a id="chart-preview"></a>
 
 ## 离线谱面预览
 
-在「全部成绩」中搜索歌曲，点曲名或曲绘打开详情，再点对应难度的 **「谱面」**。手机上先点曲绘展开成绩卡，再点卡片内的曲名或曲绘。只有当前区服和预览包都收录了该谱面，详情里才会显示入口。
+在「全部成绩」中搜索歌曲。桌面端点曲名或曲绘，手机端点左侧曲绘，进入详情后选择对应难度的「谱面」。手机端也可点成绩行展开，直接点「谱面预览」。只有当前区服和本地预览包都收录的谱面才可打开。
 
 **含谱面版 IPA** 内置截至日服 MATE 的 **3,536 张谱面**，其中 EXP 1,711 张、MAS 1,711 张、ULT 114 张。两服共用这份数据，暂不含 MATE PLUS 新增谱面及歌曲音频。涉及特殊距离效果（DCM）的 17 张谱面仍可预览，但未模拟该效果。
 
@@ -91,6 +138,8 @@
 <a id="playback"></a>
 
 ### 动态播放
+
+![Forsaken Tale EXP 的三连 AIR 和桌面播放设置](docs/previews/chart-player.png)
 
 点底部「节奏」右侧的播放图标，从选中的小节开始播放。点按画面可暂停或继续，播放到最后一次判定时自动停止。切回静态读谱时，金色横线和下方概览的竖线标出当前位置。缩放或改变窗口大小后仍可从同一拍继续。
 
@@ -113,14 +162,7 @@
 
 #### BPM 与变速
 
-「原谱变速」默认开启，保留谱面中的加速、减速、停止和倒退。「恒速练习」按匀速滚动，音符判定时间不变。两种模式均可单独开启 BPM 和变速提示，显示当前及下一段 BPM、原谱滚速。下图使用旧版布局演示两类提示的特效档。
-
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/previews/chart-player.png">
-  <img src="docs/previews/chart-player.gif" alt="ANU MASTER 播放演示，左侧提示 BPM 升降，右侧提示滚速变化">
-</picture>
-
-《ANU》MASTER 在 1:50 左右进入高速段，BPM 升到 2020，滚速达到 ×10。两者也会反向变化，例如 [1:41 的播放截图](docs/previews/chart-player.png)中，BPM 从 176 升到 220，滚速却降至 ×0.5。
+「原谱变速」默认开启，保留谱面中的加速、减速、停止和倒退。「恒速练习」按匀速滚动，音符判定时间不变。两种模式均可单独开启 BPM 和变速提示。开启特效提示后，可通过画面两侧的箭头辨认变化方向。
 
 | 观察位置 | 上升 | 下降 |
 | --- | --- | --- |
@@ -130,57 +172,14 @@
 调低「播放倍速」可以慢放练习。「流速」控制音符提前出现的时间，不改变判定时间。开启系统的「减少动态效果」后，特效档只保留方向提示。
 
 <details>
-  <summary>查看手机上的静态读谱和动态播放</summary>
+  <summary>查看手机上的静态读谱和播放设置</summary>
   <p align="center">
-    <img src="docs/previews/mobile-chart-static.png" width="33%" alt="手机上的 ANU 静态谱面，节奏条上下分别标记 BPM 和滚速变化">
-    <img src="docs/previews/mobile-chart-player.png" width="55%" alt="手机上的 ANU 播放画面，BPM 升高的同时滚速降低">
+    <img src="docs/previews/mobile-chart-static.png" width="38%" alt="手机上的 ANU 静态谱面，节奏条上下分别标记 BPM 和滚速变化">
+    <img src="docs/previews/mobile-chart-player.png" width="38%" alt="手机竖屏下的 Forsaken Tale 播放设置">
   </p>
 </details>
 
-<a id="quick-start"></a>
-
-## 快速开始
-
-### iPhone
-
-从 [GitHub Releases](https://github.com/MAK1MAAaa/MACHUN1/releases/latest) 下载文件名含 **`chart-preview`** 的 IPA，安装后即可离线看谱。支持 **iOS 17 及以上**，主屏幕名称为 `machun1`。安装包未签名，请自行选择适合设备的签名和安装方式。也可以在 Mac 上[使用 Xcode 构建](docs/local.md#ios-build)。
-
-### Android
-
-Android 测试版支持 Android 8.0 及以上，需启用系统 WebView。Android 9 及以上在 WebView 不支持多配置时，会自动使用独立进程登录和同步 MuNET、Rin 和大饼（Oto）。Android 8.x 若缺少多配置支持，可通过 JSON 文件导入成绩。[Android 本地构建](docs/local.md#android-build)
-
-### 本机网页
-
-准备 Git、Node.js 24.x 和 pnpm 10.15.0。
-
-```bash
-git clone https://github.com/MAK1MAAaa/MACHUN1.git
-cd MACHUN1
-pnpm install --frozen-lockfile
-pnpm start
-```
-
-打开 [127.0.0.1:4399](http://127.0.0.1:4399/)。服务仅监听本机，按 `Ctrl+C` 停止。[端口与数据目录配置](docs/local.md)
-
-源码仓库不含原始 C2S 文件或预览包。网页版如需看谱，可使用已获授权的谱面文件，按[本地谱面构建指南](docs/local.md#chart-preview)生成预览包。
-
-### 导入第一份成绩
-
-在页眉选择区服，打开「设置 → 成绩来源」，选择绑定账号或导入文件。首次同步后回到「BEST 30」即可查看分表。
-
-| 区服 | 账号同步 | 文件与手动录入 |
-| --- | --- | --- |
-| 国服 | 落雪个人 API Token | 落雪 CSV / JSON |
-| 日服 | 落雪个人 API Token、MuNET、Rin服、大饼（OtoGame） | 落雪 CSV / JSON、其他来源的 JSON，也可手动录入、修改和删除成绩 |
-
-日服网页登录在 iPhone 上完成后需点按「确认绑定」。网页版需要本机 Chrome 或通过 `pnpm browser:install` 安装的 Chromium。
-
-### 大饼同步与日服备份
-
-- **同步全部** 首次逐页读取游玩历史。以后从最新成绩往前读，遇到上次成功保存的那条记录就停止，同时核对同一时间的其他曲目。更换账号、主卡或找不到旧记录时，自动重新读取完整历史。
-- **同步 B50** 需要帝企鹅权限，仅读取旧曲 B30 和新曲 N20。表外成绩和「同步全部」的读取位置保持不变。[各来源绑定步骤](docs/usage.md#sync)
-- **查看同步记录** 在「设置 → 成绩来源」可直接查看各来源最近成功和最近尝试的时间。大饼还会单独显示上次「同步全部」读到的最新一首曲目、难度和分数。
-- **换机或重装** 前，在日服「设置 → 本地数据」导出备份。导入确认框会列出备份中的四个来源同步时间和大饼最近一首成绩。确认后会替换日服成绩、个人别名和同步记录。备份不含 Token 或登录会话，新设备需要重新绑定账号。旧备份仍可导入。[备份与恢复](docs/local.md#restore-data)
+[查看《ANU》MASTER 的 BPM 和变速提示动图（旧版界面）](docs/previews/chart-player.gif)
 
 ## 曲库与数据
 
@@ -202,7 +201,6 @@ pnpm start
 | `pnpm test` | 运行逻辑和 SQLite 集成测试 |
 | `pnpm build` | 执行 TypeScript 检查并构建网页 |
 | `pnpm test:browser` | 构建网页并运行 Playwright 回归测试 |
-| `pnpm android:apk` | 生成 Android 测试 APK，设置 `MACHUN_CHART_PREVIEW=1` 可打入本地谱面包 |
 | `pnpm ios:ipa` | 在安装了 Xcode 的 Mac 上构建 iPhone 安装包，默认不含谱面 |
 | `MACHUN_CHART_PREVIEW=1 pnpm ios:ipa` | 将[已生成的本地谱面包](docs/local.md#chart-preview)打入 IPA |
 
