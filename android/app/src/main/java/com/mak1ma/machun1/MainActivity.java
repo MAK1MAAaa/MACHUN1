@@ -378,7 +378,8 @@ public final class MainActivity extends Activity {
         String mime = params.optString("mime", "");
         String encoded = params.optString("base64", "");
         String lowerName = filename.toLowerCase(Locale.ROOT);
-        boolean validFormat = (lowerName.endsWith(".png") && "image/png".equals(mime))
+        boolean validFormat = (lowerName.endsWith(".webp") && "image/webp".equals(mime))
+                || (lowerName.endsWith(".png") && "image/png".equals(mime))
                 || (lowerName.endsWith(".json") && "application/json".equals(mime));
         if (!"save".equals(params.opt("action")) || !validFormat || filename.startsWith(".")
                 || filename.getBytes(StandardCharsets.UTF_8).length > 200 || filename.contains("/")

@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CatalogChart, SingleRating } from "../types";
-import { bundledCnCatalog, CATALOG_GAME_VERSION } from "./catalog";
-import { createAjB30Export, createB30CandidatesExport, createB30Export, createB50Export, createOpB30Export, generateB30Png } from "./b30Export";
+import type { CatalogChart, SingleRating } from "../../../types";
+import { bundledCnCatalog, CATALOG_GAME_VERSION } from "../../../core/catalog";
+import { createAjB30Export, createB30CandidatesExport, createB30Export, createB50Export, createOpB30Export } from "../../../core/b30Export";
+import { generateB30Image } from "./best30";
 
-describe("B30 PNG generation", () => {
+describe("B30 image generation", () => {
   const drawnText: string[] = [];
   const drawnPositions: Array<{ text: string; x: number; y: number }> = [];
   const drawnLines: Array<{ fromX: number; fromY: number; toX: number; toY: number }> = [];
@@ -11,7 +12,7 @@ describe("B30 PNG generation", () => {
   const requestedImages: string[] = [];
   let lineStart = { x: 0, y: 0 };
   const encodedSizes: Array<{ width: number; height: number }> = [];
-  const generatedBlob = new Blob(["png"], { type: "image/png" });
+  const generatedBlob = new Blob(["webp"], { type: "image/webp" });
   class LoadedImage {
     url = "";
     onload?: () => void;
@@ -43,7 +44,7 @@ describe("B30 PNG generation", () => {
     width: 0,
     height: 0,
     getContext: vi.fn(() => context),
-    toBlob: vi.fn<(callback: BlobCallback, type?: string) => void>(),
+    toBlob: vi.fn<(callback: BlobCallback, type?: string, quality?: number) => void>(),
   };
   const createElement = vi.fn((tag: string) => {
     if (tag !== "canvas") throw new Error(`Unexpected browser side effect: ${tag}`);
@@ -102,8 +103,8 @@ describe("B30 PNG generation", () => {
     const data = createB50Export([old, fresh], new Map([
       ["old:MAS", chart(old, "AIR PLUS")], ["new:MAS", chart(fresh, CATALOG_GAME_VERSION)],
     ]), "test", "2026-11-02T00:00:00Z");
-    const result = await generateB30Png(data, { nickname: "示例昵称" });
-    expect(result).toEqual({ blob: generatedBlob, filename: "machun1-b50-2026-11-02.png", missingCovers: 0 });
+    const result = await generateB30Image(data, { nickname: "示例昵称" });
+    expect(result).toEqual({ blob: generatedBlob, filename: "machun1-b50-2026-11-02.webp", missingCovers: 0 });
     expect(encodedSizes).toEqual([{ width: 2360, height: 2268 }]);
     expect(drawnText).toEqual(expect.arrayContaining(["B50", "OLD 30", "NEW 20", "示例昵称", "Rin服"]));
     expect(drawnText).toEqual(expect.arrayContaining(["ABSOLUTE", "AJ", "SSS+"]));
@@ -132,7 +133,7 @@ describe("B30 PNG generation", () => {
   });
 
   it("retains both fixed B50 groups when no eligible score is available", async () => {
-    await generateB30Png(createB50Export([], new Map(), "test"));
+    await generateB30Image(createB50Export([], new Map(), "test"));
     expect(encodedSizes).toEqual([{ width: 2360, height: 2268 }]);
     expect(drawnText.filter(text => text === "EMPTY SLOT")).toHaveLength(50);
     expect(drawnText.filter(text => text === "#01")).toHaveLength(2);
@@ -140,12 +141,12 @@ describe("B30 PNG generation", () => {
     expect(drawnText.filter(text => text === "0.0000")).toHaveLength(3);
   });
 
-  it("generates the original 5×6 PNG with marks and source, without starting a download", async () => {
+  it("generates the original 5×6 image with marks and source, without starting a download", async () => {
     const data = createB30Export([makeRecord("1", "fc"), makeRecord("2", "aj")], new Map(), "test", "2026-10-13T00:00:00Z");
-    const result = await generateB30Png(data);
-    expect(result).toEqual({ blob: generatedBlob, filename: "machun1-b30-2026-10-13.png", missingCovers: 0 });
+    const result = await generateB30Image(data);
+    expect(result).toEqual({ blob: generatedBlob, filename: "machun1-b30-2026-10-13.webp", missingCovers: 0 });
     expect(encodedSizes).toEqual([{ width: 2360, height: 1360 }]);
-    expect(canvas.toBlob).toHaveBeenCalledWith(expect.any(Function), "image/png");
+    expect(canvas.toBlob).toHaveBeenCalledWith(expect.any(Function), "image/webp", 0.92);
     expect(createElement.mock.calls).toEqual([["canvas"]]);
     expect(drawnText).toEqual(expect.arrayContaining(["MASTER 14.0", "Rin服", "Rating: 16.1500"]));
     expect(drawnText.filter(label => ["FC", "AJ", "SSS+"].includes(label))).toEqual(["SSS+", "FC", "SSS+", "AJ"]);
@@ -158,15 +159,15 @@ describe("B30 PNG generation", () => {
     expect(canvas.height).toBe(0);
   });
 
-  it("generates an AJ-only 5×6 PNG with a distinct title and filename", async () => {
+  it("generates an AJ-only 5×6 image with a distinct title and filename", async () => {
     const data = createAjB30Export(
       [makeRecord("1", "fc"), makeRecord("2", "aj"), makeRecord("3", "ajc"), makeRecord("4", undefined)],
       new Map(),
       "test",
       "2026-10-17T00:00:00Z",
     );
-    const result = await generateB30Png(data);
-    expect(result).toEqual({ blob: generatedBlob, filename: "machun1-aj-b30-2026-10-17.png", missingCovers: 0 });
+    const result = await generateB30Image(data);
+    expect(result).toEqual({ blob: generatedBlob, filename: "machun1-aj-b30-2026-10-17.webp", missingCovers: 0 });
     expect(encodedSizes).toEqual([{ width: 2360, height: 1360 }]);
     expect(drawnText).toEqual(expect.arrayContaining(["AJ B30", "MASTER 14.0", "Song 2", "Song 3", "AJ", "AJC", "SSS+"]));
     expect(requestedImages).toEqual([]);
@@ -185,8 +186,8 @@ describe("B30 PNG generation", () => {
     const basic = { ...makeRecord("2", undefined), difficulty: "BAS" as const, constant: 3, score: 1_007_500, rating: null };
     const charts = [advanced, basic].map(record => ({ ...bundledCnCatalog[0], ...record, coverUrl: "" }));
     const data = createOpB30Export({ "1:ADV": advanced, "2:BAS": basic }, charts, "test", "2026-12-31T00:00:00Z");
-    const result = await generateB30Png(data, { nickname: "我的昵称" });
-    expect(result.filename).toBe("machun1-op-b30-2026-12-31.png");
+    const result = await generateB30Image(data, { nickname: "我的昵称" });
+    expect(result.filename).toBe("machun1-op-b30-2026-12-31.webp");
     expect(encodedSizes).toEqual([{ width: 2360, height: 1360 }]);
     expect(drawnText).toEqual(expect.arrayContaining([
       "我的昵称", "OP B30", "合计 OP", "77.75", "平均 OP", "2.59",
@@ -204,8 +205,8 @@ describe("B30 PNG generation", () => {
       clear: "absolute" as const,
     }));
     const data = createB30CandidatesExport(records, new Map(), "test");
-    const result = await generateB30Png(data);
-    expect(result.filename).toMatch(/^machun1-b30-candidates20-\d{4}-\d{2}-\d{2}\.png$/);
+    const result = await generateB30Image(data);
+    expect(result.filename).toMatch(/^machun1-b30-candidates20-\d{4}-\d{2}-\d{2}\.webp$/);
     expect(encodedSizes).toEqual([{ width: 2360, height: 2224 }]);
     expect(drawnText.filter((text) => text === "EMPTY SLOT")).toHaveLength(19);
     expect(drawnText).toContain("B30 + C20");
@@ -230,7 +231,7 @@ describe("B30 PNG generation", () => {
     const data = mode === "aj" ? createAjB30Export(records, new Map(), "test")
       : mode === "candidates" ? createB30CandidatesExport(records, new Map(), "test")
       : createB30Export(records, new Map(), "test");
-    await generateB30Png(data, { nickname: "我的昵称" });
+    await generateB30Image(data, { nickname: "我的昵称" });
     const title = mode === "aj" ? "AJ B30" : mode === "candidates" ? "B30 + C20" : "B30";
     const namePosition = drawnPositions.find(({ text }) => text === "我的昵称")!;
     const titlePosition = drawnPositions.find(({ text }) => text === title)!;
@@ -249,10 +250,10 @@ describe("B30 PNG generation", () => {
 
   it("normalizes multiline nicknames, ellipsizes long names without breaking emoji, and falls back on whitespace", async () => {
     const data = createB30Export([], new Map(), "test");
-    await generateB30Png(data, { nickname: "  示例\n昵称\t  " });
+    await generateB30Image(data, { nickname: "  示例\n昵称\t  " });
     expect(drawnText).toContain("示例 昵称");
     drawnPositions.length = 0;
-    await generateB30Png(data, { nickname: "😀".repeat(200) });
+    await generateB30Image(data, { nickname: "😀".repeat(200) });
     const namePosition = drawnPositions.find(position => position.text.startsWith("😀"))!;
     const name = namePosition.text;
     expect(name.endsWith("…")).toBe(true);
@@ -261,13 +262,13 @@ describe("B30 PNG generation", () => {
     const averagePosition = drawnPositions.find(({ text }) => text === data.summary.average.toFixed(4))!;
     expect(namePosition.x + name.length * 6 + 32).toBe(titlePosition.x);
     expect(averagePosition.x + data.summary.average.toFixed(4).length * 6).toBeLessThanOrEqual(2320);
-    await generateB30Png(data, { nickname: " \n " });
+    await generateB30Image(data, { nickname: " \n " });
     expect(drawnText).toContain("神秘游客");
   });
 
   it("places the grade to the left of the achievement on the same card footer line", async () => {
     const record = { ...makeRecord("clear", undefined), clear: "absolute" as const };
-    await generateB30Png(createB30Export([record], new Map(), "test"));
+    await generateB30Image(createB30Export([record], new Map(), "test"));
     const source = drawnPositions.find(({ text }) => text === "Rin服")!;
     const rank = drawnPositions.find(({ text }) => text === "#01")!;
     const score = drawnPositions.find(({ text }) => text === "1,009,000")!;
@@ -289,7 +290,7 @@ describe("B30 PNG generation", () => {
       { ...makeRecord("failed", undefined), clear: "failed" as const },
       makeRecord("unknown", undefined),
     ];
-    await generateB30Png(createB30Export(records, new Map(), "test"));
+    await generateB30Image(createB30Export(records, new Map(), "test"));
     expect(drawnText).toEqual(expect.arrayContaining(["AJ", "FAILED"]));
     expect(drawnText).not.toContain("ABSOLUTE");
     expect(drawnText.filter(text => text === "SSS+")).toHaveLength(3);
@@ -308,7 +309,7 @@ describe("B30 PNG generation", () => {
     });
     const data = createB30Export([makeRecord("1", "fc")], new Map(), "test");
     data.b30[0]!.coverUrl = "https://otoge-db.net/chunithm/jacket/missing.jpg";
-    const result = await generateB30Png(data);
+    const result = await generateB30Image(data);
     expect(imageRequests).toEqual(["/api/covers/missing.jpg"]);
     expect(result.missingCovers).toBe(1);
     expect(drawnText).toContain("NO COVER");
@@ -321,23 +322,42 @@ describe("B30 PNG generation", () => {
     const coverUrl = "https://otoge-db.net/chunithm/jacket/shared.jpg";
     data.b30[0]!.coverUrl = coverUrl;
     data.b30[1]!.coverUrl = coverUrl;
-    const result = await generateB30Png(data, { coverRevision: 2 });
+    const result = await generateB30Image(data, { coverRevision: 2 });
     expect(requestedImages).toEqual(["/api/covers/shared.jpg?v=2"]);
     expect(drawnImageUrls()).toEqual([requestedImages[0], requestedImages[0]]);
     expect(result.missingCovers).toBe(0);
   });
 
-  it("fails clearly if the browser cannot encode PNG, and releases the canvas buffer", async () => {
-    canvas.toBlob.mockImplementationOnce((callback) => callback(null));
-    await expect(generateB30Png(createB30Export([], new Map(), "test"))).rejects.toThrow("B30 图片生成失败");
+  it("keeps the actual PNG when the browser falls back from WebP", async () => {
+    const png = new Blob(["png"], { type: "image/png" });
+    canvas.toBlob.mockImplementationOnce(callback => callback(png));
+    const result = await generateB30Image(createB30Export([], new Map(), "test"));
+    expect(canvas.toBlob).toHaveBeenCalledExactlyOnceWith(expect.any(Function), "image/webp", 0.92);
+    expect(result.blob).toBe(png);
+    expect(result.filename).toMatch(/\.png$/);
+  });
+
+  it("releases the canvas if drawing fails before encoding", async () => {
+    canvas.getContext.mockImplementationOnce(() => { throw new Error("canvas unavailable"); });
+    await expect(generateB30Image(createB30Export([], new Map(), "test"))).rejects.toThrow("canvas unavailable");
+    expect(canvas.toBlob).not.toHaveBeenCalled();
     expect(canvas.width).toBe(0);
     expect(canvas.height).toBe(0);
   });
 
+  it.each([null, new Blob([], { type: "image/webp" }), new Blob(["other"], { type: "image/jpeg" })])(
+    "rejects an invalid encoded image (%#) and releases the canvas", async value => {
+      canvas.toBlob.mockImplementationOnce(callback => callback(value));
+      await expect(generateB30Image(createB30Export([], new Map(), "test"))).rejects.toThrow("B30 图片生成失败");
+      expect(canvas.width).toBe(0);
+      expect(canvas.height).toBe(0);
+    },
+  );
+
   it("reports a thrown encoding error without leaving a pending timer", async () => {
     vi.useFakeTimers();
     canvas.toBlob.mockImplementationOnce(() => { throw new DOMException("tainted", "SecurityError"); });
-    await expect(generateB30Png(createB30Export([], new Map(), "test"))).rejects.toThrow("tainted");
+    await expect(generateB30Image(createB30Export([], new Map(), "test"))).rejects.toThrow("tainted");
     expect(vi.getTimerCount()).toBe(0);
     expect(canvas.width).toBe(0);
   });
@@ -345,7 +365,7 @@ describe("B30 PNG generation", () => {
   it("times out a stalled encoder instead of leaving the image generation state busy forever", async () => {
     vi.useFakeTimers();
     canvas.toBlob.mockImplementationOnce(() => undefined);
-    const pending = generateB30Png(createB30Export([], new Map(), "test"));
+    const pending = generateB30Image(createB30Export([], new Map(), "test"));
     const rejected = expect(pending).rejects.toThrow("B30 图片生成超时");
     await vi.advanceTimersByTimeAsync(30_000);
     await rejected;
@@ -356,7 +376,7 @@ describe("B30 PNG generation", () => {
   it("uses fallback fonts if font loading stalls, without blocking the export", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("document", { createElement, fonts: { ready: new Promise(() => undefined) } });
-    const pending = generateB30Png(createB30Export([], new Map(), "test"));
+    const pending = generateB30Image(createB30Export([], new Map(), "test"));
     await vi.advanceTimersByTimeAsync(3_000);
     expect((await pending).blob).toBe(generatedBlob);
   });

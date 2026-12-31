@@ -1,4 +1,4 @@
-import { roundRect } from "../core/exportCanvas";
+import { roundRect } from "../core/canvasPath";
 import { formatSpeed } from "../core/chartScroll";
 import { chartIntervals } from "../core/chartIntervals";
 import { after, secondsAt, type PreviewChart, type PreviewNote, type PreviewPath } from "../core/chartPreview";

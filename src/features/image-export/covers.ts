@@ -1,6 +1,6 @@
-import { workspaceClient } from "./workspaceClient";
-import { catalogCoverFilename } from "./catalogCoverFilename";
-import { bundledCoverUrl, coverImageUrl } from "./coverUrls";
+import { workspaceClient } from "../../core/workspaceClient";
+import { catalogCoverFilename } from "../../core/catalogCoverFilename";
+import { bundledCoverUrl, coverImageUrl } from "../../core/coverUrls";
 
 const COVER_WORKERS = 6;
 

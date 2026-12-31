@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Difficulty, SingleRating } from "../types";
-import type { ConstantTableEntry, ConstantTableGroup } from "./constantTable";
-import { generateConstantTablePng } from "./constantTableExport";
+import type { Difficulty, SingleRating } from "../../../types";
+import type { ConstantTableEntry, ConstantTableGroup } from "../../../core/constantTable";
+import { generateConstantTableImage } from "./constantTable";
 
-vi.mock(import("./catalog"), async importOriginal => {
+vi.mock(import("../../../core/catalog"), async importOriginal => {
   const actual = await importOriginal();
   const template = actual.catalog.find(chart => chart.difficulty === "ULT")!;
   const highCharts = [15.5, 15.6, 15.7, 15.8, 16].map(constant => ({
@@ -12,7 +12,7 @@ vi.mock(import("./catalog"), async importOriginal => {
   return { ...actual, catalog: [...actual.catalog, ...highCharts] };
 });
 
-describe("constant table PNG", () => {
+describe("constant table image", () => {
   const texts: Array<{ text: string; x: number; y: number; align: unknown }> = [];
   const rectangles: Array<{ style: unknown; x: number; y: number; width: number; height: number }> = [];
   const sparkleBounds = vi.fn();
@@ -23,7 +23,7 @@ describe("constant table PNG", () => {
   let fillStyle: unknown;
   let align: unknown;
   let imageMode: "loaded" | "error" | "zero" | "decode-error" | "pending" = "loaded";
-  const blob = new Blob(["png"], { type: "image/png" });
+  const blob = new Blob(["webp"], { type: "image/webp" });
   const measureText = (text: string) => ({ width: Array.from(text).length * 8 });
   const context = new Proxy({}, {
     get(_target, key) {
@@ -86,9 +86,10 @@ describe("constant table PNG", () => {
     const difficulties = ["ULT", "MAS", "EXP", "ADV", "BAS"] as const;
     const entries = Array.from({ length: 11 }, (_, index) => entry(String(index), difficulties.at(index) ?? "MAS"));
     const before = JSON.stringify(entries);
-    const result = await generateConstantTablePng(group(entries), options());
+    const result = await generateConstantTableImage(group(entries), options());
     expect(result.blob).toBe(blob);
-    expect(result.filename).toMatch(/^machun1-constant-table-\d{4}-\d{2}-\d{2}\.png$/);
+    expect(canvas.toBlob).toHaveBeenCalledWith(expect.any(Function), "image/webp", 0.92);
+    expect(result.filename).toMatch(/^machun1-constant-table-\d{4}-\d{2}-\d{2}\.webp$/);
     const frames = covers();
     expect(frames).toHaveLength(11);
     expect(frames.slice(0, 5).map(frame => frame.style)).toEqual(["#18181b", "#7c3aed", "#e11d48", "#d97706", "#15803d"]);
@@ -105,7 +106,7 @@ describe("constant table PNG", () => {
 
   it("joins two equal squares into each score card, wraps after five and renders all four achievement appearances", async () => {
     const entries = [entry("a"), entry("b", "MAS", "fc"), entry("c", "MAS", "aj"), entry("d", "MAS", "ajc"), entry("e", "MAS", undefined, false), entry("f")];
-    const result = await generateConstantTablePng(group(entries), options(true));
+    const result = await generateConstantTableImage(group(entries), options(true));
     const frames = covers();
     expect(result.filename).toContain("constant-table-scores-");
     expect(new Set(frames.slice(0, 5).map(frame => frame.y)).size).toBe(1);
@@ -136,7 +137,7 @@ describe("constant table PNG", () => {
   ] as const)("paints %i and %s with a shared Rating gradient beneath the divider", async (score, combo, stops) => {
     const item = entry("sample", "MAS", combo);
     item.record!.score = score;
-    await generateConstantTablePng(group([item]), options(true));
+    await generateConstantTableImage(group([item]), options(true));
     const [frame] = covers();
     const panel = rectangles.filter(rect => rect.x === frame.x + frame.width);
     expect(panel).toHaveLength(2);
@@ -152,7 +153,7 @@ describe("constant table PNG", () => {
   it.each([[1_009_900, "ajc"], [1_010_000, "aj"]] as const)("keeps sparkles local for %i with %s", async (score, combo) => {
     const item = entry("sample", "MAS", combo);
     item.record!.score = score;
-    await generateConstantTablePng(group([item]), options(true));
+    await generateConstantTableImage(group([item]), options(true));
     const [frame] = covers();
     const topHeight = Math.round(frame.height * 0.62);
     const [offset, height] = combo === "ajc" ? [topHeight, frame.height - topHeight] : [0, topHeight];
@@ -161,7 +162,7 @@ describe("constant table PNG", () => {
 
   it("aligns filters opposite the title and version, then places the summary below the last group", async () => {
     const opts = options(); opts.filters.constants = ["14.0", "14.1"];
-    await generateConstantTablePng([{ constant: "14.1", entries: [entry("new", "ULT")] }, { constant: "14.0", entries: [entry("old", "EXP")] }], opts);
+    await generateConstantTableImage([{ constant: "14.1", entries: [entry("new", "ULT")] }, { constant: "14.0", entries: [entry("old", "EXP")] }], opts);
     const first = texts.find(text => text.text === "14.1")!, second = texts.find(text => text.text === "14.0")!;
     expect(first.y).toBeLessThan(second.y);
     expect(lines).toHaveLength(1);
@@ -189,7 +190,7 @@ describe("constant table PNG", () => {
     const optionsWithGap = { ...options(), filters: { ...options().filters, difficulty: "ULT" as const, constants: ["15.8", "16.0"] } };
     const high = entry("high", "ULT"), low = entry("low", "ULT");
     high.chart.constant = 16; low.chart.constant = 15.8;
-    await generateConstantTablePng([{ constant: "16.0", entries: [high] }, { constant: "15.8", entries: [low] }], optionsWithGap);
+    await generateConstantTableImage([{ constant: "16.0", entries: [high] }, { constant: "15.8", entries: [low] }], optionsWithGap);
     expect(texts.map(text => text.text)).toContain("16.0");
     expect(texts.map(text => text.text)).toContain("15.8");
     expect(texts.map(text => text.text)).not.toContain("15.9");
@@ -204,7 +205,7 @@ describe("constant table PNG", () => {
       item.chart.constant = Number(constant);
       return { constant, entries: [item] };
     });
-    const result = await generateConstantTablePng(groups, { ...options(), filters });
+    const result = await generateConstantTableImage(groups, { ...options(), filters });
     expect(result.blob).toBe(blob);
     expect(texts.map(({ text }) => text)).toEqual(expect.arrayContaining(constants));
     expect(texts.some(({ text }) => text.includes("定数 15.5、15.6、15.7、15.8、16.0"))).toBe(true);
@@ -215,7 +216,7 @@ describe("constant table PNG", () => {
     const url = "https://otoge-db.net/chunithm/jacket/456.jpg";
     const entries = [entry("a", "MAS", undefined, true, url), entry("b", "EXP", undefined, true, url)];
     imageMode = "error";
-    const result = await generateConstantTablePng(group(entries), options());
+    const result = await generateConstantTableImage(group(entries), options());
     expect(imageUrls).toEqual(["/api/covers/456.jpg"]);
     expect(result.missingCovers).toBe(1);
     expect(texts.filter(text => text.text === "NO COVER")).toHaveLength(2);
@@ -223,7 +224,7 @@ describe("constant table PNG", () => {
 
   it.each(["zero", "decode-error"] as const)("uses a placeholder for %s images", async mode => {
     imageMode = mode;
-    const result = await generateConstantTablePng(group([entry("a", "MAS", undefined, true, "https://otoge-db.net/chunithm/jacket/cover.jpg")]), options());
+    const result = await generateConstantTableImage(group([entry("a", "MAS", undefined, true, "https://otoge-db.net/chunithm/jacket/cover.jpg")]), options());
     expect(imageUrls).toEqual(["/api/covers/cover.jpg"]);
     expect(result.missingCovers).toBe(1);
     expect(texts.map(text => text.text)).toContain("NO COVER");
@@ -234,7 +235,7 @@ describe("constant table PNG", () => {
     vi.stubGlobal("fetch", fetchIndex);
     const entries = Array.from({ length: 8 }, (_, i) => entry(String(i), "MAS", undefined, true, `https://otoge-db.net/chunithm/jacket/${i}.jpg`));
     const original = entries.slice();
-    await generateConstantTablePng(group(entries), { ...options(), coverRevision: 3 });
+    await generateConstantTableImage(group(entries), { ...options(), coverRevision: 3 });
     expect(fetchIndex).toHaveBeenCalledTimes(1);
     expect(imageUrls).toEqual([6, 7, 0, 1, 2, 3, 4, 5].map(i => `/api/covers/${i}.jpg?v=3`));
     expect(entries).toEqual(original);
@@ -244,7 +245,7 @@ describe("constant table PNG", () => {
     vi.stubGlobal("fetch", async () => new Response(null, { status: 404 }));
     const entries = Array.from({ length: 6 }, (_, i) => entry(String(i), "MAS", undefined, true, `https://otoge-db.net/chunithm/jacket/${i}.jpg`));
     entries.push(entry("3189", "MAS", undefined, true, "https://new.chunithm-net.com/chuni-mobile/html/mobile/img/8c5b5ed7a627e35f.jpg"));
-    const result = await generateConstantTablePng(group(entries), options());
+    const result = await generateConstantTableImage(group(entries), options());
     expect(imageUrls[0]).toBe("/src/assets/jackets/8c5b5ed7a627e35f.jpg");
     expect(result.missingCovers).toBe(0);
   });
@@ -255,7 +256,7 @@ describe("constant table PNG", () => {
     // Stubbed window timers must use the fake clock installed above.
     vi.stubGlobal("window", { setTimeout, clearTimeout });
     const entries = Array.from({ length: 60 }, (_, index) => entry(String(index), "MAS", undefined, true, `https://otoge-db.net/chunithm/jacket/${index}.jpg`));
-    const pending = generateConstantTablePng(group(entries), options());
+    const pending = generateConstantTableImage(group(entries), options());
     await vi.advanceTimersByTimeAsync(21_000);
     const result = await pending;
     expect(result.missingCovers).toBe(60);
@@ -265,7 +266,7 @@ describe("constant table PNG", () => {
   });
 
   it("scales oversized tables to the mobile pixel budget and keeps every entry", async () => {
-    await generateConstantTablePng(group(Array.from({ length: 1000 }, (_, index) => entry(String(index)))), options(true));
+    await generateConstantTableImage(group(Array.from({ length: 1000 }, (_, index) => entry(String(index)))), options(true));
     expect(scales[0]).toBeLessThan(1);
     expect(encoded[0].width * encoded[0].height).toBeLessThanOrEqual(16_000_000);
     expect(encoded[0].height).toBeLessThanOrEqual(16_000);
@@ -274,16 +275,32 @@ describe("constant table PNG", () => {
   });
 
   it("refuses empty or mismatched selections before allocating a canvas", async () => {
-    await expect(generateConstantTablePng(group([]), options())).rejects.toThrow("没有可导出的谱面");
+    await expect(generateConstantTableImage(group([]), options())).rejects.toThrow("没有可导出的谱面");
     const opts = options(); opts.filters.constants = ["14.0", "14.2"];
-    await expect(generateConstantTablePng(group([entry("a")]), opts)).rejects.toThrow("连续");
-    await expect(generateConstantTablePng([{ constant: "15.0", entries: [entry("a")] }], options())).rejects.toThrow("超出范围");
+    await expect(generateConstantTableImage(group([entry("a")]), opts)).rejects.toThrow("连续");
+    await expect(generateConstantTableImage([{ constant: "15.0", entries: [entry("a")] }], options())).rejects.toThrow("超出范围");
     expect(createElement).not.toHaveBeenCalled();
+  });
+
+  it("keeps the score layout filename when WebP falls back to PNG", async () => {
+    const png = new Blob(["png"], { type: "image/png" });
+    canvas.toBlob.mockImplementationOnce(callback => callback(png));
+    const result = await generateConstantTableImage(group([entry("a")]), options(true));
+    expect(result.blob).toBe(png);
+    expect(result.filename).toMatch(/^machun1-constant-table-scores-\d{4}-\d{2}-\d{2}\.png$/);
+    expect(canvas.toBlob).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the cover access hint when the browser refuses to encode the table", async () => {
+    canvas.toBlob.mockImplementationOnce(() => { throw new DOMException("tainted", "SecurityError"); });
+    await expect(generateConstantTableImage(group([entry("a")]), options())).rejects.toThrow("请检查封面访问或缩小筛选范围");
+    expect(canvas.width).toBe(0);
+    expect(canvas.height).toBe(0);
   });
 
   it("releases the canvas after a failed encoder", async () => {
     canvas.toBlob.mockImplementation(callback => queueMicrotask(() => callback(null)));
-    await expect(generateConstantTablePng(group([entry("a")]), options())).rejects.toThrow("图片生成失败");
+    await expect(generateConstantTableImage(group([entry("a")]), options())).rejects.toThrow("图片生成失败");
     expect(canvas.width).toBe(0); expect(canvas.height).toBe(0);
   });
 });

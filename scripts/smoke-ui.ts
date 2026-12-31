@@ -645,6 +645,25 @@ async function openWorkspace(page: Page, origin: string) {
   return { unexpected };
 }
 
+async function verifyWebPExport(preview: Locator, stem: string) {
+  const dimensions = await preview.getByRole('img').evaluate(async (image: HTMLImageElement) => {
+    await image.decode();
+    return [image.naturalWidth, image.naturalHeight];
+  });
+  assert(dimensions.every(side => side > 0));
+  const [download] = await Promise.all([
+    preview.page().waitForEvent('download'),
+    preview.getByRole('button', { name: '保存图片', exact: true }).click(),
+  ]);
+  const filename = download.suggestedFilename();
+  assert.match(filename, new RegExp(`^machun1-${stem}-\\d{4}-\\d{2}-\\d{2}\\.webp$`));
+  assert((await preview.locator('small').innerText()).startsWith(filename));
+  const bytes = await readFile(await download.path());
+  assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+  return dimensions;
+}
+
 async function verifyB30Preview(page: Page, origin: string, viewports: ReadonlyArray<readonly [number, number]>, difficultyVisible: boolean) {
   const charts = catalog.charts.filter((chart): chart is CatalogChart & { constant: number } => chart.constant !== null && chart.constant >= 13
     && ['EXP', 'MAS', 'ULT'].includes(chart.difficulty)).slice(0, B30_SIZE + 5);
@@ -752,11 +771,7 @@ async function verifyB30Preview(page: Page, origin: string, viewports: ReadonlyA
   await actions.getByRole('button', { name: '导出 OP B30 图片', exact: true }).click();
   const opPreview = page.getByRole('dialog', { name: 'OP B30 图片预览', exact: true });
   await opPreview.waitFor();
-  assert.deepEqual(await opPreview.getByRole('img').evaluate(async (image: HTMLImageElement) => {
-    await image.decode();
-    return [image.naturalWidth, image.naturalHeight];
-  }), [2360, 1360]);
-  assert.match(await opPreview.locator('small').innerText(), /^machun1-op-b30-\d{4}-\d{2}-\d{2}\.png/);
+  assert.deepEqual(await verifyWebPExport(opPreview, 'op-b30'), [2360, 1360]);
   await opPreview.getByRole('button', { name: '关闭图片预览' }).click();
   await session?.detach();
   await page.close();
@@ -799,12 +814,8 @@ async function verifyImageNickname(page: Page, nickname: string) {
     const preview = page.getByRole('dialog', { name: 'B30 图片预览', exact: true });
     await preview.waitFor();
     assert.equal(await preview.getByText(/手机可长按图片保存/).count(), 0);
-    assert(await preview.getByRole('img').evaluate(async image => {
-      const png = image as HTMLImageElement;
-      await png.decode();
-      return png.naturalWidth > 0;
-    }));
-    assert(await canvas.evaluate(({ labels }, name) => labels.includes(name), nickname), `expected B30 PNG to show ${nickname}`);
+    await verifyWebPExport(preview, 'b30');
+    assert(await canvas.evaluate(({ labels }, name) => labels.includes(name), nickname), `expected B30 WebP to show ${nickname}`);
     const labels = await canvas.evaluate(audit => audit.labels);
     assert(!labels.includes('CHUNITHM'), 'the version should appear only once in the export header');
     assert.equal(labels.filter(label => label === 'EMPTY SLOT').length, B30_SIZE - achievements.length);
@@ -2567,12 +2578,7 @@ async function verifyNewSongConstantTable(page: Page, gridColumns: { covers: num
   await exportButton.click();
   const preview = page.getByRole('dialog', { name: '定数表 图片预览', exact: true });
   await preview.waitFor();
-  assert(await preview.getByRole('img').evaluate(async img => {
-    const png = img as HTMLImageElement;
-    await png.decode();
-    return png.naturalWidth > 0;
-  }));
-  assert(await preview.getByRole('button', { name: '保存 PNG', exact: true }).isEnabled());
+  await verifyWebPExport(preview, 'constant-table-scores');
   await preview.getByRole('button', { name: '关闭图片预览', exact: true }).click();
   await preview.waitFor({ state: 'hidden' });
 
@@ -3721,7 +3727,7 @@ try {
   console.log('PASS: the desktop records table uses equal metadata columns and a compact score column, shrinks the song column first, and scrolls to its right edge');
   console.log('PASS: record rows align constants and scores, fit badges down to 319px and sort scores both ways before restoring Rating order');
   console.log('PASS: CN migrates only LXNS scores, hides manual score entry and filters, imports LXNS files, and persists after SQLite restart');
-  console.log('PASS: custom export nicknames persist by region and override LXNS in B30 PNGs until cleared, with a guest fallback');
+  console.log('PASS: custom export nicknames persist by region and override LXNS in B30 WebP images until cleared, with a guest fallback');
   console.log('PASS: LXNS token binding, score sync and JSON import of all five chart difficulties, including ULT 15.0 with its release date');
   console.log('PASS: song details use compact BAS and ADV rows, aligned constants and equal badge widths down to 320px');
   console.log('PASS: difficulty-specific level options, stale filter reset and current 15+ constants on desktop and mobile');

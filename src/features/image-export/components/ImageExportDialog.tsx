@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { isAndroidApp } from "../core/androidBridge";
-import { canSharePreparedFile, downloadPreparedFile, openIosPreparedFile, sharePreparedFile, type DownloadResource } from "../core/fileDelivery";
-import { isIosApp } from "../core/iosBridge";
-import { CloseButton } from "./CloseButton";
+import { isAndroidApp } from "../../../core/androidBridge";
+import { canSharePreparedFile, downloadPreparedFile, openIosPreparedFile, sharePreparedFile, type DownloadResource } from "../../../core/fileDelivery";
+import { isIosApp } from "../../../core/iosBridge";
+import { CloseButton } from "../../../components/CloseButton";
 import "./ImageExportDialog.css";
 
 export function ImageExportDialog({ file, label, missingCovers, previewAlt, onClose }: {
@@ -46,7 +46,7 @@ export function ImageExportDialog({ file, label, missingCovers, previewAlt, onCl
       const result = await sharePreparedFile(file);
       setMessage(result === "shared" ? "已完成系统分享操作。" : "已取消分享，图片仍可保存。");
     } catch {
-      setError(ios ? "无法分享图片，请使用保存 PNG。" : "当前浏览器无法分享此图片，请点击保存 PNG，或打开原图后长按保存。");
+      setError(ios ? "无法分享图片，请点击「保存图片」。" : "当前浏览器无法分享此图片，请点击「保存图片」，或打开原图后长按保存。");
     } finally { setPending(null); }
   }
 
@@ -70,7 +70,7 @@ export function ImageExportDialog({ file, label, missingCovers, previewAlt, onCl
       <div className="image-export-preview"><img src={file.url} alt={previewAlt ?? `${label} 分表，包含分数、Rating、评级和达成标记`} /></div>
       <div className="image-export-footer">
         <div className="image-export-actions">
-          <button type="button" className="primary" disabled={pending !== null} onClick={() => { void save(); }}>保存 PNG</button>
+          <button type="button" className="primary" disabled={pending !== null} onClick={() => { void save(); }}>保存图片</button>
           {shareAvailable && <button type="button" disabled={pending !== null} onClick={() => { void share(); }}>{pending === "share" ? "正在分享…" : "分享图片"}</button>}
           {ios && <button type="button" disabled={pending !== null} onClick={() => { void openOriginal(); }}>打开原图</button>}
           {browser && <a href={file.url} target="_blank" rel="noopener noreferrer">打开原图</a>}

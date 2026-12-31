@@ -1,4 +1,4 @@
-import { roundRect } from "../core/exportCanvas";
+import { roundRect } from "../core/canvasPath";
 import { after, approachTime, projectedDepth, wallDepth, type Playback } from "../core/chartPlayback";
 import type { PreviewNote } from "../core/chartPreview";
 import { airLineColor, airPath, blackLineRim, flickStripe, noteColors, noteTone } from "./chartNoteColors";

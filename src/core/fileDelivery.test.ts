@@ -93,28 +93,28 @@ describe("generated file delivery", () => {
     expect(revokeObjectURL).toHaveBeenCalledOnce();
   });
 
-  it("hands the original bytes to the iOS file picker and share sheet", async () => {
+  it.each(["webp", "png"])("hands the original %s bytes to the iOS file picker and share sheet", async format => {
     const postMessage = vi.fn().mockResolvedValueOnce("completed").mockResolvedValueOnce("cancelled");
     vi.stubGlobal("window", { webkit: { messageHandlers: { machun: { postMessage } } } });
     vi.stubGlobal("FileReader", class {
       result?: string;
       onload?: () => void;
       readAsDataURL() {
-        this.result = "data:image/png;base64,cG5n";
+        this.result = `data:image/${format};base64,${btoa(format)}`;
         this.onload?.();
       }
     });
-    const resource = createDownloadResource(new Blob(["png"], { type: "image/png" }), "b30.png");
+    const resource = createDownloadResource(new Blob([format], { type: `image/${format}` }), `b30.${format}`);
     await expect(downloadPreparedFile(resource)).resolves.toBe("completed");
     await expect(sharePreparedFile(resource)).resolves.toBe("cancelled");
     expect(postMessage).toHaveBeenCalledWith({ operation: "file.export", params: {
-      filename: "b30.png", mime: "image/png", base64: "cG5n", action: "save",
+      filename: `b30.${format}`, mime: `image/${format}`, base64: btoa(format), action: "save",
     } });
     expect(postMessage.mock.calls[1][0].params.action).toBe("share");
     expect(click).not.toHaveBeenCalled();
   });
 
-  it("uses the Android file picker for saving and keeps native sharing hidden", async () => {
+  it.each(["webp", "png"])("saves %s with the Android file picker and keeps native sharing hidden", async format => {
     const bridge = {
       onmessage: null as ((event: MessageEvent) => void) | null,
       postMessage: vi.fn((wire: string) => {
@@ -128,30 +128,30 @@ describe("generated file delivery", () => {
       result?: string;
       onload?: () => void;
       readAsDataURL() {
-        this.result = "data:image/png;base64,cG5n";
+        this.result = `data:image/${format};base64,${btoa(format)}`;
         this.onload?.();
       }
     });
-    const resource = createDownloadResource(new Blob(["png"], { type: "image/png" }), "b30.png");
+    const resource = createDownloadResource(new Blob([format], { type: `image/${format}` }), `b30.${format}`);
     expect(canSharePreparedFile(resource)).toBe(false);
     await expect(downloadPreparedFile(resource)).resolves.toBe("completed");
     expect(JSON.parse(bridge.postMessage.mock.calls[0][0])).toEqual({ id: 1, operation: "file.export", params: {
-      filename: "b30.png", mime: "image/png", base64: "cG5n", action: "save",
+      filename: `b30.${format}`, mime: `image/${format}`, base64: btoa(format), action: "save",
     } });
     expect(click).not.toHaveBeenCalled();
   });
 
-  it("calls native file sharing before yielding the click activation", async () => {
+  it.each(["webp", "png"])("shares %s before yielding the click activation", async format => {
     const share = vi.fn().mockResolvedValue(undefined);
     const canShare = vi.fn(() => true);
     vi.stubGlobal("navigator", { share, canShare });
-    const resource = createDownloadResource(new Blob(["png"], { type: "image/png" }), "b30.png");
+    const resource = createDownloadResource(new Blob([format], { type: `image/${format}` }), `b30.${format}`);
     expect(canSharePreparedFile(resource)).toBe(true);
     const result = sharePreparedFile(resource);
     expect(share).toHaveBeenCalledOnce();
     const sharedFile = share.mock.calls[0][0].files[0] as File;
-    expect(sharedFile).toMatchObject({ name: "b30.png", type: "image/png" });
-    expect(await sharedFile.text()).toBe("png");
+    expect(sharedFile).toMatchObject({ name: `b30.${format}`, type: `image/${format}` });
+    expect(await sharedFile.text()).toBe(format);
     expect(await result).toBe("shared");
     expect(click).not.toHaveBeenCalled();
     expect(resource.disposed).toBe(false);

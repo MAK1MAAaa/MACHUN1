@@ -7,24 +7,21 @@ import {
   type ConstantTableEntry,
   type ConstantTableFilters,
   type ConstantTableGroup,
-} from "./constantTable";
-import { scoreGrade } from "./rating";
-import { catalog } from "./catalog";
-import { getAvailableChartConstants } from "./recordsView";
-import { drawSparkles, roundRect, scoreFill, waitForFonts } from "./exportCanvas";
-import { loadExportCovers } from "./exportCovers";
-import { exportVersionName } from "./exportBrand";
+} from "../../../core/constantTable";
+import { scoreGrade } from "../../../core/rating";
+import { catalog } from "../../../core/catalog";
+import { getAvailableChartConstants } from "../../../core/recordsView";
+import { roundRect } from "../../../core/canvasPath";
+import { drawSparkles, scoreFill, waitForFonts } from "../canvas";
+import { loadExportCovers } from "../covers";
+import { encodeImage } from "../encoder";
+import type { GeneratedImage } from "../types";
+import { exportVersionName } from "./brand";
 
-export interface ConstantTablePngOptions {
+export interface ConstantTableImageOptions {
   showScores: boolean;
   coverRevision?: number;
   filters: ConstantTableFilters;
-}
-
-export interface GeneratedConstantTablePng {
-  blob: Blob;
-  filename: string;
-  missingCovers: number;
 }
 
 const WIDTH = 2000;
@@ -118,7 +115,7 @@ function scorePanel(context: CanvasRenderingContext2D, entry: ConstantTableEntry
   context.fillText(label, x + size / 2, y + topHeight + bottomHeight * 0.64);
 }
 
-function subtitle(options: ConstantTablePngOptions, constants: string[]): string {
+function subtitle(options: ConstantTableImageOptions, constants: string[]): string {
   const hasGaps = constants.some((value, index) => index > 0 && Math.round(Number(value) * 10) - Math.round(Number(constants[index - 1]) * 10) !== 1);
   const constant = constants.length === 1 || hasGaps ? constants.join("、") : `${constants[0]}–${constants[constants.length - 1]}`;
   return [options.filters.difficulty || "全部难度", options.filters.level ? `等级 ${options.filters.level}` : "全部等级",
@@ -147,7 +144,7 @@ function drawHeader(context: CanvasRenderingContext2D, version: string, filters:
 }
 
 /** Render every supplied entry in its existing group order; never trim rows to fit. */
-export async function generateConstantTablePng(groups: readonly ConstantTableGroup[], options: ConstantTablePngOptions): Promise<GeneratedConstantTablePng> {
+export async function generateConstantTableImage(groups: readonly ConstantTableGroup[], options: ConstantTableImageOptions): Promise<GeneratedImage> {
   const constants = validateConstantTableSelection(options.filters, getAvailableChartConstants(catalog, options.filters));
   const version = exportVersionName();
   const count = groups.reduce((sum, group) => sum + group.entries.length, 0);
@@ -162,15 +159,13 @@ export async function generateConstantTablePng(groups: readonly ConstantTableGro
   }, 0);
   const logicalHeight = Math.ceil(HEADER_HEIGHT + bodyHeight + FOOTER_HEIGHT);
   const scale = Math.min(1, MAX_CANVAS_SIDE / logicalHeight, Math.sqrt(MAX_CANVAS_PIXELS / (WIDTH * logicalHeight)));
+  const urls = groups.flatMap(group => group.entries.map(entry => entry.chart.coverUrl));
+  const [, images] = await Promise.all([
+    waitForFonts(),
+    loadExportCovers(urls, { revision: options.coverRevision, timeoutMs: 8_000, deadlineMs: COVER_DEADLINE_MS }),
+  ]);
   const canvas = document.createElement("canvas");
-  let images = new Map<string, HTMLImageElement | null>();
   try {
-    const urls = groups.flatMap(group => group.entries.map(entry => entry.chart.coverUrl));
-    const [, covers] = await Promise.all([
-      waitForFonts(),
-      loadExportCovers(urls, { revision: options.coverRevision, timeoutMs: 8_000, deadlineMs: COVER_DEADLINE_MS }),
-    ]);
-    images = covers;
     canvas.width = Math.floor(WIDTH * scale);
     canvas.height = Math.floor(logicalHeight * scale);
     const context = canvas.getContext("2d");
@@ -214,13 +209,17 @@ export async function generateConstantTablePng(groups: readonly ConstantTableGro
     context.fillStyle = "#64748b";
     const scaleNote = scale < 0.999 ? ` · 已缩放至 ${Math.round(scale * 100)}%，全部谱面均保留` : "";
     context.fillText(`共 ${count} 张谱面 · ${CONSTANT_TABLE_DIFFICULTY_ORDER.join(" → ")} · 上线时间从早到晚${scaleNote}`, MARGIN, logicalHeight - 32);
-    const blob = await new Promise<Blob>((resolve, reject) => {
-      const timeout = window.setTimeout(() => reject(new Error("定数表图片生成超时，请缩小筛选范围后重试。")), 30_000);
-      try {
-        canvas.toBlob(value => { window.clearTimeout(timeout); value ? resolve(value) : reject(new Error("定数表图片生成失败，请缩小筛选范围后重试。")); }, "image/png");
-      } catch { window.clearTimeout(timeout); reject(new Error("定数表图片无法编码，请检查封面访问或缩小筛选范围。")); }
+
+    const basename = `machun1-constant-table${options.showScores ? "-scores" : ""}-${new Date().toISOString().slice(0, 10)}`;
+    const image = await encodeImage(canvas, basename, {
+      failed: "定数表图片生成失败，请缩小筛选范围后重试。",
+      timeout: "定数表图片生成超时，请缩小筛选范围后重试。",
+      exception: "定数表图片无法编码，请检查封面访问或缩小筛选范围。",
     });
-    return { blob, filename: `machun1-constant-table${options.showScores ? "-scores" : ""}-${new Date().toISOString().slice(0, 10)}.png`,
-      missingCovers: [...images.values()].filter(image => !image).length };
-  } finally { canvas.width = 0; canvas.height = 0; images.clear(); }
+    return { ...image, missingCovers: [...images.values()].filter(cover => !cover).length };
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+    images.clear();
+  }
 }

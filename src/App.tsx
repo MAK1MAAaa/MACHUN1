@@ -11,9 +11,10 @@ import { chartKey } from "./core/b30";
 import { createFullBackup, downloadFullBackup } from "./core/backup";
 import { downloadMunetSongData } from "./core/munetExport";
 import { CATALOG_VERSION, catalog, catalogByKey } from "./core/catalog";
-import { createB30Export, createB30CandidatesExport, createAjB30Export, createOpB30Export, createB50Export, generateB30Png } from "./core/b30Export";
-import { createDownloadResource, type DownloadResource } from "./core/fileDelivery";
-import { ImageExportDialog } from "./components/ImageExportDialog";
+import { createB30Export, createB30CandidatesExport, createAjB30Export, createOpB30Export, createB50Export } from "./core/b30Export";
+import { ImageExportDialog } from "./features/image-export/components/ImageExportDialog";
+import { generateB30Image } from "./features/image-export/renderers/best30";
+import { useImageExport } from "./features/image-export/useImageExport";
 import { initialRegionView, useRegionTransition } from "./components/RegionSwitcher";
 import { RegionTransition } from "./components/RegionTransition";
 import { WorkspaceHeader } from "./components/WorkspaceHeader";
@@ -81,10 +82,7 @@ function App({ initial, initialNotice }: AppProps) {
   const [scoreEntryError, setScoreEntryError] = useState<string | null>(null);
   const [scoreToDelete, setScoreToDelete] = useState<SingleRating | null>(null);
   const scoreEntryDialogRef = useRef<HTMLDialogElement>(null);
-  const [exportingImage, setExportingImage] = useState<B30ImageMode | null>(null);
-  const [imageExport, setImageExport] = useState<{ file: DownloadResource; mode: B30ImageMode; missingCovers: number } | null>(null);
-  const imageExportRef = useRef<DownloadResource | null>(null);
-  const imageGeneration = useRef({ version: 0, running: false });
+  const { pending: exportingImage, preview: imageExport, generate, close: closeImageExport } = useImageExport<B30ImageMode>();
   const sourceSync = useSourceSync((result) => {
     if (!result.workspace) throw new Error("同步未返回已保存的工作区，请更新本地服务后重试。");
     workspace.apply(result.workspace);
@@ -102,19 +100,6 @@ function App({ initial, initialNotice }: AppProps) {
     if (!scoreEntry) scoreEntryDialogRef.current?.close();
   }, [scoreEntry]);
 
-  useEffect(() => () => {
-    imageGeneration.current.version++;
-    imageGeneration.current.running = false;
-    imageExportRef.current?.dispose();
-    imageExportRef.current = null;
-  }, []);
-
-  const closeImageExport = () => {
-    imageExportRef.current?.dispose();
-    imageExportRef.current = null;
-    setImageExport(null);
-  };
-
   useEffect(() => {
     if (!notice) return;
     const timeout = window.setTimeout(() => setNotice(null), 4_000);
@@ -125,10 +110,7 @@ function App({ initial, initialNotice }: AppProps) {
   const records = useMemo(() => savedRecords.filter(record => catalogByKey.has(chartKey(record))), [savedRecords]);
   const b30 = useMemo(() => createB30Export(records, catalogByKey, CATALOG_VERSION), [records]);
   const exportB30Image = async (mode: B30ImageMode) => {
-    if (imageGeneration.current.running || (mode === "op" && !isChina)) return;
-    imageGeneration.current.running = true;
-    const version = ++imageGeneration.current.version;
-    setExportingImage(mode);
+    if (exportingImage !== null || (mode === "op" && !isChina)) return;
     const imageLabel = B30_IMAGE_LABELS[mode];
     setNotice({ kind: "success", text: `正在加载曲绘并生成 ${imageLabel} 图片` });
     try {
@@ -147,15 +129,11 @@ function App({ initial, initialNotice }: AppProps) {
         setNotice({ kind: "warning", text: "暂无定数 13.0+ 的 AJ 或 AJC 成绩。" });
         return;
       }
-      const result = await generateB30Png(data, {
+      const result = await generate(mode, () => generateB30Image(data, {
         coverRevision: covers.revision,
         nickname: workspace.snapshot.exportNickname || sourceSync.connections.lxns.identity?.label,
-      });
-      if (version !== imageGeneration.current.version) return;
-      const file = createDownloadResource(result.blob, result.filename);
-      imageExportRef.current?.dispose();
-      imageExportRef.current = file;
-      setImageExport({ file, mode, missingCovers: result.missingCovers });
+      }));
+      if (!result) return;
       setNotice({
         kind: result.missingCovers > 0 ? "warning" : "success",
         text: result.missingCovers > 0
@@ -163,16 +141,10 @@ function App({ initial, initialNotice }: AppProps) {
           : `${imageLabel} 图片已生成，可在预览中保存`,
       });
     } catch (error) {
-      if (version !== imageGeneration.current.version) return;
       setNotice({
         kind: "error",
         text: error instanceof Error ? error.message : `${imageLabel} 图片导出失败`,
       });
-    } finally {
-      if (version === imageGeneration.current.version) {
-        imageGeneration.current.running = false;
-        setExportingImage(null);
-      }
     }
   };
 

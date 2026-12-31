@@ -1,4 +1,4 @@
-import { CATALOG_DISPLAY_NAME } from "./catalog";
+import { CATALOG_DISPLAY_NAME } from "../../../core/catalog";
 
 export function exportVersionName(): string {
   return CATALOG_DISPLAY_NAME.replace("中二节奏 ", "中二节奏");

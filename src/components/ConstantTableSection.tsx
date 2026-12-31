@@ -14,16 +14,16 @@ import {
   type ConstantTableFilters,
   type ConstantTableGroup,
 } from "../core/constantTable";
-import { generateConstantTablePng } from "../core/constantTableExport";
 import { coverImageUrl } from "../core/coverUrls";
-import { createDownloadResource, type DownloadResource } from "../core/fileDelivery";
 import { getAvailableChartConstants, getAvailableChartLevels, getRecordsFilterOptions, resolveChartLevelSelection } from "../core/recordsView";
 import { formatScore, scoreGrade } from "../core/rating";
 import { cssBackground, GRADE_COLORS, LAMP_COLORS, type ScoreColors } from "../core/scoreColors";
 import { restoreConstantFilters } from "../core/regionView";
 import type { RegionViewProps } from "./RegionSwitcher";
 import type { CatalogChart, Difficulty, SingleRating } from "../types";
-import { ImageExportDialog } from "./ImageExportDialog";
+import { ImageExportDialog } from "../features/image-export/components/ImageExportDialog";
+import { generateConstantTableImage } from "../features/image-export/renderers/constantTable";
+import { useImageExport } from "../features/image-export/useImageExport";
 import { WorkspaceSection } from "./WorkspaceSection";
 import { CoverRevisionContext } from "./coverRevision";
 import "./ConstantTableSection.css";
@@ -190,10 +190,8 @@ export function ConstantTableSection({ scores, onOpenSong, active = true, initia
   const [statPopup, setStatPopup] = useState<StatPopup | null>(null);
   useImperativeHandle(viewRef, () => ({ panel: "constants" as const, filters, showScores }), [filters, showScores]);
   const [exportError, setExportError] = useState<string | null>(null);
-  const [exporting, setExporting] = useState(false);
-  const [imageExport, setImageExport] = useState<{ file: DownloadResource; missingCovers: number; previewAlt: string } | null>(null);
-  const imageExportRef = useRef<DownloadResource | null>(null);
-  const generation = useRef({ version: 0, running: false });
+  const { pending, preview: imageExport, generate, close: closeImageExport } = useImageExport<"scores" | "covers">();
+  const exporting = pending !== null;
   const options = useMemo(() => getRecordsFilterOptions(confirmedCharts), [confirmedCharts]);
   const levelOptions = useMemo(() => getAvailableChartLevels(confirmedCharts, filters.difficulty), [confirmedCharts, filters.difficulty]);
   const constantOptions = useMemo(() => getAvailableChartConstants(catalog, filters),
@@ -201,13 +199,6 @@ export function ConstantTableSection({ scores, onOpenSong, active = true, initia
   const groups = useMemo(() => buildConstantTableGroups(catalog, scores, filters), [catalog, scores, filters]);
 
   useEffect(() => { setStatPopup(null); }, [active, groups]);
-
-  useEffect(() => () => {
-    generation.current.version++;
-    generation.current.running = false;
-    imageExportRef.current?.dispose();
-    imageExportRef.current = null;
-  }, []);
 
   useEffect(() => {
     setFilters(current => {
@@ -240,28 +231,13 @@ export function ConstantTableSection({ scores, onOpenSong, active = true, initia
     setExportError(null);
   }
 
-  function closeImageExport() {
-    imageExportRef.current?.dispose();
-    imageExportRef.current = null; setImageExport(null);
-  }
-
   async function exportImage() {
-    if (generation.current.running || groups.length === 0) return;
-    generation.current.running = true;
-    const version = ++generation.current.version;
-    setExporting(true); setExportError(null);
+    if (exporting || groups.length === 0) return;
+    setExportError(null);
     try {
-      const result = await generateConstantTablePng(groups, { showScores, filters, coverRevision });
-      if (version !== generation.current.version) return;
-      const file = createDownloadResource(result.blob, result.filename);
-      imageExportRef.current?.dispose(); imageExportRef.current = file;
-      setImageExport({ file, missingCovers: result.missingCovers, previewAlt: showScores
-        ? "定数表，按定数与难度分组，显示封面、分数、评级及 CLEAR、FULL COMBO、ALL JUSTICE、AJC 状态"
-        : "定数表，按定数与难度分组显示带难度色框的歌曲封面" });
+      await generate(showScores ? "scores" : "covers", () => generateConstantTableImage(groups, { showScores, filters, coverRevision }));
     } catch (error) {
-      if (version === generation.current.version) setExportError(error instanceof Error ? error.message : "定数表图片生成失败，请重试。");
-    } finally {
-      if (version === generation.current.version) { generation.current.running = false; setExporting(false); }
+      setExportError(error instanceof Error ? error.message : "定数表图片生成失败，请重试。");
     }
   }
 
@@ -307,6 +283,14 @@ export function ConstantTableSection({ scores, onOpenSong, active = true, initia
       </div>)}
     </div>}
   </WorkspaceSection>
-    {active && imageExport && <ImageExportDialog file={imageExport.file} label="定数表" missingCovers={imageExport.missingCovers} previewAlt={imageExport.previewAlt} onClose={closeImageExport} />}
+    {active && imageExport && <ImageExportDialog
+      file={imageExport.file}
+      label="定数表"
+      missingCovers={imageExport.missingCovers}
+      previewAlt={imageExport.mode === "scores"
+        ? "定数表，按定数与难度分组，显示封面、分数、评级及 CLEAR、FULL COMBO、ALL JUSTICE、AJC 状态"
+        : "定数表，按定数与难度分组显示带难度色框的歌曲封面"}
+      onClose={closeImageExport}
+    />}
   </>;
 }
