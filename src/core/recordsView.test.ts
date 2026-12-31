@@ -9,7 +9,6 @@ import {
   getAvailableChartLevels,
   getRecordsFilterOptions,
   getChartLevel,
-  paginateRecords,
   reconcileRecordsChartFilters,
   type RecordsFilters,
   type RecordsSort,
@@ -96,17 +95,17 @@ describe("record browsing", () => {
     }
   });
 
-  it("filters and sorts the full result before taking a page and excludes records outside the catalog", () => {
+  it("filters and sorts the full result across batches and excludes records outside the catalog", () => {
     const charts = Array.from({ length: 25 }, (_, index) => chart(String(index)));
     const records = charts.map((item, index) => score(item, 18 - index / 100, { score: 1_000_000 + index }));
     records.push(score(chart("removed"), 20, { score: 1_010_000 }));
     const original = structuredClone(records);
     const sorted = rows(charts, [...records].reverse());
     expect(sorted).toHaveLength(25);
-    expect(paginateRecords(sorted, 2).rows.map(row => row.chart.id)).toEqual(Array.from({ length: 10 }, (_, index) => String(index + 10)));
+    expect(sorted.map(row => row.chart.id)).toEqual(charts.map(chart => chart.id));
     expect(rows(charts, records, { query: "歌曲 24" }).map(row => row.chart.id)).toEqual(["24"]);
     const scoreSorted = rows(charts, records, { sort: "score-descending" });
-    expect(paginateRecords(scoreSorted, 2).rows.map(row => row.chart.id)).toEqual(Array.from({ length: 10 }, (_, index) => String(14 - index)));
+    expect(scoreSorted.map(row => row.chart.id)).toEqual(charts.map(chart => chart.id).reverse());
     expect(records).toEqual(original);
   });
 
@@ -290,16 +289,4 @@ describe("record browsing", () => {
     expect(rows(charts, [], { version: "NEW", includeUnplayed: true })).toEqual([]);
     expect(getRecordsFilterOptions([]).versions).toEqual([]);
   });
-
-  it("clamps out-of-range pages and keeps an empty result at page one", () => {
-    const charts = Array.from({ length: 21 }, (_, index) => chart(String(index)));
-    const result = rows(charts, [], { includeUnplayed: true });
-    expect(paginateRecords(result, 999)).toMatchObject({ page: 3, pageCount: 3, total: 21 });
-    expect(paginateRecords(result, 999).rows).toHaveLength(1);
-    expect(paginateRecords(result, 2, 20)).toEqual({ page: 2, pageCount: 2, total: 21, rows: result.slice(20) });
-    expect(paginateRecords(result, -3).page).toBe(1);
-    expect(paginateRecords(result, Number.NaN).page).toBe(1);
-    expect(paginateRecords([], 2)).toEqual({ rows: [], page: 1, pageCount: 1, total: 0 });
-  });
-
 });

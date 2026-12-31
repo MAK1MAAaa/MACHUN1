@@ -1,17 +1,37 @@
-import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { chartKey } from "../core/b30";
-import type { RecordsRow } from "../core/recordsView";
-
-type RenderRow = (row: RecordsRow, index: number, key: string) => ReactNode;
+import type { CatalogChart } from "../types";
+import "./VirtualRecordRows.css";
 
 const BATCH_SIZE = 10;
 const SCROLL_SETTLE_MS = 50;
 const FAST_SCROLL_PX_PER_MS = 7;
 
+export function useRecordExpansion(details?: RefObject<HTMLElement | null>) {
+  const [selection, setSelection] = useState<string | null>(null);
+  const anchor = useRef<{ button: HTMLButtonElement; top: number } | null>(null);
+
+  function toggleRecord(key: string, button: HTMLButtonElement) {
+    anchor.current = { button, top: button.getBoundingClientRect().top };
+    setSelection(selection === key ? null : key);
+  }
+
+  useLayoutEffect(() => {
+    // Keep the tapped row under the finger when details above it are closed.
+    const target = anchor.current;
+    anchor.current = null;
+    if (!target?.button.isConnected) return;
+    const delta = target.button.getBoundingClientRect().top - target.top;
+    if (delta) window.scrollBy({ top: delta, behavior: "instant" });
+    details?.current?.scrollIntoView({ block: "nearest" });
+  }, [selection, details]);
+
+  return { selection, toggleRecord, collapse: () => setSelection(null) };
+}
+
 interface RowWindow {
   start: number;
   end: number;
-  height: number;
 }
 
 // Start at the destination after a jump. Otherwise keep the overlapping rows
@@ -27,38 +47,43 @@ function nextBatch(current: RowWindow, first: number, target: RowWindow): RowWin
   } else {
     end = Math.min(target.end, end + BATCH_SIZE);
   }
-  return { start, end, height: target.height };
+  return { start, end };
 }
 
-const RecordRow = memo(function RecordRow({ row, index, render }: {
-  row: RecordsRow;
+const RecordRow = memo(function RecordRow({ index, render }: {
   index: number;
-  render: RenderRow;
+  render: (index: number) => ReactNode;
 }) {
-  return render(row, index, chartKey(row.chart));
+  return render(index);
 });
 
-interface VirtualRecordRowsProps {
+type VirtualRecordRowsProps<Row> = {
   active: boolean;
-  rows: readonly RecordsRow[];
-  columns?: number;
+  rows: readonly Row[];
   selection?: string | null;
-  children: RenderRow;
-}
+  children: (row: Row, index: number, key: string) => ReactNode;
+} & (
+  | { columns: number; list?: never }
+  | { columns?: never; list: { className: string; label: string; ordered?: boolean; itemClassName?: string } }
+);
 
-export function VirtualRecordRows({ active, rows, columns, selection, children }: VirtualRecordRowsProps) {
-  const table = useRef<HTMLTableSectionElement>(null);
-  const list = useRef<HTMLUListElement>(null);
-  const [range, setRange] = useState({ start: 0, end: active ? BATCH_SIZE : 1, height: 67 });
+export function VirtualRecordRows<Row extends { chart: CatalogChart }>({
+  active, rows, columns, list, selection, children,
+}: VirtualRecordRowsProps<Row>) {
+  const container = useRef<HTMLElement | null>(null);
+  const setContainer = useCallback((node: HTMLElement | null) => { container.current = node; }, []);
+  const [range, setRange] = useState({ start: 0, end: active ? BATCH_SIZE : 1 });
+  const render = useCallback((index: number) => children(rows[index], index, chartKey(rows[index].chart)), [children, rows]);
   const expanded = useMemo(() => selection ? rows.findIndex(row => chartKey(row.chart) === selection) : -1,
     [rows, selection]);
 
   useLayoutEffect(() => {
-    const body = list.current ?? table.current;
-    if (!active || !body) return;
+    const body = container.current;
+    if (!active || !body || !rows.length) return;
     const count = rows.length;
     let current = range;
-    let height = current.height;
+    let height = 0;
+    let position = 0;
     let extra = 0;
     let frame = 0;
     let timer = 0;
@@ -69,14 +94,15 @@ export function VirtualRecordRows({ active, rows, columns, selection, children }
       frame = 0;
       const top = Math.max(0, -body.getBoundingClientRect().top);
       const offset = expanded >= 0 && top > expanded * height ? Math.max(expanded * height, top - extra) : top;
-      const first = Math.min(count - 1, Math.floor(offset / height));
+      position = offset / height;
+      const first = Math.min(count - 1, Math.floor(position));
       const batch = Math.floor(first / BATCH_SIZE) * BATCH_SIZE;
       const visible = Math.ceil(window.innerHeight / height);
       const buffer = Math.ceil(visible * 0.65);
       const start = Math.max(0, batch - buffer);
       const end = Math.min(count, batch + BATCH_SIZE + visible + buffer);
-      if (current.start === start && current.end === end && current.height === height) return;
-      current = nextBatch(current, first, { start, end, height });
+      if (current.start === start && current.end === end) return;
+      current = nextBatch(current, first, { start, end });
       setRange(current);
       if (current.start !== start || current.end !== end) frame = requestAnimationFrame(update);
     };
@@ -100,11 +126,16 @@ export function VirtualRecordRows({ active, rows, columns, selection, children }
     };
 
     const measure = () => {
-      const row = body.querySelector<HTMLElement>("[data-chart-key]");
-      if (!row?.offsetHeight) return;
-      const details = body.querySelector<HTMLElement>(".record-list-details");
-      extra = details?.offsetHeight ?? 0;
-      height = row.offsetHeight - (row.contains(details) ? extra : 0);
+      const previousHeight = height;
+      height = parseFloat(getComputedStyle(body).getPropertyValue("--record-row-height"));
+      const open = expanded < 0 ? null : body.querySelector<HTMLElement>("[data-expanded]");
+      extra = open ? Math.max(0, open.offsetHeight - height) : 0;
+      // The tolerance table changes from one line to two on narrow screens.
+      // Keep the same row at the top when its collapsed height changes.
+      if (previousHeight && previousHeight !== height && position > 0) {
+        const top = body.getBoundingClientRect().top + position * height + (position > expanded ? extra : 0);
+        window.scrollBy({ top, behavior: "instant" });
+      }
       cancelAnimationFrame(frame);
       window.clearTimeout(timer);
       update();
@@ -128,7 +159,7 @@ export function VirtualRecordRows({ active, rows, columns, selection, children }
   let cursor = 0;
   function spaceTo(index: number) {
     if (index <= cursor) return;
-    const height = (index - cursor) * range.height;
+    const height = `calc(var(--record-row-height) * ${index - cursor})`;
     const key = cursor === 0 ? "before" : index === rows.length ? "after" : "between";
     items.push(columns
       ? <tr aria-hidden="true" className="record-spacer" key={key}><td colSpan={columns} style={{ height }} /></tr>
@@ -136,8 +167,12 @@ export function VirtualRecordRows({ active, rows, columns, selection, children }
   }
   function addRow(index: number) {
     spaceTo(index);
-    const row = rows[index];
-    items.push(<RecordRow key={chartKey(row.chart)} row={row} index={index} render={children} />);
+    const key = chartKey(rows[index].chart);
+    const content = <RecordRow key={key} index={index} render={render} />;
+    items.push(list
+      ? <li key={key} className={list.itemClassName} data-chart-key={key} data-expanded={index === expanded || undefined}
+          aria-posinset={index + 1} aria-setsize={rows.length}>{content}</li>
+      : content);
     cursor = index + 1;
   }
 
@@ -149,6 +184,7 @@ export function VirtualRecordRows({ active, rows, columns, selection, children }
   if (expanded >= end) addRow(expanded);
   spaceTo(rows.length);
 
-  return columns ? <tbody ref={table}>{items}</tbody>
-    : <ul className="record-list" aria-label="成绩列表" ref={list}>{items}</ul>;
+  if (!list) return <tbody ref={setContainer}>{items}</tbody>;
+  const List = list.ordered ? "ol" : "ul";
+  return <List className={`virtual-record-list ${list.className}`} aria-label={list.label} ref={setContainer}>{items}</List>;
 }

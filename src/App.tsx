@@ -337,9 +337,10 @@ function App({ initial, initialNotice }: AppProps) {
           </div>
           <div id={workspacePanelId(regionalPanel)} hidden={activePanel !== regionalPanel}>
             {regionalPanelVisited && (isChina
-              ? <OverPowerSection scores={localState.scores} nicknameOverrides={localState.nicknameOverrides} />
+              ? <OverPowerSection active={activePanel === regionalPanel}
+                  scores={localState.scores} nicknameOverrides={localState.nicknameOverrides} />
               : <Suspense fallback={<p role="status">正在读取达成率…</p>}>
-                <RatesSection onOpenSong={setSelectedSong} />
+                <RatesSection active={activePanel === regionalPanel} onOpenSong={setSelectedSong} />
               </Suspense>)}
           </div>
         </main>

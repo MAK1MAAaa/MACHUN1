@@ -19,7 +19,7 @@ describe("region switches", () => {
       getItem: (key: string) => storage.get(key),
       removeItem: (key: string) => storage.delete(key),
     });
-    const view: RegionView = { panel: "records", filters: EMPTY_RECORDS_FILTERS, filtersExpanded: true, page: 3 };
+    const view: RegionView = { panel: "records", filters: EMPTY_RECORDS_FILTERS, filtersExpanded: true, showTolerance: true };
     saveRegionView("cn", false, view);
     expect(consumeRegionView("cn")).toEqual({ animate: false, view });
     expect(consumeRegionView("cn")).toBeUndefined();

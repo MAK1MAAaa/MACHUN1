@@ -1,4 +1,4 @@
-import { useContext, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useContext, useMemo, useState, type CSSProperties } from "react";
 import {
   DEFAULT_RATE_FILTERS, RATE_DIFFICULTIES, RATE_METRICS,
   rankRateCharts, ratePercent, selectRateCharts, type RateFilters, type RateRow,
@@ -7,10 +7,10 @@ import { catalog } from "../core/catalog";
 import { rateSource } from "../core/chunirecSnapshot";
 import { CONSTANT_TABLE_DIFFICULTY_COLORS } from "../core/constantTable";
 import { coverImageUrl } from "../core/coverUrls";
-import { getChartLevel, paginateRecords } from "../core/recordsView";
+import { getChartLevel } from "../core/recordsView";
 import type { CatalogChart } from "../types";
 import { CoverRevisionContext } from "./coverRevision";
-import { RecordsPagination } from "./RecordsPagination";
+import { useRecordExpansion, VirtualRecordRows } from "./VirtualRecordRows";
 import { WorkspaceSection } from "./WorkspaceSection";
 import "./RatesSection.css";
 
@@ -21,20 +21,20 @@ function RateItem({ row, metric, expanded, onToggle, onOpenSong }: {
   row: RateRow;
   metric: RateFilters["metric"];
   expanded: boolean;
-  onToggle: () => void;
+  onToggle: (key: string, button: HTMLButtonElement) => void;
   onOpenSong: (chart: CatalogChart) => void;
 }) {
   const { chart, counts, key, rank } = row;
   const cover = coverImageUrl(chart.coverUrl, useContext(CoverRevisionContext));
   const level = chart.constant?.toFixed(1) ?? "Lv. " + getChartLevel(chart);
-  return <li className="rate-item" data-chart-key={key} data-expanded={expanded || undefined}>
+  return <>
     <span className="rate-rank" data-top={rank !== undefined && rank <= 3 || undefined}>{rank ? String(rank).padStart(2, "0") : "—"}</span>
     <button type="button" className="rate-cover cover-image" aria-label={`查看歌曲详情：${chart.title}`} onClick={() => onOpenSong(chart)}>
       {cover && <img key={cover} src={cover} alt="" loading="lazy" decoding="async" crossOrigin="anonymous"
         onError={event => { event.currentTarget.style.opacity = "0"; }} />}
     </button>
     <button type="button" className="rate-row" aria-expanded={counts ? expanded : undefined}
-      onClick={counts ? onToggle : () => onOpenSong(chart)}>
+      onClick={counts ? event => onToggle(key, event.currentTarget) : () => onOpenSong(chart)}>
       <span className="rate-song">
         <strong>{chart.title}</strong>
         <span className="rate-meta">
@@ -63,39 +63,27 @@ function RateItem({ row, metric, expanded, onToggle, onOpenSong }: {
         </div>)}
       </dl>
     }
-  </li>;
+  </>;
 }
 
-export default function RatesSection({ onOpenSong }: {
+export default function RatesSection({ active, onOpenSong }: {
+  active: boolean;
   onOpenSong: (chart: CatalogChart) => void;
 }) {
   const [selection, setSelection] = useState(DEFAULT_RATE_FILTERS);
-  const [requestedPage, setPage] = useState(1);
-  const [expanded, setExpanded] = useState<string>();
-  const controls = useRef<HTMLDivElement>(null);
+  const { selection: expanded, toggleRecord, collapse } = useRecordExpansion();
   const { charts, filters, levels, constants } = useMemo(() => selectRateCharts(catalog, selection), [catalog, selection]);
   const { rows, count, median } = useMemo(() => rankRateCharts(charts, filters), [charts, filters]);
-  const pagination = paginateRecords(rows, requestedPage);
-  const { page, pageCount } = pagination;
 
   function update(patch: Partial<RateFilters>) {
-    setExpanded(undefined);
-    setPage(1);
+    collapse();
     setSelection({ ...filters, ...patch });
-  }
-
-  function changePage(next: number) {
-    setExpanded(undefined);
-    setPage(next);
-    if (controls.current && controls.current.getBoundingClientRect().top < 0) {
-      controls.current.scrollIntoView({ block: "start", behavior: "instant" });
-    }
   }
 
   return <WorkspaceSection id="rates-title" title="达成率" className="rates-section" headingAction={
     <span className="rates-source">数据来源{rateSource.name}</span>
   }>
-    <div className="rates-controls" ref={controls}>
+    <div className="rates-controls">
       <div className="rates-filters">
         <select className="records-filter" aria-label="达成率难度" value={filters.difficulty}
           onChange={event => update({ difficulty: event.target.value as RateFilters["difficulty"] })}>
@@ -129,11 +117,11 @@ export default function RatesSection({ onOpenSong }: {
         {filters.ascending ? "升序" : "降序"}
       </button>
     </div>
-    <ol className="rates-list" aria-label="达成率排行" key={page}>
-      {pagination.rows.map(row => <RateItem key={row.key} row={row} metric={filters.metric}
-        expanded={row.key === expanded} onToggle={() => setExpanded(row.key === expanded ? undefined : row.key)} onOpenSong={onOpenSong} />)}
-    </ol>
+    <VirtualRecordRows active={active} rows={rows} selection={expanded}
+      list={{ className: "rates-list", label: "达成率排行", itemClassName: "rate-item", ordered: true }}>
+      {row => <RateItem row={row} metric={filters.metric}
+        expanded={row.key === expanded} onToggle={toggleRecord} onOpenSong={onOpenSong} />}
+    </VirtualRecordRows>
     {!rows.length && <p className="rates-empty">暂无符合条件的谱面</p>}
-    {pageCount > 1 && <RecordsPagination label="达成率分页" page={page} pageCount={pageCount} changePage={changePage} />}
   </WorkspaceSection>;
 }

@@ -17,7 +17,6 @@ import {
   getAvailableChartLevels,
   getChartLevel,
   getRecordsFilterOptions,
-  paginateRecords,
   reconcileRecordsChartFilters,
   type RecordsFilters,
   type RecordsRow,
@@ -27,12 +26,11 @@ import { SCORE_SOURCE_LABELS } from "../core/sources";
 import { getSongCharts } from "../core/songDetails";
 import { DIFFICULTIES, SCORE_SOURCES, type CatalogChart, type SingleRating } from "../types";
 import { ChartPreviewDialog } from "./ChartPreviewDialog";
-import { RecordsPagination } from "./RecordsPagination";
 import { ScoreBadges } from "./ScoreBadges";
 import { ScoreToleranceDialog } from "./ScoreToleranceDialog";
 import { ScoreToleranceTable } from "./ScoreToleranceTable";
 import type { RegionViewProps } from "./RegionSwitcher";
-import { VirtualRecordRows } from "./VirtualRecordRows";
+import { useRecordExpansion, VirtualRecordRows } from "./VirtualRecordRows";
 import { WorkspaceSection } from "./WorkspaceSection";
 import { CoverRevisionContext } from "./coverRevision";
 import "./RecordsSection.css";
@@ -109,9 +107,8 @@ export function RecordsSection({ active = true, region, scores, nicknameOverride
   const [chartIndex, setChartIndex] = useState<PreviewIndex>();
   const toleranceCharts = useMemo(() => catalog.filter(chart => TOLERANCE_DIFFICULTIES.includes(chart.difficulty)), [catalog]);
   const charts = showTolerance ? toleranceCharts : catalog;
-  const [selection, setSelection] = useState<string | null>(null);
-  const anchor = useRef<{ button: HTMLButtonElement; top: number } | null>(null);
   const details = useRef<HTMLDivElement>(null);
+  const { selection, toggleRecord, collapse } = useRecordExpansion(details);
   const recordedSources = useMemo(() => new Set(Object.values(scores).map(record => record.source)), [scores]);
   function availableSources(selected: RecordsFilters["source"] = "") {
     return SCORE_SOURCES.filter(source => region === "cn"
@@ -121,9 +118,7 @@ export function RecordsSection({ active = true, region, scores, nicknameOverride
   const [filters, setFilters] = useState<RecordsFilters>(initialView
     ? () => restoreRecordsFilters(charts, availableSources(), initialView.filters)
     : { ...EMPTY_RECORDS_FILTERS });
-  const [requestedPage, setRequestedPage] = useState(initialView?.page ?? 1);
   const results = useRef<HTMLDivElement>(null);
-  const pageDirection = useRef(0);
   const [filtersExpanded, setFiltersExpanded] = useState(initialView?.filtersExpanded === true);
   const options = useMemo(() => getRecordsFilterOptions(charts), [charts]);
   const sourceOptions = availableSources(filters.source);
@@ -136,30 +131,16 @@ export function RecordsSection({ active = true, region, scores, nicknameOverride
     () => buildRecordsRows(charts, scores, nicknameOverrides, filters, showTolerance ? "chart" : "score"),
     [charts, scores, nicknameOverrides, filters, showTolerance],
   );
-  const tolerancePage = showTolerance ? paginateRecords(rows, requestedPage) : null;
-  const page = tolerancePage?.page ?? 1;
-  const pageCount = tolerancePage?.pageCount ?? 1;
-  useImperativeHandle(viewRef, () => ({ panel: "records" as const, filters, page, filtersExpanded, showTolerance }),
-    [filters, page, filtersExpanded, showTolerance]);
+  useImperativeHandle(viewRef, () => ({ panel: "records" as const, filters, filtersExpanded, showTolerance }),
+    [filters, filtersExpanded, showTolerance]);
   const actions = region === "jp" ? scoreActions : undefined;
   const activeFilterCount = [filters.difficulty, filters.level, filters.constant, filters.genre, filters.version, filters.source]
     .filter(Boolean).length + Number(!filters.source && !filters.includeUnplayed);
 
   function toggleTolerance() {
     if (!showTolerance) setFilters(restoreRecordsFilters(toleranceCharts, sourceOptions, filters));
-    setSelection(null);
-    setRequestedPage(1);
+    collapse();
     setShowTolerance(!showTolerance);
-  }
-
-  function changePage(nextPage: number) {
-    pageDirection.current = Math.sign(nextPage - page);
-    setRequestedPage(nextPage);
-  }
-
-  function toggleRecord(key: string, button: HTMLButtonElement) {
-    anchor.current = { button, top: button.getBoundingClientRect().top };
-    setSelection(selection === key ? null : key);
   }
 
   useEffect(() => {
@@ -176,48 +157,17 @@ export function RecordsSection({ active = true, region, scores, nicknameOverride
     return () => { document.body.style.overflow = previousOverflow; };
   }, [preview]);
 
-  useLayoutEffect(() => {
-    // Keep the tapped row under the finger when details above it are closed.
-    const target = anchor.current;
-    anchor.current = null;
-    if (!target?.button.isConnected) return;
-    const delta = target.button.getBoundingClientRect().top - target.top;
-    if (delta) window.scrollBy({ top: delta, behavior: "instant" });
-    details.current?.scrollIntoView({ block: "nearest" });
-  }, [selection]);
-
-  useLayoutEffect(() => {
-    // Filtering and score updates can also change the page, without a navigation gesture.
-    const direction = pageDirection.current;
-    pageDirection.current = 0;
-    if (!direction) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // Move the scroll container so the table's horizontal scroll range stays constant.
-    const arrival = results.current?.animate?.([
-      { opacity: 0.55, transform: `translateX(${direction * 8}px)` },
-      { opacity: 1, transform: "none" },
-    ], { duration: 220, easing: "cubic-bezier(0.2, 0.75, 0.24, 1)", id: "records-page" });
-    return () => arrival?.cancel();
-  }, [page]);
-
-  useEffect(() => {
-    // Score or catalog updates can reduce the number of matching pages.
-    setRequestedPage(current => Math.min(current, pageCount));
-  }, [pageCount]);
-
   useEffect(() => {
     const invalidLevel = filters.level && !levelOptions.includes(filters.level);
     const invalidConstant = filters.constant && !constantOptions.includes(filters.constant);
     if (!invalidLevel && !invalidConstant) return;
     setFilters(current => reconcileRecordsChartFilters(charts, current));
-    setRequestedPage(1);
   }, [charts, levelOptions, constantOptions, filters.level, filters.constant]);
 
   function applyFilters(next: RecordsFilters) {
-    setSelection(null);
+    collapse();
     setFilters(next);
-    setRequestedPage(1);
-    if (!showTolerance && window.scrollY > 0 && results.current && results.current.getBoundingClientRect().top < 0) {
+    if (window.scrollY > 0 && results.current && results.current.getBoundingClientRect().top < 0) {
       results.current.scrollIntoView({ block: "start", behavior: "instant" });
     }
   }
@@ -339,12 +289,11 @@ export function RecordsSection({ active = true, region, scores, nicknameOverride
           button.focus({ preventScroll: true });
           toggleRecord(selection, button);
         }}>
-        {tolerancePage ? <ScoreToleranceTable rows={tolerancePage.rows} onOpen={setCalculator} />
+        {showTolerance ? <ScoreToleranceTable active={active} rows={rows} onOpen={setCalculator} />
           : mobile && rows.length > 0 ? renderList()
           : renderTable()}
       </div>
 
-      {tolerancePage && <RecordsPagination label="成绩分页" page={page} pageCount={pageCount} changePage={changePage} />}
       {calculator && <ScoreToleranceDialog title={calculator.title} chart={calculator}
         coverUrl={coverImageUrl(calculator.coverUrl, coverRevision)} onClose={() => setCalculator(undefined)} />}
       {chartIndex && preview && <ChartPreviewDialog title={preview.title} initial={preview} index={chartIndex}
@@ -354,10 +303,11 @@ export function RecordsSection({ active = true, region, scores, nicknameOverride
   );
 
   function renderList() {
-    return <VirtualRecordRows active={active} rows={rows} selection={selection}>
-      {({ chart, record }, index, key) => {
+    return <VirtualRecordRows active={active} rows={rows} selection={selection}
+      list={{ className: "record-list", label: "成绩列表", itemClassName: "record-list-item" }}>
+      {({ chart, record }, _, key) => {
         const expanded = selection === key;
-        return <li className="record-list-item" data-chart-key={key} aria-posinset={index + 1} aria-setsize={rows.length}>
+        return <>
           <div className="record-list-summary">
             <button type="button" className="cover-image record-list-cover" aria-haspopup="dialog"
               aria-label={`打开歌曲详情：${chart.title}`} onClick={() => onOpenSong(chart)}>
@@ -383,7 +333,7 @@ export function RecordsSection({ active = true, region, scores, nicknameOverride
               </>}
             </div>
           </div>}
-        </li>;
+        </>;
       }}
     </VirtualRecordRows>;
   }

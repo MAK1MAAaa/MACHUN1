@@ -107,20 +107,25 @@
   text-align-last: right;
   border: 0;
 }
+.op-list {
+  --record-row-height: 73px;
+  --record-skeleton: url("../assets/summary-skeleton.svg");
+}
 .op-row {
   display: grid;
   width: 100%;
+  height: var(--record-row-height);
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 14px;
   text-align: left;
-  padding: 12px 0;
+  padding: 0;
   color: var(--text);
   background: transparent;
   border: 0;
   border-bottom: 1px solid var(--line-soft);
 }
-.op-row:last-child { border: 0; }
+.op-list li:last-child .op-row { border: 0; }
 @media (hover: hover) {
   .op-row:hover { background: var(--surface-hover); }
   .op-rules-button:hover { color: var(--cyan-hover); }
@@ -205,7 +210,8 @@
   .op-segments button { font-size: 0.81rem; min-height: 44px; }
   .op-filters .records-filter { font-size: 1rem; }
   .op-summary > .op-summary-meta { font-size: 0.74rem; }
-  .op-row { gap: 7px; padding-block: 10px; }
+  .op-list { --record-row-height: 67px; }
+  .op-row { gap: 7px; }
   .op-row .cover-image { width: 42px; }
   .op-song strong, .op-contribution strong { font-size: 0.94rem; }
   .op-song > span, .op-contribution span { font-size: 0.7rem; gap: 4px; }

@@ -24,7 +24,7 @@ vi.mock("react", async (importOriginal) => {
 function renderRecords(records: SingleRating[] = [], region: WorkspaceRegion = "jp", showTolerance = false): string {
   return renderToStaticMarkup(createElement(RecordsSection, {
     region,
-    initialView: showTolerance ? { panel: "records", showTolerance, page: 1, filtersExpanded: false,
+    initialView: showTolerance ? { panel: "records", showTolerance, filtersExpanded: false,
       filters: { ...EMPTY_RECORDS_FILTERS, includeUnplayed: false } } : undefined,
     scores: Object.fromEntries(records.map((record) => [chartKey(record), record])),
     nicknameOverrides: {}, disabled: false, scoreActions: { edit: vi.fn(), remove: vi.fn() }, onOpenSong: vi.fn(),
@@ -38,10 +38,6 @@ function headers(html: string): string[] {
 function selectOptions(html: string, label: string): string[] {
   const options = html.match(new RegExp(`<select\\b[^>]*aria-label="${label}"[^>]*>([\\s\\S]*?)<\\/select>`))?.[1] ?? "";
   return [...options.matchAll(/<option\b[^>]*value="([^"]*)"/g)].map(match => match[1]);
-}
-
-function paginationButton(html: string, label: string): string {
-  return html.match(new RegExp(`<button\\b[^>]*aria-label="${label}"[^>]*>[\\s\\S]*?<\\/button>`))?.[0] ?? "";
 }
 
 describe("records section", () => {
@@ -92,30 +88,19 @@ describe("records section", () => {
     expect(html).not.toContain('class="record-spacer"');
   });
 
-  it("retains accessible page navigation and the page selector in the tolerance table", () => {
+  it("opens the tolerance table with a first batch and accessible positions in the complete result", () => {
     const records: SingleRating[] = catalog.filter(chart => TOLERANCE_DIFFICULTIES.includes(chart.difficulty)).slice(0, 12).map((chart) => ({
       id: chart.id, title: chart.title, difficulty: chart.difficulty, constant: chart.constant,
       score: 1_000_000, rating: 14.5, source: "manual", updatedAt: "2026-10-04T00:00:00Z",
     }));
     const html = renderRecords(records, "jp", true);
-    const navigation = html.match(/<nav\b[^>]*aria-label="成绩分页"[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? "";
-    const status = navigation.match(/<span\b[^>]*class="[^"]*records-page-status[^"]*"[^>]*>[\s\S]*?<\/span>/)?.[0] ?? "";
-    expect(status).toContain("records-sr-only");
-    expect(status).toContain('aria-live="polite"');
-    expect(status).toContain("第 1 / 2 页");
-    for (const label of ["首页", "上一页", "下一页", "末页"]) {
-      const button = paginationButton(navigation, label);
-      expect(button).toContain(`title="${label}"`);
-      expect(button).toMatch(/<svg\b[^>]*aria-hidden="true"/);
-      expect(button.replace(/<[^>]*>/g, "")).toBe("");
-      if (label === "首页" || label === "上一页") expect(button).toContain('disabled=""');
-      else expect(button).not.toContain('disabled=""');
-    }
-    const selector = navigation.match(/<select\b[^>]*aria-label="跳转页码"[^>]*>[\s\S]*?<\/select>/)?.[0] ?? "";
-    expect(selector).toContain('<option value="1" selected="">1</option>');
-    expect(selector).toContain('<option value="2">2</option>');
-    const visiblePageText = navigation.replace(status, "").replace(selector, "").replace(/<[^>]*>/g, "");
-    expect(visiblePageText).toMatch(/\/\s*2/);
+    expect(html).not.toContain('aria-label="成绩分页"');
+    expect(html).toContain("共 12 张");
+    expect(html.match(/class="tolerance-row"/g)).toHaveLength(10);
+    expect(html).toContain('aria-posinset="1"');
+    expect(html).toContain('aria-setsize="12"');
+    expect(html).toContain('class="record-spacer"');
+    expect(html).toContain('loading="lazy"');
   });
 
   it("pairs difficulty with the constant on cards and preserves the separate desktop columns", () => {

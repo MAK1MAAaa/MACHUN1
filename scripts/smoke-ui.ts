@@ -380,25 +380,15 @@ async function verifyWorkspaceMotion(page: Page) {
   await verifyVirtualRecords(page);
   const tolerance = page.getByRole('button', { name: '容错表', exact: true });
   await tolerance.click();
-  const changePage = (name: string) => page.getByRole('button', { name, exact: true }).evaluate(async button => {
-    const results = document.querySelector('.records-browser .records-tolerance-results')!;
-    (button as HTMLButtonElement).click();
-    await Promise.resolve();
-    return results.getAnimations().length;
-  });
-  const pageNumber = page.getByRole('combobox', { name: '跳转页码' });
-  assert.equal(await changePage('下一页'), 1);
-  assert.equal(await pageNumber.inputValue(), '2');
+  await verifyCalculationList(page, page.locator('#workspace-panel-records'), 'tolerance');
   try {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    assert.equal(await changePage('首页'), 0);
-    assert.equal(await pageNumber.inputValue(), '1');
     await tolerance.click();
     await unplayed.click();
     assert.equal(await page.locator('.records-catalog-table tbody tr[data-chart-key]').count(), 1, 'only the migrated score remains');
     await page.getByRole('button', { name: '清除筛选', exact: true }).click();
     assert.equal(await unplayed.getAttribute('aria-pressed'), 'true');
-    assert.equal(await pageNumber.count(), 0);
+    assert.equal(await page.getByRole('combobox', { name: '跳转页码' }).count(), 0);
     assert.equal(await page.locator('.records-catalog-table').getAttribute('aria-rowcount'), String(catalog.charts.length + 1));
     await selectWorkspacePanel(page, 'b30');
     assert.equal(await main.evaluate(element => element.getAnimations({ subtree: true }).length), 0,
@@ -1681,6 +1671,11 @@ async function verifyOverpower(page: Page) {
   assert(Math.abs(left.width - right.width) < 1 && left.height === right.height, 'OP filters have equal dimensions');
   assert(Math.abs(searchBox.width - (right.x + right.width - left.x)) < 1, 'OP search spans both columns');
   const rows = panel.locator('button.op-row');
+  await verifyCalculationList(page, panel, 'op');
+  const sort = panel.getByLabel('OP 降序排序');
+  await sort.selectOption('remaining');
+  assert.match(await rows.first().locator('.op-contribution strong').innerText(), /^\+/);
+  await sort.selectOption('value');
   await search.fill(newSong.title);
   const row = rows.filter({ hasText: newSong.title });
   await version.selectOption('VERSE');
@@ -1792,6 +1787,28 @@ async function verifyAchievementRates(page: Page) {
   await constant.selectOption('');
   const target = panel.getByRole('button', { name: 'SSS+', exact: true });
   await target.click();
+  await level.selectOption('');
+  const total = jpCatalog.charts.filter(item => ['EXP', 'MAS', 'ULT'].includes(item.difficulty)).length;
+  await verifyVirtualRows(page, panel, '.rates-list > li[data-chart-key]', total, {
+    async middle(item) {
+      await item.locator('.rate-cover').click();
+      await page.getByRole('button', { name: '关闭歌曲详情', exact: true }).click();
+      const row = item.locator('.rate-row');
+      const top = await item.evaluate(element => element.getBoundingClientRect().top);
+      await row.click();
+      assert.equal(await row.getAttribute('aria-expanded'), 'true');
+      assert.equal(await item.locator('.rate-details:visible dd, .rate-players:visible').count(), 4);
+      assert(Math.abs(await item.evaluate(element => element.getBoundingClientRect().top) - top) < 1,
+        'expanding the achievement breakdown keeps the selected row in place');
+      await row.click();
+      assert.equal(await row.getAttribute('aria-expanded'), 'false');
+    },
+  });
+  const firstKey = await panel.locator('.rate-item').first().getAttribute('data-chart-key');
+  await panel.getByRole('button', { name: '降序', exact: true }).click();
+  assert.notEqual(await panel.locator('.rate-item').first().getAttribute('data-chart-key'), firstKey);
+  await panel.getByRole('button', { name: '升序', exact: true }).click();
+  await level.selectOption('14');
   const first = panel.locator('.rate-row').first();
   await first.click();
   assert.equal(await first.getAttribute('aria-expanded'), 'true');
@@ -2595,23 +2612,21 @@ async function verifyTitleProgress(page: Page) {
   await assertBundledTitleImage(titles.getByRole('img', { name: 'Tribute of ORIGIN PLUS', exact: true }), 8758);
 }
 
-async function verifyVirtualRecords(page: Page) {
-  const panel = page.locator('#workspace-panel-records');
-  const viewport = page.viewportSize()!;
-  const mobile = viewport.width <= 900;
-  if (mobile) await panel.getByLabel('难度', { exact: true }).selectOption('MAS');
-  const total = mobile ? catalog.charts.filter(item => item.difficulty === 'MAS').length : catalog.charts.length;
-  const selector = mobile ? '.record-list-item' : '.records-catalog-table tbody tr[data-chart-key]';
-  const position = mobile ? 'aria-posinset' : 'aria-rowindex';
+async function verifyVirtualRows(page: Page, panel: Locator, selector: string, total: number, options: {
+  table?: boolean;
+  middle: (item: Locator, key: string) => Promise<void>;
+  last?: (item: Locator) => Promise<void>;
+}) {
+  const position = options.table ? 'aria-rowindex' : 'aria-posinset';
   const items = panel.locator(selector);
-  const row = (n: number) => panel.locator(`${selector}[${position}="${mobile ? n : n + 1}"]`);
+  const row = (n: number) => panel.locator(`${selector}[${position}="${options.table ? n + 1 : n}"]`);
   const first = row(1);
   const last = row(total);
   const firstKey = await first.getAttribute('data-chart-key');
   assert(firstKey);
-  if (mobile) assert.equal(await first.getAttribute('aria-setsize'), String(total));
+  if (!options.table) assert.equal(await first.getAttribute('aria-setsize'), String(total));
   else assert.equal(await panel.locator('.records-catalog-table').getAttribute('aria-rowcount'), String(total + 1));
-  assert.equal(await panel.getByRole('navigation', { name: '成绩分页' }).count(), 0);
+  assert.equal(await panel.getByRole('navigation', { name: /分页/ }).count(), 0);
 
   async function checkWindow() {
     const keys = await items.evaluateAll(rows => rows.map(item => item.getAttribute('data-chart-key')));
@@ -2643,8 +2658,9 @@ async function verifyVirtualRecords(page: Page) {
     observer.disconnect();
     return { skeleton, batches, stable: height === document.documentElement.scrollHeight };
   }, selector);
-  assert(jump.skeleton && jump.stable, 'unmounted records have an equal-height skeleton during a jump');
-  assert(jump.batches.length && jump.batches.every(size => size <= 10), 'fill the destination in small batches');
+  assert(jump.skeleton && jump.stable, `expected equal-height skeletons for ${selector} during a jump`);
+  assert(jump.batches.length && jump.batches.every(size => size <= 10),
+    `expected batches of at most 10 rows in ${selector}, got ${jump.batches.join(', ')}`);
   await first.waitFor({ state: 'detached' });
   await checkWindow();
   const middleKey = await items.evaluateAll((rows, { position, total }) => rows.find(item => {
@@ -2655,27 +2671,9 @@ async function verifyVirtualRecords(page: Page) {
   assert(middleKey, 'scrolling halfway brings records near the middle into view');
   const middle = panel.locator(`${selector}[data-chart-key="${middleKey}"]`);
   const top = await middle.evaluate(item => item.getBoundingClientRect().top);
-  await middle.locator(mobile ? '.record-list-cover' : '.record-cover').click();
-  await page.getByRole('button', { name: '关闭歌曲详情', exact: true }).click();
+  await options.middle(middle, middleKey);
   assert(Math.abs(await middle.evaluate(item => item.getBoundingClientRect().top) - top) < 2,
-    'closing song details returns to the same record');
-  if (mobile) {
-    const toggle = middle.locator('.record-list-toggle');
-    await toggle.click();
-    await middle.locator('.record-list-details').waitFor();
-    await toggle.click();
-    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
-    assert(Math.abs(await middle.evaluate(item => item.getBoundingClientRect().top) - top) < 2);
-    for (const size of [{ width: viewport.height, height: viewport.width }, { width: 1440, height: 900 }, viewport]) {
-      await page.setViewportSize(size);
-      const layout = size.width > 900 ? '.records-catalog-table tr' : '.record-list-item';
-      const current = panel.locator(`${layout}[data-chart-key="${middleKey}"]`);
-      await current.waitFor();
-      const box = await current.boundingBox();
-      assert(box && box.y + box.height > 0 && box.y < size.height,
-        'switching between portrait, landscape and desktop keeps the same chart in view deep in the list');
-    }
-  }
+    `returning from details preserves the row position in ${selector}`);
 
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
   await last.waitFor();
@@ -2683,18 +2681,84 @@ async function verifyVirtualRecords(page: Page) {
   assert(await last.evaluate(item => {
     const box = item.getBoundingClientRect();
     return box.top >= 0 && box.bottom <= innerHeight + 1;
-  }), 'the last record is reachable by scrolling the document');
-  if (mobile) {
-    await last.locator('.record-list-toggle').click();
-    const detail = await last.locator('.record-list-details').boundingBox();
-    const anchor = await last.locator('.record-list-toggle').boundingBox();
-    assert(detail && anchor && detail.y >= anchor.y + anchor.height - 1, 'the last row expands inline below its summary');
-  }
+  }), `the last row of ${selector} is reachable by scrolling the document`);
+  await options.last?.(last);
   const scrollHeight = await page.evaluate(() => document.documentElement.scrollHeight);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   assert.equal(await first.getAttribute('data-chart-key'), firstKey);
   assert.equal(await page.evaluate(() => document.documentElement.scrollHeight), scrollHeight,
     'moving the window preserves the list height, including any expanded row');
+  if (!options.last) assert.equal(await last.count(), 0);
+  return { items, first, last };
+}
+
+async function verifyCalculationList(page: Page, panel: Locator, kind: 'tolerance' | 'op') {
+  const viewport = page.viewportSize()!;
+  const tolerance = kind === 'tolerance';
+  const selector = tolerance ? '.tolerance-table li[data-chart-key]' : '.op-list > li[data-chart-key]';
+  const total = tolerance
+    ? catalog.charts.filter(item => ['EXP', 'MAS', 'ULT'].includes(item.difficulty)).length
+    : new Set(catalog.charts.filter(item => (item.constant ?? 0) > 0).map(item => item.id)).size;
+  try {
+    for (const size of [viewport, { width: 390, height: 844 }]) {
+      if (size !== viewport) {
+        await page.setViewportSize(size);
+        // Let the list remeasure responsive rows before comparing the document height.
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      }
+      await verifyVirtualRows(page, panel, selector, total, {
+        async middle(item) {
+          await item.locator(tolerance ? '.tolerance-row' : '.op-row').click();
+          const close = tolerance ? '关闭容错计算' : '关闭 OP 试算';
+          await page.getByRole('button', { name: close, exact: true }).click();
+        },
+      });
+    }
+  } finally {
+    await page.setViewportSize(viewport);
+  }
+}
+
+async function verifyVirtualRecords(page: Page) {
+  const panel = page.locator('#workspace-panel-records');
+  const viewport = page.viewportSize()!;
+  const mobile = viewport.width <= 900;
+  if (mobile) await panel.getByLabel('难度', { exact: true }).selectOption('MAS');
+  const total = mobile ? catalog.charts.filter(item => item.difficulty === 'MAS').length : catalog.charts.length;
+  const selector = mobile ? '.record-list-item' : '.records-catalog-table tbody tr[data-chart-key]';
+  const { items, first, last } = await verifyVirtualRows(page, panel, selector, total, {
+    table: !mobile,
+    async middle(middle, middleKey) {
+      const top = await middle.evaluate(item => item.getBoundingClientRect().top);
+      await middle.locator(mobile ? '.record-list-cover' : '.record-cover').click();
+      await page.getByRole('button', { name: '关闭歌曲详情', exact: true }).click();
+      assert(Math.abs(await middle.evaluate(item => item.getBoundingClientRect().top) - top) < 2,
+        'closing song details returns to the same record');
+      if (mobile) {
+        const toggle = middle.locator('.record-list-toggle');
+        await toggle.click();
+        await middle.locator('.record-list-details').waitFor();
+        await toggle.click();
+        assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+        assert(Math.abs(await middle.evaluate(item => item.getBoundingClientRect().top) - top) < 2);
+        for (const size of [{ width: viewport.height, height: viewport.width }, { width: 1440, height: 900 }, viewport]) {
+          await page.setViewportSize(size);
+          const layout = size.width > 900 ? '.records-catalog-table tr' : '.record-list-item';
+          const current = panel.locator(`${layout}[data-chart-key="${middleKey}"]`);
+          await current.waitFor();
+          const box = await current.boundingBox();
+          assert(box && box.y + box.height > 0 && box.y < size.height,
+            'switching between portrait, landscape and desktop keeps the same chart in view deep in the list');
+        }
+      }
+    },
+    last: mobile ? async last => {
+      await last.locator('.record-list-toggle').click();
+      const detail = await last.locator('.record-list-details').boundingBox();
+      const anchor = await last.locator('.record-list-toggle').boundingBox();
+      assert(detail && anchor && detail.y >= anchor.y + anchor.height - 1, 'the last row expands inline below its summary');
+    } : undefined,
+  });
   if (mobile) {
     await first.locator('.record-list-toggle').click();
     await first.locator('.record-list-details').waitFor();
@@ -2703,7 +2767,7 @@ async function verifyVirtualRecords(page: Page) {
     assert((await items.count()) > 0 && (await items.count()) < 10);
     assert.equal(await items.locator('.record-list-details').count(), 0);
     await panel.getByRole('button', { name: '清除筛选', exact: true }).click();
-  } else assert.equal(await last.count(), 0);
+  }
 }
 
 async function verifyChartPreview(page: Page) {
@@ -3460,8 +3524,9 @@ try {
   console.log('PASS: the wordmark and header accent align with the region and date row; navigation works on desktop and mobile');
   console.log('PASS: the catalog stamp shows only the region switcher and the current region’s catalog date side by side');
   console.log('PASS: desktop and bottom mobile navigation switch one panel at a time, preserve filters and generated results, and keep downloads and syncing in Settings');
+  console.log('PASS: desktop and mobile tolerance, OP and achievement rates virtualize long lists and preserve interactions');
   console.log('PASS: desktop and mobile records virtualize scrolling, lazy-load covers and preserve detail positions');
-  console.log('PASS: panel transitions follow the latest selection and respect reduced motion, including tolerance table pagination');
+  console.log('PASS: panel transitions follow the latest selection and respect reduced motion');
   console.log('PASS: desktop records filters and actions share equal grid columns at 1024px, 1180px, 1440px and 1536px');
   console.log('PASS: expanded records filters align their bottom actions with both columns at 390px and 859px');
   console.log('PASS: the desktop records table uses equal metadata columns and a compact score column, shrinks the song column first, and scrolls to its right edge');
