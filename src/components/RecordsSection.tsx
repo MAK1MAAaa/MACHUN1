@@ -32,11 +32,11 @@ import { ScoreBadges } from "./ScoreBadges";
 import { ScoreToleranceDialog } from "./ScoreToleranceDialog";
 import { ScoreToleranceTable } from "./ScoreToleranceTable";
 import type { RegionViewProps } from "./RegionSwitcher";
+import { VirtualRecordRows } from "./VirtualRecordRows";
 import { WorkspaceSection } from "./WorkspaceSection";
 import { CoverRevisionContext } from "./coverRevision";
 import "./RecordsSection.css";
 
-const MOBILE_PAGE_SIZE = 20;
 const mobileLayout = typeof window !== "undefined" ? window.matchMedia("(max-width: 900px)") : null;
 
 function watchMobileLayout(update: () => void) {
@@ -88,6 +88,7 @@ function RecordSummary({ chart, record }: RecordsRow) {
 }
 
 export interface RecordsSectionProps extends RegionViewProps<"records"> {
+  active?: boolean;
   region: WorkspaceRegion;
   scores: Record<string, SingleRating>;
   nicknameOverrides: Record<string, string[]>;
@@ -99,7 +100,7 @@ export interface RecordsSectionProps extends RegionViewProps<"records"> {
   disabled: boolean;
 }
 
-export function RecordsSection({ region, scores, nicknameOverrides, scoreActions, onOpenSong, disabled, initialView, viewRef }: RecordsSectionProps) {
+export function RecordsSection({ active = true, region, scores, nicknameOverrides, scoreActions, onOpenSong, disabled, initialView, viewRef }: RecordsSectionProps) {
   const mobile = useSyncExternalStore(watchMobileLayout, () => mobileLayout?.matches ?? false, () => false);
   const coverRevision = useContext(CoverRevisionContext);
   const [showTolerance, setShowTolerance] = useState(() => initialView?.showTolerance === true);
@@ -135,9 +136,11 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
     () => buildRecordsRows(charts, scores, nicknameOverrides, filters, showTolerance ? "chart" : "score"),
     [charts, scores, nicknameOverrides, filters, showTolerance],
   );
-  const pagination = paginateRecords(rows, requestedPage, mobile && !showTolerance ? MOBILE_PAGE_SIZE : undefined);
-  useImperativeHandle(viewRef, () => ({ panel: "records" as const, filters, page: pagination.page, filtersExpanded, showTolerance }),
-    [filters, pagination.page, filtersExpanded, showTolerance]);
+  const tolerancePage = showTolerance ? paginateRecords(rows, requestedPage) : null;
+  const page = tolerancePage?.page ?? 1;
+  const pageCount = tolerancePage?.pageCount ?? 1;
+  useImperativeHandle(viewRef, () => ({ panel: "records" as const, filters, page, filtersExpanded, showTolerance }),
+    [filters, page, filtersExpanded, showTolerance]);
   const actions = region === "jp" ? scoreActions : undefined;
   const activeFilterCount = [filters.difficulty, filters.level, filters.constant, filters.genre, filters.version, filters.source]
     .filter(Boolean).length + Number(!filters.source && !filters.includeUnplayed);
@@ -149,10 +152,9 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
     setShowTolerance(!showTolerance);
   }
 
-  function changePage(page: number) {
-    pageDirection.current = Math.sign(page - pagination.page);
-    setSelection(null);
-    setRequestedPage(page);
+  function changePage(nextPage: number) {
+    pageDirection.current = Math.sign(nextPage - page);
+    setRequestedPage(nextPage);
   }
 
   function toggleRecord(key: string, button: HTMLButtonElement) {
@@ -178,7 +180,7 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
     // Keep the tapped row under the finger when details above it are closed.
     const target = anchor.current;
     anchor.current = null;
-    if (!target) return;
+    if (!target?.button.isConnected) return;
     const delta = target.button.getBoundingClientRect().top - target.top;
     if (delta) window.scrollBy({ top: delta, behavior: "instant" });
     details.current?.scrollIntoView({ block: "nearest" });
@@ -189,9 +191,6 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
     const direction = pageDirection.current;
     pageDirection.current = 0;
     if (!direction) return;
-    if (mobile && !showTolerance && results.current && results.current.getBoundingClientRect().top < 0) {
-      results.current.scrollIntoView({ block: "start", behavior: "instant" });
-    }
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     // Move the scroll container so the table's horizontal scroll range stays constant.
     const arrival = results.current?.animate?.([
@@ -199,12 +198,12 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
       { opacity: 1, transform: "none" },
     ], { duration: 220, easing: "cubic-bezier(0.2, 0.75, 0.24, 1)", id: "records-page" });
     return () => arrival?.cancel();
-  }, [pagination.page]);
+  }, [page]);
 
   useEffect(() => {
     // Score or catalog updates can reduce the number of matching pages.
-    setRequestedPage((page) => Math.min(page, pagination.pageCount));
-  }, [pagination.pageCount]);
+    setRequestedPage(current => Math.min(current, pageCount));
+  }, [pageCount]);
 
   useEffect(() => {
     const invalidLevel = filters.level && !levelOptions.includes(filters.level);
@@ -214,10 +213,17 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
     setRequestedPage(1);
   }, [charts, levelOptions, constantOptions, filters.level, filters.constant]);
 
-  function changeFilter<Key extends keyof RecordsFilters>(key: Key, value: RecordsFilters[Key]) {
+  function applyFilters(next: RecordsFilters) {
     setSelection(null);
-    setFilters(current => reconcileRecordsChartFilters(charts, { ...current, [key]: value }));
+    setFilters(next);
     setRequestedPage(1);
+    if (!showTolerance && window.scrollY > 0 && results.current && results.current.getBoundingClientRect().top < 0) {
+      results.current.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+  }
+
+  function changeFilter<Key extends keyof RecordsFilters>(key: Key, value: RecordsFilters[Key]) {
+    applyFilters(reconcileRecordsChartFilters(charts, { ...filters, [key]: value }));
   }
 
   function sortDirection(field: RecordsSortField): "ascending" | "descending" | undefined {
@@ -312,18 +318,20 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
               title={filters.source ? "选择全部来源后可显示未游玩谱面" : undefined}
               onClick={() => changeFilter("includeUnplayed", !filters.includeUnplayed)}
             >显示未游玩谱面</button>
-            <button type="button" className="records-reset" onClick={() => { setSelection(null); setFilters({ ...EMPTY_RECORDS_FILTERS }); setRequestedPage(1); }}>清除筛选</button>
+            <button type="button" className="records-reset" onClick={() => applyFilters({ ...EMPTY_RECORDS_FILTERS })}>清除筛选</button>
           </div>
         </div>
       </div>
       {showTolerance ? <div className="records-tolerance-summary">
-        <span>共 {formatScore(pagination.total)} 张</span>
+        <span>共 {formatScore(rows.length)} 张</span>
         <span>AJ 参考分 <strong>{formatScore(AJ_LOW)}–{formatScore(AJ_HIGH)}</strong></span>
       </div> : <div className="records-mobile-sort" role="group" aria-label="成绩排序" data-sort={filters.sort}>
         {renderSortButton("score", "分数")}
         {renderSortButton("rating", "Rating")}
       </div>}
+      {/* Keep the page tall while React swaps the table and list, or WebKit resets scrollY. */}
       <div className={showTolerance ? "records-tolerance-results" : "record-table-wrap"} ref={results}
+        style={showTolerance || !rows.length ? undefined : { minHeight: `calc(var(--record-row-height) * ${rows.length})` }}
         onKeyDown={event => {
           if (event.key !== "Escape" || !selection) return;
           const button = event.currentTarget.querySelector<HTMLButtonElement>('button[aria-expanded="true"]');
@@ -331,12 +339,12 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
           button.focus({ preventScroll: true });
           toggleRecord(selection, button);
         }}>
-        {showTolerance ? <ScoreToleranceTable rows={pagination.rows} onOpen={setCalculator} />
-          : mobile && pagination.rows.length > 0 ? renderList()
-          : renderTable(pagination.rows)}
+        {tolerancePage ? <ScoreToleranceTable rows={tolerancePage.rows} onOpen={setCalculator} />
+          : mobile && rows.length > 0 ? renderList()
+          : renderTable()}
       </div>
 
-      <RecordsPagination label="成绩分页" page={pagination.page} pageCount={pagination.pageCount} changePage={changePage} />
+      {tolerancePage && <RecordsPagination label="成绩分页" page={page} pageCount={pageCount} changePage={changePage} />}
       {calculator && <ScoreToleranceDialog title={calculator.title} chart={calculator}
         coverUrl={coverImageUrl(calculator.coverUrl, coverRevision)} onClose={() => setCalculator(undefined)} />}
       {chartIndex && preview && <ChartPreviewDialog title={preview.title} initial={preview} index={chartIndex}
@@ -346,11 +354,10 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
   );
 
   function renderList() {
-    return <ul className="record-list" aria-label="成绩列表">
-      {pagination.rows.map(({ chart, record }) => {
-        const key = chartKey(chart);
+    return <VirtualRecordRows active={active} rows={rows} selection={selection}>
+      {({ chart, record }, index, key) => {
         const expanded = selection === key;
-        return <li className="record-list-item" key={key} data-chart-key={key}>
+        return <li className="record-list-item" data-chart-key={key} aria-posinset={index + 1} aria-setsize={rows.length}>
           <div className="record-list-summary">
             <button type="button" className="cover-image record-list-cover" aria-haspopup="dialog"
               aria-label={`打开歌曲详情：${chart.title}`} onClick={() => onOpenSong(chart)}>
@@ -377,13 +384,13 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
             </div>
           </div>}
         </li>;
-      })}
-    </ul>;
+      }}
+    </VirtualRecordRows>;
   }
 
-  function renderTable(tableRows: RecordsRow[]) {
+  function renderTable() {
     return (
-      <table className="record-table records-catalog-table" data-actions={Boolean(actions)}>
+      <table className="record-table records-catalog-table" data-actions={Boolean(actions)} aria-rowcount={rows.length + 1}>
         <caption className="records-sr-only">按曲库条件筛选的谱面</caption>
         <colgroup>
           <col className="records-col-song" />
@@ -411,9 +418,11 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
             {actions && <th scope="col">操作</th>}
           </tr>
         </thead>
-        <tbody>
-          {tableRows.map(({ chart, record }) => (
-            <tr key={chartKey(chart)}>
+        {rows.length === 0
+          ? <tbody><tr><td colSpan={actions ? 10 : 9} className="table-empty">暂无匹配谱面</td></tr></tbody>
+          : <VirtualRecordRows active={active} rows={rows} columns={actions ? 10 : 9}>
+          {({ chart, record }, index, key) => (
+            <tr data-chart-key={key} aria-rowindex={index + 2}>
               <td className="records-song-cell">
                 <div className="record-song-cell">
                   <button type="button" className="cover-image record-cover" aria-haspopup="dialog"
@@ -462,9 +471,8 @@ export function RecordsSection({ region, scores, nicknameOverrides, scoreActions
                 </div>
               </td>}
             </tr>
-          ))}
-          {tableRows.length === 0 && <tr><td colSpan={actions ? 10 : 9} className="table-empty">暂无匹配谱面</td></tr>}
-        </tbody>
+          )}
+        </VirtualRecordRows>}
       </table>
     );
   }

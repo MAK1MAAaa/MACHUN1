@@ -308,6 +308,7 @@ function App({ initial, initialNotice }: AppProps) {
 
           <div id={workspacePanelId("records")} hidden={activePanel !== "records"}>
             <RecordsSection
+              active={activePanel === "records"}
               initialView={initialRegionView?.panel === "records" ? initialRegionView : undefined}
               viewRef={activePanel === "records" ? viewRef : undefined}
               region={workspaceRegion}

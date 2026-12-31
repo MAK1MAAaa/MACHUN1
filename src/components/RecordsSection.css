@@ -118,6 +118,9 @@
 .records-unplayed-toggle:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .records-browser .record-table-wrap {
+  /* A consistent collapsed height keeps the same chart in view across breakpoints. */
+  --record-row-height: 67px;
+  overflow-anchor: none;
   min-width: 0;
   width: 100%;
   max-width: 100%;
@@ -170,6 +173,18 @@
 .records-browser .record-table td {
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
+}
+.records-catalog-table tbody tr[data-chart-key] { height: var(--record-row-height); }
+.records-browser .record-table .record-spacer td { padding: 0; border: 0; }
+/* Tile one static skeleton over each gap, even during a long scrollbar jump. */
+.records-catalog-table .record-spacer td,
+.record-list > .record-spacer {
+  background: url("../assets/record-skeleton.svg") left top / 100% var(--record-row-height) repeat-y;
+  pointer-events: none;
+}
+.records-browser :is(.record-cover, .record-list-cover) img {
+  background: #e8edf6;
+  transition: none;
 }
 .records-browser .records-score-value {
   font-family: var(--font-numeric);
@@ -545,13 +560,13 @@
   padding: 0;
   margin: 0;
   list-style: none;
-  overflow-anchor: none;
   border-top: 1px solid var(--line);
 }
 .record-list-item { border-bottom: 1px solid var(--line); }
 .record-list-summary {
   display: flex;
   align-items: center;
+  min-height: calc(var(--record-row-height) - 1px);
   gap: 10px;
   padding-block: 9px;
 }
