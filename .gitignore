@@ -6,6 +6,12 @@ coverage/
 *.tsbuildinfo
 .cache/
 .vite/
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+*.jks
+*.keystore
 
 # Local-only chart sources. Packed charts and audit reports live under .cache/.
 /filtered_music/
@@ -39,6 +45,7 @@ test-results/
 blob-report/
 
 # OS and editor files
+/.better-tree.json
 .DS_Store
 .AppleDouble
 ._*

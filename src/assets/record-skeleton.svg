@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="67" fill="#e8edf6">
+  <style>
+    .desktop { display: none }
+    @media (min-width: 900px) {
+      .desktop { display: inline }
+      .mobile { display: none }
+    }
+  </style>
+  <g class="mobile">
+    <rect y="11" width="44" height="44" rx="7"/>
+    <rect x="52" y="15" width="36%" height="14" rx="4"/>
+    <rect x="52" y="39" width="29%" height="11" rx="4"/>
+    <rect x="100%" y="15" width="64" height="14" rx="4" transform="translate(-64)"/>
+    <rect x="100%" y="38" width="102" height="14" rx="4" transform="translate(-102)"/>
+  </g>
+  <g class="desktop">
+    <rect x="10" y="13" width="40" height="40" rx="8"/>
+    <rect x="60" y="17" width="148" height="13" rx="4"/>
+    <rect x="60" y="39" width="60" height="10" rx="4"/>
+    <rect x="25%" y="24" width="40" height="19" rx="9"/>
+    <rect x="33%" y="27" width="30" height="13" rx="4"/>
+    <rect x="41%" y="27" width="30" height="13" rx="4"/>
+    <rect x="49%" y="27" width="64" height="13" rx="4"/>
+    <rect x="57%" y="27" width="62" height="13" rx="4"/>
+    <rect x="65%" y="24" width="48" height="19" rx="9"/>
+    <rect x="73%" y="16" width="72" height="13" rx="4"/>
+    <rect x="73%" y="36" width="102" height="16" rx="4"/>
+    <rect x="83%" y="26" width="60" height="15" rx="4"/>
+    <rect x="100%" y="19" width="104" height="28" rx="6" transform="translate(-120)"/>
+  </g>
+  <rect y="66" width="100%" height="1"/>
+</svg>

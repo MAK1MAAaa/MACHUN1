@@ -113,6 +113,135 @@
   font-weight: 600;
 }
 
+.constant-table-stats {
+  --stat-inset: clamp(12px, 1.5vw, 20px);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-hover);
+}
+.constant-stat {
+  position: relative;
+  min-width: 0;
+}
+.constant-stat + .constant-stat::before {
+  content: "";
+  position: absolute;
+  inset: 10px auto 10px 0;
+  width: 1px;
+  background: var(--line);
+  pointer-events: none;
+}
+.constant-stat-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 46px;
+  padding: 0 var(--stat-inset);
+  border: 0;
+  border-radius: var(--radius-md);
+  color: var(--text);
+  background: transparent;
+  font-size: 0.85rem;
+  font-weight: 750;
+}
+.constant-stat-heading:active { scale: 1; }
+.constant-stat-heading[aria-expanded="true"] { color: var(--cyan-hover); }
+.constant-stat-heading[aria-pressed="true"] { background: var(--cyan-soft); }
+.constant-stat-bar {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  height: 14px;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.constant-stat-bar > span {
+  position: relative;
+  flex-basis: 0;
+  border-radius: 3px;
+}
+.constant-stat-bar > span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid;
+  border-color: inherit;
+  border-radius: inherit;
+}
+.constant-stat-counts {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 0;
+  display: flex;
+  gap: 5px;
+  padding: 12px var(--stat-inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-hover);
+  font-family: var(--font-numeric);
+  text-align: center;
+}
+.constant-table-stats[data-side="above"] .constant-stat-counts { bottom: calc(100% + 8px); }
+.constant-table-stats[data-side="below"] .constant-stat-counts { top: calc(100% + 8px); }
+/* Bridge the gap so the pointer can reach the floating counts. */
+.constant-stat-counts::before,
+.constant-stat-counts::after {
+  content: "";
+  position: absolute;
+  height: 10px;
+}
+.constant-stat-counts::before { inset-inline: 0; }
+.constant-table-stats[data-side="above"] .constant-stat-counts::before { top: 100%; }
+.constant-table-stats[data-side="below"] .constant-stat-counts::before { bottom: 100%; }
+.constant-stat-counts::after {
+  left: calc(50% - 5px);
+  width: 10px;
+  background: inherit;
+  border-left: inherit;
+  border-top: inherit;
+}
+.constant-table-stats[data-side="below"] .constant-stat-counts::after { top: -6px; transform: rotate(45deg); }
+.constant-table-stats[data-side="above"] .constant-stat-counts::after { bottom: -6px; transform: rotate(225deg); }
+.constant-stat-counts > span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.constant-stat-label {
+  width: 100%;
+  max-width: 73px;
+  border: 1px solid;
+  border-radius: 5px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.constant-stat-counts strong { font-size: 0.94rem; line-height: 1.2; }
+@media (max-width: 760px) {
+  .constant-table-stats { grid-template-columns: minmax(0, 1fr); }
+  .constant-stat { position: static; }
+  .constant-stat + .constant-stat::before {
+    inset: 50% var(--stat-inset) auto;
+    width: auto;
+    height: 1px;
+  }
+}
+@media (max-width: 390px) {
+  .constant-table-stats { --stat-inset: 8px; }
+  .constant-stat-counts { gap: 3px; }
+  .constant-stat-label { font-size: 0.625rem; }
+}
+
 .constant-table-grid {
   display: grid;
   grid-template-columns: repeat(10, minmax(0, 1fr));

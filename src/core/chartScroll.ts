@@ -21,7 +21,7 @@ function makeCurve(chart: PreviewChart, spans: ScrollSpan[], index: number) {
     // At overlaps the latest change wins until it ends.
     while (next < spans.length && spans[next].tick <= tick) active.push(spans[next++]);
     while (active.length && active[active.length - 1].end <= tick) active.pop();
-    speeds.push(active.at(-1)?.speed ?? 1);
+    speeds.push(active[active.length - 1]?.speed ?? 1);
   }
   const minima = positions.slice();
   for (let i = minima.length - 2; i >= 0; i--) minima[i] = Math.min(minima[i], minima[i + 1]);

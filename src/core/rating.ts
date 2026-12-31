@@ -1,6 +1,7 @@
 export const SCORE_MAX = 1_010_000;
 export const SSS_PLUS_SCORE_MINIMUM = 1_009_000;
 export const S_SCORE_MINIMUM = 975_000;
+export const SS_PLUS_SCORE_MINIMUM = 1_005_000;
 export const SSS_SCORE_MINIMUM = 1_007_500;
 
 interface RatingAnchor {
@@ -30,7 +31,7 @@ export function calculateRating(score: number, chartConstant: number): number {
     { score: S_SCORE_MINIMUM, value: chartConstant },
     { score: 990_000, value: chartConstant + 0.6 },
     { score: 1_000_000, value: chartConstant + 1 },
-    { score: 1_005_000, value: chartConstant + 1.5 },
+    { score: SS_PLUS_SCORE_MINIMUM, value: chartConstant + 1.5 },
     { score: SSS_SCORE_MINIMUM, value: chartConstant + 2 },
     { score: SSS_PLUS_SCORE_MINIMUM, value: chartConstant + 2.15 },
   ];
@@ -72,7 +73,7 @@ export function ratingTier(rating: number) {
 export function scoreGrade(score: number): string {
   if (score >= SSS_PLUS_SCORE_MINIMUM) return "SSS+";
   if (score >= SSS_SCORE_MINIMUM) return "SSS";
-  if (score >= 1_005_000) return "SS+";
+  if (score >= SS_PLUS_SCORE_MINIMUM) return "SS+";
   if (score >= 1_000_000) return "SS";
   if (score >= 990_000) return "S+";
   if (score >= S_SCORE_MINIMUM) return "S";

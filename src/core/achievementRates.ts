@@ -1,6 +1,7 @@
-import type { CatalogChart } from "../types";
+import type { CatalogChart, SingleRating } from "../types";
 import { chartKey } from "./b30";
 import { rateCounts, type RateCounts } from "./chunirecSnapshot";
+import { SS_PLUS_SCORE_MINIMUM, SSS_SCORE_MINIMUM, SSS_PLUS_SCORE_MINIMUM } from "./rating";
 import { getChartLevel } from "./recordsView";
 
 export const RATE_DIFFICULTIES = ["EXP", "MAS", "ULT"] as const;
@@ -11,6 +12,12 @@ export const RATE_METRICS = [
   { key: "aj", label: "AJ" },
 ] as const;
 type Metric = typeof RATE_METRICS[number]["key"];
+const SCORE_TARGETS = {
+  ssPlus: SS_PLUS_SCORE_MINIMUM,
+  sss: SSS_SCORE_MINIMUM,
+  sssPlus: SSS_PLUS_SCORE_MINIMUM,
+  aj: null,
+};
 
 export interface RateFilters {
   difficulty: typeof RATE_DIFFICULTIES[number] | "";
@@ -29,7 +36,12 @@ export interface RateRow {
   key: string;
   counts?: RateCounts;
   rank?: number;
+  score?: number;
+  achieved: boolean;
+  gap?: number;
 }
+
+type SampledRow = RateRow & { counts: RateCounts };
 
 const constantOf = (chart: CatalogChart) => chart.constant?.toFixed(1) ?? "?";
 const levelOrder = (level: string) => parseInt(level, 10) * 2 + Number(level.endsWith("+"));
@@ -53,19 +65,35 @@ export function ratePercent(counts: RateCounts, metric: Metric) {
   return counts[metric] * 100 / counts.players;
 }
 
-export function rankRateCharts(charts: readonly CatalogChart[], { metric, ascending }: RateFilters) {
-  const ranked: (RateRow & { counts: RateCounts })[] = [];
+export function rankRateCharts(
+  charts: readonly CatalogChart[],
+  { metric, ascending }: RateFilters,
+  scores: Readonly<Record<string, SingleRating>> = {},
+) {
+  const ranked: SampledRow[] = [];
   const missing: RateRow[] = [];
+  const target = SCORE_TARGETS[metric];
+  let achievedCount = 0;
   for (const chart of charts) {
     const key = chartKey(chart);
     const counts = rateCounts(key);
-    if (counts?.players) ranked.push({ chart, key, counts });
-    else missing.push({ chart, key });
+    const record = scores[key];
+    const score = record?.score;
+    const achieved = target === null
+      ? record?.combo === "aj" || record?.combo === "ajc"
+      : score !== undefined && score >= target;
+    const gap = target !== null && score !== undefined && score < target ? target - score : undefined;
+    if (achieved) achievedCount++;
+    const row = { chart, key, score, achieved, gap };
+    if (counts?.players) ranked.push({ ...row, counts });
+    else missing.push(row);
   }
   // A rounded percentage can mask a difference between two ratios.
   const compare = (a: RateCounts, b: RateCounts) => a[metric] * b.players - b[metric] * a.players;
-  ranked.sort((a, b) => (ascending ? 1 : -1) * compare(a.counts, b.counts)
-    || b.counts.players - a.counts.players || a.key.localeCompare(b.key));
+  const byRate = (asc: boolean) => (a: SampledRow, b: SampledRow) =>
+    (asc ? 1 : -1) * compare(a.counts, b.counts)
+    || b.counts.players - a.counts.players || a.key.localeCompare(b.key);
+  ranked.sort(byRate(ascending));
   let rank = 0;
   ranked.forEach((row, index) => {
     if (!index || compare(row.counts, ranked[index - 1].counts)) rank = index + 1;
@@ -74,5 +102,8 @@ export function rankRateCharts(charts: readonly CatalogChart[], { metric, ascend
   const count = ranked.length;
   const median = count ? (ratePercent(ranked[Math.floor((count - 1) / 2)].counts, metric)
     + ratePercent(ranked[Math.floor(count / 2)].counts, metric)) / 2 : null;
-  return { rows: [...ranked, ...missing], count, median };
+  const candidates = ranked.filter(row => row.score !== undefined && !row.achieved
+    && row.counts[metric] * 2 > row.counts.players);
+  if (ascending) candidates.sort(byRate(false));
+  return { rows: [...ranked, ...missing], count, median, achievedCount, recommendations: candidates.slice(0, 4) };
 }

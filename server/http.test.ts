@@ -286,7 +286,7 @@ describe("local HTTP boundary", () => {
   });
 
   it("serves the app and safe status metadata", async () => {
-    const { send } = await setup();
+    const { send, dist } = await setup();
     expect(await send("/")).toMatchObject({ status: 200, text: "<html>local app</html>" });
     const status = await send("/api/sources");
     expect(status.status).toBe(200);
@@ -295,6 +295,10 @@ describe("local HTTP boundary", () => {
     const logo = await send("/assets/mate-logo.webp");
     expect(logo).toMatchObject({ status: 200, text: "webp-test-asset" });
     expect(logo.headers["content-type"]).toBe("image/webp");
+    await writeFile(join(dist, "assets", "jacket.jpg"), "jpeg-test-asset");
+    const jacket = await send("/assets/jacket.jpg");
+    expect(jacket).toMatchObject({ status: 200, text: "jpeg-test-asset" });
+    expect(jacket.headers["content-type"]).toBe("image/jpeg");
   });
 
   it("only exposes the preview index and the requested compressed chart bytes", async () => {

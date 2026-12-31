@@ -4,6 +4,7 @@ import { BROWSER_SOURCES, SYNC_SOURCES, type BrowserSource, type SourceIdentity 
 import { catalogByKey } from './catalog';
 import type { callIos } from './iosBridge';
 import { createIosApiFetch } from './iosWorkspace';
+import { createAndroidApiFetch } from './nativeWorkspace';
 import { calculateChartRating } from './rating';
 import { getRegionCatalog } from './regionCatalog';
 import type { WorkspaceRegion } from './regions';
@@ -11,6 +12,7 @@ import { EMPTY_STATE } from './storage';
 import { createSyncClient } from './syncClient';
 
 function createTestPhone() {
+  const clone = structuredClone; // Native storage remains independent of the WebView runtime.
   const stored = new Map<string, object>();
   const requests: Record<string, unknown>[] = [];
   const operations: string[] = [];
@@ -56,10 +58,10 @@ function createTestPhone() {
     }
     if (operation.startsWith('storage.') && params.region !== region) throw new Error('unexpected workspace region');
     switch (operation) {
-      case 'storage.read': return structuredClone(stored.get(storageKey) ?? null);
+      case 'storage.read': return clone(stored.get(storageKey) ?? null);
       case 'storage.write':
         if (rejectWrite && params.key === 'workspace') throw new Error('database failure');
-        stored.set(storageKey, structuredClone(params.value as object));
+        stored.set(storageKey, clone(params.value as object));
         return true;
       case 'token.present': return keychain.has(region);
       case 'token.write':
@@ -85,9 +87,15 @@ function createTestPhone() {
       default: throw new Error('unexpected operation');
     }
   }) as typeof callIos;
+  const androidBridgeFor = (region: WorkspaceRegion): typeof callIos => async (operation, params = {}) => {
+    const { region: requestedRegion, ...options } = params;
+    expect(requestedRegion).toBe(region);
+    return bridgeFor(region)(operation, operation.startsWith('storage.') ? params : options);
+  };
 
   return {
-    bridge: bridgeFor('cn'), bridgeFor, stored, requests, operations, coverRequests, portalRequests, portalIdentities, portalScores, portalErrors,
+    bridge: bridgeFor('cn'), bridgeFor, androidBridgeFor,
+    stored, requests, operations, coverRequests, portalRequests, portalIdentities, portalScores, portalErrors,
     async completePortalBinding(source: BrowserSource, identity: SourceIdentity) {
       await vi.waitFor(() => expect(portalBindings.has(source)).toBe(true));
       portalBindings.get(source)!(identity);
@@ -112,6 +120,59 @@ function importScore(id: string, score: number) {
 async function workspace(local: typeof fetch): Promise<WorkspaceSnapshot> {
   return (await local('/api/workspace')).json();
 }
+
+describe('Android workspace', () => {
+  it('starts, imports scores, and cancels requests on older WebViews without newer browser APIs', async () => {
+    const phone = createTestPhone();
+    const controller = new AbortController();
+    const signal = controller.signal;
+    Object.defineProperty(signal, 'throwIfAborted', { value: undefined });
+    vi.stubGlobal('structuredClone', undefined);
+    vi.stubGlobal('AbortSignal', {});
+    try {
+      const local = createAndroidApiFetch(phone.androidBridgeFor('jp'), 'jp');
+      const response = await local('/api/workspace', { signal });
+      expect(await response.json()).toMatchObject({ revision: 0, state: EMPTY_STATE });
+      const client = createSyncClient(local, () => signal);
+      await expect(client.list()).resolves.toHaveLength(SYNC_SOURCES.length);
+      await expect(client.bind('jp-token')).resolves.toMatchObject({ source: 'lxns', bound: true });
+      expect((await action(local, importScore(chart.id, 1_005_000))).ok).toBe(true);
+      expect((await workspace(local)).state.scores[chartId].score).toBe(1_005_000);
+      expect(EMPTY_STATE.scores).toEqual({});
+      controller.abort();
+      await expect(local('/api/workspace', { signal })).rejects.toMatchObject({ name: 'AbortError' });
+      expect(globalThis.structuredClone).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('registers one cover list for concurrent Android status and cache reads', async () => {
+    const phone = createTestPhone();
+    const jp = createAndroidApiFetch(phone.androidBridgeFor('jp'), 'jp');
+    const [status, cached] = await Promise.all([jp('/api/covers/status'), jp('/api/covers/cached')]);
+    expect(status.ok).toBe(true);
+    expect(await cached.json()).toEqual(['9ed72f77163e7346.jpg']);
+    expect(phone.coverRequests.filter(request => request.params.filenames)).toHaveLength(1);
+    expect(phone.coverRequests[1]).toEqual({ operation: 'covers.cached', params: {} });
+  });
+
+  it('supports LXNS and JP file imports alongside portal login', async () => {
+    const phone = createTestPhone();
+    const bridge = phone.androidBridgeFor('jp');
+    const jp = createAndroidApiFetch(bridge, 'jp');
+    const client = createSyncClient(jp);
+    await expect(client.list()).resolves.toMatchObject(SYNC_SOURCES.map(source => ({ source, bound: false })));
+    await expect(client.bind('jp-token')).resolves.toMatchObject({ source: 'lxns', bound: true });
+    expect((await action(jp, {
+      type: 'import', source: 'rin', filename: 'scores.json',
+      raw: JSON.stringify({ userMusicDetailList: [{ musicId: Number(chart.id), level: 3, scoreMax: 1_005_000 }] }),
+    })).ok).toBe(true);
+    const reopened = createAndroidApiFetch(bridge, 'jp');
+    expect((await workspace(reopened)).state.scores[chartId]).toMatchObject({ source: 'rin', score: 1_005_000 });
+    expect(phone.portalRequests.map(({ operation }) => operation)).toEqual(BROWSER_SOURCES.map(() => 'portal.identity'));
+  });
+});
 
 describe('iOS workspace', () => {
   it('uses the same approved JP JPEG filenames for cover download and status in both regions', async () => {
@@ -389,7 +450,10 @@ describe('iOS workspace', () => {
   });
 });
 
-describe('iOS JP browser sources', () => {
+describe.each([
+  { platform: 'iOS', createFetch: (phone: ReturnType<typeof createTestPhone>, region: WorkspaceRegion) => createIosApiFetch(phone.bridgeFor(region), region) },
+  { platform: 'Android', createFetch: (phone: ReturnType<typeof createTestPhone>, region: WorkspaceRegion) => createAndroidApiFetch(phone.androidBridgeFor(region), region) },
+])('$platform JP browser sources', ({ createFetch }) => {
   const songId = '2739';
   const key = `${songId}:MAS`;
   const identity = { id: 'local-player', label: '日服玩家', cardId: 'local-card' };
@@ -401,10 +465,10 @@ describe('iOS JP browser sources', () => {
     otogame: { data: { old_rating_list: [{ song_id: songId, difficulty: 'MAS', score, full_combo: 'alljustice' }] } },
   };
 
-  it('reports only unrecognized charts after merging historical Rin scores on iOS', async () => {
+  it('reports only unrecognized charts after merging historical Rin scores', async () => {
     const phone = createTestPhone();
     phone.portalIdentities.set('rin', identity);
-    const client = createSyncClient(createIosApiFetch(phone.bridgeFor('jp'), 'jp'));
+    const client = createSyncClient(createFetch(phone, 'jp'));
     const rows = [
       ...[8171, 8224, 8269, 8249, 8263, 8241, 8278].map(id => [id, 5]),
       [417, 4], [417, 3], [2039, 2], [2226, 3], [12, 3], [2009, 2],
@@ -424,7 +488,7 @@ describe('iOS JP browser sources', () => {
   it('restores Oto checkpoints after relaunch and keeps them with committed scores on write failure', async () => {
     const phone = createTestPhone();
     phone.portalIdentities.set('otogame', identity);
-    const jp = createIosApiFetch(phone.bridgeFor('jp'), 'jp');
+    const jp = createFetch(phone, 'jp');
     const client = createSyncClient(jp);
     const checkpoint = { accountKey: 'b'.repeat(64), title: 'A song', playDate: 42, score, difficulty: 3 };
     phone.portalScores.set('otogame', { scores: [detail], checkpoint });
@@ -432,7 +496,7 @@ describe('iOS JP browser sources', () => {
     expect(first.report.parsedScores).toBe(1);
     const history = (await workspace(jp)).state.syncHistory;
     expect(history).toMatchObject({ otogame: checkpoint, lastSuccessAt: { otogame: first.connection.lastSuccessAt } });
-    const reopened = createIosApiFetch(phone.bridgeFor('jp'), 'jp');
+    const reopened = createFetch(phone, 'jp');
     phone.rejectWrites();
     phone.portalScores.set('otogame', { scores: [], checkpoint: { ...checkpoint, playDate: 43 } });
     await expect(createSyncClient(reopened).sync('otogame')).rejects.toThrow();
@@ -443,7 +507,7 @@ describe('iOS JP browser sources', () => {
   it('merges an Oto B50 update while retaining prior achievements and scores outside the list', async () => {
     const phone = createTestPhone();
     phone.portalIdentities.set('otogame', identity);
-    const jp = createIosApiFetch(phone.bridgeFor('jp'), 'jp');
+    const jp = createFetch(phone, 'jp');
     const client = createSyncClient(jp);
     phone.portalScores.set('otogame', [detail, { musicId: songId, level: 2, scoreMax: 999_999 }]);
     await client.sync('otogame');
@@ -458,8 +522,8 @@ describe('iOS JP browser sources', () => {
 
   it.each(BROWSER_SOURCES)('binds, syncs, restores and unlinks %s without writing into CN', async source => {
     const phone = createTestPhone();
-    const jp = createIosApiFetch(phone.bridgeFor('jp'), 'jp');
-    const cn = createIosApiFetch(phone.bridge, 'cn');
+    const jp = createFetch(phone, 'jp');
+    const cn = createFetch(phone, 'cn');
     const client = createSyncClient(jp);
     const jpChart = getRegionCatalog('jp').charts.find(chart => chart.id === songId && chart.difficulty === 'MAS')!;
     await expect(action(cn, importScore(songId, 1_004_000))).resolves.toMatchObject({ ok: true });
@@ -483,7 +547,7 @@ describe('iOS JP browser sources', () => {
     expect(phone.operations).not.toContain('token.write');
     expect(phone.requests).toEqual([]);
 
-    const reopened = createSyncClient(createIosApiFetch(phone.bridgeFor('jp'), 'jp'));
+    const reopened = createSyncClient(createFetch(phone, 'jp'));
     expect(await reopened.list()).toContainEqual(expect.objectContaining({
       source, status: 'ready', bound: true, identity, lastSuccessAt: synced.connection.lastSuccessAt,
     }));
@@ -496,7 +560,7 @@ describe('iOS JP browser sources', () => {
   it('cancels a pending relogin without removing the existing portal account', async () => {
     const phone = createTestPhone();
     phone.portalIdentities.set('munet', identity);
-    const client = createSyncClient(createIosApiFetch(phone.bridgeFor('jp'), 'jp'));
+    const client = createSyncClient(createFetch(phone, 'jp'));
 
     expect(await client.bind(undefined, 'munet')).toMatchObject({ status: 'binding', identity });
     await vi.waitFor(() => expect(phone.portalRequests).toContainEqual({ operation: 'portal.bind', params: { source: 'munet' } }));
@@ -511,7 +575,7 @@ describe('iOS JP browser sources', () => {
     phone.portalIdentities.set(source, identity);
     phone.portalScores.set(source, payloads[source]);
     phone.portalErrors.set(source, { code: 'PORTAL_LOADING', error: '来源网页仍在加载，请稍后重试。' });
-    const jp = createIosApiFetch(phone.bridgeFor('jp'), 'jp');
+    const jp = createFetch(phone, 'jp');
     const client = createSyncClient(jp);
 
     await expect(client.sync(source)).rejects.toMatchObject({ code: 'PORTAL_LOADING' });
@@ -531,7 +595,7 @@ describe('iOS JP browser sources', () => {
     const phone = createTestPhone();
     phone.portalIdentities.set('rin', identity);
     phone.portalScores.set('rin', payloads.rin);
-    const jp = createIosApiFetch(phone.bridgeFor('jp'), 'jp');
+    const jp = createFetch(phone, 'jp');
     const client = createSyncClient(jp);
     const synced = await client.sync('rin');
     const before = await workspace(jp);

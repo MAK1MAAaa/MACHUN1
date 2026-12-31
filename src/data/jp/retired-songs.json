@@ -1,5 +1,5 @@
 {
-  "asOf": "2026-12-10",
+  "asOf": "2026-12-24",
   "sources": {
     "otogeDb": "https://raw.githubusercontent.com/zvuc/otoge-db/4405d79d4a35d559fb15555b761dfe1f6f9a09c0/chunithm/data/music-ex-deleted.json",
     "chuniPenguin": "https://raw.githubusercontent.com/beer-psi/chuni-penguin/cc3c2aaf520fbfef6446e2f61cccc7829488e798/chuni_penguin/database/seeds/songs.json"

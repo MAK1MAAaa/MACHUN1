@@ -13,7 +13,8 @@ export class LxnsProvider {
       response = await this.fetcher(`${BASE}${suffix}`, {
         headers: { Accept: "application/json", "X-User-Token": token },
         redirect: "error",
-        signal: AbortSignal.timeout(30_000),
+        // Older Android WebViews rely on the native HTTP client’s read timeout.
+        signal: AbortSignal.timeout?.(30_000),
       });
     } catch {
       throw new SyncError("NETWORK_ERROR", "落雪连接失败或超时，请稍后重试。");

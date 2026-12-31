@@ -7,26 +7,29 @@ import { COMBO_LABELS } from "../core/scoreAchievements";
 import { CoverRevisionContext } from "./coverRevision";
 import "./B30Section.css";
 
-export type B30ImageMode = "b30" | "candidates" | "aj" | "b50";
-
-const EXPORT_ACTIONS = [
-  { mode: "b30", label: "导出 B30 图片" },
-  { mode: "candidates", label: "导出 B30 + 候选20 图片" },
-  { mode: "aj", label: "导出 AJ B30 图片", title: "统计定数 13.0+ 的 AJ / AJC 谱面，按单曲 Rating 取前 30" },
-  { mode: "b50", label: "导出 B50 图片", title: "国服当前版本曲目取 NEW 20，旧版本曲目取 OLD 30，平均 Rating 固定除以 50" },
-] as const;
+export const B30_IMAGE_LABELS = {
+  b30: "B30", candidates: "B30 + 候选20", aj: "AJ B30", op: "OP B30", b50: "B50",
+};
+export type B30ImageMode = keyof typeof B30_IMAGE_LABELS;
+const EXPORT_MODES = Object.keys(B30_IMAGE_LABELS) as B30ImageMode[];
+const EXPORT_TITLES: Partial<Record<B30ImageMode, string>> = {
+  aj: "统计定数 13.0+ 的 AJ / AJC 谱面，按单曲 Rating 取前 30",
+  op: "每首歌只计最高 OP，按贡献取前 30 首",
+  b50: "当前版本曲目取 NEW 20，旧版本曲目取 OLD 30，平均 Rating 固定除以 50",
+};
 
 interface B30SectionProps {
   id: string;
   active: boolean;
   data: Pick<B30ExportV3, "b30" | "summary">;
-  exporting: boolean;
+  includeOp: boolean;
+  exporting: B30ImageMode | null;
   exportDisabled: boolean;
   onExport: (mode: B30ImageMode) => void;
   onOpenSong: (slot: B30ExportSlot) => void;
 }
 
-export function B30Section({ id, active, data, exporting, exportDisabled, onExport, onOpenSong }: B30SectionProps) {
+export function B30Section({ id, active, data, includeOp, exporting, exportDisabled, onExport, onOpenSong }: B30SectionProps) {
   const coverRevision = useContext(CoverRevisionContext);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportControl = useRef<HTMLDivElement>(null);
@@ -74,10 +77,10 @@ export function B30Section({ id, active, data, exporting, exportDisabled, onExpo
           {exporting ? "正在生成图片" : "导出图片"}
         </button>
         <div id="b30-export-actions" className="b30-export-actions">
-          {EXPORT_ACTIONS.map(action => <button key={action.mode} type="button"
-            className={action.mode === "b30" ? "primary" : undefined} title={"title" in action ? action.title : undefined}
-            disabled={exportDisabled} onClick={() => { closeExportMenu(); onExport(action.mode); }}>
-            {action.mode === "b30" && exporting ? "正在生成图片" : action.label}
+          {EXPORT_MODES.filter(mode => mode !== "op" || includeOp).map(mode => <button key={mode} type="button"
+            className={mode === "b30" ? "primary" : undefined} title={EXPORT_TITLES[mode]}
+            disabled={exportDisabled} onClick={() => { closeExportMenu(); onExport(mode); }}>
+            {mode === exporting ? "正在生成图片" : `导出 ${B30_IMAGE_LABELS[mode]} 图片`}
           </button>)}
         </div>
       </div>

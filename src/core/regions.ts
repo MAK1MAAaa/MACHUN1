@@ -1,4 +1,5 @@
 import type { WorkspaceRegion } from '../types';
+import { isAndroidApp } from './androidBridge';
 import { isIosApp } from './iosBridge';
 
 export type { WorkspaceRegion } from '../types';
@@ -13,7 +14,7 @@ function selectedRegion(): WorkspaceRegion {
   if (typeof window === 'undefined') return DEFAULT_WORKSPACE_REGION;
   const fromUrl = new URLSearchParams(window.location?.search).get('region');
   if (isWorkspaceRegion(fromUrl)) return fromUrl;
-  if (!isIosApp()) {
+  if (!isIosApp() && !isAndroidApp()) {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
       if (isWorkspaceRegion(saved)) return saved;
@@ -28,7 +29,7 @@ export function selectWorkspaceRegion(region: WorkspaceRegion): void {
   if (region === workspaceRegion) return;
   const url = new URL(window.location.href);
   url.searchParams.set('region', region);
-  if (!isIosApp()) {
+  if (!isIosApp() && !isAndroidApp()) {
     try { window.localStorage.setItem(STORAGE_KEY, region); }
     catch { /* The URL still carries the selected region. */ }
   }

@@ -108,7 +108,7 @@ export function SongDetailsDialog({ region, chart, charts, scores, aliases, pers
           <dd>
             {chart.version || "—"}
             {releaseDate && <time className="song-details-release-date" dateTime={releaseDate}
-              aria-label={`上线日期 ${releaseDate}`}>{releaseDate.replaceAll("-", "/")}</time>}
+              aria-label={`上线日期 ${releaseDate}`}>{releaseDate.replace(/-/g, "/")}</time>}
           </dd>
         </div>
         <div>

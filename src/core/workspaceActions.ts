@@ -6,6 +6,7 @@ import { DEFAULT_WORKSPACE_REGION, type WorkspaceRegion } from './regions';
 import { importSourceFile, type ExternalScoreSource, type SourceImportReport } from './sources';
 import { correctScore, EMPTY_STATE, enterManualScore, parseLocalState } from './storage';
 import { SYNC_SOURCE, SYNC_SOURCES } from '../syncTypes';
+import { cloneWorkspaceData } from './workspaceRuntime';
 
 export type WorkspaceMutation = { state: LocalState; notice?: string; report?: SourceImportReport; exportNickname?: string };
 
@@ -47,13 +48,13 @@ export function applyWorkspaceAction(
     case 'delete': {
       if (typeof input.key !== 'string') invalid();
       if (!charts.has(input.key)) invalid('谱面不在当前曲库中。');
-      if (!Object.hasOwn(state.scores, input.key)) return { state, notice: '成绩已删除。' };
+      if (!Object.prototype.hasOwnProperty.call(state.scores, input.key)) return { state, notice: '成绩已删除。' };
       const scores = { ...state.scores };
       delete scores[input.key];
       return { state: { ...state, scores }, notice: '成绩已删除。' };
     }
     case 'clear': {
-      const empty = structuredClone(EMPTY_STATE);
+      const empty = cloneWorkspaceData(EMPTY_STATE);
       if (region === 'jp') empty.syncHistory = emptySyncHistory();
       return { state: empty, notice: '本地成绩和个人别名已清空。' };
     }

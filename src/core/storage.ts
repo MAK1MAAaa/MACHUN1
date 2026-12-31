@@ -2,6 +2,7 @@ import { SCORE_SOURCES, isDifficulty, type CatalogChart, type LocalState, type S
 import { chartKey } from "./b30";
 import { calculateChartRating } from "./rating";
 import { mergeScoreAchievements, readScoreAchievements } from "./scoreAchievements";
+import { cloneWorkspaceData } from "./workspaceRuntime";
 
 export const STORAGE_KEY = "chunithm-mate-b30:v2";
 export const LEGACY_STORAGE_KEY = "chunithm-mate-b30:v1";
@@ -42,7 +43,7 @@ function normalizeRatingRecord(value: unknown, isLegacy: boolean): SingleRating 
 }
 
 export function parseLocalState(raw: string | null): LocalState {
-  if (!raw) return structuredClone(EMPTY_STATE);
+  if (!raw) return cloneWorkspaceData(EMPTY_STATE);
 
   const value: unknown = JSON.parse(raw);
   if (!value || typeof value !== "object") throw new Error("本地数据不是对象");

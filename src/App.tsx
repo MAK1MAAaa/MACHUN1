@@ -2,7 +2,6 @@ import {
   lazy,
   Suspense,
   useEffect,
-  useImperativeHandle,
   useMemo,
   useRef,
   useState,
@@ -10,8 +9,9 @@ import {
 import type { CatalogChart, SingleRating } from "./types";
 import { chartKey } from "./core/b30";
 import { createFullBackup, downloadFullBackup } from "./core/backup";
+import { downloadMunetSongData } from "./core/munetExport";
 import { CATALOG_VERSION, catalog, catalogByKey } from "./core/catalog";
-import { createB30Export, createB30CandidatesExport, createAjB30Export, createB50Export, generateB30Png } from "./core/b30Export";
+import { createB30Export, createB30CandidatesExport, createAjB30Export, createOpB30Export, createB50Export, generateB30Png } from "./core/b30Export";
 import { createDownloadResource, type DownloadResource } from "./core/fileDelivery";
 import { ImageExportDialog } from "./components/ImageExportDialog";
 import { initialRegionView, useRegionTransition } from "./components/RegionSwitcher";
@@ -23,12 +23,12 @@ import { useWorkspace } from "./components/useWorkspace";
 import { useCoverDownload } from "./components/useCoverDownload";
 import { useSourceSync } from "./components/SourceSyncControls";
 import { SyncNotice } from "./components/SyncNotice";
-import { WorkspaceNavigation, regionalPanel, workspacePanelId, useWorkspacePanels } from "./components/WorkspaceNavigation";
+import { WorkspaceNavigation, workspacePanelId, useWorkspacePanels } from "./components/WorkspaceNavigation";
 import { readSyncHistory, type SyncHistory } from "./core/syncHistory";
 import { SYNC_SOURCES } from "./syncTypes";
 import { WorkspaceSettings, backupSummaryRows } from "./components/WorkspaceSettings";
 import { OverPowerSection } from "./components/OverPowerSection";
-import { B30Section, type B30ImageMode } from "./components/B30Section";
+import { B30_IMAGE_LABELS, B30Section, type B30ImageMode } from "./components/B30Section";
 import { DeleteScoreDialog } from "./components/DeleteScoreDialog";
 import { RecordsSection } from "./components/RecordsSection";
 import { ConstantTableSection } from "./components/ConstantTableSection";
@@ -66,9 +66,7 @@ function App({ initial, initialNotice }: AppProps) {
   const { destination, switchRegion, viewRef } = useRegionTransition();
   const workspace = useWorkspace(initial);
   const localState = workspace.snapshot.state;
-  const { activePanel, selectPanel, direction } = useWorkspacePanels(initialRegionView?.panel);
-  const [regionalPanelVisited, setRegionalPanelVisited] = useState(activePanel === regionalPanel);
-  useImperativeHandle(activePanel === regionalPanel ? viewRef : undefined, () => ({ panel: regionalPanel }), []);
+  const { activePanel, selectPanel, direction, visited } = useWorkspacePanels(initialRegionView?.panel);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(initialNotice ? { kind: "warning", text: initialNotice } : null);
   const covers = useCoverDownload(setNotice);
@@ -83,8 +81,8 @@ function App({ initial, initialNotice }: AppProps) {
   const [scoreEntryError, setScoreEntryError] = useState<string | null>(null);
   const [scoreToDelete, setScoreToDelete] = useState<SingleRating | null>(null);
   const scoreEntryDialogRef = useRef<HTMLDialogElement>(null);
-  const [exportingImage, setExportingImage] = useState(false);
-  const [imageExport, setImageExport] = useState<{ file: DownloadResource; label: string; missingCovers: number } | null>(null);
+  const [exportingImage, setExportingImage] = useState<B30ImageMode | null>(null);
+  const [imageExport, setImageExport] = useState<{ file: DownloadResource; mode: B30ImageMode; missingCovers: number } | null>(null);
   const imageExportRef = useRef<DownloadResource | null>(null);
   const imageGeneration = useRef({ version: 0, running: false });
   const sourceSync = useSourceSync((result) => {
@@ -97,7 +95,7 @@ function App({ initial, initialNotice }: AppProps) {
     lastSuccessAt: Object.fromEntries(SYNC_SOURCES.map(source => [source, sourceSync.connections[source].lastSuccessAt])),
   };
   const backupBusy = scoreActionsBusy || sourceSync.loading;
-  const imageExportDisabled = exportingImage || sourceSync.loading || workspace.busy;
+  const imageExportDisabled = exportingImage !== null || sourceSync.loading || workspace.busy;
 
   useEffect(() => {
     if (scoreEntry && !scoreEntryDialogRef.current?.open) scoreEntryDialogRef.current?.showModal();
@@ -123,27 +121,28 @@ function App({ initial, initialNotice }: AppProps) {
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
-  const records = useMemo(
-    () => Object.values(localState.scores)
-      .filter((record) => catalogByKey.has(chartKey(record))),
-    [localState.scores],
-  );
+  const savedRecords = useMemo(() => Object.values(localState.scores), [localState.scores]);
+  const records = useMemo(() => savedRecords.filter(record => catalogByKey.has(chartKey(record))), [savedRecords]);
   const b30 = useMemo(() => createB30Export(records, catalogByKey, CATALOG_VERSION), [records]);
   const exportB30Image = async (mode: B30ImageMode) => {
-    if (imageGeneration.current.running) return;
+    if (imageGeneration.current.running || (mode === "op" && !isChina)) return;
     imageGeneration.current.running = true;
     const version = ++imageGeneration.current.version;
-    setExportingImage(true);
-    const imageLabel = mode === "b50" ? "B50" : mode === "aj" ? "AJ B30" : mode === "candidates" ? "B30 + 候选20" : "B30";
+    setExportingImage(mode);
+    const imageLabel = B30_IMAGE_LABELS[mode];
     setNotice({ kind: "success", text: `正在加载曲绘并生成 ${imageLabel} 图片` });
     try {
-      const data = mode === "b50"
-        ? createB50Export(records, catalogByKey, CATALOG_VERSION)
-        : mode === "aj"
-          ? createAjB30Export(records, catalogByKey, CATALOG_VERSION)
-          : mode === "candidates"
-            ? createB30CandidatesExport(records, catalogByKey, CATALOG_VERSION)
-            : { ...b30, exportedAt: new Date().toISOString() };
+      const data = {
+        b30: () => ({ ...b30, exportedAt: new Date().toISOString() }),
+        candidates: () => createB30CandidatesExport(records, catalogByKey, CATALOG_VERSION),
+        aj: () => createAjB30Export(records, catalogByKey, CATALOG_VERSION),
+        op: () => createOpB30Export(localState.scores, catalog, CATALOG_VERSION),
+        b50: () => createB50Export(records, catalogByKey, CATALOG_VERSION),
+      }[mode]();
+      if (mode === "op" && data.summary.filled === 0) {
+        setNotice({ kind: "warning", text: "暂无可计算 OP 的成绩。" });
+        return;
+      }
       if (mode === "aj" && data.summary.filled === 0) {
         setNotice({ kind: "warning", text: "暂无定数 13.0+ 的 AJ 或 AJC 成绩。" });
         return;
@@ -156,7 +155,7 @@ function App({ initial, initialNotice }: AppProps) {
       const file = createDownloadResource(result.blob, result.filename);
       imageExportRef.current?.dispose();
       imageExportRef.current = file;
-      setImageExport({ file, label: imageLabel, missingCovers: result.missingCovers });
+      setImageExport({ file, mode, missingCovers: result.missingCovers });
       setNotice({
         kind: result.missingCovers > 0 ? "warning" : "success",
         text: result.missingCovers > 0
@@ -172,7 +171,7 @@ function App({ initial, initialNotice }: AppProps) {
     } finally {
       if (version === imageGeneration.current.version) {
         imageGeneration.current.running = false;
-        setExportingImage(false);
+        setExportingImage(null);
       }
     }
   };
@@ -234,13 +233,16 @@ function App({ initial, initialNotice }: AppProps) {
     }
   };
 
-  const exportMateBackup = async () => {
-    if (backupBusy) return;
+  const exportMateBackup = async (format: "machun1" | "munet") => {
+    if (isChina || backupBusy) return;
     setBackupPending(true);
     try {
-      const result = await downloadFullBackup(createFullBackup({ ...localState, syncHistory: backupHistory }, CATALOG_VERSION, workspaceRegion));
-      if (result === "completed") setNotice({ kind: "success", text: "备份已导出。" });
-      if (result === "started") setNotice({ kind: "success", text: "备份下载已开始。" });
+      const result = format === "munet"
+        ? await downloadMunetSongData(savedRecords)
+        : await downloadFullBackup(createFullBackup({ ...localState, syncHistory: backupHistory }, CATALOG_VERSION, workspaceRegion));
+      const label = format === "munet" ? `MuNET 歌曲数据（${savedRecords.length} 条）` : "备份";
+      if (result === "completed") setNotice({ kind: "success", text: label + "已导出。" });
+      if (result === "started") setNotice({ kind: "success", text: label + "下载已开始。" });
     } catch (error) {
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "备份导出失败。" });
     } finally {
@@ -266,21 +268,20 @@ function App({ initial, initialNotice }: AppProps) {
   return (<CoverRevisionContext.Provider value={covers.revision}>
     <div className="app-shell" inert={!!destination}>
       <div className={activePanel === "b30" ? "workspace-b30-view" : undefined}>
-        <WorkspaceHeader disabled={dataActionsBusy || sourceSync.busy} destination={destination} onSelect={switchRegion}>
-          <WorkspaceNavigation activePanel={activePanel} onSelect={panel => {
-            if (panel === regionalPanel) setRegionalPanelVisited(true);
-            selectPanel(panel);
-          }} />
+        <WorkspaceHeader disabled={scoreActionsBusy} destination={destination} onSelect={switchRegion}>
+          <WorkspaceNavigation activePanel={activePanel} onSelect={selectPanel} />
           <div className="site-header-settings">
-            <WorkspaceSettings region={workspaceRegion} covers={covers} sourceSync={sourceSync} onOpenChange={setSettingsOpen}
+            <WorkspaceSettings region={workspaceRegion} covers={covers} sourceSync={sourceSync}
+              open={settingsOpen} onOpenChange={setSettingsOpen}
               exportNickname={{ value: workspace.snapshot.exportNickname, busy: dataActionsBusy, save: saveExportNickname }}
               onImportSource={(source, file) => { void handleSourceImport(source, file); }}
               dataActions={isChina ? undefined : {
                 busy: backupBusy,
+                scoreCount: savedRecords.length,
                 history: backupHistory,
                 pending: dataActionsBusy,
                 importBackup: file => { void importMateBackup(file); },
-                exportBackup: () => { void exportMateBackup(); },
+                exportBackup: format => { void exportMateBackup(format); },
                 clear: () => { void clearMateData(); },
               }}
               feedback={settingsOpen && notice && <p className={`settings-feedback ${notice.kind}`} role="status">{notice.text}</p>} />
@@ -301,13 +302,14 @@ function App({ initial, initialNotice }: AppProps) {
         {sourceSync.outcome && <SyncNotice key={sourceSync.outcome.source} outcome={sourceSync.outcome} onDismiss={sourceSync.dismissOutcome} />}
 
         <main className="workspace-main" data-direction={direction}>
-          <B30Section id={workspacePanelId("b30")} active={activePanel === "b30"} data={b30}
+          <B30Section id={workspacePanelId("b30")} active={activePanel === "b30"} data={b30} includeOp={isChina}
             exporting={exportingImage} exportDisabled={imageExportDisabled}
             onExport={mode => { void exportB30Image(mode); }}
             onOpenSong={slot => { setSelectedSong(catalogByKey.get(chartKey(slot)) ?? null); }} />
 
           <div id={workspacePanelId("records")} hidden={activePanel !== "records"}>
             <RecordsSection
+              active={activePanel === "records"}
               initialView={initialRegionView?.panel === "records" ? initialRegionView : undefined}
               viewRef={activePanel === "records" ? viewRef : undefined}
               region={workspaceRegion}
@@ -334,12 +336,18 @@ function App({ initial, initialNotice }: AppProps) {
               initialView={initialRegionView?.panel === "titles" ? initialRegionView : undefined}
               viewRef={activePanel === "titles" ? viewRef : undefined} />
           </div>
-          <div id={workspacePanelId(regionalPanel)} hidden={activePanel !== regionalPanel}>
-            {regionalPanelVisited && (isChina
-              ? <OverPowerSection scores={localState.scores} nicknameOverrides={localState.nicknameOverrides} />
-              : <Suspense fallback={<p role="status">正在读取达成率…</p>}>
-                <RatesSection onOpenSong={setSelectedSong} />
-              </Suspense>)}
+          <div id={workspacePanelId("overpower")} hidden={activePanel !== "overpower"}>
+            {visited.includes("overpower") && <OverPowerSection active={activePanel === "overpower"}
+              initialView={initialRegionView?.panel === "overpower" ? initialRegionView : undefined}
+              viewRef={activePanel === "overpower" ? viewRef : undefined}
+              scores={localState.scores} nicknameOverrides={localState.nicknameOverrides} />}
+          </div>
+          <div id={workspacePanelId("rates")} hidden={activePanel !== "rates"}>
+            {visited.includes("rates") && <Suspense fallback={<p role="status">正在读取达成率…</p>}>
+              <RatesSection active={activePanel === "rates"} scores={localState.scores} onOpenSong={setSelectedSong}
+                initialView={initialRegionView?.panel === "rates" ? initialRegionView : undefined}
+                viewRef={activePanel === "rates" ? viewRef : undefined} />
+            </Suspense>}
           </div>
         </main>
         <footer>
@@ -361,7 +369,8 @@ function App({ initial, initialNotice }: AppProps) {
 
       {activePanel === "b30" && imageExport && <ImageExportDialog
         file={imageExport.file}
-        label={imageExport.label}
+        label={B30_IMAGE_LABELS[imageExport.mode]}
+        previewAlt={imageExport.mode === "op" ? "OP B30 分表，包含单曲 OP、理论值、分数、评级和达成标记" : undefined}
         missingCovers={imageExport.missingCovers}
         onClose={closeImageExport}
       />}

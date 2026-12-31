@@ -240,6 +240,15 @@ describe("constant table PNG", () => {
     expect(entries).toEqual(original);
   });
 
+  it("exports a bundled jacket ahead of remote misses even when the cache index is unavailable", async () => {
+    vi.stubGlobal("fetch", async () => new Response(null, { status: 404 }));
+    const entries = Array.from({ length: 6 }, (_, i) => entry(String(i), "MAS", undefined, true, `https://otoge-db.net/chunithm/jacket/${i}.jpg`));
+    entries.push(entry("3189", "MAS", undefined, true, "https://new.chunithm-net.com/chuni-mobile/html/mobile/img/8c5b5ed7a627e35f.jpg"));
+    const result = await generateConstantTablePng(group(entries), options());
+    expect(imageUrls[0]).toBe("/src/assets/chunithm-jackets/8c5b5ed7a627e35f.jpg");
+    expect(result.missingCovers).toBe(0);
+  });
+
   it.each(["missing", "stalled"])("keeps the queue order and deadline with a %s cache index", async mode => {
     vi.useFakeTimers(); imageMode = "pending";
     vi.stubGlobal("fetch", async () => mode === "missing" ? new Response(null, { status: 404 }) : new Promise(() => {}));

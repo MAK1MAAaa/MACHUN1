@@ -221,6 +221,19 @@
   color: color-mix(in srgb, var(--chart-accent) 78%, var(--text));
   background: color-mix(in srgb, var(--chart-accent) 9%, var(--surface-solid));
 }
+@supports not (color: color-mix(in srgb, red, white)) {
+  .song-details-bas { --chart-tint: #ecf5ef; }
+  .song-details-adv { --chart-tint: #fcf4eb; }
+  .song-details-exp { --chart-tint: #fdedf0; }
+  .song-details-mas { --chart-tint: #f5effe; }
+  .song-details-ult { --chart-tint: #ededed; }
+  .song-details-chart {
+    border: 1px solid var(--chart-tint);
+    background: linear-gradient(105deg, var(--chart-tint), var(--surface-solid));
+  }
+  .song-details-difficulty, .song-details-preview { color: var(--chart-accent); }
+  .song-details-preview { background: var(--chart-tint); }
+}
 .song-details-preview svg { width: 15px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .song-details-preview:is(:hover, :focus-visible) { color: #fff; background: var(--chart-accent); }
 
@@ -300,7 +313,7 @@
 }
 
 @media (max-width: 360px) {
-  .song-details-chart-actions:has(button + button) svg { display: none; }
+  .song-details-chart-actions button:not(:only-child) svg { display: none; }
   .song-details-chart { column-gap: 6px; padding-inline: 10px; }
   .song-details-chart-summary { gap: 6px; }
   .song-details-constant, .song-details-chart-info { font-size: 1rem; }

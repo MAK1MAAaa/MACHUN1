@@ -35,7 +35,7 @@ export function WorkspaceHeader({ children, loading = false, ...switcher }: Head
       <h1><span ref={wordmarkRef} className="brand-wordmark">MACHUN<span className="brand-suffix">1</span></span></h1>
       <div ref={catalogStampRef} className="catalog-stamp">
         <RegionSwitcher {...switcher} />
-        <time dateTime={CATALOG_DATE} title="曲库日期">{CATALOG_DATE.replaceAll("-", ".")}</time>
+        <time dateTime={CATALOG_DATE} title="曲库日期">{CATALOG_DATE.replace(/-/g, ".")}</time>
       </div>
     </div>
     {children && <div className="site-header-tools">{children}</div>}

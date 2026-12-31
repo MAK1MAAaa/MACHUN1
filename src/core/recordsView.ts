@@ -3,8 +3,6 @@ import { normalizeSearchText } from "./search";
 import { SCORE_SOURCE_LABELS } from "./sources";
 import type { CatalogChart, Difficulty, ScoreSource, SingleRating } from "../types";
 
-export const RECORDS_PAGE_SIZE = 10;
-
 // Catalog version names follow Japanese release chronology, including major revisions.
 export const GAME_VERSION_ORDER = [
   "CHUNITHM", "PLUS", "AIR", "AIR PLUS", "STAR", "STAR PLUS",
@@ -181,16 +179,4 @@ export function buildRecordsRows(
         || right.chart.notes.total - left.chart.notes.total
         || left.chart.title.localeCompare(right.chart.title, "zh-CN")
       : (left, right) => compareCatalogRows(left, right, filters.sort));
-}
-
-export function paginateRecords<Row>(rows: readonly Row[], requestedPage: number, pageSize = RECORDS_PAGE_SIZE): {
-  rows: Row[];
-  page: number;
-  pageCount: number;
-  total: number;
-} {
-  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
-  const page = Number.isFinite(requestedPage) ? Math.min(pageCount, Math.max(1, Math.floor(requestedPage))) : 1;
-  const offset = (page - 1) * pageSize;
-  return { rows: rows.slice(offset, offset + pageSize), page, pageCount, total: rows.length };
 }

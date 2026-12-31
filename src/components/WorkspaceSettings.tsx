@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { isAndroidApp } from "../core/androidBridge";
 import { isIosApp } from "../core/iosBridge";
 import type { WorkspaceRegion } from "../core/regions";
 import type { ExternalScoreSource } from "../core/sources";
@@ -59,7 +60,7 @@ export function backupSummaryRows(history: SyncHistory): [string, string][] {
 
 interface WorkspaceSettingsProps {
   region: WorkspaceRegion;
-  covers: Pick<ReturnType<typeof useCoverDownload>, "label" | "disabled" | "start">;
+  covers: Pick<ReturnType<typeof useCoverDownload>, "label" | "disabled" | "complete" | "start" | "refresh">;
   sourceSync: ReturnType<typeof useSourceSync>;
   exportNickname: { value: string; busy: boolean; save: (nickname: string) => Promise<void> };
   onImportSource: (source: ExternalScoreSource, file: File) => void;
@@ -67,73 +68,68 @@ interface WorkspaceSettingsProps {
     history: SyncHistory;
     pending: boolean;
     busy: boolean;
+    scoreCount: number;
     importBackup: (file: File) => void;
-    exportBackup: () => void;
+    exportBackup: (format: "machun1" | "munet") => void;
     clear: () => void;
   };
+  open: boolean;
   onOpenChange: (open: boolean) => void;
   feedback?: ReactNode;
 }
 
-export function WorkspaceSettings({ region, covers, sourceSync, exportNickname, onImportSource, dataActions, onOpenChange, feedback }: WorkspaceSettingsProps) {
+export function WorkspaceSettings({
+  region, covers, sourceSync, exportNickname, onImportSource, dataActions,
+  open, onOpenChange, feedback,
+}: WorkspaceSettingsProps) {
   const settings = useRef<HTMLDialogElement>(null);
-  const help = useRef<HTMLDialogElement>(null);
-  const sourceFile = useRef<HTMLInputElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const backupFile = useRef<HTMLInputElement>(null);
-  const sourcePicker = useRef<HTMLDivElement>(null);
-  const sourceToggle = useRef<HTMLButtonElement>(null);
-  const [selectedSource, setSelectedSource] = useState<ExternalScoreSource>("munet");
-  const [sourceMenuOpen, setSourceMenuOpen] = useState(false);
+  const [helpSource, setHelpSource] = useState<ExternalScoreSource | null>(null);
   const [nicknameDraft, setNicknameDraft] = useState<string | null>(null);
   const nickname = nicknameDraft ?? exportNickname.value;
-  const isChina = region === "cn";
-  const source = isChina ? SYNC_SOURCE : selectedSource;
-  const card = SOURCE_CARDS[source];
-  const usesToken = source === SYNC_SOURCE;
-  const helpTitle = usesToken ? "国服 · 落雪同步方法" : `${card.title} 同步与导入帮助`;
+  const sources = region === "cn" ? [SYNC_SOURCE] as const : SYNC_SOURCES;
+
+  useLayoutEffect(() => {
+    if (!open || settings.current?.open) return;
+    settings.current?.showModal();
+    content.current?.scrollTo({ top: 0, behavior: "instant" });
+  }, [open]);
 
   useEffect(() => { setNicknameDraft(null); }, [exportNickname.value]);
 
+  // Both regions and other browser windows share the same cover cache.
   useEffect(() => {
-    if (!sourceMenuOpen) return;
-    sourcePicker.current?.querySelector<HTMLButtonElement>('.workspace-source-options [aria-pressed="true"]')?.focus();
-    function closeOutside(event: PointerEvent) {
-      if (event.target instanceof Node && !sourcePicker.current?.contains(event.target)) setSourceMenuOpen(false);
-    }
-    document.addEventListener("pointerdown", closeOutside);
-    return () => document.removeEventListener("pointerdown", closeOutside);
-  }, [sourceMenuOpen]);
-
-  function closeSourceMenu() {
-    setSourceMenuOpen(false);
-    sourceToggle.current?.focus({ preventScroll: true });
-  }
+    if (!open || !covers.refresh) return;
+    const refresh = covers.refresh;
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [open, covers.refresh]);
 
   return <>
     <button type="button" className="workspace-settings-trigger" aria-haspopup="dialog" aria-controls="workspace-settings"
-      onClick={() => {
-        settings.current?.showModal();
-        onOpenChange(true);
-      }}>
+      onClick={() => { covers.refresh?.(); onOpenChange(true); }}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M4 6h5m4 0h7M4 12h9m4 0h3M4 18h3m4 0h9" />
         <circle cx="11" cy="6" r="2" /><circle cx="15" cy="12" r="2" /><circle cx="9" cy="18" r="2" />
       </svg>
       设置
     </button>
-    <dialog ref={settings} className="workspace-settings-dialog" id="workspace-settings" aria-labelledby="workspace-settings-title"
+    <dialog ref={settings} className="workspace-settings-page" id="workspace-settings" aria-labelledby="workspace-settings-title"
       onClose={() => {
-        setSourceMenuOpen(false);
         setNicknameDraft(null);
         onOpenChange(false);
-      }} onClick={event => {
-        if (event.target === event.currentTarget) event.currentTarget.close();
       }}>
       <header className="workspace-settings-heading">
+        <button type="button" className="close-button workspace-settings-back" aria-label="关闭设置" onClick={() => settings.current?.close()}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M20 12H4m7-7-7 7 7 7" />
+          </svg>
+        </button>
         <h2 id="workspace-settings-title">设置</h2>
-        <CloseButton className="workspace-settings-close" label="关闭设置" onClick={() => settings.current?.close()} />
       </header>
-      <div className="workspace-settings-content">
+      <div className="workspace-settings-content" ref={content}>
         <section className={`account-data-toolbar${dataActions ? " account-data-toolbar-expanded" : ""}`} aria-labelledby="account-data-title">
           <h3 id="account-data-title">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -142,16 +138,42 @@ export function WorkspaceSettings({ region, covers, sourceSync, exportNickname, 
             </svg>
             本地数据
           </h3>
+          {dataActions && <span className="account-score-count">{dataActions.scoreCount} 条成绩</span>}
           <div className="account-data-actions">
             {dataActions && <>
-              <button type="button" disabled={dataActions.busy} onClick={() => backupFile.current?.click()}>导入备份</button>
-              <button type="button" disabled={dataActions.busy} onClick={dataActions.exportBackup}>导出备份</button>
+              <button type="button" disabled={dataActions.busy} onClick={() => backupFile.current?.click()}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16v4h14v-4M12 3v12m-5-5 5 5 5-5" /></svg>
+                导入备份
+              </button>
+              <button type="button" disabled={dataActions.busy} onClick={() => dataActions.exportBackup("machun1")}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16v4h14v-4M12 15V3m-5 5 5-5 5 5" /></svg>
+                导出备份
+              </button>
             </>}
-            <button type="button" disabled={covers.disabled} onClick={() => { void covers.start(); }}>{covers.label}</button>
+            <button type="button" className="account-cover-download" disabled={covers.disabled}
+              data-complete={covers.complete || undefined} aria-description={covers.complete ? "已下载全部封面" : undefined}
+              onClick={() => { void covers.start(); }}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                {covers.complete
+                  ? <><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>
+                  : <><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="8.5" cy="8.5" r="1.5" />
+                    <path d="m3 17 5-4 3 3 5-6 5 5" /></>}
+              </svg>
+              {covers.label}
+            </button>
             {dataActions && <button type="button" className="account-clear-data" disabled={dataActions.busy} onClick={dataActions.clear}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15m-9 4v7m4-7v7" /></svg>
               清除数据
             </button>}
           </div>
+          {dataActions && <button type="button" className="account-munet-export" disabled={dataActions.busy || !dataActions.scoreCount}
+            onClick={() => dataActions.exportBackup("munet")}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Zm0 0v6h6M12 11v7m-3-3 3 3 3-3" />
+            </svg>
+            导出 MuNET 歌曲数据
+            <span>JSON</span>
+          </button>}
           {dataActions && <input ref={backupFile} type="file" accept=".json,application/json" aria-label="备份文件" hidden
             onChange={event => {
               const file = event.currentTarget.files?.[0];
@@ -160,78 +182,20 @@ export function WorkspaceSettings({ region, covers, sourceSync, exportNickname, 
             }} />}
         </section>
         <section className="workspace-source-settings" inert={dataActions?.pending} aria-labelledby="workspace-sources-title">
-          <div className="workspace-source-heading">
-            <h3 id="workspace-sources-title">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M7 17a5 5 0 0 1-.9-9.92 6.5 6.5 0 0 1 12.4 1.56A4.25 4.25 0 0 1 17 17M12 12v9m-3-3 3 3 3-3" />
-              </svg>
-              成绩来源
-            </h3>
-            {!isChina && <div ref={sourcePicker} className="workspace-source-control"
-              onBlur={event => {
-                const next = event.relatedTarget;
-                // WebKit can move focus to the dialog before clicking a button inside the menu.
-                if (next instanceof Node && next !== settings.current && !event.currentTarget.contains(next)) setSourceMenuOpen(false);
-              }}
-              onKeyDown={event => {
-                if (event.key === "Escape" && sourceMenuOpen) {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  closeSourceMenu();
-                  return;
-                }
-                if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-                event.preventDefault();
-                if (!sourceMenuOpen) {
-                  setSourceMenuOpen(true);
-                  return;
-                }
-                const options = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>(".workspace-source-options button"));
-                const current = options.findIndex(option => option === event.target);
-                const step = event.key === "ArrowDown" ? 1 : -1;
-                const next = current < 0 ? (step > 0 ? 0 : options.length - 1) : (current + step + options.length) % options.length;
-                options[next]?.focus();
-              }}>
-              <button ref={sourceToggle} type="button" className="workspace-source-picker"
-                aria-label="选择成绩来源" aria-describedby="workspace-source-current"
-                aria-expanded={sourceMenuOpen} aria-controls="workspace-source-options"
-                onClick={() => setSourceMenuOpen(open => !open)}>
-                <span id="workspace-source-current">{card.title}</span>
-              </button>
-              <div id="workspace-source-options" className="workspace-source-options"
-                role="group" aria-label="成绩来源选项" hidden={!sourceMenuOpen}>
-                {SYNC_SOURCES.map(option => <button key={option} type="button" aria-pressed={option === selectedSource}
-                  aria-controls="workspace-source-card" onClick={() => {
-                    setSelectedSource(option);
-                    closeSourceMenu();
-                  }}>{SOURCE_CARDS[option].title}</button>)}
-              </div>
-            </div>}
-          </div>
+          <h3 id="workspace-sources-title">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 17a5 5 0 0 1-.9-9.92 6.5 6.5 0 0 1 12.4 1.56A4.25 4.25 0 0 1 17 17M12 12v9m-3-3 3 3 3-3" />
+            </svg>
+            成绩来源
+          </h3>
           {sourceSync.serviceError && <div className="source-service-error" role="alert">
             <p>{sourceSync.serviceError}</p>
             <button type="button" onClick={() => { void sourceSync.refresh(); }}>重新连接</button>
           </div>}
-          <article id="workspace-source-card" className={`source-card ${source}`}>
-            <div className="source-card-heading">
-              <h3>{card.title}</h3>
-              <button type="button" className="source-help-button" aria-haspopup="dialog" aria-controls="source-help"
-                aria-label={usesToken ? "查看国服落雪同步帮助" : `查看 ${helpTitle}`}
-                onClick={() => help.current?.showModal()}>?</button>
-            </div>
-            <SourceSyncControls key={source} source={source} controller={sourceSync} history={dataActions?.history} />
-            <div className="source-actions split">
-              <button type="button" className="source-import-button" onClick={() => sourceFile.current?.click()}>{card.importLabel}</button>
-              {card.portal && <a href={card.portal.url} target="_blank" rel="noreferrer">{card.portal.label}</a>}
-            </div>
-          </article>
-          <input key={source} ref={sourceFile} type="file" aria-label="成绩文件"
-            accept={usesToken ? "application/json,text/csv,.json,.csv" : "application/json,.json"} hidden
-            onChange={event => {
-              const file = event.currentTarget.files?.[0];
-              event.currentTarget.value = "";
-              if (file) onImportSource(source, file);
-            }} />
+          <div className="workspace-source-cards">
+            {sources.map(source => <SourceCard key={source} source={source} sourceSync={sourceSync}
+              history={dataActions?.history} onImportSource={onImportSource} onHelp={setHelpSource} />)}
+          </div>
         </section>
         <form className="workspace-export-nickname field-group" onSubmit={event => {
           event.preventDefault();
@@ -256,41 +220,86 @@ export function WorkspaceSettings({ region, covers, sourceSync, exportNickname, 
       </div>
       {feedback}
     </dialog>
-    <dialog ref={help} className="modal source-help-modal" id="source-help" aria-labelledby="source-help-title"
-      onClick={event => {
-        if (event.target === event.currentTarget) event.currentTarget.close();
-      }}>
-      <div className="source-help-heading">
-        <h2 id="source-help-title">{helpTitle}</h2>
-        <CloseButton label="关闭帮助" onClick={() => help.current?.close()} />
-      </div>
-      {usesToken ? <ol className="source-help-steps">
-        <li>在落雪账号详情中生成个人 API 密钥。</li>
-        <li>在设置的「成绩来源」中粘贴 Token，点击「保存 Token」。</li>
-        <li>绑定成功后点击「同步成绩」，同步会合并更高分和达成标记。</li>
-        <li>也可以在落雪「中二节奏 → 成绩管理 → 备份成绩」导出成绩，再通过「选择落雪 CSV / JSON」导入。</li>
-      </ol> : <ol className="source-help-steps">
-        <li>点击「绑定账号」，在打开的网页中完成登录。</li>
-        {isIosApp() && <li>登录后，轻点「确认绑定」。</li>}
-        {source === "otogame"
-          ? <li>「同步 B50」需要帝企鹅权限，只读取旧曲 B30 和新曲 N20。没有该权限时，请选择「同步全部」读取游玩历史。</li>
-          : <li>设置中显示已绑定后，点击「同步成绩」。</li>}
-      </ol>}
-      <dl className="source-help-details">
-        <div>
-          <dt>支持格式</dt>
-          <dd>{card.format}</dd>
-        </div>
-        {usesToken && <div className="caution">
-          <dt>安全提示</dt>
-          <dd>Token 由本机保存。解绑可清除已保存的 Token。</dd>
-        </div>}
-      </dl>
-      {card.portal && <div className="source-help-actions">
-        <a href={usesToken ? `${LXNS_API_DOCS}#个人-api` : card.portal.url} target="_blank" rel="noreferrer">
-          {usesToken ? "查看个人 API 文档" : card.portal.label}
-        </a>
-      </div>}
-    </dialog>
+    {helpSource && <SourceHelp source={helpSource} onClose={() => setHelpSource(null)} />}
   </>;
+}
+
+type SourceCardProps = Pick<WorkspaceSettingsProps, "sourceSync" | "onImportSource"> & {
+  source: ExternalScoreSource;
+  history?: SyncHistory;
+  onHelp: (source: ExternalScoreSource) => void;
+};
+
+function SourceCard({ source, sourceSync, history, onImportSource, onHelp }: SourceCardProps) {
+  const sourceFile = useRef<HTMLInputElement>(null);
+  const card = SOURCE_CARDS[source];
+  const titleId = `workspace-source-${source}-title`;
+  return <article className={`source-card ${source}`} aria-labelledby={titleId}>
+    <div className="source-card-heading">
+      <h3 id={titleId}>{card.title}</h3>
+      <button type="button" className="source-help-button" aria-haspopup="dialog"
+        aria-label={source === SYNC_SOURCE ? "查看国服落雪同步帮助" : `查看 ${card.title} 同步与导入帮助`}
+        onClick={() => onHelp(source)}>?</button>
+    </div>
+    <SourceSyncControls source={source} controller={sourceSync} history={history} />
+    <div className="source-actions split">
+      <button type="button" className="source-import-button" onClick={() => sourceFile.current?.click()}>{card.importLabel}</button>
+      {card.portal && <a href={card.portal.url} target={isAndroidApp() ? undefined : "_blank"} rel="noreferrer">{card.portal.label}</a>}
+      <input ref={sourceFile} type="file" aria-label={`${card.title} 成绩文件`}
+        accept={source === SYNC_SOURCE ? "application/json,text/csv,.json,.csv" : "application/json,.json"} hidden
+        onChange={event => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (file) onImportSource(source, file);
+        }} />
+    </div>
+  </article>;
+}
+
+function SourceHelp({ source, onClose }: { source: ExternalScoreSource; onClose: () => void }) {
+  const help = useRef<HTMLDialogElement>(null);
+  const card = SOURCE_CARDS[source];
+  const usesToken = source === SYNC_SOURCE;
+  const android = isAndroidApp();
+  const portalTarget = android ? undefined : "_blank";
+  const helpTitle = usesToken ? "国服 · 落雪同步方法" : `${card.title} 同步与导入帮助`;
+
+  useLayoutEffect(() => { help.current?.showModal(); }, []);
+
+  return <dialog ref={help} className="modal source-help-modal" id="source-help" aria-labelledby="source-help-title"
+    onClose={onClose} onClick={event => {
+      if (event.target === event.currentTarget) event.currentTarget.close();
+    }}>
+    <div className="source-help-heading">
+      <h2 id="source-help-title">{helpTitle}</h2>
+      <CloseButton label="关闭帮助" onClick={() => help.current?.close()} />
+    </div>
+    {usesToken ? <ol className="source-help-steps">
+      <li>在落雪账号详情中生成个人 API 密钥。</li>
+      <li>在设置的「成绩来源」中粘贴 Token，点击「保存 Token」。</li>
+      <li>绑定成功后点击「同步成绩」，同步会合并更高分和达成标记。</li>
+      <li>也可以在落雪「中二节奏 → 成绩管理 → 备份成绩」导出成绩，再通过「选择落雪 CSV / JSON」导入。</li>
+    </ol> : <ol className="source-help-steps">
+      <li>点击「绑定账号」，在打开的网页中完成登录。</li>
+      {(android || isIosApp()) && <li>登录后，轻点「确认绑定」。</li>}
+      {source === "otogame"
+        ? <li>「同步 B50」需要帝企鹅权限，只读取旧曲 B30 和新曲 N20。没有该权限时，请选择「同步全部」读取游玩历史。</li>
+        : <li>设置中显示已绑定后，点击「同步成绩」。</li>}
+    </ol>}
+    <dl className="source-help-details">
+      <div>
+        <dt>支持格式</dt>
+        <dd>{card.format}</dd>
+      </div>
+      {usesToken && <div className="caution">
+        <dt>安全提示</dt>
+        <dd>Token 由本机保存。解绑可清除已保存的 Token。</dd>
+      </div>}
+    </dl>
+    {card.portal && <div className="source-help-actions">
+      <a href={usesToken ? `${LXNS_API_DOCS}#个人-api` : card.portal.url} target={portalTarget} rel="noreferrer">
+        {usesToken ? "查看个人 API 文档" : card.portal.label}
+      </a>
+    </div>}
+  </dialog>;
 }

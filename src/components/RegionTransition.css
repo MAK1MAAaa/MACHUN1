@@ -31,6 +31,7 @@
 }
 
 .region-mark {
+  width: min(86%, 90vh, 480px);
   width: min(86%, 90dvh, 480px);
   height: auto;
   filter: drop-shadow(0 8px 12px #3e316625);

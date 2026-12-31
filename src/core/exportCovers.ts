@@ -1,6 +1,6 @@
 import { workspaceClient } from "./workspaceClient";
 import { catalogCoverFilename } from "./catalogCoverFilename";
-import { coverImageUrl } from "./coverUrls";
+import { bundledCoverUrl, coverImageUrl } from "./coverUrls";
 
 const COVER_WORKERS = 6;
 
@@ -33,6 +33,7 @@ function loadCover(url: string, timeoutMs: number, revision?: number): Promise<H
 
 async function prioritizeCachedCovers(urls: string[]): Promise<void> {
   if (urls.length <= COVER_WORKERS) return;
+  const hits = new Set(urls.filter(url => bundledCoverUrl(url)));
   const controller = new AbortController();
   let timeout: number | undefined;
   try {
@@ -41,16 +42,17 @@ async function prioritizeCachedCovers(urls: string[]): Promise<void> {
       workspaceClient.cachedCovers(controller.signal),
       new Promise<null>(resolve => { timeout = window.setTimeout(() => resolve(null), 1000); }),
     ]);
-    if (!names?.length) return;
     const cached = new Set(names);
-    const hits = new Set(urls.filter(url => cached.has(catalogCoverFilename(url) ?? "")));
-    urls.sort((a, b) => Number(hits.has(b)) - Number(hits.has(a)));
+    for (const url of urls) {
+      if (cached.has(catalogCoverFilename(url) ?? "")) hits.add(url);
+    }
   } catch {
-    // Older services may not expose a cache index. Keep the original queue order.
+    // Bundled jackets are still available without the cache index.
   } finally {
     window.clearTimeout(timeout);
     controller.abort();
   }
+  if (hits.size) urls.sort((a, b) => Number(hits.has(b)) - Number(hits.has(a)));
 }
 
 export async function loadExportCovers(

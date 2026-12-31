@@ -13,6 +13,7 @@ import retiredJp from "../data/jp/retired-songs.json";
 import { calculateChartRating } from "./rating";
 import { upsertHighScore } from "./storage";
 import { mergeScoreAchievements, readScoreAchievements } from "./scoreAchievements";
+import { cloneWorkspaceData } from "./workspaceRuntime";
 
 export type ExternalScoreSource = Exclude<ScoreSource, "manual">;
 
@@ -82,7 +83,7 @@ function normalizeTitle(value: string): string {
 
 function isRetiredJpSong(id: string | null, title: string | null): boolean {
   // Oto history only provides a title. An unknown numeric ID must still be reported.
-  if (id && /^\d+$/.test(id)) return Object.hasOwn(retiredJp.songs, id);
+  if (id && /^\d+$/.test(id)) return Object.prototype.hasOwnProperty.call(retiredJp.songs, id);
   return !!title && RETIRED_JP_TITLES.has(normalizeTitle(title));
 }
 
@@ -234,7 +235,7 @@ export function importSourcePayload(
     });
   }
 
-  const state = structuredClone(current);
+  const state = cloneWorkspaceData(current);
   for (const record of recordsByChart.values()) {
     const key = `${record.id}:${record.difficulty}`;
     const existing = state.scores[key];

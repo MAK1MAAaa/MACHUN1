@@ -4,6 +4,7 @@ import type { WorkspaceResult } from '../accountTypes';
 import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SourceIdentity, type SyncResult } from '../syncTypes';
 import type { CatalogChart } from '../types';
 import type { callIos } from './iosBridge';
+import { cloneWorkspaceData } from './workspaceRuntime';
 import { parseSyncScores } from './sync';
 
 type History = Pick<SourceConnection, 'lastAttemptAt' | 'lastSuccessAt'> & { identity: SourceIdentity };
@@ -27,7 +28,7 @@ function connectionFor(source: BrowserSource, identity: SourceIdentity | null, h
   };
 }
 
-export function createIosBrowserSources(
+export function createNativeBrowserSources(
   call: typeof callIos,
   charts: Map<string, CatalogChart>,
   merge: (result: SyncResult) => Promise<WorkspaceResult>,
@@ -42,7 +43,7 @@ export function createIosBrowserSources(
     try {
       reply = await call<PortalReply<T>>(`portal.${action}`, { source, ...(checkpoint ? { checkpoint } : {}) });
     } catch {
-      throw new SyncError('PORTAL_UNAVAILABLE', '无法连接 iPhone 网页登录服务，请稍后重试。', 503);
+      throw new SyncError('PORTAL_UNAVAILABLE', '无法连接本机网页登录服务，请稍后重试。', 503);
     }
     if (reply.ok) return reply.value;
     const status = reply.code === 'AUTH_REQUIRED' ? 401
@@ -96,7 +97,7 @@ export function createIosBrowserSources(
 
   return {
     async list(): Promise<SourceConnection[]> {
-      return [...(await slots()).values()].map(slot => structuredClone(slot.connection));
+      return [...(await slots()).values()].map(slot => cloneWorkspaceData(slot.connection));
     },
     async bind(source: BrowserSource): Promise<SourceConnection> {
       const slot = (await slots()).get(source)!;
@@ -111,9 +112,9 @@ export function createIosBrowserSources(
         await remember(slot.connection).catch(() => undefined);
       });
       slot.connection = { ...previous, status: 'binding', error: null };
-      // Return immediately while the user signs in and confirms in the iPhone portal.
+      // Keep the UI responsive while the user signs in and confirms in the native portal.
       void task.catch(() => undefined);
-      return structuredClone(slot.connection);
+      return cloneWorkspaceData(slot.connection);
     },
     async unbind(source: BrowserSource): Promise<SourceConnection> {
       const slot = (await slots()).get(source)!;
@@ -122,7 +123,7 @@ export function createIosBrowserSources(
         binding.cancellation ??= (async () => {
           await portal('cancel', source);
           await binding.done.catch(() => undefined);
-          return structuredClone(slot.connection);
+          return cloneWorkspaceData(slot.connection);
         })();
         return binding.cancellation;
       }
@@ -130,7 +131,7 @@ export function createIosBrowserSources(
         await portal('unbind', source);
         slot.connection = connectionFor(source, null);
         await remember(slot.connection).catch(() => undefined);
-        return structuredClone(slot.connection);
+        return cloneWorkspaceData(slot.connection);
       });
     },
     async sync(source: BrowserSource, mode?: 'b50'): Promise<SyncResult> {
@@ -146,12 +147,12 @@ export function createIosBrowserSources(
         if (!currentIdentity) throw new SyncError('AUTH_REQUIRED', '请重新登录该来源。', 401);
         requireIdentity(currentIdentity, identity);
         const parsed = parseSyncScores(payload, source, charts, 'jp', checkpoint);
-        const result = { source, ...parsed, connection: structuredClone(slot.connection) };
+        const result = { source, ...parsed, connection: cloneWorkspaceData(slot.connection) };
         const workspace = await merge(result);
         Object.assign(slot.connection, { status: 'ready', lastSuccessAt: workspace.state.syncHistory?.lastSuccessAt[source] ?? new Date().toISOString() });
         // The scores have committed even if updating the sync history fails.
         await remember(slot.connection).catch(() => undefined);
-        return { ...result, workspace, report: workspace.report ?? parsed.report, connection: structuredClone(slot.connection) };
+        return { ...result, workspace, report: workspace.report ?? parsed.report, connection: cloneWorkspaceData(slot.connection) };
       });
       Object.assign(slot.connection, { status: 'syncing', error: null, lastAttemptAt: new Date().toISOString() });
       return task;

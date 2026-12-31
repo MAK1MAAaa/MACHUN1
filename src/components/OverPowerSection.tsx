@@ -1,16 +1,17 @@
-import { useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useContext, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CatalogChart, ComboStatus, SingleRating } from "../types";
 import { chartKey } from "../core/b30";
 import { catalog } from "../core/catalog";
 import { coverImageUrl } from "../core/coverUrls";
-import { buildOverPower, projectOverPower, type OverPowerEntry, type OverPowerFilter } from "../core/overPower";
+import { buildOverPower, formatOp, projectOverPower, type OverPowerEntry, type OverPowerFilter } from "../core/overPower";
 import { formatScore, SCORE_MAX, SSS_SCORE_MINIMUM, SSS_PLUS_SCORE_MINIMUM } from "../core/rating";
-import { getChartLevel, getRecordsFilterOptions, paginateRecords } from "../core/recordsView";
+import { getChartLevel, getRecordsFilterOptions } from "../core/recordsView";
 import { COMBO_LABELS } from "../core/scoreAchievements";
 import { normalizeSearchText } from "../core/search";
 import { CloseButton } from "./CloseButton";
 import { CoverRevisionContext } from "./coverRevision";
-import { RecordsPagination } from "./RecordsPagination";
+import type { RegionViewProps } from "./RegionSwitcher";
+import { VirtualRecordRows } from "./VirtualRecordRows";
 import { WorkspaceSection } from "./WorkspaceSection";
 import "./OverPowerSection.css";
 
@@ -20,10 +21,6 @@ const sorts = {
   remaining: { label: "可提升", by: (entry: OverPowerEntry) => entry.maximum - entry.value },
   progress: { label: "达成率", by: (entry: OverPowerEntry) => entry.value / entry.maximum },
 };
-const decimal = new Intl.NumberFormat("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-function formatOp(value: number) {
-  return decimal.format(Math.floor(value * 100 + 1e-8) / 100);
-}
 function percentage(value: number, maximum: number) {
   return maximum ? formatOp(value / maximum * 100) + "%" : "—";
 }
@@ -35,12 +32,13 @@ function Cover({ chart }: { chart: CatalogChart }) {
   </span>;
 }
 
-interface Props {
+interface Props extends RegionViewProps<"overpower"> {
+  active: boolean;
   scores: Record<string, SingleRating>;
   nicknameOverrides: Record<string, string[]>;
 }
 
-export function OverPowerSection({ scores, nicknameOverrides }: Props) {
+export function OverPowerSection({ active, scores, nicknameOverrides, initialView, viewRef }: Props) {
   const options = useMemo(() => {
     const charts = catalog.filter(chart => chart.constant !== null);
     const { versions, genres } = getRecordsFilterOptions(charts);
@@ -49,18 +47,19 @@ export function OverPowerSection({ scores, nicknameOverrides }: Props) {
       .sort((a, b) => parseInt(b) - parseInt(a) || b.length - a.length);
     return { version: versions.reverse(), genre: genres, level: levels };
   }, []);
-  const [scope, setScope] = useState<OverPowerFilter>({ field: "version", value: "" });
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<keyof typeof sorts>("value");
-  const [page, setPage] = useState(1);
+  const [scope, setScope] = useState<OverPowerFilter>(() => {
+    const saved = initialView?.scope;
+    const field = saved?.field === "genre" || saved?.field === "level" ? saved.field : "version";
+    return { field, value: saved && options[field].includes(saved.value) ? saved.value : "" };
+  });
+  const [query, setQuery] = useState(typeof initialView?.query === "string" ? initialView.query : "");
+  const [sort, setSort] = useState<keyof typeof sorts>(
+    initialView?.sort === "remaining" || initialView?.sort === "progress" ? initialView.sort : "value",
+  );
+  useImperativeHandle(viewRef, () => ({ panel: "overpower" as const, scope, query, sort }), [scope, query, sort]);
   const [dialog, setDialog] = useState<OverPowerEntry | "rules">();
-  const search = useRef<HTMLLabelElement>(null);
   const summary = useMemo(() => buildOverPower(catalog, scores, scope), [scores, scope]);
   const scopeName = !scope.value ? "全曲" : scope.field === "level" ? "Lv. " + scope.value : scope.value;
-  function changeScope(field: OverPowerFilter["field"], value = "") {
-    setScope({ field, value });
-    setPage(1);
-  }
   const rows = useMemo(() => {
     const text = normalizeSearchText(query);
     const { by } = sorts[sort];
@@ -70,7 +69,6 @@ export function OverPowerSection({ scores, nicknameOverrides }: Props) {
     }).sort((a, b) => Number(b.chart.id === text) - Number(a.chart.id === text)
       || by(b) - by(a) || Number(!!b.record) - Number(!!a.record) || b.maximum - a.maximum);
   }, [query, sort, summary, nicknameOverrides]);
-  const pagination = paginateRecords(rows, page);
 
   return <WorkspaceSection id="overpower-title" title="OVER POWER" className="overpower-section"
     headingAction={<button type="button" className="op-rules-button" onClick={() => setDialog("rules")}>
@@ -79,11 +77,11 @@ export function OverPowerSection({ scores, nicknameOverrides }: Props) {
     </button>}>
     <div className="op-filters" role="group" aria-label="OP 范围">
       <select className="records-filter" aria-label="OP 筛选方式" value={scope.field}
-        onChange={e => changeScope(e.target.value as OverPowerFilter["field"])}>
+        onChange={e => setScope({ field: e.target.value as OverPowerFilter["field"], value: "" })}>
         {Object.entries(scopeLabels).map(([field, label]) => <option key={field} value={field}>按{label}</option>)}
       </select>
       <select className="records-filter" aria-label={"OP " + scopeLabels[scope.field]} value={scope.value}
-        onChange={e => changeScope(scope.field, e.target.value)}>
+        onChange={e => setScope({ ...scope, value: e.target.value })}>
         <option value="">全部{scopeLabels[scope.field]}</option>
         {options[scope.field].map(item => <option key={item} value={item}>{scope.field === "level" ? "Lv. " + item : item}</option>)}
       </select>
@@ -104,49 +102,49 @@ export function OverPowerSection({ scores, nicknameOverrides }: Props) {
       </div>
     </div>
 
-    <label className="op-search record-search records-filter-search" ref={search}>
+    <label className="op-search record-search records-filter-search">
       <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6" /><path d="m13 13 4.5 4.5" /></svg>
       <input type="search" aria-label="搜索 OP 乐曲" placeholder="曲名/别名/ID" value={query}
-        onChange={e => { setQuery(e.target.value); setPage(1); }} />
+        onChange={e => setQuery(e.target.value)} />
     </label>
     <div className="op-list-heading">
       <span>共 {formatScore(rows.length)} 首</span>
       <label>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h10M3 15h6" /></svg>
-        <select aria-label="OP 降序排序" value={sort} onChange={e => { setSort(e.target.value as keyof typeof sorts); setPage(1); }}>
+        <select aria-label="OP 降序排序" value={sort} onChange={e => setSort(e.target.value as keyof typeof sorts)}>
           {Object.entries(sorts).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
         </select>
       </label>
     </div>
-    {pagination.rows.map(entry => {
-      const { chart, record, value, maximum } = entry;
-      return <button key={chartKey(chart)} type="button" className="op-row" onClick={() => setDialog(entry)}>
-        <Cover chart={chart} />
-        <span className="op-song">
-          <strong>{chart.title}</strong>
-          <span>
-            <span className={"diff-tag " + chart.difficulty.toLowerCase()}>{chart.difficulty} {chart.constant?.toFixed(1)}</span>
-            {record ? formatScore(record.score) : "未游玩"}
-            {record?.combo && <b>{COMBO_LABELS[record.combo]}</b>}
+    <VirtualRecordRows active={active} rows={rows} list={{ className: "op-list", label: "OP 乐曲" }}>
+      {entry => {
+        const { chart, record, value, maximum } = entry;
+        return <button type="button" className="op-row" onClick={() => setDialog(entry)}>
+          <Cover chart={chart} />
+          <span className="op-song">
+            <strong>{chart.title}</strong>
+            <span>
+              <span className={"diff-tag " + chart.difficulty.toLowerCase()}>{chart.difficulty} {chart.constant?.toFixed(1)}</span>
+              {record ? formatScore(record.score) : "未游玩"}
+              {record?.combo && <b>{COMBO_LABELS[record.combo]}</b>}
+            </span>
           </span>
-        </span>
-        <span className="op-contribution">
-          <strong>{sort === "progress" ? percentage(value, maximum) : sort === "remaining" ? "+" + formatOp(maximum - value) : formatOp(value)}</strong>
-          <span>{sort === "value" ? "/ " + formatOp(maximum) : formatOp(value) + " OP"}</span>
-        </span>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>
-      </button>;
-    })}
+          <span className="op-contribution">
+            <strong>{sort === "progress" ? percentage(value, maximum) : sort === "remaining" ? "+" + formatOp(maximum - value) : formatOp(value)}</strong>
+            <span>{sort === "value" ? "/ " + formatOp(maximum) : formatOp(value) + " OP"}</span>
+          </span>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>
+        </button>;
+      }}
+    </VirtualRecordRows>
     {!rows.length && <p className="op-empty">没有符合条件的乐曲</p>}
-    {pagination.pageCount > 1 && <RecordsPagination label="OP 分页" page={pagination.page} pageCount={pagination.pageCount}
-      changePage={next => { setPage(next); search.current?.scrollIntoView({ block: "start" }); }} />}
 
     {dialog === "rules" ? <OpDialog title="计算规则" onClose={() => setDialog(undefined)}>
       <dl className="op-rules">
         <dt>单曲贡献</dt>
         <dd>每首歌只计入筛选范围内 OP 最高的一张谱面，常规谱和 ULT 一起比较。按等级筛选时，同曲同等级的多张谱面也只计一次。</dd>
         <dt>分数与加成</dt>
-        <dd>不超过 1,007,500 分时，按落雪国服公式计算单谱 Rating，保留完整精度后乘以 5。超过该分数后，每多 1 分增加 0.0015 OP。</dd>
+        <dd>使用当前区服的谱面定数。不超过 1,007,500 分时，单谱 Rating 保留完整精度后乘以 5。超过该分数后，每多 1 分增加 0.0015 OP。</dd>
         <dd>达到 S 后，FC 加 0.5，AJ 加 1。满分按 AJC 计算，额外加 0.25。</dd>
         <dt>理论值与达成率</dt>
         <dd>单谱理论值为（定数 + 3）× 5。每首歌取筛选范围内的最高定数。理论值按本地曲库全部解锁估算，达成率为当前 OP 除以理论值。</dd>

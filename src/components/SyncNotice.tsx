@@ -7,7 +7,7 @@ import "./SyncNotice.css";
 
 // A modal dialog makes the rest of the page inert, including fixed-position controls.
 function noticeHost() {
-  return Array.from(document.querySelectorAll("dialog:modal")).at(-1) ?? document.body;
+  return Array.from(document.querySelectorAll("dialog[open]")).pop() ?? document.body;
 }
 
 function watchDialogs(update: () => void) {

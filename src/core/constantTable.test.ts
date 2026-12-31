@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CatalogChart, SingleRating } from "../types";
 import { chartKey } from "./b30";
-import { buildConstantTableGroups, constantTableLamp, DEFAULT_CONSTANT_TABLE_FILTERS, reconcileConstantSelection, resolveConstantTableSelection, toggleConstantSelection, validateConstantSelection, validateConstantTableSelection } from "./constantTable";
+import { buildConstantTableGroups, constantTableLamp, constantTableStats, DEFAULT_CONSTANT_TABLE_FILTERS, reconcileConstantSelection, resolveConstantTableSelection, toggleConstantSelection, validateConstantSelection, validateConstantTableSelection } from "./constantTable";
 
 const dates = vi.hoisted(() => ({ old: "2020-01-01", new: "2026-01-01", "2": "2020-01-01", "10": "2020-01-01" } as Record<string, string>));
 vi.mock("./chartReleaseDates", () => ({ getChartReleaseDate: (chart: CatalogChart) => dates[chart.id] ?? null }));
@@ -108,6 +108,34 @@ describe("constant table selection", () => {
 });
 
 describe("constant table groups", () => {
+  it("counts each chart once by exact grade and once by its displayed lamp", () => {
+    const results: Partial<SingleRating>[] = [
+      { score: 0, clear: "failed" }, { score: 974_999 }, { score: 975_000 }, { score: 990_000 },
+      { score: 1_000_000, clear: "hard" }, { score: 1_005_000 }, { score: 1_007_500, combo: "fc" },
+      { score: 1_009_000, combo: "aj" }, { score: 1_010_000, combo: "ajc" },
+    ];
+    const charts = results.map((_, index) => chart(String(index)));
+    const scores = Object.fromEntries(charts.map((item, i) => [chartKey(item), record(item, results[i])]));
+    const [group] = buildConstantTableGroups([...charts, chart("unplayed")], scores, DEFAULT_CONSTANT_TABLE_FILTERS);
+    expect(constantTableStats(group.entries)).toEqual({
+      grades: { unplayed: 1, below_s: 2, S: 1, "S+": 1, SS: 1, "SS+": 1, SSS: 1, "SSS+": 2 },
+      lamps: { unplayed: 1, clear: 6, fc: 1, aj: 1, ajc: 1 },
+    });
+  });
+
+  it("keeps stats separate across constants, including two difficulties of the same song", () => {
+    const mas = chart("song");
+    const exp = chart("song", { difficulty: "EXP", constant: 14.1 });
+    const hidden = chart("hidden", { constant: 14.1, genre: "VARIETY" });
+    const scores = { [chartKey(mas)]: record(mas, { combo: "fc" }), [chartKey(hidden)]: record(hidden, { combo: "aj" }) };
+    const groups = buildConstantTableGroups([mas, exp, hidden], scores,
+      { ...DEFAULT_CONSTANT_TABLE_FILTERS, level: "14", selectionMode: "all", genre: "ORIGINAL" });
+    expect(groups.map(group => constantTableStats(group.entries))).toMatchObject([
+      { grades: { unplayed: 1, "SSS+": 0 }, lamps: { unplayed: 1, fc: 0, aj: 0 } },
+      { grades: { unplayed: 0, "SSS+": 1 }, lamps: { unplayed: 0, fc: 1, aj: 0 } },
+    ]);
+  });
+
   it("orders confirmed charts by constant, all five difficulties and release date", () => {
     const charts = [chart("new"), chart("old", { difficulty: "EXP" }), chart("missing"), chart("new", { difficulty: "ULT" }),
       chart("old"), chart("10"), chart("2"), chart("higher", { constant: 14.1 }),

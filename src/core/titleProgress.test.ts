@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogChart, SingleRating } from "../types";
 import { chartKey } from "./b30";
-import { buildTitleProgress, groupTitleChartsByLevel } from "./titleProgress";
+import { buildTitleProgress, groupTitleChartsByLevel, groupTitleChartsByProgress } from "./titleProgress";
 
 function chart(id: string, difficulty: CatalogChart["difficulty"], version = "X-VERSE"): CatalogChart {
   return {
@@ -59,6 +59,32 @@ describe("title progress", () => {
     const all = scoreMap(record(master, 975_000), record(basic, 975_000));
     expect(buildTitleProgress(charts, all, "X-VERSE", "SPIRIT").earned).toBe(true);
     expect(buildTitleProgress(charts, all, "AIR", "SPIRIT")).toEqual({ groups: [], earned: false });
+  });
+
+  it("lists the closest scores first and unplayed charts by descending constant, with unknown constants last", () => {
+    const charts = [14, 12, 13, 15, null, 14.2, 15.1, 14.2].map((constant, index) => ({
+      ...chart(String(90001 + index), "MAS"), constant,
+    }));
+    const scores = scoreMap(
+      record(charts[0], 1_005_000), record(charts[1], 1_007_499),
+      record(charts[2], 1_007_500), record(charts[3], 0),
+    );
+    const { entries } = buildTitleProgress(charts, scores, "X-VERSE", "TRIBUTE").groups[0];
+    const { remaining, unplayed, achieved } = groupTitleChartsByProgress(entries);
+    expect(remaining.map(entry => entry.chart.id)).toEqual(["90002", "90001", "90004"]);
+    expect(unplayed.map(entry => entry.chart.id)).toEqual(["90007", "90006", "90008", "90005"]);
+    expect(achieved.map(entry => entry.chart.id)).toEqual(["90003"]);
+    expect(entries.map(entry => entry.chart.id)).toEqual(charts.map(chart => chart.id));
+  });
+
+  it("keeps high scores without AJ in the played group for LEGEND", () => {
+    const charts = [chart("1", "MAS"), chart("2", "MAS"), chart("3", "MAS")];
+    const scores = scoreMap(record(charts[0], 1_009_990, "fc"), record(charts[1], 1_007_000, "aj"));
+    const { entries } = buildTitleProgress(charts, scores, "X-VERSE", "LEGEND").groups[0];
+    const { remaining, unplayed, achieved } = groupTitleChartsByProgress(entries);
+    expect(remaining.map(entry => entry.chart.id)).toEqual(["1"]);
+    expect(unplayed.map(entry => entry.chart.id)).toEqual(["3"]);
+    expect(achieved.map(entry => entry.chart.id)).toEqual(["2"]);
   });
 
   it("groups the selected difficulty by displayed level and sorts each group by descending constant", () => {

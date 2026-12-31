@@ -10,16 +10,9 @@ export interface RateCounts {
 
 export const rateSource = snapshot.source;
 const charts: Record<string, number[]> = snapshot.charts;
-const noteTotals: Record<string, number[]> = snapshot.noteTotalsCNJP;
 
 export function rateCounts(key: string): RateCounts | undefined {
-  if (!Object.hasOwn(charts, key)) return undefined;
+  if (!Object.prototype.hasOwnProperty.call(charts, key)) return undefined;
   const [players, ssPlus, sss, sssPlus, aj] = charts[key];
   return { players, ssPlus, sss, sssPlus, aj };
-}
-
-export function noteDifference(key: string): readonly [number, number] | undefined {
-  if (!Object.hasOwn(noteTotals, key)) return undefined;
-  const [cn, jp] = noteTotals[key];
-  return [cn, jp];
 }

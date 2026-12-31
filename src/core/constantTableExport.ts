@@ -11,7 +11,7 @@ import {
 import { scoreGrade } from "./rating";
 import { catalog } from "./catalog";
 import { getAvailableChartConstants } from "./recordsView";
-import { drawSparkles, scoreFill, waitForFonts } from "./exportCanvas";
+import { drawSparkles, roundRect, scoreFill, waitForFonts } from "./exportCanvas";
 import { loadExportCovers } from "./exportCovers";
 import { exportVersionName } from "./exportBrand";
 
@@ -56,7 +56,7 @@ function cover(context: CanvasRenderingContext2D, entry: ConstantTableEntry, ima
   const radius = CARD_RADIUS - inset;
   context.save();
   context.beginPath();
-  context.roundRect(x + inset, y + inset, innerSize, innerSize, withScore ? [radius, 0, 0, radius] : radius);
+  roundRect(context, x + inset, y + inset, innerSize, innerSize, withScore ? [radius, 0, 0, radius] : radius);
   context.clip();
   if (image) {
     const scale = Math.max(innerSize / image.naturalWidth, innerSize / image.naturalHeight);
@@ -95,7 +95,7 @@ function scorePanel(context: CanvasRenderingContext2D, entry: ConstantTableEntry
   context.strokeStyle = "#cbd5e1";
   context.lineWidth = 1;
   context.beginPath();
-  context.roundRect(x + 0.5, y + 0.5, size - 1, size - 1, [0, CARD_RADIUS - 0.5, CARD_RADIUS - 0.5, 0]);
+  roundRect(context, x + 0.5, y + 0.5, size - 1, size - 1, [0, CARD_RADIUS - 0.5, CARD_RADIUS - 0.5, 0]);
   context.stroke();
 
   // Score & Grade in top layer
@@ -120,7 +120,7 @@ function scorePanel(context: CanvasRenderingContext2D, entry: ConstantTableEntry
 
 function subtitle(options: ConstantTablePngOptions, constants: string[]): string {
   const hasGaps = constants.some((value, index) => index > 0 && Math.round(Number(value) * 10) - Math.round(Number(constants[index - 1]) * 10) !== 1);
-  const constant = constants.length === 1 || hasGaps ? constants.join("、") : `${constants[0]}–${constants.at(-1)}`;
+  const constant = constants.length === 1 || hasGaps ? constants.join("、") : `${constants[0]}–${constants[constants.length - 1]}`;
   return [options.filters.difficulty || "全部难度", options.filters.level ? `等级 ${options.filters.level}` : "全部等级",
     `定数 ${constant}`, options.filters.genre || "全部分类", options.filters.version || "全部版本", options.showScores ? "显示成绩" : "封面模式"].join(" · ");
 }
@@ -199,7 +199,7 @@ export async function generateConstantTablePng(groups: readonly ConstantTableGro
         const y = cardY + Math.floor(entryIndex / columns) * (cardHeight + GAP);
         context.save();
         context.beginPath();
-        context.roundRect(x, y, cardWidth, cardHeight, CARD_RADIUS);
+        roundRect(context, x, y, cardWidth, cardHeight, CARD_RADIUS);
         context.clip();
         cover(context, entry, images.get(entry.chart.coverUrl), x, y, cardHeight, options.showScores);
         if (options.showScores) scorePanel(context, entry, x + cardHeight, y, cardHeight);

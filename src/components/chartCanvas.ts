@@ -1,7 +1,8 @@
+import { roundRect } from "../core/exportCanvas";
 import { formatSpeed } from "../core/chartScroll";
 import { chartIntervals } from "../core/chartIntervals";
 import { after, secondsAt, type PreviewChart, type PreviewNote, type PreviewPath } from "../core/chartPreview";
-import { airLineColor, airPath, flickStripe, noteColors, noteTone } from "./chartNoteColors";
+import { airLineColor, airPath, blackLineRim, flickStripe, noteColors, noteTone } from "./chartNoteColors";
 
 export interface ScoreView {
   first: number;
@@ -11,6 +12,7 @@ export interface ScoreView {
   intervals?: boolean;
   scroll?: boolean;
   bpm?: boolean;
+  cursorTick?: number;
 }
 
 export interface NoteHit {
@@ -69,7 +71,7 @@ export function paintTimeline(canvas: HTMLCanvasElement, chart: PreviewChart, vi
   g.strokeStyle = "#6556f5";
   g.lineWidth = 1.5;
   g.beginPath();
-  g.roundRect(Math.max(1, Math.min(left, w - width - 1)), 2, width, h - 4, 4);
+  roundRect(g, Math.max(1, Math.min(left, w - width - 1)), 2, width, h - 4, 4);
   g.fill();
   g.stroke();
   measures.forEach((bar, i) => {
@@ -77,10 +79,10 @@ export function paintTimeline(canvas: HTMLCanvasElement, chart: PreviewChart, vi
     g.fillStyle = i >= view.first && i < view.first + count ? "#5144ec" : "#bcc9e2";
     const size = Math.min(6, Math.max(0.7, dx * 0.68));
     g.beginPath();
-    g.roundRect(i * dx + (dx - size) / 2, (h - height) / 2, size, height, 1.6);
+    roundRect(g, i * dx + (dx - size) / 2, (h - height) / 2, size, height, 1.6);
     g.fill();
   });
-  if (!view.bpm && !view.scroll) return;
+  if (!view.bpm && !view.scroll && view.cursorTick === undefined) return;
   // Every measure occupies the same width, even across meter changes.
   const starts = measures.map(m => m.start);
   const xAt = (tick: number) => {
@@ -88,6 +90,11 @@ export function paintTimeline(canvas: HTMLCanvasElement, chart: PreviewChart, vi
     const { start, end } = measures[bar];
     return (bar + (tick - start) / (end - start)) * dx;
   };
+  if (view.cursorTick !== undefined) {
+    const x = Math.max(2, Math.min(w - 2, xAt(view.cursorTick)));
+    line(g, x, 7, x, h - 7, "#fff", 4);
+    line(g, x, 7, x, h - 7, "#c45406", 2);
+  }
   if (view.bpm) {
     g.fillStyle = "#008777";
     for (const tempo of chart.tempos) {
@@ -131,7 +138,9 @@ function ribbon(g: CanvasRenderingContext2D, p: PreviewPath, unit: number, x: nu
     const color = airLineColor(p);
     if (p.kind === "DECORATION" && color) {
       g.lineCap = "round";
-      line(g, start, y, finish, v, color, Math.max(1.4, unit * 0.25));
+      const width = Math.max(1.4, unit * 0.25);
+      if (p.airColor === "BLK") line(g, start, y, finish, v, blackLineRim, width + 1.4);
+      line(g, start, y, finish, v, color, width);
       g.lineCap = "butt";
       return;
     }
@@ -189,7 +198,7 @@ function drawNote(g: CanvasRenderingContext2D, note: PreviewNote, x: number, y: 
   const height = air ? Math.min(4, size * 0.65) : size;
   const top = y - height / 2;
   g.beginPath();
-  g.roundRect(x + 0.65, top, Math.max(1, width - 1.3), height, 1.7);
+  roundRect(g, x + 0.65, top, Math.max(1, width - 1.3), height, 1.7);
   g.fillStyle = noteColors[tone];
   g.fill();
   g.strokeStyle = "#0b1025";
@@ -260,7 +269,7 @@ function paintTempos(
 
 export function paintScore(canvas: HTMLCanvasElement, chart: PreviewChart, view: ScoreView): NoteHit[] {
   const { g, w, h } = begin(canvas);
-  const { first, bars, columns, mirror } = view;
+  const { first, bars, columns, mirror, cursorTick } = view;
   const hits: NoteHit[] = [];
   if (w < 40 || h < 40) return hits;
   const padding = w < 450 ? 5 : 10, column = (w - 2 * padding) / columns;
@@ -353,10 +362,26 @@ export function paintScore(canvas: HTMLCanvasElement, chart: PreviewChart, view:
     for (const p of paths) if (p.kind === "DECORATION") path(p);
     for (const p of paths) if (p.kind === "HOLD") path(p);
     for (const p of paths) if (p.kind === "SLIDE") path(p);
+    // A shared bar line belongs to the next column, except at the last judgment.
+    const cursorY = cursorTick !== undefined && cursorTick >= start - 1e-6 &&
+      (cursorTick < end - 1e-6 || offset + section.length === chart.measures.length) ? y(cursorTick) : undefined;
+    if (cursorY !== undefined) line(g, x, cursorY, x + width, cursorY, "#ffbb4a", 1.6);
     for (const n of notes) if (!n.kind.startsWith("A") && n.kind !== "CRUSH") mark(n);
     for (const p of paths) if (p.kind === "ACTION" || p.kind === "CRUSH") path(p);
     for (const n of notes) if (n.kind.startsWith("A") || n.kind === "CRUSH") mark(n);
     g.restore();
+    if (cursorY !== undefined) {
+      g.fillStyle = "#ffbb4a";
+      for (const sign of [1, -1]) {
+        const side = sign === 1 ? x : x + width;
+        g.beginPath();
+        g.moveTo(side, cursorY - 4);
+        g.lineTo(side + sign * 5, cursorY);
+        g.lineTo(side, cursorY + 4);
+        g.closePath();
+        g.fill();
+      }
+    }
     const shade = g.createLinearGradient(x, 0, x, h);
     shade.addColorStop(0, "#10162ac9");
     shade.addColorStop(12 / h, "#10162a00");

@@ -20,7 +20,7 @@ describe("workspace layout", () => {
 
     expect(html).toContain('aria-controls="workspace-settings"');
     expect(settings).toContain('<h3 id="workspace-sources-title">成绩来源</h3>');
-    expect(settings.indexOf("导出昵称")).toBeGreaterThan(settings.indexOf("workspace-source-card"));
+    expect(settings).toMatch(/成绩来源<\/h3>[\s\S]*国服 · 落雪<\/h3>[\s\S]*导出昵称<\/label>/);
     expect(settings).toContain('<label for="workspace-export-nickname">导出昵称</label>');
     expect(settings).toMatch(/<input id="workspace-export-nickname"[^>]*placeholder="神秘游客"[^>]*value=""/);
     expect(settings).toMatch(/<button[^>]*disabled=""[^>]*>保存昵称<\/button>/);
@@ -31,10 +31,12 @@ describe("workspace layout", () => {
     expect(html).not.toContain('退出登录');
     expect(html).toContain('aria-controls="workspace-panel-b30" aria-current="page"');
     expect(html).toMatch(/<section id="workspace-panel-b30"[^>]+ aria-labelledby="b30-title">/);
-    for (const panel of ["records", "constants", "titles", "overpower"]) {
+    for (const panel of ["records", "constants", "titles", "overpower", "rates"]) {
+      expect(html).toContain(`aria-controls="workspace-panel-${panel}"`);
       expect(html).toContain(`id="workspace-panel-${panel}" hidden=""`);
     }
-    expect(html).not.toContain("workspace-panel-rates");
+    expect(html).not.toContain("rates-list");
+    expect(html).not.toContain("op-list");
   });
 
   it("loads the saved export nickname into settings without showing it on BEST 30", () => {

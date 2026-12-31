@@ -1,9 +1,11 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { after, makeChangeCue, makePlayback, playbackTime, scrollSpeeds, type Transport } from "../core/chartPlayback";
+import { after, makeChangeCue, makePlayback, playbackTime, type Transport } from "../core/chartPlayback";
 import type { PreviewChart } from "../core/chartPreview";
-import { formatSpeed } from "../core/chartScroll";
+import { formatSpeed, makeScrollProfiles } from "../core/chartScroll";
 import { clock } from "./chartCanvas";
 import { createPlayfield } from "./chartPlayfield";
+import { ChartPlayerSettings } from "./ChartPlayerSettings";
+import type { ChartPreferences } from "./chartPreferences";
 import "./ChartPlayer.css";
 
 export interface PlaybackCursor {
@@ -12,29 +14,23 @@ export interface PlaybackCursor {
   playing: boolean;
 }
 
-export interface PlaybackSettings {
-  speed: number;
-  wall: number;
-  airHeight: boolean;
-  rate: number;
-}
-
-export type ChartAidMode = "off" | "on" | "effects";
+export type PlayerView = "player" | "settings" | "fullscreen";
 
 interface Props {
   chart: PreviewChart;
   mirror: boolean;
-  scrollMode: ChartAidMode;
-  bpmMode: ChartAidMode;
+  onMirror: (value: boolean) => void;
+  rate: number;
+  onRate: (value: number) => void;
   cursor: RefObject<PlaybackCursor>;
-  settings: PlaybackSettings;
-  onSettings: (value: PlaybackSettings) => void;
+  settings: ChartPreferences;
+  onSettings: (value: Partial<ChartPreferences>) => void;
+  view: PlayerView;
+  onView: (view: PlayerView) => void;
   onTempo: (bpm: number) => void;
   children: ReactNode;
 }
 
-const speeds = scrollSpeeds.map(s => <option key={s} value={s}>{s === 20 ? "SONIC" : s.toFixed(2)}</option>);
-const walls = Array.from({ length: 17 }, (_, n) => <option key={n} value={n}>{n}</option>);
 const rates = [0.25, 0.5, 0.75, 1, 1.25, 1.5].map(r => <option key={r} value={r}>{r}×</option>);
 
 type CueUpdate = (value: number, now: number) => void;
@@ -71,11 +67,18 @@ function bindChangeCue(element: HTMLDivElement) {
   };
 }
 
-export function ChartPlayer({ chart, mirror, scrollMode, bpmMode, cursor, settings, onSettings, onTempo, children }: Props) {
+export function ChartPlayer({ chart, mirror, onMirror, rate, onRate, cursor, settings, onSettings, onTempo,
+  view, onView, children }: Props) {
+  const fullscreen = view === "fullscreen";
+  const { speed, wall, brightness, divisions, airHeight, originalScroll, bpm: bpmMode, scroll: scrollMode } = settings;
   const scroll = scrollMode !== "off";
-  const data = useMemo(() => makePlayback(chart, scroll), [chart, scroll]);
+  const data = useMemo(() => makePlayback(chart, originalScroll), [chart, originalScroll]);
+  // Even in constant-speed practice, the HUD describes the original score.
+  const hints = useMemo(() => !originalScroll && scroll ? makeScrollProfiles(chart, true) : data.profiles,
+    [chart, data, originalScroll, scroll]);
   const { duration, measures } = data;
-  const { speed, wall, rate, airHeight } = settings;
+  const shell = useRef<HTMLDivElement>(null);
+  const settingsButton = useRef<HTMLButtonElement>(null);
   const background = useRef<HTMLCanvasElement>(null);
   const foreground = useRef<HTMLCanvasElement>(null);
   const tempoCue = useRef<CueUpdate | null>(null);
@@ -121,11 +124,11 @@ export function ChartPlayer({ chart, mirror, scrollMode, bpmMode, cursor, settin
       if (document.hidden && playing) move(playbackTime(transport, performance.now(), duration), false);
     };
     const keyDown = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLSelectElement ||
-          event.target instanceof HTMLInputElement) return;
+      if (event.metaKey || event.ctrlKey || event.altKey ||
+          (event.target instanceof HTMLElement && event.target.matches("select, input, summary"))) return;
       switch (event.key) {
         case " ":
-          if (event.target instanceof HTMLElement && event.target.closest(".chart-preview-aids")) return;
+          if (event.target instanceof HTMLButtonElement && event.target !== playButton.current) return;
           toggle(); break;
         case "ArrowLeft": step(-1); break;
         case "ArrowRight": step(1); break;
@@ -143,21 +146,80 @@ export function ChartPlayer({ chart, mirror, scrollMode, bpmMode, cursor, settin
     };
   }, [transport, duration, ended]);
 
-  const painter = useRef<ReturnType<typeof createPlayfield> | null>(null);
+  function toggleFullscreen() {
+    if (fullscreen) {
+      onView("player");
+      return;
+    }
+    // A native <dialog> cannot request fullscreen itself. Its child can, and
+    // the viewport layout also works on WebViews without a Fullscreen API.
+    onView("fullscreen");
+    const element = shell.current!;
+    if (document.fullscreenEnabled && !document.fullscreenElement && element.requestFullscreen) {
+      void element.requestFullscreen().catch(() => { /* Keep the in-page layout. */ });
+    }
+  }
+
+  useLayoutEffect(() => {
+    if (!fullscreen) return;
+    const element = shell.current!;
+    const changed = () => {
+      if (document.fullscreenElement !== element) onView("player");
+    };
+    document.addEventListener("fullscreenchange", changed);
+    return () => {
+      document.removeEventListener("fullscreenchange", changed);
+      if (document.fullscreenElement === element) void document.exitFullscreen().catch(() => {});
+    };
+  }, [fullscreen, onView]);
+
+  useLayoutEffect(() => {
+    if (view === "player" && document.activeElement === document.body) settingsButton.current?.focus({ preventScroll: true });
+  }, [view]);
+
+  useEffect(() => {
+    if (!fullscreen || !playing) return;
+    const element = shell.current!;
+    let timeout: number;
+    const show = () => {
+      element.removeAttribute("data-idle");
+      window.clearTimeout(timeout);
+      timeout = window.setTimeout(() => element.setAttribute("data-idle", ""), 2300);
+    };
+    show();
+    element.addEventListener("pointermove", show);
+    element.addEventListener("pointerdown", show);
+    element.addEventListener("keydown", show);
+    return () => {
+      window.clearTimeout(timeout);
+      element.removeAttribute("data-idle");
+      element.removeEventListener("pointermove", show);
+      element.removeEventListener("pointerdown", show);
+      element.removeEventListener("keydown", show);
+    };
+  }, [fullscreen, playing]);
+
+  const playfield = useRef<ReturnType<typeof createPlayfield> | null>(null);
   const render = useRef<() => void>(() => {});
   useLayoutEffect(() => {
-    const canvas = foreground.current!;
-    const update = () => {
-      if (canvas.clientWidth && canvas.clientHeight) {
-        painter.current = createPlayfield(background.current!, canvas, data, wall);
-        render.current();
-      }
+    const back = background.current!, front = foreground.current!;
+    return () => {
+      // Release GPU surfaces immediately when returning to the static score.
+      back.width = front.width = 0;
     };
+  }, []);
+  useLayoutEffect(() => {
+    playfield.current = createPlayfield(background.current!, foreground.current!, data);
+  }, [data]);
+  useLayoutEffect(() => {
+    const field = playfield.current!;
+    const options = { wall, brightness, divisions };
+    const update = () => { if (field.configure(options)) render.current(); };
     const observer = new ResizeObserver(update);
-    observer.observe(canvas);
+    observer.observe(foreground.current!);
     update();
     return () => observer.disconnect();
-  }, [data, wall]);
+  }, [data, wall, brightness, divisions]);
 
   // Both transforms run on the display timeline. Anchor them to the same
   // clock as the notes, including after a seek or playback rate change.
@@ -179,7 +241,7 @@ export function ChartPlayer({ chart, mirror, scrollMode, bpmMode, cursor, settin
       const now = Math.max(lastDraw, timestamp);
       lastDraw = now;
       const current = playbackTime(transport, now, duration);
-      painter.current?.(current, speed, mirror, airHeight);
+      playfield.current?.paint(current, speed, mirror, airHeight);
       cursor.current.seconds = current;
       cursor.current.measure = Math.max(0, after(measures, current) - 1);
       cursor.current.playing = playing && current < duration;
@@ -187,10 +249,10 @@ export function ChartPlayer({ chart, mirror, scrollMode, bpmMode, cursor, settin
       if (cursor.current.playing) tempoCue.current?.(chart.tempos[tempo].bpm, now);
       // Short forced scroll changes can start and finish between progress updates.
       if (velocity.current) {
-        const curve = data.profiles.displayCurve(current);
+        const curve = hints.displayCurve(current);
         const multiplier = curve.speedAt(current);
         if (cursor.current.playing) scrollCue.current?.(multiplier, now);
-        const local = curve !== data.profiles.base;
+        const local = curve !== hints.base;
         if (multiplier !== lastSpeed || wasLocal !== local) {
           velocity.current.textContent = (local ? "局部 " : "") + formatSpeed(multiplier);
           velocity.current.dataset.active = String(multiplier !== 1);
@@ -223,10 +285,10 @@ export function ChartPlayer({ chart, mirror, scrollMode, bpmMode, cursor, settin
     }
     tick();
     return () => cancelAnimationFrame(frame);
-  }, [chart, data, cursor, duration, measures, transport, playing, rate, mirror, speed, airHeight, onTempo]);
+  }, [chart, data, hints, scrollMode, cursor, duration, measures, transport, playing, rate, mirror, speed, airHeight, onTempo]);
 
   const fraction = transport.from / duration;
-  return <>
+  return <div ref={shell} className="chart-player-shell">
     <div className="chart-preview-board chart-player">
       <div className="chart-player-viewport">
         <div className="chart-preview-stage" onClick={toggle}>
@@ -240,36 +302,15 @@ export function ChartPlayer({ chart, mirror, scrollMode, bpmMode, cursor, settin
             {nextTempo && <span>→ {nextTempo.bpm}</span>}
           </div>}
           {scroll && <div className="chart-player-velocity" ref={velocity} />}
+          <div className="chart-player-readouts">
+            {!fullscreen && <>
+              <span className="chart-player-measure" aria-label={`小节 ${bar}`}>#{String(bar).padStart(3, "0")}</span>
+              <span className="chart-player-speed" aria-label={`流速 ${speed}`}>{speed === 20 ? "SONIC" : speed.toFixed(2)}</span>
+            </>}
+            {!originalScroll && <span>恒速</span>}
+            {mirror && <span>镜像</span>}
+          </div>
         </div>
-      </div>
-      <div className="chart-player-options">
-        <div className="chart-player-position">
-          <span>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4.5-9v14M12 3v18m4.5-14v10M21 9v6" /></svg>
-            小节
-          </span>
-          <span className="chart-player-measure">#{String(bar).padStart(3, "0")}</span>
-        </div>
-        <label>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="16" rx="3" />
-            <path d="M3 11h18M7 7.5h10" />
-          </svg>
-          挡板
-          <select aria-label="挡板" value={wall} onChange={e => onSettings({ ...settings, wall: Number(e.target.value) })}>
-            {walls}
-          </select>
-        </label>
-        <label>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 18a9 9 0 1 1 16 0M12 14l5-6M6 13H4m16 0h-2M12 5v2" />
-            <circle cx="12" cy="14" r="1.5" />
-          </svg>
-          流速
-          <select aria-label="流速" value={speed} onChange={e => onSettings({ ...settings, speed: Number(e.target.value) })}>
-            {speeds}
-          </select>
-        </label>
       </div>
     </div>
     <div className="chart-preview-timeline chart-player-progress">
@@ -299,9 +340,25 @@ export function ChartPlayer({ chart, mirror, scrollMode, bpmMode, cursor, settin
       <select className="chart-player-rate" aria-label="播放倍速" value={rate} onChange={e => {
         const next = Number(e.target.value);
         move(playbackTime(transport, performance.now(), duration), playing, next);
-        onSettings({ ...settings, rate: next });
+        onRate(next);
       }}>{rates}</select>
       {children}
+      <button type="button" className="chart-settings-trigger" ref={settingsButton} aria-label="播放设置"
+        title="播放设置" aria-expanded={view === "settings"} aria-controls={view === "settings" ? "chart-player-settings" : undefined}
+        onClick={() => onView(view === "settings" ? "player" : "settings")}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 7h3m4 0h11M3 17h11m4 0h3" /><circle cx="8" cy="7" r="2.5" /><circle cx="16" cy="17" r="2.5" />
+        </svg>
+        <span>播放设置</span>
+      </button>
+      <button type="button" aria-label={fullscreen ? "退出全屏" : "全屏播放"}
+        title={fullscreen ? "退出全屏" : "全屏播放"} onClick={toggleFullscreen}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d={fullscreen ? "M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6" : "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"} />
+        </svg>
+      </button>
     </div>
-  </>;
+    {view === "settings" && <ChartPlayerSettings settings={settings} onSettings={onSettings} mirror={mirror} onMirror={onMirror}
+      onClose={() => onView("player")} />}
+  </div>;
 }
