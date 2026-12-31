@@ -343,7 +343,7 @@ function App({ initial, initialNotice }: AppProps) {
               ? <OverPowerSection active={activePanel === regionalPanel}
                   scores={localState.scores} nicknameOverrides={localState.nicknameOverrides} />
               : <Suspense fallback={<p role="status">正在读取达成率…</p>}>
-                <RatesSection active={activePanel === regionalPanel} onOpenSong={setSelectedSong} />
+                <RatesSection active={activePanel === regionalPanel} scores={localState.scores} onOpenSong={setSelectedSong} />
               </Suspense>)}
           </div>
         </main>

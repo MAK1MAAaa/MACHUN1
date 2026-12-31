@@ -19,6 +19,7 @@ import { CATALOG_GAME_VERSION } from '../src/core/catalog';
 import { catalogCoverFilename } from '../src/core/catalogCoverFilename';
 import { encodeChart } from '../src/core/chartCodec';
 import { scrollSpeeds } from '../src/core/chartPlayback';
+import { rateCounts, rateSource } from '../src/core/chunirecSnapshot';
 import { calculateChartRating, calculateRating, formatScore } from '../src/core/rating';
 import { cssBackground, GRADE_COLORS, LAMP_COLORS } from '../src/core/scoreColors';
 import { STORAGE_KEY } from '../src/core/storage';
@@ -1822,11 +1823,28 @@ async function verifyOverpower(page: Page) {
 
 async function verifyAchievementRates(page: Page) {
   const panel = page.getByRole('region', { name: '达成率', exact: true });
-  assert.equal(await panel.locator('.rates-source').innerText(), '数据来源chunirec');
+  assert.equal(await panel.locator('.rates-source').innerText(), rateSource.name);
+  assert.deepEqual(await panel.locator('.rates-legend span').allTextContents(), ['AJ', 'SSS+', 'SSS', 'SS+', '<SS+']);
+  const difficulty = panel.getByLabel('达成率难度');
   const level = panel.getByLabel('达成率等级');
   const constant = panel.getByLabel('达成率定数');
   assert.equal(await level.locator('option:checked').innerText(), '14');
   assert.equal(await constant.locator('option:checked').innerText(), '全部定数');
+  await difficulty.selectOption('EXP');
+  assert.equal(await panel.locator('.rates-stat strong').innerText(), '78.88%');
+  const top = panel.locator('.rate-item').first();
+  const counts = rateCounts((await top.getAttribute('data-chart-key'))!);
+  assert(counts);
+  const segments = await top.locator('.rate-band').evaluateAll(bands => bands.map(band => ({
+    metric: band.getAttribute('data-metric'), width: parseFloat((band as HTMLElement).style.width),
+  })));
+  assert.deepEqual(segments.map(segment => segment.metric), ['aj', 'sssPlus', 'sss', 'ssPlus']);
+  let cumulative = 0;
+  for (const [i, count] of [counts.aj, counts.sssPlus, counts.sss, counts.ssPlus].entries()) {
+    cumulative += segments[i].width;
+    assert(Math.abs(cumulative - count * 100 / counts.players) < 0.001, 'each boundary matches the cumulative rate');
+  }
+  await difficulty.selectOption('');
   await constant.selectOption('14.0');
   assert.equal(await constant.locator('option:checked').innerText(), '14.0');
   await constant.selectOption('');
