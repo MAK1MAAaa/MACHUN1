@@ -1,10 +1,9 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { B30ExportSlot, B30ExportV3 } from "../core/b30Export";
 import { coverImageUrl } from "../core/coverUrls";
 import { formatScore, ratingTier, scoreGrade } from "../core/rating";
 import { cssBackground, RATING_GRADIENTS } from "../core/scoreColors";
 import { COMBO_LABELS } from "../core/scoreAchievements";
-import { CoverRevisionContext } from "./coverRevision";
 import "./B30Section.css";
 
 export const B30_IMAGE_LABELS = {
@@ -30,7 +29,6 @@ interface B30SectionProps {
 }
 
 export function B30Section({ id, active, data, includeOp, exporting, exportDisabled, onExport, onOpenSong }: B30SectionProps) {
-  const coverRevision = useContext(CoverRevisionContext);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportControl = useRef<HTMLDivElement>(null);
   const exportToggle = useRef<HTMLButtonElement>(null);
@@ -100,7 +98,7 @@ export function B30Section({ id, active, data, includeOp, exporting, exportDisab
         const rating = slot.rating.toFixed(4);
         const grade = scoreGrade(slot.score);
         const achievement = slot.combo ? `${grade} · ${COMBO_LABELS[slot.combo]}` : grade;
-        const jacket = coverImageUrl(slot.coverUrl, coverRevision);
+        const jacket = coverImageUrl(slot.coverUrl);
         return <li key={rank} className="b30-preview-slot" data-rank={rank} data-difficulty={slot.difficulty}>
           <button type="button" className="b30-preview-card" aria-haspopup="dialog"
             aria-label={`第 ${rank} 位，${slot.title}，${chartLabel}，分数 ${score}，Rating ${rating}，${achievement}`}

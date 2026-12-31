@@ -4,6 +4,7 @@ import WebKit
 @MainActor
 final class MachunViewController: UIViewController, WKNavigationDelegate, WKUIDelegate {
     private let webView: WKWebView
+    private let assets = MachunAssetHandler()
     private let exporter = MachunFileExporter()
     private let portals = MachunPortalSources()
     private static let interfaceBackground = UIColor(red: 245 / 255, green: 247 / 255, blue: 252 / 255, alpha: 1)
@@ -12,7 +13,7 @@ final class MachunViewController: UIViewController, WKNavigationDelegate, WKUIDe
     init(services: MachunNativeServices) {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
-        configuration.setURLSchemeHandler(MachunAssetHandler(services: services), forURLScheme: "machun")
+        configuration.setURLSchemeHandler(assets, forURLScheme: "machun")
         let bridge = MachunBridge(services: services)
         configuration.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "machun")
         webView = WKWebView(frame: .zero, configuration: configuration)
@@ -46,7 +47,10 @@ final class MachunViewController: UIViewController, WKNavigationDelegate, WKUIDe
             webView.topAnchor.constraint(equalTo: view.topAnchor),
             webView.bottomAnchor.constraint(equalTo: keyboardGuide.topAnchor),
         ])
-        loadWorkspace()
+        Task {
+            await assets.prepareImages()
+            loadWorkspace()
+        }
     }
 
     private func loadWorkspace() {

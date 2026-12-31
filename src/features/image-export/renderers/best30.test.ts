@@ -297,7 +297,7 @@ describe("B30 image generation", () => {
     expect(drawnText).not.toContain("CLEAR");
   });
 
-  it("keeps grade and achievement labels when a cached jacket cannot be loaded", async () => {
+  it("keeps grade and achievement labels when a bundled jacket cannot be loaded", async () => {
     const imageRequests: string[] = [];
     vi.stubGlobal("Image", class {
       onerror?: () => void;
@@ -308,22 +308,22 @@ describe("B30 image generation", () => {
       }
     });
     const data = createB30Export([makeRecord("1", "fc")], new Map(), "test");
-    data.b30[0]!.coverUrl = "https://otoge-db.net/chunithm/jacket/missing.jpg";
+    data.b30[0]!.coverUrl = "https://otoge-db.net/chunithm/jacket/0e32fa085f54f59c.jpg";
     const result = await generateB30Image(data);
-    expect(imageRequests).toEqual(["/api/covers/missing.jpg"]);
+    expect(imageRequests).toEqual(["/jackets/2652.webp"]);
     expect(result.missingCovers).toBe(1);
     expect(drawnText).toContain("NO COVER");
     expect(drawnText).toEqual(expect.arrayContaining(["FC", "SSS+"]));
     expect(drawnImages).toHaveLength(0);
   });
 
-  it("loads a shared cover once at the same cache revision as the preview and draws it on both cards", async () => {
+  it("loads a shared WebP once and draws it on both cards", async () => {
     const data = createB30Export([makeRecord("1", "fc"), makeRecord("2", "aj")], new Map(), "test");
-    const coverUrl = "https://otoge-db.net/chunithm/jacket/shared.jpg";
+    const coverUrl = "https://otoge-db.net/chunithm/jacket/0e32fa085f54f59c.jpg";
     data.b30[0]!.coverUrl = coverUrl;
     data.b30[1]!.coverUrl = coverUrl;
-    const result = await generateB30Image(data, { coverRevision: 2 });
-    expect(requestedImages).toEqual(["/api/covers/shared.jpg?v=2"]);
+    const result = await generateB30Image(data);
+    expect(requestedImages).toEqual(["/jackets/2652.webp"]);
     expect(drawnImageUrls()).toEqual([requestedImages[0], requestedImages[0]]);
     expect(result.missingCovers).toBe(0);
   });

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { chartKey } from "../core/b30";
 import { catalog } from "../core/catalog";
 import { previewIndex, type PreviewIndex } from "../core/chartPreviewStore";
@@ -32,7 +32,6 @@ import { ScoreToleranceTable } from "./ScoreToleranceTable";
 import type { RegionViewProps } from "./RegionSwitcher";
 import { useRecordExpansion, VirtualRecordRows } from "./VirtualRecordRows";
 import { WorkspaceSection } from "./WorkspaceSection";
-import { CoverRevisionContext } from "./coverRevision";
 import "./RecordsSection.css";
 
 const mobileLayout = typeof window !== "undefined" ? window.matchMedia("(max-width: 900px)") : null;
@@ -43,8 +42,7 @@ function watchMobileLayout(update: () => void) {
 }
 
 function RecordCoverImage({ chart }: { chart: CatalogChart }) {
-  const revision = useContext(CoverRevisionContext);
-  const url = coverImageUrl(chart.coverUrl, revision);
+  const url = coverImageUrl(chart.coverUrl);
   return url ? <img key={url} src={url} alt="" crossOrigin="anonymous" loading="lazy" decoding="async"
     onError={event => { event.currentTarget.style.opacity = "0"; }} /> : null;
 }
@@ -100,7 +98,6 @@ export interface RecordsSectionProps extends RegionViewProps<"records"> {
 
 export function RecordsSection({ active = true, region, scores, nicknameOverrides, scoreActions, onOpenSong, disabled, initialView, viewRef }: RecordsSectionProps) {
   const mobile = useSyncExternalStore(watchMobileLayout, () => mobileLayout?.matches ?? false, () => false);
-  const coverRevision = useContext(CoverRevisionContext);
   const [showTolerance, setShowTolerance] = useState(() => initialView?.showTolerance === true);
   const [calculator, setCalculator] = useState<CatalogChart>();
   const [preview, setPreview] = useState<CatalogChart>();
@@ -295,10 +292,10 @@ export function RecordsSection({ active = true, region, scores, nicknameOverride
       </div>
 
       {calculator && <ScoreToleranceDialog title={calculator.title} chart={calculator}
-        coverUrl={coverImageUrl(calculator.coverUrl, coverRevision)} onClose={() => setCalculator(undefined)} />}
+        coverUrl={coverImageUrl(calculator.coverUrl)} onClose={() => setCalculator(undefined)} />}
       {chartIndex && preview && <ChartPreviewDialog title={preview.title} initial={preview} index={chartIndex}
         charts={getSongCharts(preview.id).filter(chart => chartIndex.has(chartKey(chart)))}
-        coverUrl={coverImageUrl(preview.coverUrl, coverRevision)} onClose={() => setPreview(undefined)} />}
+        coverUrl={coverImageUrl(preview.coverUrl)} onClose={() => setPreview(undefined)} />}
     </WorkspaceSection>
   );
 

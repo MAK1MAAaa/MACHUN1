@@ -110,6 +110,13 @@ html:has(.workspace-settings-page[open]) { overflow: hidden; }
 
 .account-data-toolbar { grid-template-columns: minmax(0, 1fr) auto; }
 
+.account-data-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
 .account-score-count {
   font-size: 0.82rem;
   font-weight: 650;
@@ -167,17 +174,7 @@ html:has(.workspace-settings-page[open]) { overflow: hidden; }
 
 .account-data-toolbar button:disabled { opacity: 0.55; cursor: default; }
 
-.account-data-toolbar .account-cover-download[data-complete] {
-  background: #047857;
-  color: white;
-  border-color: transparent;
-}
-.account-data-toolbar .account-cover-download[data-complete]:hover {
-  background: #065f46;
-  color: white;
-}
-
-.account-data-toolbar-expanded .account-data-actions {
+.account-data-actions {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -186,7 +183,6 @@ html:has(.workspace-settings-page[open]) { overflow: hidden; }
 
 .account-data-toolbar .account-munet-export {
   grid-column: 1 / -1;
-  margin-top: -6px;
   border-color: transparent;
   color: white;
   background: var(--primary-fill);
@@ -205,9 +201,12 @@ html:has(.workspace-settings-page[open]) { overflow: hidden; }
 }
 
 .account-data-toolbar .account-clear-data {
+  min-height: 44px;
+  padding-inline: 8px;
   color: #be123c;
-  background: #fff1f2;
+  background: transparent;
   border-color: transparent;
+  font-size: 0.8rem;
 }
 
 .account-data-toolbar .account-clear-data:hover:not(:disabled) {
@@ -331,7 +330,7 @@ html:has(.workspace-settings-page[open]) { overflow: hidden; }
 .settings-feedback.error { background: #fff1f2; }
 
 @media (min-width: 768px) {
-  .workspace-settings-page:has(.account-data-toolbar-expanded) { --settings-width: 960px; }
+  .workspace-settings-page:has(.account-data-toolbar) { --settings-width: 960px; }
   .workspace-source-cards:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .workspace-source-cards > :nth-child(even)::before {
     content: "";
@@ -344,17 +343,17 @@ html:has(.workspace-settings-page[open]) { overflow: hidden; }
 
 @media (min-width: 1080px) {
   .workspace-settings-page { --settings-width: 960px; }
-  .workspace-settings-page:has(.account-data-toolbar-expanded) { --settings-width: 1200px; }
+  .workspace-settings-page:has(.account-data-toolbar) { --settings-width: 1200px; }
   .workspace-settings-content {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    grid-template-rows: max-content 1fr;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     gap: 20px;
     padding-block: 24px;
   }
-  .workspace-settings-content:has(.account-data-toolbar-expanded) {
+  .workspace-settings-content:has(.account-data-toolbar) {
     grid-template-columns: minmax(320px, 1fr) minmax(0, 2.1fr);
+    grid-template-rows: max-content 1fr;
   }
-  .workspace-source-settings {
+  .account-data-toolbar + .workspace-source-settings {
     grid-column: 2;
     grid-row: 1 / span 2;
   }
@@ -366,8 +365,7 @@ html:has(.workspace-settings-page[open]) { overflow: hidden; }
   .workspace-settings-content { padding-block: 14px; gap: 12px; }
   .workspace-settings-content > :is(section, form) { padding: 14px; gap: 12px; border-radius: var(--radius-md); }
   .account-data-toolbar button { min-height: 44px; font-size: 0.8rem; padding-inline: 6px; }
-  .account-data-toolbar-expanded .account-data-actions { gap: 8px; }
-  .account-data-toolbar .account-munet-export { margin-top: -4px; }
+  .account-data-actions { gap: 8px; }
   .workspace-source-settings .source-card { padding-top: 12px; gap: 12px; }
   .workspace-source-settings .source-actions.split :is(button, a) { padding-inline: 8px; }
   .workspace-source-settings .source-token input { min-height: 44px; font-size: 1rem; }

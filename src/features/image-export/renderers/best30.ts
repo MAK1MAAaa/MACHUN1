@@ -10,7 +10,6 @@ import { drawEmptyCard, drawFilledCard } from "./card";
 
 export interface B30ImageOptions {
   nickname?: string;
-  coverRevision?: number;
 }
 
 function exportNickname(context: CanvasRenderingContext2D, value: string | undefined, maxWidth: number): string {
@@ -66,7 +65,7 @@ export async function generateB30Image(
     : headerHeight + cardHeight * rows + rowGap * (rows - 1) + margin + candidateGap;
   const [, covers] = await Promise.all([
     waitForFonts(),
-    loadExportCovers(slots.map(slot => slot?.coverUrl ?? ""), { revision: options.coverRevision }),
+    loadExportCovers(slots.map(slot => slot?.coverUrl ?? "")),
   ]);
 
   const canvas = document.createElement("canvas");

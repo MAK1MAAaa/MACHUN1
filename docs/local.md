@@ -7,7 +7,7 @@ pnpm install --frozen-lockfile
 pnpm start
 ```
 
-首次启动会创建 `.machun.local/machun1.sqlite` 并加载内置国服曲库。切换到日服后使用 `.machun.local/jp/machun1.sqlite`。停止服务时，在启动终端按 **Ctrl+C**。[打开本机工作台](http://127.0.0.1:4399/)
+首次启动会创建 `.machun.local/machun1.sqlite`，加载内置国服曲库，并将曲绘和称号牌面解压到 `.cache/images/`。切换到日服后使用 `.machun.local/jp/machun1.sqlite`。停止服务时，在启动终端按 **Ctrl+C**。[打开本机工作台](http://127.0.0.1:4399/)
 
 在右上角「设置」的「成绩来源」中填写落雪个人 API Token 并绑定。之后点击「同步成绩」即可复用绑定。[绑定与导入指南](usage.md#sync)
 
@@ -99,4 +99,4 @@ pnpm ios:ipa
 
 签名包输出为 `release/ios/MACHUN1-CN.ipa`。运行 `pnpm ios:simulator` 可构建模拟器应用。
 
-iPhone 版内置两服曲库和称号牌面。成绩按区服保存在应用沙箱中，落雪 Token 存在 Keychain，网页登录会话存于应用的 WebKit 存储。同步与未缓存曲绘需要联网。导入文件通过系统文件选择器读取，图片可通过系统分享。
+iPhone 版内置两服曲库、曲绘和称号牌面。首次启动会把图片解压到应用的 `Library/Caches/MachunImages/`。若系统清理了缓存，下次启动会从安装包恢复。成绩按区服保存在应用沙箱中，落雪 Token 存在 Keychain，网页登录会话存于应用的 WebKit 存储。同步需要联网。导入文件通过系统文件选择器读取，图片可通过系统分享。

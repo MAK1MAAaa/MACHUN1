@@ -1,4 +1,4 @@
-import { useContext, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { chartKey } from "../core/b30";
 import { previewIndex, type PreviewIndex } from "../core/chartPreviewStore";
 import { getChartReleaseDate } from "../core/chartReleaseDates";
@@ -12,7 +12,6 @@ import { ScoreBadges } from "./ScoreBadges";
 import { ScoreToleranceDialog } from "./ScoreToleranceDialog";
 import { ChartPreviewDialog } from "./ChartPreviewDialog";
 import { CloseButton } from "./CloseButton";
-import { CoverRevisionContext } from "./coverRevision";
 import "./SongDetailsDialog.css";
 
 export interface SongDetailsDialogProps {
@@ -27,7 +26,7 @@ export interface SongDetailsDialogProps {
 }
 
 export function SongDetailsDialog({ region, chart, charts, scores, aliases, personalAliases = [], onSaveAliases, onClose }: SongDetailsDialogProps) {
-  const coverUrl = coverImageUrl(chart.coverUrl, useContext(CoverRevisionContext));
+  const coverUrl = coverImageUrl(chart.coverUrl);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [aliasText, setAliasText] = useState(personalAliases.join("\n"));

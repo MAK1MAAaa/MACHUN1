@@ -21,7 +21,6 @@ import { WorkspaceHeader } from "./components/WorkspaceHeader";
 import type { WorkspaceSnapshot } from "./accountTypes";
 import { workspaceRegion } from "./core/regions";
 import { useWorkspace } from "./components/useWorkspace";
-import { useCoverDownload } from "./components/useCoverDownload";
 import { useSourceSync } from "./components/SourceSyncControls";
 import { SyncNotice } from "./components/SyncNotice";
 import { WorkspaceNavigation, workspacePanelId, useWorkspacePanels } from "./components/WorkspaceNavigation";
@@ -36,7 +35,6 @@ import { ConstantTableSection } from "./components/ConstantTableSection";
 import { TitleSection } from "./components/TitleSection";
 import { SongDetailsDialog } from "./components/SongDetailsDialog";
 import { getSongCharts } from "./core/songDetails";
-import { CoverRevisionContext } from "./components/coverRevision";
 import {
   SCORE_SOURCE_LABELS,
   type ExternalScoreSource,
@@ -70,7 +68,6 @@ function App({ initial, initialNotice }: AppProps) {
   const { activePanel, selectPanel, direction, visited } = useWorkspacePanels(initialRegionView?.panel);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(initialNotice ? { kind: "warning", text: initialNotice } : null);
-  const covers = useCoverDownload(setNotice);
   const [backupPending, setBackupPending] = useState(false);
   const dataActionsBusy = workspace.busy || backupPending;
   const [selectedSong, setSelectedSong] = useState<CatalogChart | null>(null);
@@ -130,7 +127,6 @@ function App({ initial, initialNotice }: AppProps) {
         return;
       }
       const result = await generate(mode, () => generateB30Image(data, {
-        coverRevision: covers.revision,
         nickname: workspace.snapshot.exportNickname || sourceSync.connections.lxns.identity?.label,
       }));
       if (!result) return;
@@ -237,13 +233,13 @@ function App({ initial, initialNotice }: AppProps) {
     setNotice({ kind: "success", text: result.notice ?? "成绩已删除" });
   };
 
-  return (<CoverRevisionContext.Provider value={covers.revision}>
+  return (<>
     <div className="app-shell" inert={!!destination}>
       <div className={activePanel === "b30" ? "workspace-b30-view" : undefined}>
         <WorkspaceHeader disabled={scoreActionsBusy} destination={destination} onSelect={switchRegion}>
           <WorkspaceNavigation activePanel={activePanel} onSelect={selectPanel} />
           <div className="site-header-settings">
-            <WorkspaceSettings region={workspaceRegion} covers={covers} sourceSync={sourceSync}
+            <WorkspaceSettings region={workspaceRegion} sourceSync={sourceSync}
               open={settingsOpen} onOpenChange={setSettingsOpen}
               exportNickname={{ value: workspace.snapshot.exportNickname, busy: dataActionsBusy, save: saveExportNickname }}
               onImportSource={(source, file) => { void handleSourceImport(source, file); }}
@@ -380,7 +376,7 @@ function App({ initial, initialNotice }: AppProps) {
 
     </div>
     {destination && <RegionTransition region={destination} phase="exit" />}
-  </CoverRevisionContext.Provider>
+  </>
   );
 }
 

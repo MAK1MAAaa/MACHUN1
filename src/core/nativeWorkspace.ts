@@ -6,7 +6,6 @@ import type { CatalogChart, LocalState } from '../types';
 import { callAndroid, isAndroidApp } from './androidBridge';
 import { callIos, isIosApp } from './iosBridge';
 import { createNativeBrowserSources } from './nativeBrowserSources';
-import { catalogCoverFilename } from './catalogCoverFilename';
 import { calculateChartRating } from './rating';
 import { getRegionCatalog } from './regionCatalog';
 import { workspaceRegion, type WorkspaceRegion } from './regions';
@@ -43,30 +42,6 @@ function visibleWorkspace(snapshot: WorkspaceSnapshot, charts: Map<string, Catal
 function createNativeApiFetch(call: typeof callIos, region: WorkspaceRegion): typeof fetch {
   const regionalCatalog = getRegionCatalog(region);
   const charts = new Map(regionalCatalog.charts.map(chart => [`${chart.id}:${chart.difficulty}`, chart]));
-  let coverRegistration: Promise<unknown> | undefined;
-  async function coverRequest(operation: 'covers.status' | 'covers.cached' | 'covers.start') {
-    const registered = coverRegistration;
-    if (registered) {
-      await registered;
-      const result = await call(operation);
-      if (result !== null) return result;
-      // A recreated native store has no manifest. Only one caller should resend it.
-      if (registered !== coverRegistration) {
-        await coverRegistration;
-        return call(operation);
-      }
-    }
-    const filenames = new Set<string>();
-    for (const region of ['jp', 'cn'] as const) {
-      for (const chart of getRegionCatalog(region).charts) {
-        const name = catalogCoverFilename(chart.coverUrl);
-        if (name) filenames.add(name);
-      }
-    }
-    coverRegistration = call(operation, { filenames: [...filenames] });
-    try { return await coverRegistration; }
-    catch (error) { coverRegistration = undefined; throw error; }
-  }
   let workspaceWrites: Promise<unknown> = Promise.resolve();
   let sourceLoad: Promise<SourceConnection> | undefined;
   let sourceBusy = false;
@@ -284,15 +259,6 @@ function createNativeApiFetch(call: typeof callIos, region: WorkspaceRegion): ty
           break;
         case 'POST /api/sources/lxns/sync':
           result = await sourceOperation(sync);
-          break;
-        case 'GET /api/covers/cached':
-          result = await coverRequest('covers.cached');
-          break;
-        case 'GET /api/covers/status':
-          result = await coverRequest('covers.status');
-          break;
-        case 'POST /api/covers/download':
-          result = await coverRequest('covers.start');
           break;
         default:
           throw new SyncError('NOT_FOUND', '接口不存在。', 404);

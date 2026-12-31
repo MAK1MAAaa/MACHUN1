@@ -1,48 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { getOfficialTitlePreview } from "./titlePreviews";
+import { formatVersionTitleName, getOfficialTitlePreview } from "./titlePreviews";
 import { TITLE_PLATES } from "./titleProgress";
 
 describe("bundled title previews", () => {
   it.each([
-    ["SPIRIT", "Spirit", 8754],
-    ["TRIBUTE", "Tribute", 8755],
-    ["LEGEND", "Legend", 8756],
-  ] as const)("maps CHUNITHM %s to its official ORIGIN image", (plate, name, id) => {
-    expect(getOfficialTitlePreview("CHUNITHM", plate)).toEqual({
-      name: `${name} of ORIGIN`,
-      url: `/src/assets/trophies/trophy-${id}.png`,
+    ["CHUNITHM", "SPIRIT", "Spirit of ORIGIN", "origin-spirit"],
+    ["PLUS", "LEGEND", "Legend of ORIGIN PLUS", "origin-plus-legend"],
+    ["PARADISE LOST", "TRIBUTE", "Tribute of PARADISE LOST", "paradise-lost-tribute"],
+    ["VERSE", "TRIBUTE", "Tribute of VERSE", "verse-tribute"],
+    ["X-VERSE", "LEGEND", "Legend of X-VERSE", "x-verse-legend"],
+    ["X-VERSE-X", "SPIRIT", "Spirit of X-VERSE-X", "x-verse-x-spirit"],
+  ] as const)("maps %s %s to the named asset while preserving its display name", (version, plate, name, filename) => {
+    expect(getOfficialTitlePreview(version, plate)).toEqual({
+      name, url: `/trophies/${filename}.webp`,
     });
   });
 
-  it("uses ORIGIN PLUS in the official name for PLUS", () => {
-    expect(getOfficialTitlePreview("PLUS", "LEGEND")).toEqual({
-      name: "Legend of ORIGIN PLUS",
-      url: "/src/assets/trophies/trophy-8759.png",
-    });
-  });
-
-  it("uses the distinct image IDs listed for VERSE", () => {
-    expect(getOfficialTitlePreview("VERSE", "TRIBUTE")).toEqual({
-      name: "Tribute of VERSE",
-      url: "/src/assets/trophies/trophy-9706.png",
-    });
-  });
-
-  it("omits a preview for X-VERSE when the official list has no matching title", () => {
-    expect(getOfficialTitlePreview("X-VERSE", "LEGEND")).toBeUndefined();
+  it("preserves the title text when no matching image is bundled", () => {
+    expect(getOfficialTitlePreview("MATE PLUS", "SPIRIT")).toBeUndefined();
+    expect(formatVersionTitleName("MATE PLUS", "SPIRIT")).toBe("Spirit of MATE PLUS");
   });
 
   it("bundles distinct images for all three tiers of each supported version", () => {
     const versions = [
       "CHUNITHM", "PLUS", "AIR", "AIR PLUS", "STAR", "STAR PLUS", "AMAZON", "AMAZON PLUS", "CRYSTAL",
       "CRYSTAL PLUS", "PARADISE", "PARADISE LOST", "NEW", "NEW PLUS", "SUN", "SUN PLUS",
-      "LUMINOUS", "LUMINOUS PLUS", "VERSE",
+      "LUMINOUS", "LUMINOUS PLUS", "VERSE", "X-VERSE", "X-VERSE-X",
     ];
     const urls = versions.flatMap(version => TITLE_PLATES.map(plate => {
       const url = getOfficialTitlePreview(version, plate)?.url;
-      expect(url, `${version} ${plate}`).toMatch(/^\/src\/assets\/trophies\/trophy-\d+\.png$/);
+      expect(url, `${version} ${plate}`).toMatch(/^\/trophies\/[a-z-]+-(spirit|tribute|legend)\.webp$/);
       return url;
     }));
-    expect(new Set(urls).size).toBe(57);
+    expect(new Set(urls).size).toBe(versions.length * TITLE_PLATES.length);
   });
 });

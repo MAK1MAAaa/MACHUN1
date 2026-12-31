@@ -1,16 +1,13 @@
-import { catalogCoverFilename } from "./catalogCoverFilename";
+import { bundledCnCatalog, bundledJpCatalog } from "./catalog";
 
-const jackets = import.meta.glob<string>("../assets/jackets/*.jpg", {
-  eager: true, query: "?url", import: "default",
-});
-
-export function bundledCoverUrl(url: string): string | undefined {
-  const filename = /^https:\/\/new\.chunithm-net\.com\/chuni-mobile\/html\/mobile\/img\/([a-f0-9]{16}\.jpg)$/.exec(url)?.[1];
-  return filename && jackets[`../assets/jackets/${filename}`];
+// Keep original source URLs in catalog snapshots and exported score data.
+const jackets = new Map<string, string>();
+for (const charts of [bundledJpCatalog, bundledCnCatalog]) {
+  for (const { id, coverUrl } of charts) {
+    if (coverUrl && !jackets.has(coverUrl)) jackets.set(coverUrl, `/jackets/${id}.webp`);
+  }
 }
 
-export function coverImageUrl(remoteUrl: string, revision = 0): string | undefined {
-  const filename = catalogCoverFilename(remoteUrl);
-  if (filename) return `/api/covers/${filename}${revision ? `?v=${revision}` : ""}`;
-  return bundledCoverUrl(remoteUrl);
+export function coverImageUrl(source: string): string | undefined {
+  return jackets.get(source);
 }

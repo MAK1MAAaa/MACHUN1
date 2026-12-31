@@ -17,6 +17,10 @@ coverage/
 /filtered_music/
 *.c2s
 
+# Editable WebP files. Commit the ZIPs and their indexes in src/assets/image-packs/.
+/src/assets/jackets/*.webp
+/src/assets/trophies/*.webp
+
 # Local credentials, bindings, tokens and browser profiles
 .machun.local/
 /cover-cache/

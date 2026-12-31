@@ -25,6 +25,18 @@ export default defineConfig({
   plugins: [
     react(),
     {
+      name: "bundled-image-packs",
+      apply: "build",
+      async generateBundle() {
+        for (const name of ["jackets", "trophies"]) {
+          for (const extension of ["zip", "json"]) {
+            const fileName = `image-packs/${name}.${extension}`;
+            this.emitFile({ type: "asset", fileName, source: await readFile(join(root, "src/assets", fileName)) });
+          }
+        }
+      },
+    },
+    {
       name: "local-chart-preview",
       configureServer(server) {
         server.middlewares.use("/chart-preview", (request, response, next) => {
@@ -59,11 +71,13 @@ export default defineConfig({
     fs: {
       deny: [
         ".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.machun.local/**", "**/cover-cache/**",
-        "**/.cache/**", "**/filtered_music/**", "**/*.c2s", "**/chart-preview/**", ...privateFiles,
+        "**/.cache/**", "**/filtered_music/**", "**/*.c2s", "**/chart-preview/**", "**/image-packs/*.zip", ...privateFiles,
       ],
     },
     proxy: {
       "/api": { target: `http://127.0.0.1:${apiPort}` },
+      "/jackets/": { target: `http://127.0.0.1:${apiPort}` },
+      "/trophies/": { target: `http://127.0.0.1:${apiPort}` },
     },
   },
   preview: {

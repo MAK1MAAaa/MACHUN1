@@ -20,7 +20,6 @@ import { exportVersionName } from "./brand";
 
 export interface ConstantTableImageOptions {
   showScores: boolean;
-  coverRevision?: number;
   filters: ConstantTableFilters;
 }
 
@@ -162,7 +161,7 @@ export async function generateConstantTableImage(groups: readonly ConstantTableG
   const urls = groups.flatMap(group => group.entries.map(entry => entry.chart.coverUrl));
   const [, images] = await Promise.all([
     waitForFonts(),
-    loadExportCovers(urls, { revision: options.coverRevision, timeoutMs: 8_000, deadlineMs: COVER_DEADLINE_MS }),
+    loadExportCovers(urls, { timeoutMs: 8_000, deadlineMs: COVER_DEADLINE_MS }),
   ]);
   const canvas = document.createElement("canvas");
   try {

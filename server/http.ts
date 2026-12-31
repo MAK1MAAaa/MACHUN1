@@ -1,10 +1,10 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { readFile, stat } from "node:fs/promises";
-import { extname, resolve, sep } from "node:path";
+import { lstat, readFile, stat } from "node:fs/promises";
+import { basename, extname, join, resolve, sep } from "node:path";
 import { BROWSER_SOURCES, SYNC_SOURCE } from "../src/syncTypes";
 import { DEFAULT_WORKSPACE_REGION, isWorkspaceRegion, type WorkspaceRegion } from "../src/core/regions";
-import type { CoverCache } from "./coverCache";
 import { serveChartPreview } from "./chartPreviewAssets";
+import type { ImageDirectories } from "./imagePacks";
 import type { SourceManager } from "./manager";
 import { safeError } from "./manager";
 import type { JpSourceManager } from "./jpSourceManager";
@@ -23,9 +23,9 @@ interface RegionServices {
 }
 
 export interface HttpOptions extends RegionServices {
-  covers?: Pick<CoverCache, "status" | "cachedSources" | "start" | "image">;
   regions?: Partial<Record<WorkspaceRegion, () => RegionServices>>;
   distDirectory?: string;
+  imageDirectories?: ImageDirectories;
   additionalOrigins?: string[];
 }
 
@@ -89,32 +89,6 @@ export function createAppServer(options: HttpOptions) {
       const write = () => {
         if (request.headers["x-machun-request"] !== "1") throw new SyncError("FORBIDDEN", "缺少本地请求标记。", 403);
       };
-      if (path.startsWith("/api/covers/") && options.covers) {
-        if (path === "/api/covers/status" || path === "/api/covers/cached") {
-          if (method !== "GET") throw new SyncError("METHOD_NOT_ALLOWED", "不支持该请求方法。", 405);
-          json(response, 200, path === "/api/covers/cached" ? await options.covers.cachedSources() : await options.covers.status());
-          return;
-        }
-        if (path === "/api/covers/download") {
-          if (method !== "POST") throw new SyncError("METHOD_NOT_ALLOWED", "不支持该请求方法。", 405);
-          write();
-          if (Object.keys(await body(request)).length) throw new SyncError("INVALID_REQUEST", "封面下载无需参数。", 400);
-          const status = await options.covers.start();
-          json(response, status.state === "downloading" ? 202 : 200, status);
-          return;
-        }
-        const filename = /^\/api\/covers\/([A-Za-z0-9_-]+\.jpg)$/.exec(path)?.[1];
-        if (!filename) throw new SyncError("NOT_FOUND", "封面不存在。", 404);
-        if (method !== "GET" && method !== "HEAD") throw new SyncError("METHOD_NOT_ALLOWED", "不支持该请求方法。", 405);
-        const data = await options.covers.image(filename);
-        if (!data) throw new SyncError("NOT_FOUND", "封面不存在。", 404);
-        response.writeHead(200, {
-          "Content-Type": "image/jpeg", "Content-Length": data.length, "Cache-Control": "private, max-age=86400",
-          "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
-        });
-        response.end(method === "HEAD" ? undefined : data);
-        return;
-      }
       const services = region === DEFAULT_WORKSPACE_REGION ? options : options.regions?.[region]?.();
       if (!services) throw new SyncError("NOT_FOUND", "区服不可用。", 404);
       if (path === "/api/catalog" && method === "GET") {
@@ -181,9 +155,30 @@ export function createAppServer(options: HttpOptions) {
       return;
     }
     if (method !== "GET" && method !== "HEAD") throw new SyncError("METHOD_NOT_ALLOWED", "不支持该请求方法。", 405);
-    if (!options.distDirectory) throw new SyncError("NOT_FOUND", "请在 http://127.0.0.1:4399 打开开发页面。", 404);
     let decoded: string;
     try { decoded = decodeURIComponent(path); } catch { throw new SyncError("NOT_FOUND", "文件不存在。", 404); }
+    if (/^\/+(?:image-packs|jackets|trophies)(?:[\\/]|$)/i.test(decoded)) {
+      const match = /^\/(jackets|trophies)\/([a-z0-9-]+\.webp)$/.exec(decoded);
+      const folder = match && options.imageDirectories?.[match[1] as keyof ImageDirectories];
+      if (!folder || !match) throw new SyncError("NOT_FOUND", "图片不存在。", 404);
+      const file = join(folder, match[2]);
+      const info = await lstat(file).catch(() => undefined);
+      if (!info?.isFile()) throw new SyncError("NOT_FOUND", "图片不存在。", 404);
+      const etag = '"' + basename(folder) + '"';
+      response.setHeader("Cache-Control", "no-cache");
+      response.setHeader("ETag", etag);
+      if (request.headers["if-none-match"] === etag) {
+        response.writeHead(304).end();
+        return;
+      }
+      const data = method === "HEAD" ? undefined : await readFile(file);
+      response.writeHead(200, {
+        "Content-Type": "image/webp", "Content-Length": info.size, "X-Content-Type-Options": "nosniff",
+      });
+      response.end(data);
+      return;
+    }
+    if (!options.distDirectory) throw new SyncError("NOT_FOUND", "请在 http://127.0.0.1:4399 打开开发页面。", 404);
     const root = resolve(options.distDirectory);
     const file = resolve(root, `.${decoded === "/" ? "/index.html" : decoded}`);
     if (!file.startsWith(`${root}${sep}`) || decoded.split("/").some((part) => part.startsWith("."))) {

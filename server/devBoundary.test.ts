@@ -3,7 +3,7 @@ import { resolveConfig, isFileServingAllowed } from "vite";
 import { resolve } from "node:path";
 
 describe("Vite development credential protection", () => {
-  it("keeps local credentials, browser storage, and cached covers behind the server routes", async () => {
+  it("keeps local credentials, browser storage, and legacy cover caches private", async () => {
     const config = await resolveConfig({}, "serve");
     for (const path of [".env", ".env.local", ".machun.local/machun1.sqlite", ".machun.local/machun1.sqlite-journal", ".machun.local/profiles/rin-test/Default/Local Storage/leveldb/000001.log"]) {
       const absolute = resolve(config.root, path);

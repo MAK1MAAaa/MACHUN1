@@ -7,7 +7,6 @@ import { otogamePlaySummary, type SyncHistory } from "../core/syncHistory";
 import { SYNC_SOURCE, SYNC_SOURCES } from "../syncTypes";
 import { CloseButton } from "./CloseButton";
 import { SourceSyncControls, type useSourceSync } from "./SourceSyncControls";
-import type { useCoverDownload } from "./useCoverDownload";
 import "./WorkspaceSettings.css";
 
 const LXNS_API_DOCS = "https://maimai.lxns.net/docs/api/chunithm";
@@ -60,7 +59,6 @@ export function backupSummaryRows(history: SyncHistory): [string, string][] {
 
 interface WorkspaceSettingsProps {
   region: WorkspaceRegion;
-  covers: Pick<ReturnType<typeof useCoverDownload>, "label" | "disabled" | "complete" | "start" | "refresh">;
   sourceSync: ReturnType<typeof useSourceSync>;
   exportNickname: { value: string; busy: boolean; save: (nickname: string) => Promise<void> };
   onImportSource: (source: ExternalScoreSource, file: File) => void;
@@ -79,7 +77,7 @@ interface WorkspaceSettingsProps {
 }
 
 export function WorkspaceSettings({
-  region, covers, sourceSync, exportNickname, onImportSource, dataActions,
+  region, sourceSync, exportNickname, onImportSource, dataActions,
   open, onOpenChange, feedback,
 }: WorkspaceSettingsProps) {
   const settings = useRef<HTMLDialogElement>(null);
@@ -98,17 +96,9 @@ export function WorkspaceSettings({
 
   useEffect(() => { setNicknameDraft(null); }, [exportNickname.value]);
 
-  // Both regions and other browser windows share the same cover cache.
-  useEffect(() => {
-    if (!open || !covers.refresh) return;
-    const refresh = covers.refresh;
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, [open, covers.refresh]);
-
   return <>
     <button type="button" className="workspace-settings-trigger" aria-haspopup="dialog" aria-controls="workspace-settings"
-      onClick={() => { covers.refresh?.(); onOpenChange(true); }}>
+      onClick={() => onOpenChange(true)}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M4 6h5m4 0h7M4 12h9m4 0h3M4 18h3m4 0h9" />
         <circle cx="11" cy="6" r="2" /><circle cx="15" cy="12" r="2" /><circle cx="9" cy="18" r="2" />
@@ -130,57 +120,46 @@ export function WorkspaceSettings({
         <h2 id="workspace-settings-title">设置</h2>
       </header>
       <div className="workspace-settings-content" ref={content}>
-        <section className={`account-data-toolbar${dataActions ? " account-data-toolbar-expanded" : ""}`} aria-labelledby="account-data-title">
-          <h3 id="account-data-title">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <ellipse cx="12" cy="5.5" rx="8" ry="3" />
-              <path d="M4 5.5v13c0 4 16 4 16 0v-13M4 12c0 4 16 4 16 0" />
-            </svg>
-            本地数据
-          </h3>
-          {dataActions && <span className="account-score-count">{dataActions.scoreCount} 条成绩</span>}
-          <div className="account-data-actions">
-            {dataActions && <>
-              <button type="button" disabled={dataActions.busy} onClick={() => backupFile.current?.click()}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16v4h14v-4M12 3v12m-5-5 5 5 5-5" /></svg>
-                导入备份
-              </button>
-              <button type="button" disabled={dataActions.busy} onClick={() => dataActions.exportBackup("machun1")}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16v4h14v-4M12 15V3m-5 5 5-5 5 5" /></svg>
-                导出备份
-              </button>
-            </>}
-            <button type="button" className="account-cover-download" disabled={covers.disabled}
-              data-complete={covers.complete || undefined} aria-description={covers.complete ? "已下载全部封面" : undefined}
-              onClick={() => { void covers.start(); }}>
+        {dataActions && <section className="account-data-toolbar" aria-labelledby="account-data-title">
+          <div className="account-data-heading">
+            <h3 id="account-data-title">
               <svg viewBox="0 0 24 24" aria-hidden="true">
-                {covers.complete
-                  ? <><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>
-                  : <><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="8.5" cy="8.5" r="1.5" />
-                    <path d="m3 17 5-4 3 3 5-6 5 5" /></>}
+                <ellipse cx="12" cy="5.5" rx="8" ry="3" />
+                <path d="M4 5.5v13c0 4 16 4 16 0v-13M4 12c0 4 16 4 16 0" />
               </svg>
-              {covers.label}
-            </button>
-            {dataActions && <button type="button" className="account-clear-data" disabled={dataActions.busy} onClick={dataActions.clear}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15m-9 4v7m4-7v7" /></svg>
-              清除数据
-            </button>}
+              本地数据
+            </h3>
+            <span className="account-score-count">{dataActions.scoreCount} 条成绩</span>
           </div>
-          {dataActions && <button type="button" className="account-munet-export" disabled={dataActions.busy || !dataActions.scoreCount}
-            onClick={() => dataActions.exportBackup("munet")}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Zm0 0v6h6M12 11v7m-3-3 3 3 3-3" />
-            </svg>
-            导出 MuNET 歌曲数据
-            <span>JSON</span>
-          </button>}
-          {dataActions && <input ref={backupFile} type="file" accept=".json,application/json" aria-label="备份文件" hidden
+          <button type="button" className="account-clear-data" disabled={dataActions.busy} onClick={dataActions.clear}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15m-9 4v7m4-7v7" /></svg>
+            清除数据
+          </button>
+          <div className="account-data-actions">
+            <button type="button" disabled={dataActions.busy} onClick={() => backupFile.current?.click()}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16v4h14v-4M12 3v12m-5-5 5 5 5-5" /></svg>
+              导入备份
+            </button>
+            <button type="button" disabled={dataActions.busy} onClick={() => dataActions.exportBackup("machun1")}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16v4h14v-4M12 15V3m-5 5 5-5 5 5" /></svg>
+              导出备份
+            </button>
+            <button type="button" className="account-munet-export" disabled={dataActions.busy || !dataActions.scoreCount}
+              onClick={() => dataActions.exportBackup("munet")}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Zm0 0v6h6M12 11v7m-3-3 3 3 3-3" />
+              </svg>
+              导出 MuNET 歌曲数据
+              <span>JSON</span>
+            </button>
+          </div>
+          <input ref={backupFile} type="file" accept=".json,application/json" aria-label="备份文件" hidden
             onChange={event => {
               const file = event.currentTarget.files?.[0];
               event.currentTarget.value = "";
               if (file) dataActions.importBackup(file);
-            }} />}
-        </section>
+            }} />
+        </section>}
         <section className="workspace-source-settings" inert={dataActions?.pending} aria-labelledby="workspace-sources-title">
           <h3 id="workspace-sources-title">
             <svg viewBox="0 0 24 24" aria-hidden="true">

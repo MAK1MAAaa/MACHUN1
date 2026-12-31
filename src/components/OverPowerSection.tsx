@@ -1,4 +1,4 @@
-import { useContext, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CatalogChart, ComboStatus, SingleRating } from "../types";
 import { chartKey } from "../core/b30";
 import { catalog } from "../core/catalog";
@@ -9,7 +9,6 @@ import { getChartLevel, getRecordsFilterOptions } from "../core/recordsView";
 import { COMBO_LABELS } from "../core/scoreAchievements";
 import { normalizeSearchText } from "../core/search";
 import { CloseButton } from "./CloseButton";
-import { CoverRevisionContext } from "./coverRevision";
 import type { RegionViewProps } from "./RegionSwitcher";
 import { VirtualRecordRows } from "./VirtualRecordRows";
 import { WorkspaceSection } from "./WorkspaceSection";
@@ -26,7 +25,7 @@ function percentage(value: number, maximum: number) {
 }
 
 function Cover({ chart }: { chart: CatalogChart }) {
-  const url = coverImageUrl(chart.coverUrl, useContext(CoverRevisionContext));
+  const url = coverImageUrl(chart.coverUrl);
   return <span className="cover-image" aria-hidden="true">
     {url && <img key={url} alt="" src={url} loading="lazy" decoding="async" onError={e => { e.currentTarget.style.opacity = "0"; }} />}
   </span>;

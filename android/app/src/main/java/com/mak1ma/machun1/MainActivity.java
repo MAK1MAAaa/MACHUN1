@@ -208,12 +208,9 @@ public final class MainActivity extends Activity {
                     || url.getPathSegments().stream().anyMatch(part -> ".".equals(part) || "..".equals(part))) {
                 return unavailable(403);
             }
-            if (path.startsWith("/api/covers/") && !request.isForMainFrame()) {
-                WebResourceResponse cover = services.coverResponse(url);
-                return cover == null ? unavailable(404) : cover;
-            }
             boolean page = "/".equals(path) || PAGE.equals(path);
-            if (!page && !path.startsWith("/assets/") && !path.startsWith("/fonts/")) return unavailable(404);
+            if (!page && !path.startsWith("/assets/") && !path.startsWith("/fonts/")
+                    && !path.startsWith("/jackets/") && !path.startsWith("/trophies/")) return unavailable(404);
             if (page && regionOf(url.toString()) == null) return unavailable(403);
             Uri asset = "/".equals(path) ? url.buildUpon().path(PAGE).build() : url;
             WebResourceResponse result = assets.shouldInterceptRequest(asset);

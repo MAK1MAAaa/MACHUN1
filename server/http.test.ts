@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { request as httpRequest, type Server } from "node:http";
-import { mkdtemp, mkdir, readFile, readdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { gzipSync, gunzipSync } from "node:zlib";
@@ -12,7 +12,6 @@ import { SourceManager } from "./manager";
 import { LxnsProvider } from "./providers/lxns";
 import { WorkspaceRepository } from "./workspace";
 import type { SourceConnection, SyncResult } from "../src/syncTypes";
-import { CoverCache } from "./coverCache";
 import { chartKey } from "../src/core/b30";
 import { calculateChartRating } from "../src/core/rating";
 import { DIFFICULTIES, type CatalogChart } from "../src/types";
@@ -343,45 +342,33 @@ describe("local HTTP boundary", () => {
     expect((await send(packPath, { headers: { Range: "bytes=0-1048576" } })).status).toBe(416);
   });
 
-  it("shares JP jacket URLs, downloads and cached images across regions", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "machun-http-covers-"));
-    directories.push(directory);
-    const coverDirectory = join(directory, "cover-cache");
-    const coverUrl = "https://otoge-db.net/chunithm/jacket/jacket.jpg";
-    const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0xff, 0xd9]);
-    const fetcher = vi.fn<typeof fetch>(async () => new Response(jpeg));
-    const covers = new CoverCache(coverDirectory, [{ id: "2746", coverUrl }], fetcher);
-    const { send } = await setup({ covers });
-    try {
-      expect(JSON.parse((await send("/api/covers/cached")).text)).toEqual([]);
-      expect(fetcher).not.toHaveBeenCalled();
-      expect(await send("/api/covers/jacket.jpg")).toMatchObject({
-        status: 200, text: Buffer.from(jpeg).toString(), headers: { "content-type": "image/jpeg" },
-      });
-      expect(await readFile(join(coverDirectory, "2746.jpg"))).toEqual(Buffer.from(jpeg));
-      expect(JSON.parse((await send("/api/covers/cached?region=jp")).text)).toEqual(["jacket.jpg"]);
-      expect((await send("/api/covers/jacket.jpg?region=jp")).status).toBe(200);
-      expect((await send("/api/covers/other.jpg")).status).toBe(404);
-      expect((await send("/api/covers/2746.png")).status).toBe(404);
-      expect((await send("/api/covers/download", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status).toBe(403);
-      expect((await send("/api/covers/download", { method: "POST", headers: writeHeaders, body: '{"extra":true}' })).status).toBe(400);
-      expect((await send("/api/covers/download?region=jp", { method: "POST", headers: writeHeaders, body: "{}" })).status).toBe(202);
-      await vi.waitFor(async () => {
-        const status = await send("/api/covers/status");
-        expect(JSON.parse(status.text)).toEqual({ state: "complete", total: 1, cached: 1, failed: 0 });
-      });
-      expect(await readdir(coverDirectory)).toEqual(["2746.jpg"]);
-      expect(await readFile(join(coverDirectory, "2746.jpg"))).toEqual(Buffer.from(jpeg));
-      expect(await send("/api/covers/jacket.jpg")).toMatchObject({
-        status: 200, text: Buffer.from(jpeg).toString(), headers: {
-          "content-type": "image/jpeg", "content-length": String(jpeg.length), "x-content-type-options": "nosniff",
-        },
-      });
-      expect(await send("/api/covers/jacket.jpg", { method: "HEAD" })).toMatchObject({ status: 200, text: "" });
-      expect(fetcher).toHaveBeenCalledTimes(1);
-    } finally {
-      await covers.close();
+  it("serves bundled WebP jackets as read-only files without exposing the legacy cache or downloads", async () => {
+    const root = await mkdtemp(join(tmpdir(), "machun-test-jackets-"));
+    directories.push(root);
+    const { send, dist } = await setup({ imageDirectories: { jackets: root } });
+    const stem = "2652";
+    const path = `/jackets/${stem}.webp`;
+    await mkdir(join(dist, "image-packs"));
+    await writeFile(join(dist, "image-packs", "jackets.zip"), "private archive");
+    await writeFile(join(root, `${stem}.webp`), "webp-jacket");
+    const legacy = join(dist, "..", "cover-cache", "jp");
+    await mkdir(legacy, { recursive: true });
+    await writeFile(join(legacy, "2652.jpg"), "legacy");
+
+    expect(await send(path)).toMatchObject({
+      status: 200, text: "webp-jacket",
+      headers: { "content-type": "image/webp", "x-content-type-options": "nosniff" },
+    });
+    expect(await send(path, { method: "HEAD" })).toMatchObject({ status: 200, text: "" });
+    const tag = (await send(path)).headers.etag as string;
+    expect((await send(path, { headers: { "If-None-Match": tag } })).status).toBe(304);
+    expect((await send(path, { method: "POST" })).status).toBe(405);
+    expect((await send(path, { headers: { Origin: "https://example.org" } })).status).toBe(403);
+    for (const url of ["/image-packs/jackets.zip", "/cover-cache/jp/2652.jpg", "/jackets/..%2F..%2Fcover-cache/jp/2652.jpg",
+      "/api/covers/status", "/api/covers/cached", `/api/covers/${stem}.jpg`]) {
+      expect((await send(url)).status).toBe(404);
     }
+    expect((await send("/api/covers/download", { method: "POST", headers: writeHeaders, body: "{}" })).status).toBe(404);
   });
 
   it("rejects forged hosts, cross-site origins and simple form requests", async () => {

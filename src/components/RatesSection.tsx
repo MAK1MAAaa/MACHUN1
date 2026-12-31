@@ -1,4 +1,4 @@
-import { useContext, useImperativeHandle, useMemo, useState, type CSSProperties } from "react";
+import { useImperativeHandle, useMemo, useState, type CSSProperties } from "react";
 import {
   DEFAULT_RATE_FILTERS, RATE_DIFFICULTIES, RATE_METRICS,
   rankRateCharts, ratePercent, selectRateCharts, type RateFilters, type RateRow,
@@ -10,7 +10,6 @@ import { coverImageUrl } from "../core/coverUrls";
 import { getChartLevel } from "../core/recordsView";
 import { cssBackground, RATING_GRADIENTS } from "../core/scoreColors";
 import type { CatalogChart, SingleRating } from "../types";
-import { CoverRevisionContext } from "./coverRevision";
 import type { RegionViewProps } from "./RegionSwitcher";
 import { useRecordExpansion, VirtualRecordRows } from "./VirtualRecordRows";
 import { WorkspaceSection } from "./WorkspaceSection";
@@ -47,7 +46,7 @@ function ChartLevel({ chart }: { chart: CatalogChart }) {
 }
 
 function RateCover({ chart }: { chart: CatalogChart }) {
-  const cover = coverImageUrl(chart.coverUrl, useContext(CoverRevisionContext));
+  const cover = coverImageUrl(chart.coverUrl);
   return cover ? <img key={cover} src={cover} alt="" loading="lazy" decoding="async" crossOrigin="anonymous"
     onError={event => { event.currentTarget.style.opacity = "0"; }} /> : null;
 }

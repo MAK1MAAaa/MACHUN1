@@ -2,11 +2,11 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_WORKSPACE_REGION, type WorkspaceRegion } from "../src/core/regions";
 import { localEnvironment, runtimeConfig } from "./config";
-import { CoverCache } from "./coverCache";
 import { loadLocalCatalog, openLocalDatabase } from "./db/sqlite";
 import { SqliteSourceStore } from "./db/sqliteSourceStore";
 import { JpSourceStore } from "./db/jpSourceStore";
 import { createAppServer } from "./http";
+import { prepareImagePacks } from "./imagePacks";
 import { JpSourceManager } from "./jpSourceManager";
 import { SourceManager, safeError } from "./manager";
 import { SyncError } from "./provider";
@@ -31,7 +31,6 @@ function start() {
   const { development, port, host, dataDirectory } = runtimeConfig(environment, projectRoot, process.argv);
   // Keep the original database and credential location for existing CN installations.
   const cn = openRegion(DEFAULT_WORKSPACE_REGION, dataDirectory);
-  const covers = new CoverCache(resolve(projectRoot, "cover-cache", "jp"), [...loadLocalCatalog("jp").charts, ...cn.catalog.charts]);
   let jp: (ReturnType<typeof openRegion> & { sources: JpSourceManager }) | undefined;
   let jpInitialization: Promise<JpSourceManager> | undefined;
   const lxnsInitialization: Partial<Record<WorkspaceRegion, Promise<SourceManager>>> = {};
@@ -46,9 +45,12 @@ function start() {
   }
 
   const server = createAppServer({
+    imageDirectories: prepareImagePacks(
+      resolve(projectRoot, development ? "src/assets" : "dist", "image-packs"),
+      resolve(projectRoot, ".cache/images"),
+    ),
     workspace: cn.workspace,
     catalog: cn.catalog,
-    covers,
     manager: () => loadLxnsManager(DEFAULT_WORKSPACE_REGION, cn.lxns),
     regions: {
       jp: () => {
@@ -88,7 +90,6 @@ function start() {
     stopping = true;
     const drained = new Promise<void>(resolve => server.close(() => resolve()));
     try {
-      await covers.close();
       await Promise.all([...Object.values(lxnsInitialization), jpInitialization].map(task => task?.catch(() => undefined)));
       await Promise.all([cn.lxns.close(), jp?.lxns.close(), jp?.sources.close()]);
       await drained;

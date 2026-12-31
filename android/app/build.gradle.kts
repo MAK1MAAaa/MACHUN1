@@ -8,6 +8,7 @@ val repository = rootProject.layout.projectDirectory.dir("..")
 val releaseInfo = JsonSlurper().parse(repository.file("package.json").asFile) as Map<*, *>
 val iconDirectory = layout.buildDirectory.dir("generated/machunIcon")
 val portalDirectory = layout.buildDirectory.dir("generated/machunPortal")
+val webDirectory = layout.buildDirectory.dir("generated/machunWeb")
 
 android {
     namespace = "com.mak1ma.machun1"
@@ -30,7 +31,7 @@ android {
     androidResources.noCompress += "bin"
 
     sourceSets.named("main") {
-        assets.srcDir(repository.dir("dist"))
+        assets.srcDir(webDirectory)
         assets.srcDir(portalDirectory)
         res.srcDir(iconDirectory)
     }
@@ -42,8 +43,19 @@ val prepareAppIcon by tasks.registering(Copy::class) {
     rename { "app_icon.png" }
 }
 
+val prepareWebAssets by tasks.registering(Sync::class) {
+    from(repository.dir("dist")) { exclude("image-packs/**") }
+    for (folder in listOf("jackets", "trophies")) {
+        from(zipTree(repository.file("dist/image-packs/$folder.zip"))) {
+            include("*.webp")
+            into(folder)
+        }
+    }
+    into(webDirectory)
+}
+
 tasks.named("preBuild") {
-    dependsOn(prepareAppIcon)
+    dependsOn(prepareAppIcon, prepareWebAssets)
     doLast {
         check(repository.file("dist/index.html").asFile.isFile) {
             "缺少工作台资源，请在仓库根目录运行 pnpm build。"

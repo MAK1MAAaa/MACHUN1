@@ -190,7 +190,7 @@ pnpm start
 
 根据 2026 年 12 月 31 日的 [ChuniSupport 核对记录](src/data/jp/catalog-sources.json)，日服有 6,324 张谱面已确认定数，655 张沿用上版定数。《言ノ葉遊戯》MASTER 的定数已补为 12.2。
 
-- 两服曲库均已内置，成绩、个人别名和来源绑定分开保存。浏览或导出图片时，缺少的曲绘会按需下载并保存到本机。也可以在「设置」中点「下载封面」一次补齐，两服共用[同一份曲绘缓存](docs/usage.md#cover-cache)。
+- 两服共用[内置曲绘和称号牌面](docs/usage.md#cover-cache)，首次启动自动解压，离线也能浏览和导出图片。成绩、个人别名和来源绑定按区服分开保存。
 - 网页版使用本机 SQLite，默认目录为 `.machun.local/` 和 `.machun.local/jp/`。iPhone 在应用沙箱中独立保存数据，落雪 Token 存放在 Keychain。
 
 ## 开发
@@ -214,7 +214,7 @@ pnpm start
 
 - [落雪查分器（LXNS）](https://maimai.lxns.net/docs/api/chunithm) 提供国服曲库、定数、谱师、公共别名、称号牌面及两服个人成绩接口。
 - [chuni-penguin](https://github.com/beer-psi/chuni-penguin) 及曲名整理者 lomotos10、Tukkun 提供罗马字和英文曲名参考，中文社区别名也参考了 [ChunithmUtil](https://github.com/AmethystTim/ChunithmUtil)。
-- [ChuniSupport](https://docs.chunisupport.net/api/songs/) 提供日服定数、谱师、BPM 和物量资料。[OTOGE DB](https://github.com/zvuc/otoge-db) 提供日服曲库资料及两服共用的曲绘。日服 12 月 24 日新增的 3 首歌使用[内置曲绘](src/assets/README.md#乐曲封面)。
+- [ChuniSupport](https://docs.chunisupport.net/api/songs/) 提供日服定数、谱师、BPM 和物量资料。[OTOGE DB](https://github.com/zvuc/otoge-db) 提供日服曲库资料及两服共用的曲绘。日服 12 月 24 日新增的 3 首歌使用[官方曲绘](src/assets/README.md#乐曲封面)。
 - [chunirec](https://chunirec.net/) 提供日服谱面达成率的统计样本。
 - [MuNET](https://portal.mumur.net/)、[Rin服](https://portal.naominet.live/) 和[大饼（OtoGame）](https://u.otogame.net/) 为日服玩家提供成绩记录与导入来源。
 - [CHUNITHM 官方](https://chunithm.sega.jp/) 提供曲目清单和配信公告。

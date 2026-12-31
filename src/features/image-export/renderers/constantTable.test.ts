@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bundledJpCatalog } from "../../../core/catalog";
 import type { Difficulty, SingleRating } from "../../../types";
 import type { ConstantTableEntry, ConstantTableGroup } from "../../../core/constantTable";
 import { generateConstantTableImage } from "./constantTable";
@@ -212,57 +213,47 @@ describe("constant table image", () => {
     expect(covers()).toHaveLength(constants.length);
   });
 
-  it("loads duplicate catalog covers through the local route and counts missing images once", async () => {
-    const url = "https://otoge-db.net/chunithm/jacket/456.jpg";
+  it("loads duplicate WebP jackets once and counts a missing image once", async () => {
+    const url = "https://otoge-db.net/chunithm/jacket/0e32fa085f54f59c.jpg";
     const entries = [entry("a", "MAS", undefined, true, url), entry("b", "EXP", undefined, true, url)];
     imageMode = "error";
     const result = await generateConstantTableImage(group(entries), options());
-    expect(imageUrls).toEqual(["/api/covers/456.jpg"]);
+    expect(imageUrls).toEqual(["/jackets/2652.webp"]);
     expect(result.missingCovers).toBe(1);
     expect(texts.filter(text => text.text === "NO COVER")).toHaveLength(2);
   });
 
   it.each(["zero", "decode-error"] as const)("uses a placeholder for %s images", async mode => {
     imageMode = mode;
-    const result = await generateConstantTableImage(group([entry("a", "MAS", undefined, true, "https://otoge-db.net/chunithm/jacket/cover.jpg")]), options());
-    expect(imageUrls).toEqual(["/api/covers/cover.jpg"]);
+    const result = await generateConstantTableImage(group([entry("a", "MAS", undefined, true, "https://otoge-db.net/chunithm/jacket/0e32fa085f54f59c.jpg")]), options());
+    expect(imageUrls).toEqual(["/jackets/2652.webp"]);
     expect(result.missingCovers).toBe(1);
     expect(texts.map(text => text.text)).toContain("NO COVER");
   });
 
-  it("loads cached covers first without changing the chart order or dropping the cache revision", async () => {
-    const fetchIndex = vi.fn(async () => Response.json(["7.jpg", "6.jpg"]));
-    vi.stubGlobal("fetch", fetchIndex);
-    const entries = Array.from({ length: 8 }, (_, i) => entry(String(i), "MAS", undefined, true, `https://otoge-db.net/chunithm/jacket/${i}.jpg`));
-    const original = entries.slice();
-    await generateConstantTableImage(group(entries), { ...options(), coverRevision: 3 });
-    expect(fetchIndex).toHaveBeenCalledTimes(1);
-    expect(imageUrls).toEqual([6, 7, 0, 1, 2, 3, 4, 5].map(i => `/api/covers/${i}.jpg?v=3`));
-    expect(entries).toEqual(original);
-  });
-
-  it("exports a bundled jacket ahead of remote misses even when the cache index is unavailable", async () => {
-    vi.stubGlobal("fetch", async () => new Response(null, { status: 404 }));
-    const entries = Array.from({ length: 6 }, (_, i) => entry(String(i), "MAS", undefined, true, `https://otoge-db.net/chunithm/jacket/${i}.jpg`));
-    entries.push(entry("3189", "MAS", undefined, true, "https://new.chunithm-net.com/chuni-mobile/html/mobile/img/8c5b5ed7a627e35f.jpg"));
+  const jackets = [...new Set(bundledJpCatalog.map(chart => chart.coverUrl))].slice(0, 60);
+  it("renders the selected WebPs without a cache index or network fallback", async () => {
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    const urls = [...jackets.slice(0, 8), "https://new.chunithm-net.com/chuni-mobile/html/mobile/img/8c5b5ed7a627e35f.jpg"];
+    const entries = urls.map((url, i) => entry(String(i), "MAS", undefined, true, url));
     const result = await generateConstantTableImage(group(entries), options());
-    expect(imageUrls[0]).toBe("/src/assets/jackets/8c5b5ed7a627e35f.jpg");
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(imageUrls).toEqual(urls.map(url => "/jackets/" + bundledJpCatalog.find(chart => chart.coverUrl === url)!.id + ".webp"));
     expect(result.missingCovers).toBe(0);
   });
 
-  it.each(["missing", "stalled"])("keeps the queue order and deadline with a %s cache index", async mode => {
+  it("keeps the time limit and every entry when image decoding stalls", async () => {
     vi.useFakeTimers(); imageMode = "pending";
-    vi.stubGlobal("fetch", async () => mode === "missing" ? new Response(null, { status: 404 }) : new Promise(() => {}));
-    // Stubbed window timers must use the fake clock installed above.
     vi.stubGlobal("window", { setTimeout, clearTimeout });
-    const entries = Array.from({ length: 60 }, (_, index) => entry(String(index), "MAS", undefined, true, `https://otoge-db.net/chunithm/jacket/${index}.jpg`));
+    const entries = jackets.map((url, i) => entry(String(i), "MAS", undefined, true, url));
     const pending = generateConstantTableImage(group(entries), options());
     await vi.advanceTimersByTimeAsync(21_000);
     const result = await pending;
-    expect(result.missingCovers).toBe(60);
-    expect(imageUrls[0]).toBe("/api/covers/0.jpg");
-    expect(imageUrls.length).toBeLessThan(60);
-    expect(covers()).toHaveLength(60);
+    expect(result.missingCovers).toBe(entries.length);
+    expect(imageUrls.length).toBeGreaterThan(0);
+    expect(imageUrls.length).toBeLessThan(entries.length);
+    expect(covers()).toHaveLength(entries.length);
   });
 
   it("scales oversized tables to the mobile pixel budget and keeps every entry", async () => {

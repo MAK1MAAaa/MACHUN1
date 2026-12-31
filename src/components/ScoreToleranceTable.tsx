@@ -1,10 +1,8 @@
-import { useContext } from "react";
 import { coverImageUrl } from "../core/coverUrls";
 import { formatScore, SSS_PLUS_SCORE_MINIMUM, SSS_SCORE_MINIMUM } from "../core/rating";
 import { getChartLevel, type RecordsRow } from "../core/recordsView";
 import { formatToleranceRange, justiceRange, scoreTolerance } from "../core/scoreTolerance";
 import type { CatalogChart } from "../types";
-import { CoverRevisionContext } from "./coverRevision";
 import { VirtualRecordRows } from "./VirtualRecordRows";
 import "./ScoreToleranceTable.css";
 
@@ -33,7 +31,6 @@ export function ScoreToleranceTable({ active, rows, onOpen }: {
   rows: RecordsRow[];
   onOpen: (chart: CatalogChart) => void;
 }) {
-  const revision = useContext(CoverRevisionContext);
   if (!rows.length) return <p className="tolerance-empty" role="status">暂无匹配谱面</p>;
   return (
     <div className="tolerance-table" role="group" aria-label="谱面容错表">
@@ -48,7 +45,7 @@ export function ScoreToleranceTable({ active, rows, onOpen }: {
       <VirtualRecordRows active={active} rows={rows} list={{ className: "tolerance-rows", label: "容错谱面" }}>
         {({ chart }) => {
           const { title, difficulty, constant, notes: { total } } = chart;
-          const url = coverImageUrl(chart.coverUrl, revision);
+          const url = coverImageUrl(chart.coverUrl);
           const summary = summarize(total);
           return (
             <button type="button" className="tolerance-row" aria-haspopup="dialog"

@@ -1,4 +1,4 @@
-import { useContext, useImperativeHandle, useMemo, useState, type CSSProperties } from "react";
+import { useImperativeHandle, useMemo, useState, type CSSProperties } from "react";
 import { chartKey } from "../core/b30";
 import { CATALOG_GAME_VERSION, catalog } from "../core/catalog";
 import { CONSTANT_TABLE_DIFFICULTY_COLORS } from "../core/constantTable";
@@ -16,7 +16,6 @@ import {
 import type { CatalogChart, SingleRating } from "../types";
 import type { RegionViewProps } from "./RegionSwitcher";
 import { WorkspaceSection } from "./WorkspaceSection";
-import { CoverRevisionContext } from "./coverRevision";
 import "./ConstantTableSection.css";
 import "./TitleSection.css";
 
@@ -40,7 +39,6 @@ export function TitleSection({ region, scores, onOpenSong, initialView, viewRef 
   scores: Record<string, SingleRating>;
   onOpenSong: (chart: CatalogChart) => void;
 }) {
-  const coverRevision = useContext(CoverRevisionContext);
   const currentVersion = CATALOG_GAME_VERSION;
   const versions = useMemo(() => getRecordsFilterOptions(catalog.filter(chart => chart.difficulty !== "ULT")).versions, [catalog]);
   const defaultVersion = region === "jp" ? versions.filter(version => version !== currentVersion).pop() ?? currentVersion : currentVersion;
@@ -59,9 +57,7 @@ export function TitleSection({ region, scores, onOpenSong, initialView, viewRef 
   const levelGroups = useMemo(() => groupByLevel && selectedGroup ? groupTitleChartsByLevel(selectedGroup.entries) : [], [groupByLevel, selectedGroup]);
   const progressPreview = region === "jp" && version === currentVersion;
   const preview = progressPreview ? undefined : getOfficialTitlePreview(version, plate);
-  const useTierBadge = progressPreview || version === "X-VERSE" || version === "X-VERSE-X" || version === "MATE";
-  const titleName = preview?.name ?? (region === "jp" || useTierBadge
-    ? formatVersionTitleName(version, plate) : `${plate} OF ${version}`);
+  const titleName = preview?.name ?? formatVersionTitleName(version, plate);
   const progressGroups = [
     { id: "remaining", name: plate === "LEGEND" ? "已游玩未达成" : "离达成最近", entries: remaining },
     { id: "unplayed", name: "未游玩", entries: unplayed },
@@ -72,7 +68,7 @@ export function TitleSection({ region, scores, onOpenSong, initialView, viewRef 
     return <ol className="constant-table-grid" aria-label={`${difficulty} ${name} 称号谱面`}>
       {entries.map(entry => {
         const { chart, achieved, score } = entry;
-        const coverUrl = coverImageUrl(chart.coverUrl, coverRevision);
+        const coverUrl = coverImageUrl(chart.coverUrl);
         const status = achieved ? "已达成" : score === undefined ? "未游玩" : "未达成";
         const key = chartKey(chart);
         return <li key={key} className="constant-table-card" data-chart-key={key} data-achieved={achieved}>

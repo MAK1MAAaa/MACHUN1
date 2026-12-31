@@ -27,8 +27,6 @@ enum MachunWorkspaceRegion: String {
 
 @MainActor
 final class MachunNativeServices {
-    let covers: MachunCoverStore
-    private var coverFilenames: Set<String>?
     private let cnStorage: MachunSQLiteStore
     private let databaseDirectory: URL
     private var jpStorage: MachunSQLiteStore?
@@ -37,17 +35,12 @@ final class MachunNativeServices {
     convenience init() throws {
         let files = FileManager.default
         let support = try files.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-        let cache = try files.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-        try self.init(
-            databaseDirectory: support.appendingPathComponent("MACHUN1-CN", isDirectory: true),
-            coverDirectory: cache.appendingPathComponent("MACHUN1-CN/cover-cache", isDirectory: true)
-        )
+        try self.init(databaseDirectory: support.appendingPathComponent("MACHUN1-CN", isDirectory: true))
     }
 
-    init(databaseDirectory: URL, coverDirectory: URL) throws {
+    init(databaseDirectory: URL) throws {
         self.databaseDirectory = databaseDirectory
         cnStorage = try MachunSQLiteStore(directory: databaseDirectory)
-        covers = MachunCoverStore(directory: coverDirectory.appendingPathComponent("jp", isDirectory: true))
     }
 
     func perform(operation: String, params: [String: Any], region: MachunWorkspaceRegion) async throws -> Any {
@@ -78,17 +71,6 @@ final class MachunNativeServices {
             }
             let token = try params["token"].map(verifiedToken) ?? keychain.read()
             return try await requestLxns(scores: scores, token: token)
-        case "covers.status", "covers.cached", "covers.start":
-            if !params.isEmpty {
-                guard let filenames = params["filenames"] as? [String], filenames.count <= 10_000,
-                      filenames.allSatisfy(covers.supports) else {
-                    throw MachunServiceError("曲绘下载请求无效。")
-                }
-                coverFilenames = Set(filenames)
-            }
-            guard let requested = coverFilenames else { return NSNull() }
-            if operation == "covers.cached" { return covers.cachedSources(filenames: requested) }
-            return operation == "covers.status" ? covers.status(filenames: requested) : covers.start(filenames: requested)
         case "chartPreview.index":
             let index = chartDirectory.appendingPathComponent("index.json")
             guard FileManager.default.isReadableFile(atPath: index.path),
@@ -288,8 +270,6 @@ private struct MachunTokenStore {
 struct MachunHTTPResponse: Sendable {
     let data: Data
     let status: Int
-    let mimeType: String?
-    var retryAfter: String?
 }
 
 actor MachunHTTPClient {
@@ -315,8 +295,7 @@ actor MachunHTTPClient {
         let (bytes, response) = try await session.bytes(for: request)
         if let http = response as? HTTPURLResponse, http.statusCode == 429 {
             bytes.task.cancel()
-            return MachunHTTPResponse(data: Data(), status: 429, mimeType: http.mimeType,
-                                      retryAfter: http.value(forHTTPHeaderField: "Retry-After"))
+            return MachunHTTPResponse(data: Data(), status: 429)
         }
         guard let http = response as? HTTPURLResponse, http.expectedContentLength <= Int64(limit) else {
             bytes.task.cancel()
@@ -331,7 +310,7 @@ actor MachunHTTPClient {
             }
             data.append(byte)
         }
-        return MachunHTTPResponse(data: data, status: http.statusCode, mimeType: http.mimeType)
+        return MachunHTTPResponse(data: data, status: http.statusCode)
     }
 }
 

@@ -16,7 +16,6 @@ function createTestPhone() {
   const stored = new Map<string, object>();
   const requests: Record<string, unknown>[] = [];
   const operations: string[] = [];
-  const coverRequests: { operation: string; params: Record<string, unknown> }[] = [];
   const portalRequests: { operation: string; params: Record<string, unknown> }[] = [];
   const portalIdentities = new Map<BrowserSource, SourceIdentity>();
   const portalBindings = new Map<BrowserSource, (identity: SourceIdentity | null) => void>();
@@ -68,13 +67,6 @@ function createTestPhone() {
         if (params.token === null) keychain.delete(region);
         else keychain.set(region, params.token as string);
         return true;
-      case 'covers.cached':
-        coverRequests.push({ operation, params });
-        return ['9ed72f77163e7346.jpg'];
-      case 'covers.status':
-      case 'covers.start':
-        coverRequests.push({ operation, params });
-        return { state: operation === 'covers.start' ? 'downloading' : 'idle', total: 1, cached: 0, failed: 0 };
       case 'lxns.request': {
         requests.push(params);
         const token = params.token ?? keychain.get(region);
@@ -95,7 +87,7 @@ function createTestPhone() {
 
   return {
     bridge: bridgeFor('cn'), bridgeFor, androidBridgeFor,
-    stored, requests, operations, coverRequests, portalRequests, portalIdentities, portalScores, portalErrors,
+    stored, requests, operations, portalRequests, portalIdentities, portalScores, portalErrors,
     async completePortalBinding(source: BrowserSource, identity: SourceIdentity) {
       await vi.waitFor(() => expect(portalBindings.has(source)).toBe(true));
       portalBindings.get(source)!(identity);
@@ -147,16 +139,6 @@ describe('Android workspace', () => {
     }
   });
 
-  it('registers one cover list for concurrent Android status and cache reads', async () => {
-    const phone = createTestPhone();
-    const jp = createAndroidApiFetch(phone.androidBridgeFor('jp'), 'jp');
-    const [status, cached] = await Promise.all([jp('/api/covers/status'), jp('/api/covers/cached')]);
-    expect(status.ok).toBe(true);
-    expect(await cached.json()).toEqual(['9ed72f77163e7346.jpg']);
-    expect(phone.coverRequests.filter(request => request.params.filenames)).toHaveLength(1);
-    expect(phone.coverRequests[1]).toEqual({ operation: 'covers.cached', params: {} });
-  });
-
   it('supports LXNS and JP file imports alongside portal login', async () => {
     const phone = createTestPhone();
     const bridge = phone.androidBridgeFor('jp');
@@ -175,48 +157,14 @@ describe('Android workspace', () => {
 });
 
 describe('iOS workspace', () => {
-  it('uses the same approved JP JPEG filenames for cover download and status in both regions', async () => {
+  it('does not expose cover download or cache routes to the native bridge', async () => {
     const phone = createTestPhone();
-    const cn = createIosApiFetch(phone.bridge, 'cn');
-    const jp = createIosApiFetch(phone.bridgeFor('jp'), 'jp');
-
-    expect((await cn('/api/covers/status')).ok).toBe(true);
-    expect((await jp('/api/covers/status?region=jp')).ok).toBe(true);
-    expect((await cn('/api/covers/download', { method: 'POST' })).ok).toBe(true);
-    expect((await jp('/api/covers/download?region=jp', { method: 'POST' })).ok).toBe(true);
-    expect((await jp('/api/covers/status?region=cn')).status).toBe(400);
-
-    const [cnStatus, jpStatus, cnStart, jpStart] = phone.coverRequests;
-    expect(jpStatus).toMatchObject({
-      operation: 'covers.status', params: { filenames: expect.arrayContaining(['9ed72f77163e7346.jpg', '2274030518738fc8.jpg', '17909b3112f26d0a.jpg']) },
-    });
-    expect(Object.keys(jpStatus.params)).toEqual(['filenames']);
-    expect(cnStatus).toEqual(jpStatus);
-    const names = jpStatus.params.filenames as string[];
-    expect(names.every(name => /^[A-Za-z0-9_-]+\.jpg$/.test(name))).toBe(true);
-    expect(new Set(names).size).toBe(names.length);
-    expect(jpStart).toEqual({ operation: 'covers.start', params: {} });
-    expect(cnStart).toEqual(jpStart);
-    expect(phone.coverRequests).toHaveLength(4);
-    expect(await (await jp('/api/covers/cached?region=jp')).json()).toEqual(['9ed72f77163e7346.jpg']);
-    expect(phone.coverRequests[4]).toEqual({ operation: 'covers.cached', params: {} });
-    await jp('/api/covers/status?region=jp');
-    expect(phone.coverRequests[5]).toEqual({ operation: 'covers.status', params: {} });
-  });
-
-  it('registers the cover list once for concurrent callers and restores it after a native reset', async () => {
-    const phone = createTestPhone();
-    let reset = false;
-    const local = createIosApiFetch((async (operation, params) => {
-      if (reset && !params?.filenames) return null;
-      reset = false;
-      return phone.bridge(operation, params);
-    }) as typeof callIos, 'cn');
-    await Promise.all([local('/api/covers/status'), local('/api/covers/cached')]);
-    expect(phone.coverRequests.filter(r => r.params.filenames)).toHaveLength(1);
-    reset = true;
-    expect((await local('/api/covers/status')).ok).toBe(true);
-    expect(phone.coverRequests.filter(r => r.params.filenames)).toHaveLength(2);
+    for (const local of [createIosApiFetch(phone.bridge, 'cn'), createAndroidApiFetch(phone.androidBridgeFor('jp'), 'jp')]) {
+      expect((await local('/api/covers/status')).status).toBe(404);
+      expect((await local('/api/covers/cached')).status).toBe(404);
+      expect((await local('/api/covers/download', { method: 'POST' })).status).toBe(404);
+    }
+    expect(phone.operations).toEqual([]);
   });
 
   it('uses a separate workspace and chart index for MATE and confines the three browser sources to JP', async () => {

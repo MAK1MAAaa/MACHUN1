@@ -289,7 +289,7 @@
   "bundledCoverSource": {
     "baseUrl": "https://new.chunithm-net.com/chuni-mobile/html/mobile/img/",
     "checkedAt": "2026-12-31",
-    "directory": "src/assets/jackets/",
+    "archive": "src/assets/image-packs/jackets.zip",
     "songIds": [
       "3189",
       "3117",

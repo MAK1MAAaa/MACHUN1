@@ -1,4 +1,4 @@
-import { memo, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { catalog } from "../core/catalog";
 import { chartKey } from "../core/b30";
 import {
@@ -25,7 +25,6 @@ import { ImageExportDialog } from "../features/image-export/components/ImageExpo
 import { generateConstantTableImage } from "../features/image-export/renderers/constantTable";
 import { useImageExport } from "../features/image-export/useImageExport";
 import { WorkspaceSection } from "./WorkspaceSection";
-import { CoverRevisionContext } from "./coverRevision";
 import "./ConstantTableSection.css";
 
 const difficultyLabels: Record<Difficulty, string> = { ULT: "黑谱", MAS: "紫谱", EXP: "红谱", ADV: "黄谱", BAS: "绿谱" };
@@ -139,7 +138,7 @@ export function ConstantTableCard({ entry, showScores, onOpenSong }: {
   onOpenSong: (chart: CatalogChart) => void;
 }) {
   const { chart, record, releaseDate } = entry;
-  const coverUrl = coverImageUrl(chart.coverUrl, useContext(CoverRevisionContext));
+  const coverUrl = coverImageUrl(chart.coverUrl);
   const { tier, lamp, gradeColors, lampColors, continuous, sparkles } = constantTableAppearance(record);
   const title = `${chart.title} · ${chart.difficulty} ${chart.constant.toFixed(1)} · ${releaseDate ?? "上线日期未知"}`;
   return <li className={`constant-table-card difficulty-${chart.difficulty.toLowerCase()} lamp-${lamp} score-tier-${tier}${showScores ? " with-score" : ""}`}
@@ -182,7 +181,6 @@ export function ConstantTableSection({ scores, onOpenSong, active = true, initia
   onOpenSong: (chart: CatalogChart) => void;
   active?: boolean;
 }) {
-  const coverRevision = useContext(CoverRevisionContext);
   const confirmedCharts = useMemo(() => catalog.filter(chart => chart.constant !== null), [catalog]);
   const [filters, setFilters] = useState<ConstantTableFilters>(() => initialView
     ? restoreConstantFilters(confirmedCharts, initialView.filters) : DEFAULT_CONSTANT_TABLE_FILTERS);
@@ -235,7 +233,7 @@ export function ConstantTableSection({ scores, onOpenSong, active = true, initia
     if (exporting || groups.length === 0) return;
     setExportError(null);
     try {
-      await generate(showScores ? "scores" : "covers", () => generateConstantTableImage(groups, { showScores, filters, coverRevision }));
+      await generate(showScores ? "scores" : "covers", () => generateConstantTableImage(groups, { showScores, filters }));
     } catch (error) {
       setExportError(error instanceof Error ? error.message : "定数表图片生成失败，请重试。");
     }

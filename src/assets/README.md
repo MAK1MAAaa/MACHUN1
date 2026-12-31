@@ -8,7 +8,7 @@
 
 ## 乐曲封面
 
-`jackets/` 收录日服 2026 年 12 月 24 日新增的 3 张官方 JPEG 曲绘，保留[官方曲目清单](https://chunithm.sega.jp/storage/json/music.json)中的文件名，随应用构建。曲绘版权归各自权利人。
+[`jackets.zip`](image-packs/jackets.zip) 收录两服去重后的 1,727 张曲绘。每张为 190 × 190 的 WebP，质量 85，按曲目 ID 命名，例如 `2652.webp`。曲库仍保留原图来源地址。除下表中的 3 张[官方曲绘](https://chunithm.sega.jp/storage/json/music.json)外，曲绘来自 [OTOGE DB](https://github.com/zvuc/otoge-db)。曲绘版权归各自权利人。
 
 | 歌曲 ID | 曲名 | 原图 |
 | --- | --- | --- |
@@ -18,9 +18,29 @@
 
 ## 称号牌面
 
-`trophies/` 收录 19 个版本的 SPIRIT、TRIBUTE、LEGEND 牌面，共 57 张 PNG。文件名保留对应的称号 ID，图片随应用构建。[落雪称号列表](https://maimai.lxns.net/api/v0/chunithm/trophy/list?version=24000) · [落雪游戏资源](https://maimai.lxns.net/docs/api/chunithm#游戏资源)
+[`trophies.zip`](image-packs/trophies.zip) 收录 ORIGIN 至 X-VERSE-X 共 21 个版本的 SPIRIT、TRIBUTE、LEGEND 牌面，合计 63 张 608 × 74 的透明无损 WebP。文件名使用小写的 `版本名-类型.webp`，空格转为连字符，保留版本名中的连字符。初代和 PLUS 分别使用 `origin` 和 `origin-plus`。例如 `origin-plus-legend.webp`、`x-verse-x-tribute.webp`。
+
+原图来自[落雪游戏资源](https://maimai.lxns.net/docs/api/chunithm#游戏资源)。ORIGIN 至 VERSE 的编号可查[落雪称号列表](https://maimai.lxns.net/api/v0/chunithm/trophy/list?version=24000)。后两代参照 [DeepChuni 的称号映射](https://github.com/QiMuSiiii/DeepChuni/blob/207225169c13d16a2d379f72f8d916ca83d6fa11/src/theme-assets.json)核对原图。
+
+| 版本 | SPIRIT | TRIBUTE | LEGEND |
+| --- | --- | --- | --- |
+| X-VERSE | [9715](https://assets2.lxns.net/chunithm/trophy/9715.png) | [9716](https://assets2.lxns.net/chunithm/trophy/9716.png) | [9717](https://assets2.lxns.net/chunithm/trophy/9717.png) |
+| X-VERSE-X | [10510](https://assets2.lxns.net/chunithm/trophy/10510.png) | [10511](https://assets2.lxns.net/chunithm/trophy/10511.png) | [10512](https://assets2.lxns.net/chunithm/trophy/10512.png) |
 
 素材版权归 SEGA 或相应权利人。
+
+## 图片包维护
+
+Git 只跟踪 [`image-packs/`](image-packs/) 下的两份 ZIP 和配套索引。常规构建和启动无需额外工具。桌面和 iPhone 首次运行时按索引校验并解压，各自复用同版本的文件。
+
+更新素材时，在项目根目录用 Python 3 标准库将原包解到本地编辑目录。下列两条命令会覆盖同名文件，只在开始编辑前执行。
+
+```bash
+python3 -m zipfile -e src/assets/image-packs/jackets.zip src/assets/jackets
+python3 -m zipfile -e src/assets/image-packs/trophies.zip src/assets/trophies
+```
+
+替换或新增 WebP 后，运行 `python3 scripts/pack-images.py`，再运行 `pnpm test`。转换新素材时，曲绘使用 `cwebp -q 85`，透明牌面使用 `cwebp -lossless -exact -m 6`。打包脚本按文件名排序并固定时间戳，同时生成 ZIP 和包含 SHA-256、压缩块位置及大小的 JSON。提交时一起更新对应的 ZIP 和 JSON，两个编辑目录里的 WebP 由 Git 忽略。
 
 ## 字体
 
