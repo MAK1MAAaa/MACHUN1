@@ -9,7 +9,7 @@
 /* One repeating tile per gap, regardless of how many records a fling skips. */
 .records-catalog-table .record-spacer td,
 .virtual-record-list > .record-spacer {
-  background: var(--record-skeleton, url("../assets/record-skeleton.svg")) left top / 100% var(--record-row-height) repeat-y;
+  background: var(--record-skeleton, url("../assets/ui/record-skeleton.svg")) left top / 100% var(--record-row-height) repeat-y;
   pointer-events: none;
 }
 

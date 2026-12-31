@@ -184,7 +184,7 @@ footer,
   position: absolute;
   pointer-events: none;
   inset: 12% min(35rem, 66%) 12% calc(var(--wordmark-width, 0px) + 8px);
-  background: url("./assets/header-wave.svg") center / 100% 100% no-repeat;
+  background: url("./assets/brand/header-wave.svg") center / 100% 100% no-repeat;
   animation: wave-in 620ms var(--ease-out);
 }
 

@@ -6,7 +6,7 @@ import { normalizePath } from "vite";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { serveChartPreview } from "./server/chartPreviewAssets";
-import { localEnvironment, runtimeConfig } from "./server/config";
+import { localEnvironment, PUBLIC_ASSET_DIRECTORY, runtimeConfig } from "./server/config";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const chartDirectory = join(root, ".cache", "chart-preview");
@@ -21,6 +21,7 @@ const privateFiles = [...privateDirectories].map(directory =>
   `${normalizePath(directory).replace(/[[\]{}()*?!+@]/g, "\\$&")}/**`);
 
 export default defineConfig({
+  publicDir: PUBLIC_ASSET_DIRECTORY,
   plugins: [
     react(),
     {

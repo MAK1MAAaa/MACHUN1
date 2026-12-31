@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="src/assets/machun1-logo.png" width="88" alt="">
+  <img src="src/assets/brand/machun1-logo.png" width="88" alt="">
 </p>
 
 <h1 align="center">MACHUN1</h1>
@@ -228,4 +228,4 @@ MACHUN1 是玩家独立维护的非官方工具，与 SEGA CORPORATION、华立�
 
 仓库自有代码采用 [Apache License 2.0](LICENSE)。游戏商标、曲绘、称号牌面、谱面及其他第三方资源归各自权利人所有，使用和分发须遵循相应授权。详见[素材与字体来源](src/assets/README.md)。
 
-切换动画中的[区服字标](src/assets/region/)由本项目绘制，配色与排版参考[国服《中二节奏 2027》公告](https://www.bilibili.com/opus/1241473035844714514)和[日服《CHUNITHM MATE PLUS》官网](https://chunithm.sega.jp/)。
+切换动画中的[区服字标](src/assets/brand/region/)由本项目绘制，配色与排版参考[国服《中二节奏 2027》公告](https://www.bilibili.com/opus/1241473035844714514)和[日服《CHUNITHM MATE PLUS》官网](https://chunithm.sega.jp/)。

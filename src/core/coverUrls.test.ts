@@ -22,7 +22,7 @@ describe("local cover URLs", () => {
       const [url] = urls;
       if (bundled.has(id)) {
         const file = new URL(url).pathname.split("/").at(-1);
-        expect(coverImageUrl(url, 2)).toBe(`/src/assets/chunithm-jackets/${file}`);
+        expect(coverImageUrl(url, 2)).toBe(`/src/assets/jackets/${file}`);
         expect(catalogCoverFilename(url)).toBeNull();
         continue;
       }

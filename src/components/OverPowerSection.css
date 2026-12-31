@@ -109,7 +109,7 @@
 }
 .op-list {
   --record-row-height: 73px;
-  --record-skeleton: url("../assets/summary-skeleton.svg");
+  --record-skeleton: url("../assets/ui/summary-skeleton.svg");
 }
 .op-row {
   display: grid;

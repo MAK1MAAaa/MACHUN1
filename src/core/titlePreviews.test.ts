@@ -10,21 +10,21 @@ describe("bundled title previews", () => {
   ] as const)("maps CHUNITHM %s to its official ORIGIN image", (plate, name, id) => {
     expect(getOfficialTitlePreview("CHUNITHM", plate)).toEqual({
       name: `${name} of ORIGIN`,
-      url: `/src/assets/chunithm-trophies/trophy-${id}.png`,
+      url: `/src/assets/trophies/trophy-${id}.png`,
     });
   });
 
   it("uses ORIGIN PLUS in the official name for PLUS", () => {
     expect(getOfficialTitlePreview("PLUS", "LEGEND")).toEqual({
       name: "Legend of ORIGIN PLUS",
-      url: "/src/assets/chunithm-trophies/trophy-8759.png",
+      url: "/src/assets/trophies/trophy-8759.png",
     });
   });
 
   it("uses the distinct image IDs listed for VERSE", () => {
     expect(getOfficialTitlePreview("VERSE", "TRIBUTE")).toEqual({
       name: "Tribute of VERSE",
-      url: "/src/assets/chunithm-trophies/trophy-9706.png",
+      url: "/src/assets/trophies/trophy-9706.png",
     });
   });
 
@@ -40,7 +40,7 @@ describe("bundled title previews", () => {
     ];
     const urls = versions.flatMap(version => TITLE_PLATES.map(plate => {
       const url = getOfficialTitlePreview(version, plate)?.url;
-      expect(url, `${version} ${plate}`).toMatch(/^\/src\/assets\/chunithm-trophies\/trophy-\d+\.png$/);
+      expect(url, `${version} ${plate}`).toMatch(/^\/src\/assets\/trophies\/trophy-\d+\.png$/);
       return url;
     }));
     expect(new Set(urls).size).toBe(57);

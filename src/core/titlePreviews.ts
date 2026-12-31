@@ -1,6 +1,6 @@
 import { TITLE_PLATES, type TitlePlate } from "./titleProgress";
 
-const previewUrls = import.meta.glob<string>("../assets/chunithm-trophies/trophy-*.png", {
+const previewUrls = import.meta.glob<string>("../assets/trophies/trophy-*.png", {
   eager: true, query: "?url", import: "default",
 });
 
@@ -40,6 +40,6 @@ export function getOfficialTitlePreview(version: string, plate: TitlePlate): { n
   const id = previewIds.get(titleVersionName(version))?.[TITLE_PLATES.indexOf(plate)];
   if (id === undefined) return undefined;
 
-  const url = previewUrls[`../assets/chunithm-trophies/trophy-${id}.png`];
+  const url = previewUrls[`../assets/trophies/trophy-${id}.png`];
   return url ? { name: formatVersionTitleName(version, plate), url } : undefined;
 }

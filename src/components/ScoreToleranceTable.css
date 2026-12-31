@@ -5,7 +5,7 @@
 }
 .tolerance-rows {
   --record-row-height: 71px;
-  --record-skeleton: url("../assets/summary-skeleton.svg");
+  --record-skeleton: url("../assets/ui/summary-skeleton.svg");
 }
 .tolerance-head, .tolerance-row {
   display: grid;

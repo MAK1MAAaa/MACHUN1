@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react";
 import type { WorkspaceRegion } from "../core/regions";
 import { REGION_EXIT_MS } from "./RegionSwitcher";
-import chinaMark from "../assets/region/cn-2027.svg?inline";
-import japanMark from "../assets/region/mate-plus.svg?inline";
+import chinaMark from "../assets/brand/region/cn-2027.svg?inline";
+import japanMark from "../assets/brand/region/mate-plus.svg?inline";
 import "./RegionTransition.css";
 
 interface RegionTransitionProps {

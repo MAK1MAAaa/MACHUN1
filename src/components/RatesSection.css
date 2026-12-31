@@ -166,7 +166,7 @@
 }
 
 .rates-list {
-  --record-skeleton: url("../assets/summary-skeleton.svg");
+  --record-skeleton: url("../assets/ui/summary-skeleton.svg");
   animation: fade-in var(--motion-base) var(--ease-out);
 }
 .rates-empty { text-align: center; color: var(--muted); }

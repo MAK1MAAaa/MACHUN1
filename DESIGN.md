@@ -37,7 +37,7 @@
 
 区服切换使用 `?region=cn` 或 `?region=jp` 加载独立工作台。选中底色滑向目标区服，背景逐渐模糊至 20px，目标区服字标在屏幕安全区内居中。曲库与成绩就绪后，字标短暂停留再淡出。首次打开、刷新页面或开启减少动态效果时跳过过渡。[区服路由](src/core/regions.ts) · [切换动画](src/components/RegionTransition.css)
 
-区服字标随应用内置。国服使用紫色切面字、荧光绿年份与青色光环，日服使用圆润的黄绿渐变字、橙粉描边和白色高光。字形以矢量路径绘制，避免系统字体差异。[中二节奏 2027](src/assets/region/cn-2027.svg) · [CHUNITHM Mate PLUS](src/assets/region/mate-plus.svg)
+区服字标随应用内置。国服使用紫色切面字、荧光绿年份与青色光环，日服使用圆润的黄绿渐变字、橙粉描边和白色高光。字形以矢量路径绘制，避免系统字体差异。[中二节奏 2027](src/assets/brand/region/cn-2027.svg) · [CHUNITHM Mate PLUS](src/assets/brand/region/mate-plus.svg)
 
 ## 设计原则
 
