@@ -7,8 +7,8 @@ import { chartKey } from '../src/core/b30';
 import { EMPTY_STATE } from '../src/core/storage';
 import { applyWorkspaceAction, mergeLegacyWorkspace, parseLegacyWorkspace, validateWorkspaceAction, type WorkspaceMutation } from '../src/core/workspaceActions';
 import { readSyncHistory } from '../src/core/syncHistory';
-import { mergeSyncResult } from '../src/core/sync';
-import { SYNC_SOURCE, type SyncResult } from '../src/syncTypes';
+import { mergeSyncResult, parseSyncScores } from '../src/core/sync';
+import { SYNC_SOURCE, type SourceConnection, type SyncResult } from '../src/syncTypes';
 import type { CatalogChart, LocalState, SingleRating } from '../src/types';
 import type { WorkspaceSnapshot, WorkspaceResult } from '../src/accountTypes';
 import { SyncError } from './provider';
@@ -103,25 +103,70 @@ export class WorkspaceRepository {
     });
   }
 
-  private async change(apply: (state: LocalState) => WorkspaceMutation, migrate = false, replace = false): Promise<WorkspaceResult> {
-    return localTransaction(this.db, () => {
-      const row = this.metadata();
-      const before = this.read();
-      if (migrate && row.legacy_migrated) return { state: before, revision: row.revision, legacyMigrated: true, exportNickname: row.export_nickname, notice: '旧浏览器数据已经迁移，未重复导入。' };
-      let result: ReturnType<typeof apply>;
-      try { result = apply(structuredClone(before)); } catch (error) {
-        if (error instanceof SyncError) throw error;
-        invalid(error instanceof Error ? error.message : undefined);
-      }
-      if (replace) this.db.exec('DELETE FROM scores; DELETE FROM personal_aliases;');
-      this.write(replace ? EMPTY_STATE : before, result.state);
-      const revision = row.revision + 1;
-      const exportNickname = result.exportNickname ?? row.export_nickname;
-      const legacyMigrated = migrate || Boolean(row.legacy_migrated);
-      this.db.prepare('UPDATE workspace SET revision = ?, export_nickname = ?, legacy_migrated = ?, sync_history = ? WHERE id = 1')
-        .run(revision, exportNickname, Number(legacyMigrated), result.state.syncHistory ? JSON.stringify(result.state.syncHistory) : null);
-      return { ...result, revision, legacyMigrated, exportNickname };
+  private change(apply: (state: LocalState) => WorkspaceMutation, migrate = false, replace = false): WorkspaceResult {
+    return localTransaction(this.db, () => this.persist(apply, migrate, replace));
+  }
+
+  private persist(apply: (state: LocalState) => WorkspaceMutation, migrate = false, replace = false): WorkspaceResult {
+    const row = this.metadata();
+    const before = this.read();
+    if (migrate && row.legacy_migrated) return { state: before, revision: row.revision, legacyMigrated: true, exportNickname: row.export_nickname, notice: '旧浏览器数据已经迁移，未重复导入。' };
+    let result: ReturnType<typeof apply>;
+    try { result = apply(structuredClone(before)); } catch (error) {
+      if (error instanceof SyncError) throw error;
+      invalid(error instanceof Error ? error.message : undefined);
+    }
+    if (replace) this.db.exec('DELETE FROM scores; DELETE FROM personal_aliases;');
+    this.write(replace ? EMPTY_STATE : before, result.state);
+    const revision = row.revision + 1;
+    const exportNickname = result.exportNickname ?? row.export_nickname;
+    const legacyMigrated = migrate || Boolean(row.legacy_migrated);
+    this.db.prepare('UPDATE workspace SET revision = ?, export_nickname = ?, legacy_migrated = ?, sync_history = ? WHERE id = 1')
+      .run(revision, exportNickname, Number(legacyMigrated), result.state.syncHistory ? JSON.stringify(result.state.syncHistory) : null);
+    return { ...result, revision, legacyMigrated, exportNickname };
+  }
+
+  // Stage JP first and commit CN only once JP has passed validation and written its rows.
+  // A CN write failure then rolls back JP too. The two SQLite files commit separately.
+  private changeBoth(
+    cn: WorkspaceRepository, operation: '同步' | '导入',
+    apply: (workspace: WorkspaceRepository, state: LocalState) => WorkspaceMutation,
+  ) {
+    if (this.region !== 'jp' || cn.region !== 'cn') invalid('落雪同步区服无效。');
+    let cnCommitted = false;
+    try {
+      return localTransaction(this.db, () => {
+        const jpResult = this.persist(state => apply(this, state));
+        const cnResult = cn.change(state => apply(cn, state));
+        cnCommitted = true;
+        return { cn: cnResult, jp: jpResult };
+      });
+    } catch (error) {
+      if (cnCommitted) throw new SyncError('PARTIAL_IMPORT', `国服成绩已保存，日服保存失败，请重新${operation}。`, 503);
+      throw error;
+    }
+  }
+
+  importLxns(cn: WorkspaceRepository, input: Record<string, unknown>): WorkspaceResult {
+    if (input.type !== 'import' || input.source !== SYNC_SOURCE) invalid();
+    const results = this.changeBoth(cn, '导入', (workspace, state) => applyWorkspaceAction(
+      state, workspace === cn ? { ...input, region: 'cn' } : input, workspace.charts, workspace.region,
+    ));
+    return { ...results.jp, regionReports: { cn: results.cn.report, jp: results.jp.report } };
+  }
+
+  syncLxns(cn: WorkspaceRepository, scores: unknown, connection: SourceConnection, region: WorkspaceRegion): SyncResult {
+    const parse = (workspace: WorkspaceRepository): SyncResult => ({
+      source: SYNC_SOURCE, connection, ...parseSyncScores(scores, SYNC_SOURCE, workspace.charts, workspace.region),
     });
+    const parsed = { cn: parse(cn), jp: parse(this) };
+    const results = this.changeBoth(cn, '同步', (workspace, state) =>
+      mergeSyncResult(state, parsed[workspace.region], workspace.charts, workspace.region));
+    const workspace = results[region];
+    return {
+      ...parsed[region], workspace, report: workspace.report ?? parsed[region].report,
+      regionReports: { cn: results.cn.report, jp: results.jp.report },
+    };
   }
 
   async action(input: Record<string, unknown>): Promise<WorkspaceResult> {

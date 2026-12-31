@@ -8,7 +8,7 @@ import { calculateRating, ratingTier } from "./core/rating";
 import type { CatalogChart } from "./types";
 
 describe("workspace layout", () => {
-  it("starts on BEST 30 with sources and nickname in CN settings and no empty data toolbar", () => {
+  it("opens the shared JP settings from CN with all four sources and JP-only data controls", () => {
     const initial: WorkspaceSnapshot = {
       state: { schemaVersion: 2, scores: {}, nicknameOverrides: {} },
       revision: 0, legacyMigrated: true, exportNickname: "",
@@ -16,14 +16,14 @@ describe("workspace layout", () => {
     const html = renderToStaticMarkup(createElement(App, { initial }));
     const settings = html.match(/<dialog[^>]*id="workspace-settings"[^>]*>([\s\S]*?)<\/dialog>/)?.[1]
       ?.replace(/<svg\b[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg>/g, "") ?? "";
-    expect(settings).not.toContain("account-data-toolbar");
+    expect(settings).toContain("日服数据");
 
     expect(html).toContain('aria-controls="workspace-settings"');
     expect(settings).toContain('<h3 id="workspace-sources-title">成绩来源</h3>');
-    expect(settings).toMatch(/成绩来源<\/h3>[\s\S]*国服 · 落雪<\/h3>[\s\S]*导出昵称<\/label>/);
-    expect(settings).toContain('<label for="workspace-export-nickname">导出昵称</label>');
-    expect(settings).toMatch(/<input id="workspace-export-nickname"[^>]*placeholder="神秘游客"[^>]*value=""/);
-    expect(settings).toMatch(/<button[^>]*disabled=""[^>]*>保存昵称<\/button>/);
+    for (const title of ["MuNET", "Rin服", "大饼", "落雪 · 双服"]) {
+      expect(settings).toContain(title + "</h3>");
+    }
+    expect(settings).toContain("日服导出昵称</label>");
     expect(settings).not.toContain("下载封面");
     expect(html).not.toContain("退出登录");
     expect(html).toContain('aria-controls="workspace-panel-b30" aria-current="page"');
@@ -36,13 +36,13 @@ describe("workspace layout", () => {
     expect(html).not.toContain("op-list");
   });
 
-  it("loads the saved export nickname into settings without showing it on BEST 30", () => {
+  it("keeps a legacy CN export nickname out of the workspace", () => {
     const initial: WorkspaceSnapshot = {
       state: { schemaVersion: 2, scores: {}, nicknameOverrides: {} },
       revision: 2, legacyMigrated: true, exportNickname: "分表署名",
     };
     const html = renderToStaticMarkup(createElement(App, { initial }));
-    expect(html).toMatch(/<input id="workspace-export-nickname"[^>]*value="分表署名"/);
+    expect(html).not.toContain("分表署名");
     const panel = html.match(/<section id="workspace-panel-b30"[^>]*>([\s\S]*?)<\/section>/)?.[1];
     expect(panel).toContain("BEST 30");
     expect(panel).not.toContain("导出昵称");

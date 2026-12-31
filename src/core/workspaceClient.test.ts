@@ -28,6 +28,16 @@ describe('workspace API client', () => {
     expect(fetcher.mock.calls.map(([url, options]) => [url, options?.method]))
       .toEqual([['/api/workspace', 'GET'], ['/api/catalog', 'GET']]);
   });
+  it('routes shared settings to JP without changing CN workspace requests', async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => Response.json({}));
+    vi.stubGlobal('fetch', fetcher);
+    await workspaceClient.workspace(undefined, 'jp');
+    await workspaceClient.action({ type: 'clear' }, undefined, 'jp');
+    await workspaceClient.workspace();
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+      '/api/workspace?region=jp', '/api/workspace/actions?region=jp', '/api/workspace',
+    ]);
+  });
   it('reports local service and database failures', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new Error('network'))
       .mockResolvedValueOnce(Response.json({ code: 'DATABASE_UNAVAILABLE', error: 'database offline' }, { status: 503 })));

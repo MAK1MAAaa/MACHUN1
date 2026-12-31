@@ -8,7 +8,7 @@ import { createAppServer, type HttpBrowserManager, type HttpManager, type HttpOp
 import { SyncError } from "./provider";
 import { loadLocalCatalog, openLocalDatabase } from "./db/sqlite";
 import { SqliteSourceStore } from "./db/sqliteSourceStore";
-import { SourceManager } from "./manager";
+import { createSharedLxnsManager, SourceManager } from "./manager";
 import { LxnsProvider } from "./providers/lxns";
 import { WorkspaceRepository } from "./workspace";
 import type { SourceConnection, SyncResult } from "../src/syncTypes";
@@ -226,7 +226,92 @@ describe("local HTTP boundary", () => {
     expect(browserManager.sync).toHaveBeenLastCalledWith("otogame", "b50");
   });
 
-  it("binds and synchronizes LXNS against the JP catalog and keeps CN separate", async () => {
+  it("merges one LXNS response and both file formats against each local catalog, without copying JP data", async () => {
+    const root = await mkdtemp(join(tmpdir(), "machun-shared-lxns-"));
+    directories.push(root);
+    const open = (region: "jp" | "cn") => {
+      const directory = join(root, region);
+      const connection = openLocalDatabase(directory);
+      databases.push(connection);
+      const catalog = loadLocalCatalog(region);
+      const charts = new Map(catalog.charts.map(item => [chartKey(item), item]));
+      const workspace = new WorkspaceRepository(connection.db, charts, region);
+      return { catalog, charts, workspace, store: new SqliteSourceStore(connection.db, directory), db: connection.db };
+    };
+    const cn = open("cn");
+    const jp = open("jp");
+    const shared = cn.catalog.charts.find(c => c.difficulty === "MAS" && c.constant && jp.charts.get(chartKey(c))?.constant
+      && c.constant !== jp.charts.get(chartKey(c))?.constant)!;
+    const key = chartKey(shared);
+    const cnOnly = cn.catalog.charts.find(c => !jp.charts.has(chartKey(c)))!;
+    const jpOnly = jp.catalog.charts.find(c => !cn.charts.has(chartKey(c)))!;
+    const scores = [shared, cnOnly, jpOnly].map(c => ({ id: c.id, level_index: DIFFICULTIES.indexOf(c.difficulty), score: 1_005_000, combo: "fc" }));
+    let calls = 0;
+    const manager = createSharedLxnsManager(cn, jp, new LxnsProvider(async url => {
+      if (String(url).endsWith("/scores")) { calls++; return Response.json({ data: scores }); }
+      return Response.json({ data: { friend_code: 42, name: "玩家" } });
+    }));
+    await manager.initialize();
+    const { send } = await setup({
+      catalog: cn.catalog, workspace: cn.workspace, manager: async () => manager,
+      regions: { jp: () => ({ catalog: jp.catalog, workspace: jp.workspace, manager: async () => manager }) },
+    });
+    const post = (path: string, input: object = {}) => send(path, { method: "POST", headers: writeHeaders, body: JSON.stringify(input) });
+    const file = (input: object) => post("/api/workspace/actions?region=jp", { type: "import", source: "lxns", region: "jp", ...input });
+    expect((await post("/api/sources/lxns/bind?region=jp", { token: "fixture-token" })).status).toBe(200);
+    expect(JSON.parse((await send("/api/sources")).text).sources[0].identity.id).toBe("42");
+    await jp.workspace.action({ type: "manual", key, score: "1006000" });
+    const sync = await post("/api/sources/lxns/sync?region=jp");
+    expect(sync.status).toBe(200);
+    expect(calls).toBe(1);
+    const result = JSON.parse(sync.text);
+    expect(result.regionReports).toMatchObject({ cn: { importedScores: 2 }, jp: { importedScores: 1 } });
+    expect(result.report).toEqual(result.regionReports.jp);
+    expect(result.workspace.state.scores[key]).toMatchObject({ score: 1_006_000, source: "manual", combo: "fc", constant: jp.charts.get(key)!.constant });
+    expect(result.workspace.state.scores[chartKey(cnOnly)]).toBeUndefined();
+    expect(result.workspace.state.scores[chartKey(jpOnly)]).toBeDefined();
+    const cnState = (await cn.workspace.get()).state;
+    expect(cnState.scores[key]).toMatchObject({ score: 1_005_000, constant: shared.constant, rating: calculateChartRating(1_005_000, shared.constant), combo: "fc" });
+    expect(cnState.scores[chartKey(cnOnly)]).toBeDefined();
+    expect(cnState.scores[chartKey(jpOnly)]).toBeUndefined();
+    const csv = { filename: "scores.csv", raw: `id,level_index,score\n${shared.id},3,1005500` };
+    expect((await file({ ...csv, region: "cn" })).status).toBe(400);
+    expect((await file({ ...csv, raw: "invalid" })).status).toBe(400);
+    expect((await cn.workspace.get()).state).toEqual(cnState);
+    const imported = JSON.parse((await file(csv)).text);
+    expect(imported.regionReports).toMatchObject({ cn: { updatedScores: 1 }, jp: { updatedScores: 0 } });
+    expect(imported.state.scores[key].score).toBe(1_006_000);
+    const json = { filename: "scores.json", raw: JSON.stringify([{ id: shared.id, level_index: 3, score: 1_007_500 }]) };
+    cn.db.exec("CREATE TRIGGER fail_write BEFORE UPDATE ON scores BEGIN SELECT RAISE(ABORT, 'read only'); END");
+    expect((await file(json)).status).toBe(503);
+    expect((await jp.workspace.get()).state.scores[key].score).toBe(1_006_000);
+    cn.db.exec("DROP TRIGGER fail_write");
+    // An error deferred until COMMIT occurs after the other file is already durable.
+    jp.db.exec(`
+      PRAGMA foreign_keys = ON;
+      CREATE TABLE deferred_error (id INTEGER REFERENCES workspace(id) DEFERRABLE INITIALLY DEFERRED);
+      CREATE TRIGGER fail_commit AFTER UPDATE ON scores BEGIN INSERT INTO deferred_error VALUES (2); END;
+    `);
+    const partial = await file(json);
+    expect(partial.status).toBe(503);
+    expect(JSON.parse(partial.text).code).toBe("PARTIAL_IMPORT");
+    expect((await cn.workspace.get()).state.scores[key].score).toBe(1_007_500);
+    expect((await jp.workspace.get()).state.scores[key].score).toBe(1_006_000);
+    jp.db.exec("DROP TRIGGER fail_commit");
+    expect((await file(json)).status).toBe(200);
+    for (const target of [cn, jp]) {
+      expect((await target.workspace.get()).state.scores[key]).toMatchObject({
+        score: 1_007_500, combo: "fc", source: "lxns", rating: calculateChartRating(1_007_500, target.charts.get(key)!.constant),
+      });
+    }
+    const fromCn = JSON.parse((await post("/api/sources/lxns/sync")).text);
+    expect(fromCn.report).toEqual(fromCn.regionReports.cn);
+    expect(fromCn.workspace).toMatchObject(await cn.workspace.get());
+    expect(calls).toBe(2);
+    await manager.close();
+  });
+
+  it("binds and synchronizes a standalone JP manager against the JP catalog", async () => {
     const directory = await mkdtemp(join(tmpdir(), "machun-jp-lxns-http-"));
     directories.push(directory);
     const database = openLocalDatabase(directory);
@@ -383,7 +468,7 @@ describe("local HTTP boundary", () => {
   it("accepts same-origin writes, rejects arbitrary sources and invalid methods", async () => {
     const { send, manager, port } = await setup();
     expect((await send("/api/sources/lxns/sync", { method: "POST", headers: { ...writeHeaders, Origin: `http://127.0.0.1:${port}` }, body: "{}" })).status).toBe(200);
-    expect(manager.sync).toHaveBeenCalledWith(expect.any(Function));
+    expect(manager.sync).toHaveBeenCalledWith(expect.any(Function), "cn");
     expect(JSON.parse((await send("/api/sources")).text).sources.map((source: SourceConnection) => source.source)).toEqual(["lxns"]);
     for (const source of ["unknown", "rin", "munet", "otogame"]) {
       expect((await send(`/api/sources/${source}/sync`, { method: "POST", headers: writeHeaders, body: "{}" })).status).toBe(404);

@@ -37,7 +37,7 @@ export function selectWorkspaceRegion(region: WorkspaceRegion): void {
   window.location.replace(url.href);
 }
 
-export function workspaceApiPath(path: string): string {
-  if (workspaceRegion === DEFAULT_WORKSPACE_REGION) return path;
-  return `${path}${path.includes('?') ? '&' : '?'}region=${workspaceRegion}`;
+export function workspaceApiPath(path: string, region = workspaceRegion): string {
+  if (region === DEFAULT_WORKSPACE_REGION) return path;
+  return `${path}${path.includes('?') ? '&' : '?'}region=${region}`;
 }

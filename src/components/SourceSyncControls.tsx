@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createSyncClient } from "../core/syncClient";
 import { otogamePlaySummary, type SyncHistory } from "../core/syncHistory";
-import type { ExternalScoreSource, SourceImportReport } from "../core/sources";
+import type { ExternalScoreSource } from "../core/sources";
 import { SYNC_SOURCE, SYNC_SOURCES, type ConnectionStatus, type SourceConnection, type SyncResult } from "../syncTypes";
 
 type PendingOperation = "bind" | "sync" | "b50" | "unbind";
-export type SyncOutcome = { source: ExternalScoreSource } & ({ report: SourceImportReport } | { error: string });
+export type SyncOutcome = { source: ExternalScoreSource } & (Pick<SyncResult, "report" | "regionReports"> | { error: string });
 
 function initialConnections() {
   return Object.fromEntries(SYNC_SOURCES.map(source => [source, {
@@ -25,7 +25,7 @@ function errorText(error: unknown): string {
 
 export function useSourceSync(onSynced: (result: SyncResult) => void, enabled = true) {
   const abort = useRef(new AbortController());
-  const client = useRef(createSyncClient(fetch, () => abort.current.signal)).current;
+  const client = useRef(createSyncClient(fetch, () => abort.current.signal, "jp")).current;
   const [connections, setConnections] = useState(initialConnections);
   const [pending, setPending] = useState<Partial<Record<ExternalScoreSource, PendingOperation>>>({});
   const [serviceError, setServiceError] = useState<string | null>(null);
@@ -99,7 +99,7 @@ export function useSourceSync(onSynced: (result: SyncResult) => void, enabled = 
         const result = await client.sync(source, operation === "b50" ? "b50" : undefined);
         if (started !== revisions.current[source]) return false;
         syncedCallback.current(result);
-        setOutcome({ source, report: result.report });
+        setOutcome({ source, report: result.report, regionReports: result.regionReports });
         setConnections(current => ({ ...current, [source]: result.connection }));
       } else {
         const next = operation === "bind" ? await client.bind(token, source) : await client.unbind(source);

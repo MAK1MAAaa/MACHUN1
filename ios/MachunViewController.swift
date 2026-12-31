@@ -131,15 +131,16 @@ private final class MachunBridge: NSObject, WKScriptMessageHandlerWithReply {
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage) async -> (Any?, String?) {
         guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url, MachunAssetHandler.isLocal(url),
-              let region = MachunWorkspaceRegion(url: url),
+              url.path == "/", let pageRegion = MachunWorkspaceRegion(url: url),
               let body = message.body as? [String: Any],
-              let operation = body["operation"] as? String,
-              let params = body["params"] as? [String: Any] else {
+              let request = body["operation"] as? String,
+              let params = body["params"] as? [String: Any],
+              let (operation, region) = pageRegion.bridgeTarget(request, params: params) else {
             return (nil, "无效的应用请求。")
         }
         do {
             if operation.hasPrefix("portal.") {
-                guard region == .jp, url.path == "/", let portals else {
+                guard region == .jp, let portals else {
                     return (nil, "当前工作台不支持日服来源操作。")
                 }
                 return (await portals.perform(operation: operation, params: params), nil)

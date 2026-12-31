@@ -18,7 +18,7 @@ export type HttpBrowserManager = Pick<JpSourceManager, "connections" | "bind" | 
 interface RegionServices {
   manager?(): Promise<HttpManager>;
   browserManager?(): Promise<HttpBrowserManager>;
-  workspace: Pick<WorkspaceRepository, "get" | "action" | "migrate" | "mergeSync">;
+  workspace: WorkspaceRepository;
   catalog: CatalogSnapshot;
 }
 
@@ -102,6 +102,10 @@ export function createAppServer(options: HttpOptions) {
       if ((path === "/api/workspace/actions" || path === "/api/workspace/migrate") && method === "POST") {
         write();
         const input = await body(request, 22 * 1024 * 1024);
+        if (path === "/api/workspace/actions" && region === "jp" && input.type === "import" && input.source === SYNC_SOURCE) {
+          json(response, 200, services.workspace.importLxns(options.workspace, input));
+          return;
+        }
         const result = path.endsWith("/migrate") ? await services.workspace.migrate(input) : await services.workspace.action(input);
         json(response, 200, result);
         return;
@@ -149,7 +153,7 @@ export function createAppServer(options: HttpOptions) {
         if (Object.keys(input).length > 0) {
           throw new SyncError("INVALID_REQUEST", "同步参数无效。", 400);
         }
-        const result = await manager.sync(scores => services.workspace.mergeSync(scores));
+        const result = await manager.sync(scores => services.workspace.mergeSync(scores), region);
         json(response, 200, result);
       }
       return;

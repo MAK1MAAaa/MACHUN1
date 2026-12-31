@@ -7,12 +7,26 @@ import type { CatalogChart } from "../src/types";
 import { SyncError } from "./provider";
 import type { SourceStore, SavedSource } from "./store";
 import { LxnsProvider } from "./providers/lxns";
+import type { WorkspaceRepository } from "./workspace";
 
 interface ManagerOptions {
   store: SourceStore;
+  legacyCnStore?: SourceStore;
+  workspaces?: Record<WorkspaceRegion, WorkspaceRepository>;
   lxns?: LxnsProvider;
   charts?: Map<string, CatalogChart>;
   region?: WorkspaceRegion;
+}
+
+type LxnsRegion = { store: SourceStore; workspace: WorkspaceRepository };
+const accountConflict = "国服和日服绑定了不同的落雪账号，请重新绑定后再同步两服。";
+const unbound: SavedSource = { binding: null, lastAttemptAt: null, lastSuccessAt: null };
+
+export function createSharedLxnsManager(cn: LxnsRegion, jp: LxnsRegion, lxns?: LxnsProvider) {
+  return new SourceManager({
+    store: jp.store, legacyCnStore: cn.store, lxns, region: "jp",
+    workspaces: { cn: cn.workspace, jp: jp.workspace },
+  });
 }
 
 export function safeError(error: unknown): SyncError {
@@ -22,24 +36,40 @@ export function safeError(error: unknown): SyncError {
 
 export class SourceManager {
   private saved!: SavedSource;
+  private credentialStore: SourceStore;
   private connection!: SourceConnection;
+  private conflictingAccounts = false;
   private task?: Promise<unknown>;
   private closing = false;
   private readonly lxns: LxnsProvider;
 
   constructor(private readonly options: ManagerOptions) {
+    this.credentialStore = options.store;
     this.lxns = options.lxns ?? new LxnsProvider();
   }
 
   async initialize(): Promise<void> {
     await this.options.store.initialize();
-    const saved = await this.options.store.load(SYNC_SOURCE);
+    const primary = await this.options.store.load(SYNC_SOURCE);
+    const legacy = this.options.legacyCnStore;
+    await legacy?.initialize();
+    const cn = await legacy?.load(SYNC_SOURCE);
+    // Leave existing credentials in place until the user explicitly binds or unbinds.
+    const reuseCn = !primary.binding && cn?.binding;
+    const saved = reuseCn ? cn : primary;
+    this.credentialStore = reuseCn && legacy ? legacy : this.options.store;
+    this.conflictingAccounts = !!primary.binding && !!cn?.binding && primary.binding.identity.id !== cn.binding.identity.id;
     this.saved = saved;
     this.connection = {
       source: SYNC_SOURCE, status: saved.binding ? "ready" : "unbound", bound: Boolean(saved.binding),
       identity: saved.binding?.identity ?? null, lastAttemptAt: saved.lastAttemptAt,
       lastSuccessAt: saved.lastSuccessAt, error: null,
     };
+    if (this.conflictingAccounts) {
+      this.connection.status = "auth_required";
+      this.connection.identity = null;
+      this.connection.error = accountConflict;
+    }
   }
 
   connections(): SourceConnection[] {
@@ -54,7 +84,7 @@ export class SourceManager {
   private operate<T>(work: () => Promise<T>): Promise<T> {
     const task = Promise.resolve().then(work).catch(error => {
       const safe = safeError(error);
-      this.connection.status = safe.code === "AUTH_REQUIRED" || safe.code === "IDENTITY_CHANGED" ? "auth_required" : "error";
+      this.connection.status = this.conflictingAccounts || safe.code === "AUTH_REQUIRED" || safe.code === "IDENTITY_CHANGED" ? "auth_required" : "error";
       this.connection.error = safe.message;
       throw safe;
     }).finally(() => { this.task = undefined; });
@@ -74,6 +104,15 @@ export class SourceManager {
       const identity = await this.lxns.identify(normalized);
       const saved = { binding: { identity, token: normalized }, lastAttemptAt: null, lastSuccessAt: null };
       await this.options.store.save(SYNC_SOURCE, saved);
+      try {
+        await this.options.legacyCnStore?.save(SYNC_SOURCE, unbound);
+      } catch (error) {
+        const previous = this.credentialStore === this.options.store ? this.saved : unbound;
+        await this.options.store.save(SYNC_SOURCE, previous);
+        throw error;
+      }
+      this.credentialStore = this.options.store;
+      this.conflictingAccounts = false;
       this.saved = saved;
       Object.assign(this.connection, {
         status: "ready", bound: true, identity, error: null, lastAttemptAt: null, lastSuccessAt: null,
@@ -85,9 +124,11 @@ export class SourceManager {
   async unbind(): Promise<SourceConnection> {
     this.available();
     return this.operate(async () => {
-      const saved = { binding: null, lastAttemptAt: null, lastSuccessAt: null };
-      await this.options.store.save(SYNC_SOURCE, saved);
-      this.saved = saved;
+      await this.options.legacyCnStore?.save(SYNC_SOURCE, unbound);
+      await this.options.store.save(SYNC_SOURCE, unbound);
+      this.credentialStore = this.options.store;
+      this.conflictingAccounts = false;
+      this.saved = unbound;
       Object.assign(this.connection, {
         status: "unbound", bound: false, identity: null, error: null, lastAttemptAt: null, lastSuccessAt: null,
       });
@@ -95,8 +136,9 @@ export class SourceManager {
     });
   }
 
-  async sync(mergeSync?: (result: SyncResult) => Promise<WorkspaceResult>): Promise<SyncResult> {
+  async sync(mergeSync?: (result: SyncResult) => Promise<WorkspaceResult>, region = this.options.region ?? DEFAULT_WORKSPACE_REGION): Promise<SyncResult> {
     this.available();
+    if (this.conflictingAccounts) throw new SyncError("IDENTITY_CHANGED", accountConflict, 409);
     const binding = this.saved.binding;
     if (!binding) throw new SyncError("NOT_BOUND", "请先绑定落雪。", 409);
     this.connection.status = "syncing";
@@ -104,20 +146,26 @@ export class SourceManager {
     const started = { ...this.saved, lastAttemptAt: new Date().toISOString() };
     this.connection.lastAttemptAt = started.lastAttemptAt;
     return this.operate(async () => {
-      await this.options.store.save(SYNC_SOURCE, started);
+      await this.credentialStore.save(SYNC_SOURCE, started);
       this.saved = started;
       const { identity, scores } = await this.lxns.fetchScores(binding.token, binding.identity);
-      const { records, report } = parseSyncScores(
-        scores, SYNC_SOURCE, this.options.charts ?? catalogByKey, this.options.region ?? DEFAULT_WORKSPACE_REGION,
-      );
-      const result = { source: SYNC_SOURCE, records, report, connection: structuredClone(this.connection) } satisfies SyncResult;
-      const workspace = await mergeSync?.(result);
-      const completedAt = workspace?.state.syncHistory?.lastSuccessAt.lxns ?? new Date().toISOString();
+      const connection = structuredClone(this.connection);
+      const { workspaces } = this.options;
+      let result: SyncResult;
+      if (workspaces) {
+        result = workspaces.jp.syncLxns(workspaces.cn, scores, connection, region);
+      } else {
+        const parsed = parseSyncScores(scores, SYNC_SOURCE, this.options.charts ?? catalogByKey, region);
+        result = { source: SYNC_SOURCE, ...parsed, connection };
+        const workspace = await mergeSync?.(result);
+        result = { ...result, workspace, report: workspace?.report ?? result.report };
+      }
+      const completedAt = result.workspace?.state.syncHistory?.lastSuccessAt.lxns ?? new Date().toISOString();
       const saved = { ...this.saved, binding: { ...binding, identity }, lastSuccessAt: completedAt };
-      await this.options.store.save(SYNC_SOURCE, saved);
+      await this.credentialStore.save(SYNC_SOURCE, saved);
       this.saved = saved;
       Object.assign(this.connection, { identity, lastSuccessAt: completedAt, status: "ready" });
-      return { ...result, workspace, report: workspace?.report ?? report, connection: structuredClone(this.connection) };
+      return { ...result, connection: structuredClone(this.connection) };
     });
   }
 

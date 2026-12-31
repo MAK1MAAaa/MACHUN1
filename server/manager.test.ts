@@ -24,6 +24,51 @@ function reply(data: unknown) {
 }
 
 describe("local LXNS manager", () => {
+  it.each([false, true])("uses the existing binding, prefers JP for the same player, and never revives CN after unbind (JP bound: %s)", async jpBound => {
+    const cn = setup();
+    const jp = setup();
+    const binding = (token: string) => ({ binding: { identity: { id: "12", label: "玩家" }, token }, lastAttemptAt: null, lastSuccessAt: null });
+    await cn.store.save("lxns", binding("cn-token"));
+    if (jpBound) await jp.store.save("lxns", binding("jp-token"));
+    const options = { store: jp.store, legacyCnStore: cn.store, lxns: new LxnsProvider(jp.fetcher) };
+    const manager = new SourceManager(options);
+    await manager.initialize();
+    expect((await cn.store.load("lxns")).binding?.token).toBe("cn-token");
+    expect((await jp.store.load("lxns")).binding?.token).toBe(jpBound ? "jp-token" : undefined);
+    jp.fetcher.mockResolvedValueOnce(reply({ friend_code: 12 })).mockResolvedValueOnce(reply([]));
+    await manager.sync();
+    expect(new Headers(jp.fetcher.mock.calls[0][1]?.headers).get("X-User-Token")).toBe(jpBound ? "jp-token" : "cn-token");
+    await manager.unbind();
+    const reopened = new SourceManager(options);
+    await reopened.initialize();
+    expect(reopened.connections()[0].bound).toBe(false);
+    expect((await cn.store.load("lxns")).binding).toBeNull();
+  });
+
+  it("refuses different saved accounts until the user explicitly resolves the binding", async () => {
+    const cn = setup();
+    const jp = setup();
+    for (const [id, { store }] of [["12", cn], ["34", jp]] as const) {
+      await store.save("lxns", { binding: { identity: { id, label: id }, token: id }, lastAttemptAt: null, lastSuccessAt: null });
+    }
+    const options = { store: jp.store, legacyCnStore: cn.store, lxns: new LxnsProvider(jp.fetcher) };
+    const manager = new SourceManager(options);
+    await manager.initialize();
+    expect(manager.connections()[0]).toMatchObject({ status: "auth_required", identity: null, error: expect.stringContaining("不同的落雪账号") });
+    await expect(manager.sync()).rejects.toMatchObject({ code: "IDENTITY_CHANGED" });
+    expect(jp.fetcher).not.toHaveBeenCalled();
+    jp.fetcher.mockResolvedValueOnce(new Response(null, { status: 401 }));
+    await expect(manager.bind("bad")).rejects.toMatchObject({ code: "AUTH_REQUIRED" });
+    await expect(manager.sync()).rejects.toMatchObject({ code: "IDENTITY_CHANGED" });
+    expect((await cn.store.load("lxns")).binding?.identity.id).toBe("12");
+    jp.fetcher.mockResolvedValueOnce(reply({ friend_code: 34 }));
+    await manager.bind("new-token");
+    const reopened = new SourceManager(options);
+    await reopened.initialize();
+    expect(reopened.connections()[0]).toMatchObject({ status: "ready", identity: { id: "34" } });
+    expect((await cn.store.load("lxns")).binding).toBeNull();
+  });
+
   it("skips JP removals and WORLD'S END in an LXNS sync without masking a new chart", async () => {
     const { manager, fetcher } = setup("jp");
     const player = { friend_code: 1234 };

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { SCORE_SOURCE_LABELS } from "../core/sources";
+import type { RegionReports } from "../accountTypes";
+import { SCORE_SOURCE_LABELS, type SourceImportReport } from "../core/sources";
 import { CloseButton } from "./CloseButton";
 import type { SyncOutcome } from "./SourceSyncControls";
 import "./SyncNotice.css";
@@ -16,8 +17,25 @@ function watchDialogs(update: () => void) {
   return () => observer.disconnect();
 }
 
+export function regionReportSummary(reports?: RegionReports) {
+  if (!reports?.cn || !reports.jp) return;
+  const { cn, jp } = reports;
+  const line = (report: SourceImportReport) => {
+    if (!report.parsedScores) return "未读取到成绩";
+    const changes = report.importedScores || report.updatedScores
+      ? `新增 ${report.importedScores} 条 · 更新 ${report.updatedScores} 条`
+      : "成绩无变化";
+    return [changes, report.unknownCharts && `未匹配 ${report.unknownCharts} 条`,
+      report.invalidEntries && `无效 ${report.invalidEntries} 条`].filter(Boolean).join(" · ");
+  };
+  const warning = [cn, jp].some(report => !report.parsedScores || report.invalidEntries || report.unknownCharts);
+  return { kind: warning ? "warning" as const : "success" as const, detail: `国服 ${line(cn)}\n日服 ${line(jp)}` };
+}
+
 function syncMessage(outcome: SyncOutcome) {
   if ("error" in outcome) return { kind: "error", detail: outcome.error };
+  const summary = regionReportSummary(outcome.regionReports);
+  if (summary) return summary;
   const { parsedScores, importedScores, updatedScores, unknownCharts, invalidEntries } = outcome.report;
   const issues: string[] = [];
   if (unknownCharts) issues.push(`未匹配 ${unknownCharts} 条`);
@@ -80,7 +98,7 @@ export function SyncNotice({ outcome, onDismiss }: { outcome: SyncOutcome; onDis
           : failed ? <path d="m7 7 10 10M17 7 7 17" /> : <path d="M12 5v9m0 4v.5" />}
       </svg>
       <div className="sync-notice-message" role={failed ? "alert" : "status"} aria-atomic="true">
-        <strong>{SCORE_SOURCE_LABELS[outcome.source]} {failed ? "同步失败" : "同步完成"}</strong>
+        <strong>{outcome.source === "lxns" ? "落雪" : SCORE_SOURCE_LABELS[outcome.source]} {failed ? "同步失败" : "同步完成"}</strong>
         <span>{detail}</span>
         {issues && <span className="sync-notice-issues">{issues}</span>}
       </div>

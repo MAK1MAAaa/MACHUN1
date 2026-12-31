@@ -1,16 +1,16 @@
 import type { CatalogSnapshot, WorkspaceAction, WorkspaceResult, WorkspaceSnapshot } from '../accountTypes';
 import type { LocalState } from '../types';
 import { selectWorkspaceFetch } from './nativeWorkspace';
-import { workspaceApiPath } from './regions';
+import { workspaceApiPath, type WorkspaceRegion } from './regions';
 import { throwIfAborted } from './workspaceRuntime';
 
 class WorkspaceApiError extends Error {
   constructor(readonly code: string, message: string) { super(message); }
 }
-async function workspaceRequest<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
+async function workspaceRequest<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal, region?: WorkspaceRegion): Promise<T> {
   let response: Response;
   try {
-    response = await selectWorkspaceFetch(fetch)(workspaceApiPath(`/api${path}`), { method, credentials: 'same-origin', signal,
+    response = await selectWorkspaceFetch(fetch, region)(workspaceApiPath(`/api${path}`, region), { method, credentials: 'same-origin', signal,
       headers: { 'X-Machun-Request': '1', ...(method !== 'GET' ? { 'Content-Type': 'application/json' } : {}) },
       ...(method !== 'GET' ? { body: JSON.stringify(body ?? {}) } : {}),
     });
@@ -29,8 +29,8 @@ async function workspaceRequest<T>(path: string, method = 'GET', body?: unknown,
 }
 export const workspaceClient = {
   catalog: (signal?: AbortSignal) => workspaceRequest<CatalogSnapshot>('/catalog', 'GET', undefined, signal),
-  workspace: (signal?: AbortSignal) => workspaceRequest<WorkspaceSnapshot>('/workspace', 'GET', undefined, signal),
-  action: (action: WorkspaceAction, signal?: AbortSignal) => workspaceRequest<WorkspaceResult>('/workspace/actions', 'POST', action, signal),
+  workspace: (signal?: AbortSignal, region?: WorkspaceRegion) => workspaceRequest<WorkspaceSnapshot>('/workspace', 'GET', undefined, signal, region),
+  action: (action: WorkspaceAction, signal?: AbortSignal, region?: WorkspaceRegion) => workspaceRequest<WorkspaceResult>('/workspace/actions', 'POST', action, signal, region),
   migrate: (state: LocalState, signal?: AbortSignal) => workspaceRequest<WorkspaceResult>('/workspace/migrate', 'POST', { state }, signal),
 };
 export function newerWorkspace(current: WorkspaceSnapshot, incoming: WorkspaceSnapshot): WorkspaceSnapshot {

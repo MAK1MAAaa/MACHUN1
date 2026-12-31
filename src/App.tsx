@@ -20,12 +20,13 @@ import { RegionTransition } from "./components/RegionTransition";
 import { WorkspaceHeader } from "./components/WorkspaceHeader";
 import type { WorkspaceSnapshot } from "./accountTypes";
 import { workspaceRegion } from "./core/regions";
+import { getRegionCatalog } from "./core/regionCatalog";
 import { useWorkspace } from "./components/useWorkspace";
 import { useSourceSync } from "./components/SourceSyncControls";
-import { SyncNotice } from "./components/SyncNotice";
+import { regionReportSummary, SyncNotice } from "./components/SyncNotice";
 import { WorkspaceNavigation, workspacePanelId, useWorkspacePanels } from "./components/WorkspaceNavigation";
 import { readSyncHistory, type SyncHistory } from "./core/syncHistory";
-import { SYNC_SOURCES } from "./syncTypes";
+import { SYNC_SOURCE, SYNC_SOURCES } from "./syncTypes";
 import { WorkspaceSettings, backupSummaryRows } from "./components/WorkspaceSettings";
 import { OverPowerSection } from "./components/OverPowerSection";
 import { B30_IMAGE_LABELS, B30Section, type B30ImageMode } from "./components/B30Section";
@@ -63,13 +64,15 @@ interface AppProps {
 function App({ initial, initialNotice }: AppProps) {
   const isChina = workspaceRegion === "cn";
   const { destination, switchRegion, viewRef } = useRegionTransition();
-  const workspace = useWorkspace(initial);
+  const cn = useWorkspace(isChina ? initial : null, "cn");
+  const jp = useWorkspace(isChina ? null : initial, "jp");
+  const workspace = isChina ? cn : jp;
   const localState = workspace.snapshot.state;
   const { activePanel, selectPanel, direction, visited } = useWorkspacePanels(initialRegionView?.panel);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(initialNotice ? { kind: "warning", text: initialNotice } : null);
   const [backupPending, setBackupPending] = useState(false);
-  const dataActionsBusy = workspace.busy || backupPending;
+  const dataActionsBusy = !jp.loaded || jp.busy || backupPending;
   const [selectedSong, setSelectedSong] = useState<CatalogChart | null>(null);
   const selectedAliases = useMemo(() => selectedSong ? [...new Set([
     ...catalog.filter(chart => chart.id === selectedSong.id).flatMap(chart => chart.nickname),
@@ -82,14 +85,20 @@ function App({ initial, initialNotice }: AppProps) {
   const { pending: exportingImage, preview: imageExport, generate, close: closeImageExport } = useImageExport<B30ImageMode>();
   const sourceSync = useSourceSync((result) => {
     if (!result.workspace) throw new Error("同步未返回已保存的工作区，请更新本地服务后重试。");
-    workspace.apply(result.workspace);
+    jp.apply(result.workspace);
   });
 
-  const scoreActionsBusy = dataActionsBusy || sourceSync.busy;
-  const backupHistory: SyncHistory = localState.syncHistory ?? {
+  // The settings API returns JP data. Always read CN from its own store, including after a partial write.
+  const reloadCN = cn.reload;
+  useEffect(() => {
+    if (isChina && sourceSync.outcome?.source === SYNC_SOURCE) void reloadCN();
+  }, [isChina, sourceSync.outcome, reloadCN]);
+
+  const scoreActionsBusy = workspace.busy || jp.busy || backupPending || sourceSync.busy;
+  const backupHistory: SyncHistory = jp.snapshot.state.syncHistory ?? {
     lastSuccessAt: Object.fromEntries(SYNC_SOURCES.map(source => [source, sourceSync.connections[source].lastSuccessAt])),
   };
-  const backupBusy = scoreActionsBusy || sourceSync.loading;
+  const backupBusy = !jp.loaded || scoreActionsBusy || sourceSync.loading;
   const imageExportDisabled = exportingImage !== null || sourceSync.loading || workspace.busy;
 
   useEffect(() => {
@@ -103,8 +112,8 @@ function App({ initial, initialNotice }: AppProps) {
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
-  const savedRecords = useMemo(() => Object.values(localState.scores), [localState.scores]);
-  const records = useMemo(() => savedRecords.filter(record => catalogByKey.has(chartKey(record))), [savedRecords]);
+  const jpRecords = useMemo(() => Object.values(jp.snapshot.state.scores), [jp.snapshot.state.scores]);
+  const records = useMemo(() => Object.values(localState.scores).filter(record => catalogByKey.has(chartKey(record))), [localState.scores]);
   const b30 = useMemo(() => createB30Export(records, catalogByKey, CATALOG_VERSION), [records]);
   const exportB30Image = async (mode: B30ImageMode) => {
     if (exportingImage !== null || (mode === "op" && !isChina)) return;
@@ -127,7 +136,7 @@ function App({ initial, initialNotice }: AppProps) {
         return;
       }
       const result = await generate(mode, () => generateB30Image(data, {
-        nickname: workspace.snapshot.exportNickname || sourceSync.connections.lxns.identity?.label,
+        nickname: (!isChina && jp.snapshot.exportNickname) || sourceSync.connections.lxns.identity?.label,
       }));
       if (!result) return;
       setNotice({
@@ -145,13 +154,13 @@ function App({ initial, initialNotice }: AppProps) {
   };
 
   const saveExportNickname = async (nickname: string) => {
-    if (dataActionsBusy || nickname === workspace.snapshot.exportNickname) return;
+    if (dataActionsBusy || nickname === jp.snapshot.exportNickname) return;
     if (Array.from(nickname).length > 32 || /[\u0000-\u001f\u007f]/u.test(nickname)) {
       setNotice({ kind: "error", text: "导出昵称最多 32 个字符，且不能包含换行或控制字符。" });
       return;
     }
     try {
-      const result = await workspace.action({ type: "export-nickname", nickname });
+      const result = await jp.action({ type: "export-nickname", nickname });
       setNotice({ kind: "success", text: nickname ? result.notice ?? "导出昵称已保存。" : "已恢复默认导出昵称。" });
     } catch (error) {
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "导出昵称保存失败。" });
@@ -165,11 +174,18 @@ function App({ initial, initialNotice }: AppProps) {
     }
     try {
       const raw = await file.text();
-      const result = await workspace.action({ type: "import", source, raw, filename: file.name, region: workspaceRegion });
+      const result = await jp.action({ type: "import", source, raw, filename: file.name, region: "jp" });
+      const summary = regionReportSummary(result.regionReports);
+      if (summary) {
+        setNotice({ kind: summary.kind, text: summary.detail });
+        return;
+      }
       setNotice({ kind: result.report && result.report.invalidEntries + result.report.unknownCharts > 0 ? "warning" : "success",
         text: result.report ? `${SCORE_SOURCE_LABELS[source]}导入完成：${sourceReportText(result.report)}` : result.notice ?? "导入完成" });
     } catch (error) {
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "来源数据导入失败" });
+    } finally {
+      if (isChina && source === SYNC_SOURCE) await reloadCN();
     }
   };
 
@@ -192,7 +208,7 @@ function App({ initial, initialNotice }: AppProps) {
         ? backupSummaryRows(history).map(([name, value]) => name + "  " + value).join("\n")
         : "此备份未记录同步信息";
       if (!window.confirm(preview + "\n\n用此备份替换日服成绩、个人别名和同步记录？")) return;
-      const result = await workspace.action({ type: "backup", raw, mode: "replace", region: workspaceRegion });
+      const result = await jp.action({ type: "backup", raw, mode: "replace", region: "jp" });
       setNotice({ kind: "success", text: result.notice ?? "备份导入完成。" });
     } catch (error) {
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "备份导入失败。" });
@@ -202,13 +218,13 @@ function App({ initial, initialNotice }: AppProps) {
   };
 
   const exportMateBackup = async (format: "machun1" | "munet") => {
-    if (isChina || backupBusy) return;
+    if (backupBusy) return;
     setBackupPending(true);
     try {
       const result = format === "munet"
-        ? await downloadMunetSongData(savedRecords)
-        : await downloadFullBackup(createFullBackup({ ...localState, syncHistory: backupHistory }, CATALOG_VERSION, workspaceRegion));
-      const label = format === "munet" ? `MuNET 歌曲数据（${savedRecords.length} 条）` : "备份";
+        ? await downloadMunetSongData(jpRecords)
+        : await downloadFullBackup(createFullBackup({ ...jp.snapshot.state, syncHistory: backupHistory }, getRegionCatalog("jp").version, "jp"));
+      const label = format === "munet" ? `MuNET 歌曲数据（${jpRecords.length} 条）` : "备份";
       if (result === "completed") setNotice({ kind: "success", text: label + "已导出。" });
       if (result === "started") setNotice({ kind: "success", text: label + "下载已开始。" });
     } catch (error) {
@@ -221,7 +237,7 @@ function App({ initial, initialNotice }: AppProps) {
   const clearMateData = async () => {
     if (backupBusy || !window.confirm("清空日服的全部成绩、个人别名和同步记录？此操作无法撤销。")) return;
     try {
-      const result = await workspace.action({ type: "clear" });
+      const result = await jp.action({ type: "clear" });
       setNotice({ kind: "success", text: result.notice ?? "日服数据已清空。" });
     } catch (error) {
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "清除数据失败。" });
@@ -239,20 +255,26 @@ function App({ initial, initialNotice }: AppProps) {
         <WorkspaceHeader disabled={scoreActionsBusy} destination={destination} onSelect={switchRegion}>
           <WorkspaceNavigation activePanel={activePanel} onSelect={selectPanel} />
           <div className="site-header-settings">
-            <WorkspaceSettings region={workspaceRegion} sourceSync={sourceSync}
-              open={settingsOpen} onOpenChange={setSettingsOpen}
-              exportNickname={{ value: workspace.snapshot.exportNickname, busy: dataActionsBusy, save: saveExportNickname }}
+            <WorkspaceSettings sourceSync={sourceSync}
+              open={settingsOpen} onOpenChange={open => {
+                setSettingsOpen(open);
+                if (open && isChina) void jp.reload();
+              }}
+              exportNickname={{ value: jp.snapshot.exportNickname, busy: dataActionsBusy, save: saveExportNickname }}
               onImportSource={(source, file) => { void handleSourceImport(source, file); }}
-              dataActions={isChina ? undefined : {
+              dataActions={{
                 busy: backupBusy,
-                scoreCount: savedRecords.length,
+                scoreCount: jpRecords.length,
                 history: backupHistory,
                 pending: dataActionsBusy,
                 importBackup: file => { void importMateBackup(file); },
                 exportBackup: format => { void exportMateBackup(format); },
                 clear: () => { void clearMateData(); },
               }}
-              feedback={settingsOpen && notice && <p className={`settings-feedback ${notice.kind}`} role="status">{notice.text}</p>} />
+              feedback={!jp.loaded && jp.error ? <div className="status-banner error" role="alert">
+                <span>{jp.error}</span>
+                <button type="button" disabled={jp.busy} onClick={() => void jp.reload()}>重新读取日服数据</button>
+              </div> : settingsOpen && notice && <p className={`settings-feedback ${notice.kind}`} role="status">{notice.text}</p>} />
           </div>
         </WorkspaceHeader>
 

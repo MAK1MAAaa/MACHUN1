@@ -23,6 +23,38 @@ enum MachunWorkspaceRegion: String {
             self.init(rawValue: value)
         }
     }
+
+    // A CN document can use JP settings. Only the LXNS flow may then target CN storage.
+    func bridgeTarget(_ request: String, params: [String: Any]) -> (operation: String, region: Self)? {
+        var operation = request
+        var region = self
+        if operation.hasPrefix("settings.") {
+            guard self == .cn else { return nil }
+            operation.removeFirst("settings.".count)
+            region = .jp
+        }
+        if operation.hasPrefix("lxns.cn.") {
+            guard region == .jp else { return nil }
+            operation.removeFirst("lxns.cn.".count)
+            switch operation {
+            case "storage.read", "storage.write":
+                guard let key = params["key"] as? String, key == "source" || key == "workspace" else { return nil }
+            case "token.present": break
+            case "token.write": guard params["token"] is NSNull else { return nil }
+            case "lxns.request": guard params["token"] == nil else { return nil }
+            default: return nil
+            }
+            region = .cn
+        } else if region != self {
+            switch operation {
+            case "storage.read", "storage.write", "token.present", "token.write", "lxns.request",
+                 "portal.identity", "portal.bind", "portal.cancel", "portal.unbind", "portal.sync", "portal.syncB50": break
+            default: return nil
+            }
+        }
+        if let requested = params["region"], requested as? String != region.rawValue { return nil }
+        return (operation, region)
+    }
 }
 
 @MainActor

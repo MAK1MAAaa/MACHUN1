@@ -39,20 +39,15 @@ function visibleWorkspace(snapshot: WorkspaceSnapshot, charts: Map<string, Catal
   return { ...snapshot, state: { ...snapshot.state, scores } };
 }
 
-function createNativeApiFetch(call: typeof callIos, region: WorkspaceRegion): typeof fetch {
+type Mutation = (state: LocalState) => WorkspaceMutation;
+type ChangeOptions = { migrate?: boolean; replace?: boolean };
+
+// The CN page and its JP settings can both update the same native CN snapshot.
+let workspaceWrites: Promise<void> = Promise.resolve();
+
+function createRegionStore(call: typeof callIos, region: WorkspaceRegion) {
   const regionalCatalog = getRegionCatalog(region);
   const charts = new Map(regionalCatalog.charts.map(chart => [`${chart.id}:${chart.difficulty}`, chart]));
-  let workspaceWrites: Promise<unknown> = Promise.resolve();
-  let sourceLoad: Promise<SourceConnection> | undefined;
-  let sourceBusy = false;
-
-  const lxns = new LxnsProvider(async (input, init) => {
-    const token = new Headers(init?.headers).get('X-User-Token');
-    const { status, body } = await call<{ status: number; body: string }>('lxns.request', {
-      scores: String(input).endsWith('/scores'), ...(token ? { token } : {}),
-    });
-    return new Response([204, 205, 304].includes(status) ? null : body, { status });
-  });
 
   async function read<T>(key: StorageKey): Promise<T | null> {
     return await call<T | null>('storage.read', { key, region });
@@ -72,54 +67,113 @@ function createNativeApiFetch(call: typeof callIos, region: WorkspaceRegion): ty
     return value;
   }
 
-  function changeWorkspace(
-    mutate: (state: LocalState) => WorkspaceMutation,
-    { migrate = false, replace = false } = {},
-  ): Promise<WorkspaceResult> {
-    const task = workspaceWrites.then(async () => {
-      const stored = await getWorkspace();
-      const before = visibleWorkspace(stored, charts, region);
-      if (region === 'jp' && !before.state.syncHistory && !replace) {
-        const [lxns, portals] = await Promise.all([
-          read<SourceConnection>('source'),
-          read<Record<string, Pick<SourceConnection, 'lastSuccessAt'>>>('browserSources'),
-        ]);
-        const lastSuccessAt = Object.fromEntries(BROWSER_SOURCES.map(source => [source, portals?.[source]?.lastSuccessAt]));
-        before.state.syncHistory = readSyncHistory({ lastSuccessAt: { ...lastSuccessAt, lxns: lxns?.lastSuccessAt } });
-      }
-      if (migrate && before.legacyMigrated) {
-        return { ...before, notice: '旧浏览器数据已经迁移，未重复导入。' };
-      }
-      let result: WorkspaceMutation;
-      try { result = mutate(before.state); } catch (error) { throw invalid(error); }
-      const snapshot = {
-        state: result.state, revision: before.revision + 1,
-        legacyMigrated: migrate || before.legacyMigrated,
-        exportNickname: result.exportNickname ?? before.exportNickname,
-      };
-      // A catalog refresh can hide removed charts. Preserve those rows until the user clears or replaces data.
-      const state = replace ? snapshot.state : {
-        ...snapshot.state,
-        scores: {
-          ...Object.fromEntries(Object.entries(stored.state.scores).filter(([key]) => !charts.has(key))),
-          ...snapshot.state.scores,
-        },
-      };
-      await write('workspace', { ...snapshot, state });
-      checkpoint = state.syncHistory?.otogame ?? null;
-      return { ...snapshot, notice: result.notice, report: result.report };
+  async function stage(mutate: Mutation, { migrate = false, replace = false }: ChangeOptions): Promise<{
+    result: WorkspaceResult;
+    save: () => Promise<void>;
+  }> {
+    const stored = await getWorkspace();
+    const before = visibleWorkspace(stored, charts, region);
+    if (region === 'jp' && !before.state.syncHistory && !replace) {
+      const [lxns, portals] = await Promise.all([
+        read<SourceConnection>('source'),
+        read<Record<string, Pick<SourceConnection, 'lastSuccessAt'>>>('browserSources'),
+      ]);
+      const lastSuccessAt = Object.fromEntries(BROWSER_SOURCES.map(source => [source, portals?.[source]?.lastSuccessAt]));
+      before.state.syncHistory = readSyncHistory({ lastSuccessAt: { ...lastSuccessAt, lxns: lxns?.lastSuccessAt } });
+    }
+    if (migrate && before.legacyMigrated) {
+      return { result: { ...before, notice: '旧浏览器数据已经迁移，未重复导入。' }, save: async () => {} };
+    }
+    let result: WorkspaceMutation;
+    try { result = mutate(before.state); } catch (error) { throw invalid(error); }
+    const snapshot = {
+      state: result.state, revision: before.revision + 1,
+      legacyMigrated: migrate || before.legacyMigrated,
+      exportNickname: result.exportNickname ?? before.exportNickname,
+    };
+    // A catalog refresh can hide removed charts. Preserve those rows until the user clears or replaces data.
+    const state = replace ? snapshot.state : {
+      ...snapshot.state,
+      scores: {
+        ...Object.fromEntries(Object.entries(stored.state.scores).filter(([key]) => !charts.has(key))),
+        ...snapshot.state.scores,
+      },
+    };
+    return {
+      result: { ...snapshot, notice: result.notice, report: result.report },
+      async save() {
+        await write('workspace', { ...snapshot, state });
+        checkpoint = state.syncHistory?.otogame ?? null;
+      },
+    };
+  }
+
+  async function getCheckpoint() {
+    if (checkpoint === undefined) await getWorkspace();
+    return checkpoint ?? undefined;
+  }
+
+  async function readBinding() {
+    const [saved, present] = await Promise.all([read<SourceConnection>('source'), call<boolean>('token.present')]);
+    return saved?.identity && present ? { ...saved, status: 'ready' as const, bound: true, error: null } : null;
+  }
+
+  async function setToken(token: string | null) {
+    if (await call<boolean>('token.write', { token }) !== true) throw new Error('无法保存落雪 Token。');
+  }
+
+  return { call, regionalCatalog, charts, getWorkspace, getCheckpoint, stage, readBinding, setToken, read, write };
+}
+
+const conflictingAccounts = '国服和日服绑定了不同的落雪账号，请重新绑定后再同步两服。';
+
+function createNativeApiFetch(call: typeof callIos, region: WorkspaceRegion): typeof fetch {
+  const primary = createRegionStore(call, region);
+  const { regionalCatalog, charts, getWorkspace } = primary;
+  const cn = region === 'jp'
+    ? createRegionStore((operation, params) => call('lxns.cn.' + operation, params), 'cn')
+    : undefined;
+  let credential = primary;
+  let conflict = false;
+  let sourceLoad: Promise<SourceConnection> | undefined;
+  let sourceBusy = false;
+
+  const lxns = new LxnsProvider(async (input, init) => {
+    const token = new Headers(init?.headers).get('X-User-Token');
+    // Existing CN credentials stay in their native keychain until the next explicit bind.
+    const transport = token ? primary : credential;
+    const { status, body } = await transport.call<{ status: number; body: string }>('lxns.request', {
+      scores: String(input).endsWith('/scores'), ...(token ? { token } : {}),
     });
-    workspaceWrites = task.catch(() => undefined);
+    return new Response([204, 205, 304].includes(status) ? null : body, { status });
+  });
+
+  function changeWorkspace(mutate: Mutation, options: ChangeOptions & { cnMutation?: Mutation } = {}): Promise<WorkspaceResult> {
+    const task = workspaceWrites.then(async () => {
+      // Validate both catalog mappings before either SQLite write. Only JP commits sync history.
+      const current = await primary.stage(mutate, options);
+      if (!cn || !options.cnMutation) {
+        await current.save();
+        return current.result;
+      }
+      const other = await cn.stage(options.cnMutation, {});
+      await other.save();
+      try { await current.save(); } catch {
+        throw new SyncError('PARTIAL_IMPORT', '国服成绩已保存，日服保存失败，请重新同步或导入。', 500);
+      }
+      return { ...current.result, regionReports: { cn: other.result.report, jp: current.result.report } };
+    });
+    workspaceWrites = task.then(() => undefined, () => undefined);
     return task;
   }
 
   function getConnection(): Promise<SourceConnection> {
-    sourceLoad ??= Promise.all([
-      read<SourceConnection>('source'),
-      call<boolean>('token.present'),
-    ]).then(([saved, tokenPresent]) => saved?.identity && tokenPresent
-      ? { ...saved, status: 'ready' as const, bound: true, error: null }
-      : unbound()).catch(error => {
+    sourceLoad ??= Promise.all([primary.readBinding(), cn?.readBinding()]).then(([saved, legacy]) => {
+      credential = !saved && legacy && cn ? cn : primary;
+      conflict = !!saved && !!legacy && saved.identity?.id !== legacy.identity?.id;
+      if (conflict && saved) return { ...saved, status: 'auth_required' as const, identity: null, error: conflictingAccounts };
+      return saved ?? legacy ?? unbound();
+    }).catch(error => {
       sourceLoad = undefined;
       throw error;
     });
@@ -133,63 +187,75 @@ function createNativeApiFetch(call: typeof callIos, region: WorkspaceRegion): ty
       const connection = await getConnection();
       try { return await work(connection); } catch (error) {
         const safe = error instanceof SyncError ? error : new SyncError('SERVICE_ERROR', '无法保存落雪状态，请稍后重试。', 500);
-        connection.status = safe.code === 'AUTH_REQUIRED' || safe.code === 'IDENTITY_CHANGED' ? 'auth_required' : 'error';
+        connection.status = conflict || safe.code === 'AUTH_REQUIRED' || safe.code === 'IDENTITY_CHANGED' ? 'auth_required' : 'error';
         connection.error = safe.message;
         throw safe;
       }
     } finally { sourceBusy = false; }
   }
 
-  async function setToken(token: string | null) {
-    if (await call<boolean>('token.write', { token }) !== true) throw new Error('无法保存落雪 Token。');
+  async function clearLegacyBinding() {
+    if (!cn) return;
+    try {
+      await cn.setToken(null);
+      await cn.write('source', unbound());
+    } catch (error) {
+      sourceLoad = undefined;
+      throw error;
+    }
+    credential = primary;
+    conflict = false;
   }
 
   async function bind(connection: SourceConnection, token: unknown) {
     if (typeof token !== 'string' || !token.trim() || token.length > 4096 || /[\x00-\x1f]/.test(token)) {
       throw new SyncError('INVALID_TOKEN', '请输入有效的落雪个人 API Token。', 400);
     }
-    const previous = { ...connection };
     Object.assign(connection, { status: 'binding', error: null });
     const identity = await lxns.identify(token.trim());
     const next: SourceConnection = { ...unbound(), status: 'ready', identity, bound: true };
-    await write('source', next);
-    try { await setToken(token.trim()); } catch (error) {
-      await write('source', previous).catch(() => { sourceLoad = undefined; });
+    const previous = await primary.read<SourceConnection>('source') ?? unbound();
+    await primary.write('source', next);
+    try { await primary.setToken(token.trim()); } catch (error) {
+      await primary.write('source', previous).catch(() => { sourceLoad = undefined; });
       throw error;
     }
+    await clearLegacyBinding();
     return { connection: Object.assign(connection, next) };
   }
 
   async function unbind(connection: SourceConnection) {
     const next = unbound();
-    await setToken(null);
+    await clearLegacyBinding();
+    await primary.setToken(null);
     Object.assign(connection, next);
-    await write('source', next);
+    await primary.write('source', next);
     return { connection };
   }
 
   async function sync(connection: SourceConnection): Promise<SyncResult> {
+    if (conflict) throw new SyncError('IDENTITY_CHANGED', conflictingAccounts, 409);
     if (!connection.identity || !connection.bound) throw new SyncError('NOT_BOUND', '请先绑定落雪。', 409);
     Object.assign(connection, { status: 'syncing', error: null, lastAttemptAt: new Date().toISOString() });
-    await write('source', connection);
-    // An empty transport token makes the native service use its saved credential.
+    await credential.write('source', connection);
     const { identity, scores } = await lxns.fetchScores('', connection.identity);
-    const { records, report } = parseSyncScores(scores, SYNC_SOURCE, charts, region);
-    const result: SyncResult = { source: SYNC_SOURCE, records, report, connection };
-    const workspace = await changeWorkspace(state => mergeSyncResult(state, result, charts, region));
+    const result: SyncResult = { source: SYNC_SOURCE, connection, ...parseSyncScores(scores, SYNC_SOURCE, charts, region) };
+    const cnResult: SyncResult | undefined = cn && {
+      source: SYNC_SOURCE, connection, ...parseSyncScores(scores, SYNC_SOURCE, cn.charts, 'cn'),
+    };
+    const workspace = await changeWorkspace(state => mergeSyncResult(state, result, charts, region), {
+      cnMutation: cn && cnResult ? state => mergeSyncResult(state, cnResult, cn.charts, 'cn') : undefined,
+    });
     Object.assign(connection, { status: 'ready', identity, lastSuccessAt: workspace.state.syncHistory?.lastSuccessAt.lxns ?? new Date().toISOString() });
     // Score commit stays authoritative if writing sync history fails and the operation is retried.
-    await write('source', connection).catch(() => undefined);
-    return { ...result, workspace, report: workspace.report ?? report };
+    await credential.write('source', connection).catch(() => undefined);
+    return { ...result, workspace, report: workspace.report ?? result.report, regionReports: workspace.regionReports };
   }
 
   const browserSources = region === 'jp'
     ? createNativeBrowserSources(call, charts,
       result => changeWorkspace(state => mergeSyncResult(state, result, charts, region)),
-      async () => {
-        if (checkpoint === undefined) await getWorkspace();
-        return checkpoint ?? undefined;
-      },
+      primary.getCheckpoint,
     )
     : undefined;
 
@@ -237,6 +303,8 @@ function createNativeApiFetch(call: typeof callIos, region: WorkspaceRegion): ty
         case 'POST /api/workspace/actions':
           try { validateWorkspaceAction(body, region); } catch (error) { throw invalid(error); }
           result = await changeWorkspace(state => applyWorkspaceAction(state, body, charts, region), {
+            cnMutation: cn && body.type === 'import' && body.source === SYNC_SOURCE
+              ? state => applyWorkspaceAction(state, { ...body, region: 'cn' }, cn.charts, 'cn') : undefined,
             replace: body.type === 'clear' || (body.type === 'backup' && body.mode === 'replace'),
           });
           break;
@@ -277,14 +345,29 @@ export function createIosApiFetch(call: typeof callIos = callIos, region: Worksp
 }
 
 export function createAndroidApiFetch(call: typeof callAndroid = callAndroid, region: WorkspaceRegion = workspaceRegion): typeof fetch {
-  return createNativeApiFetch((operation, params) => call(operation, { ...params, region }), region);
+  return createNativeApiFetch((operation, params) => call(operation, { ...params, region: operation.startsWith('lxns.cn.') ? 'cn' : region }), region);
 }
 
 let iosFetch: typeof fetch | undefined;
 let androidFetch: typeof fetch | undefined;
 export const iosApiFetch: typeof fetch = (input, init) => (iosFetch ??= createIosApiFetch())(input, init);
 
-export function selectWorkspaceFetch(webFetch: typeof fetch): typeof fetch {
-  if (isAndroidApp()) return androidFetch ??= createAndroidApiFetch();
-  return isIosApp() ? iosApiFetch : webFetch;
+let iosSettingsFetch: typeof fetch | undefined;
+let androidSettingsFetch: typeof fetch | undefined;
+
+export function selectWorkspaceFetch(webFetch: typeof fetch, region: WorkspaceRegion = workspaceRegion): typeof fetch {
+  const settings = region === 'jp' && workspaceRegion === 'cn';
+  if (!settings && region !== workspaceRegion && (isAndroidApp() || isIosApp())) {
+    // A CN URL normally omits the region, so a JP router could silently serve the wrong workspace.
+    return async () => new Response(JSON.stringify({ code: 'INVALID_REGION', error: '工作区区服无效。' }), { status: 400 });
+  }
+  if (isAndroidApp()) {
+    if (settings) return androidSettingsFetch ??= createAndroidApiFetch((op, params) => callAndroid('settings.' + op, params), 'jp');
+    return androidFetch ??= createAndroidApiFetch();
+  }
+  if (isIosApp()) {
+    if (settings) return iosSettingsFetch ??= createIosApiFetch((op, params) => callIos('settings.' + op, params), 'jp');
+    return iosApiFetch;
+  }
+  return webFetch;
 }

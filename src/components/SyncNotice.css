@@ -56,6 +56,7 @@
   font-size: 0.84rem;
   line-height: 1.45;
   overflow-wrap: anywhere;
+  white-space: pre-line;
   font-variant-numeric: tabular-nums;
 }
 

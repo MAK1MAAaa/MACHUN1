@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { isAndroidApp } from "../core/androidBridge";
 import { isIosApp } from "../core/iosBridge";
-import type { WorkspaceRegion } from "../core/regions";
 import type { ExternalScoreSource } from "../core/sources";
 import { otogamePlaySummary, type SyncHistory } from "../core/syncHistory";
 import { SYNC_SOURCE, SYNC_SOURCES } from "../syncTypes";
@@ -36,7 +35,7 @@ const SOURCE_CARDS: Record<ExternalScoreSource, {
     portal: { url: "https://u.otogame.net/", label: "打开大饼" },
   },
   lxns: {
-    title: "国服 · 落雪",
+    title: "落雪 · 双服",
     importLabel: "选择落雪 CSV / JSON",
     format: "支持 chunithm-scores.csv 的 id、level_index、score、upload_time 列，以及落雪标准 success/code/data JSON。",
     portal: { url: LXNS_API_DOCS, label: "API 文档" },
@@ -58,11 +57,10 @@ export function backupSummaryRows(history: SyncHistory): [string, string][] {
 }
 
 interface WorkspaceSettingsProps {
-  region: WorkspaceRegion;
   sourceSync: ReturnType<typeof useSourceSync>;
   exportNickname: { value: string; busy: boolean; save: (nickname: string) => Promise<void> };
   onImportSource: (source: ExternalScoreSource, file: File) => void;
-  dataActions?: {
+  dataActions: {
     history: SyncHistory;
     pending: boolean;
     busy: boolean;
@@ -77,7 +75,7 @@ interface WorkspaceSettingsProps {
 }
 
 export function WorkspaceSettings({
-  region, sourceSync, exportNickname, onImportSource, dataActions,
+  sourceSync, exportNickname, onImportSource, dataActions,
   open, onOpenChange, feedback,
 }: WorkspaceSettingsProps) {
   const settings = useRef<HTMLDialogElement>(null);
@@ -86,7 +84,6 @@ export function WorkspaceSettings({
   const [helpSource, setHelpSource] = useState<ExternalScoreSource | null>(null);
   const [nicknameDraft, setNicknameDraft] = useState<string | null>(null);
   const nickname = nicknameDraft ?? exportNickname.value;
-  const sources = region === "cn" ? [SYNC_SOURCE] as const : SYNC_SOURCES;
 
   useLayoutEffect(() => {
     if (!open || settings.current?.open) return;
@@ -120,14 +117,14 @@ export function WorkspaceSettings({
         <h2 id="workspace-settings-title">设置</h2>
       </header>
       <div className="workspace-settings-content" ref={content}>
-        {dataActions && <section className="account-data-toolbar" aria-labelledby="account-data-title">
+        <section className="account-data-toolbar" aria-labelledby="account-data-title">
           <div className="account-data-heading">
             <h3 id="account-data-title">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <ellipse cx="12" cy="5.5" rx="8" ry="3" />
                 <path d="M4 5.5v13c0 4 16 4 16 0v-13M4 12c0 4 16 4 16 0" />
               </svg>
-              本地数据
+              日服数据
             </h3>
             <span className="account-score-count">{dataActions.scoreCount} 条成绩</span>
           </div>
@@ -159,8 +156,8 @@ export function WorkspaceSettings({
               event.currentTarget.value = "";
               if (file) dataActions.importBackup(file);
             }} />
-        </section>}
-        <section className="workspace-source-settings" inert={dataActions?.pending} aria-labelledby="workspace-sources-title">
+        </section>
+        <section className="workspace-source-settings" inert={dataActions.pending} aria-labelledby="workspace-sources-title">
           <h3 id="workspace-sources-title">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M7 17a5 5 0 0 1-.9-9.92 6.5 6.5 0 0 1 12.4 1.56A4.25 4.25 0 0 1 17 17M12 12v9m-3-3 3 3 3-3" />
@@ -172,8 +169,8 @@ export function WorkspaceSettings({
             <button type="button" onClick={() => { void sourceSync.refresh(); }}>重新连接</button>
           </div>}
           <div className="workspace-source-cards">
-            {sources.map(source => <SourceCard key={source} source={source} sourceSync={sourceSync}
-              history={dataActions?.history} onImportSource={onImportSource} onHelp={setHelpSource} />)}
+            {SYNC_SOURCES.map(source => <SourceCard key={source} source={source} sourceSync={sourceSync}
+              history={dataActions.history} onImportSource={onImportSource} onHelp={setHelpSource} />)}
           </div>
         </section>
         <form className="workspace-export-nickname field-group" onSubmit={event => {
@@ -185,7 +182,7 @@ export function WorkspaceSettings({
               <circle cx="12" cy="7.5" r="4" />
               <path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2" />
             </svg>
-            导出昵称
+            日服导出昵称
           </label>
           <div className="source-actions">
             <input id="workspace-export-nickname" type="text" autoComplete="off" enterKeyHint="done"
@@ -217,7 +214,7 @@ function SourceCard({ source, sourceSync, history, onImportSource, onHelp }: Sou
     <div className="source-card-heading">
       <h3 id={titleId}>{card.title}</h3>
       <button type="button" className="source-help-button" aria-haspopup="dialog"
-        aria-label={source === SYNC_SOURCE ? "查看国服落雪同步帮助" : `查看 ${card.title} 同步与导入帮助`}
+        aria-label={source === SYNC_SOURCE ? "查看落雪双服同步帮助" : `查看 ${card.title} 同步与导入帮助`}
         onClick={() => onHelp(source)}>?</button>
     </div>
     <SourceSyncControls source={source} controller={sourceSync} history={history} />
@@ -241,7 +238,7 @@ function SourceHelp({ source, onClose }: { source: ExternalScoreSource; onClose:
   const usesToken = source === SYNC_SOURCE;
   const android = isAndroidApp();
   const portalTarget = android ? undefined : "_blank";
-  const helpTitle = usesToken ? "国服 · 落雪同步方法" : `${card.title} 同步与导入帮助`;
+  const helpTitle = usesToken ? "落雪 · 双服同步方法" : `${card.title} 同步与导入帮助`;
 
   useLayoutEffect(() => { help.current?.showModal(); }, []);
 
@@ -256,8 +253,8 @@ function SourceHelp({ source, onClose }: { source: ExternalScoreSource; onClose:
     {usesToken ? <ol className="source-help-steps">
       <li>在落雪账号详情中生成个人 API 密钥。</li>
       <li>在设置的「成绩来源」中粘贴 Token，点击「保存 Token」。</li>
-      <li>绑定成功后点击「同步成绩」，同步会合并更高分和达成标记。</li>
-      <li>也可以在落雪「中二节奏 → 成绩管理 → 备份成绩」导出成绩，再通过「选择落雪 CSV / JSON」导入。</li>
+      <li>点击「同步成绩」，国服和日服分别按各自曲库合并更高分和达成标记。</li>
+      <li>也可以在落雪「中二节奏 → 成绩管理 → 备份成绩」导出成绩，再通过「选择落雪 CSV / JSON」导入两服。</li>
     </ol> : <ol className="source-help-steps">
       <li>点击「绑定账号」，在打开的网页中完成登录。</li>
       {(android || isIosApp()) && <li>登录后，轻点「确认绑定」。</li>}

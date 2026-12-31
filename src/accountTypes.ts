@@ -21,4 +21,9 @@ export type WorkspaceAction =
   | { type: 'aliases'; id: string; aliases: string[] }
   | { type: 'import'; source: string; raw: string; filename: string; region?: WorkspaceRegion }
   | { type: 'backup'; raw: string; mode: 'merge' | 'replace'; region?: WorkspaceRegion };
-export interface WorkspaceResult extends WorkspaceSnapshot { notice?: string; report?: SourceImportReport }
+export type RegionReports = Partial<Record<WorkspaceRegion, SourceImportReport>>;
+export interface WorkspaceResult extends WorkspaceSnapshot {
+  notice?: string;
+  report?: SourceImportReport;
+  regionReports?: RegionReports;
+}

@@ -1,5 +1,5 @@
 import { selectWorkspaceFetch } from "./nativeWorkspace";
-import { workspaceApiPath } from "./regions";
+import { workspaceApiPath, type WorkspaceRegion } from "./regions";
 import type { ExternalScoreSource } from "./sources";
 import { SYNC_SOURCE, type SourceConnection, type SyncResult } from "../syncTypes";
 
@@ -12,12 +12,12 @@ export class SyncClientError extends Error {
   }
 }
 
-export function createSyncClient(fetcher: typeof fetch = fetch, signal?: () => AbortSignal) {
+export function createSyncClient(fetcher: typeof fetch = fetch, signal?: () => AbortSignal, region?: WorkspaceRegion) {
   async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
     const requestSignal = signal?.();
     let response: Response;
     try {
-      response = await selectWorkspaceFetch(fetcher)(workspaceApiPath(`/api/sources${path}`), {
+      response = await selectWorkspaceFetch(fetcher, region)(workspaceApiPath(`/api/sources${path}`, region), {
         method,
         ...(requestSignal ? { signal: requestSignal } : {}),
         headers: method === "GET"

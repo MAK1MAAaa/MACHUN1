@@ -8,7 +8,7 @@ import { JpSourceStore } from "./db/jpSourceStore";
 import { createAppServer } from "./http";
 import { prepareImagePacks } from "./imagePacks";
 import { JpSourceManager } from "./jpSourceManager";
-import { SourceManager, safeError } from "./manager";
+import { createSharedLxnsManager, type SourceManager, safeError } from "./manager";
 import { SyncError } from "./provider";
 import { munetProvider } from "./providers/munet";
 import { otogameProvider } from "./providers/otogame";
@@ -22,26 +22,45 @@ function openRegion(region: WorkspaceRegion, dataDirectory: string) {
   const charts = new Map(catalog.charts.map(chart => [`${chart.id}:${chart.difficulty}`, chart]));
   const connection = openLocalDatabase(dataDirectory);
   const workspace = new WorkspaceRepository(connection.db, charts, region);
-  const lxns = new SourceManager({ store: new SqliteSourceStore(connection.db, dataDirectory), charts, region });
-  return { catalog, charts, connection, workspace, lxns };
+  const store = new SqliteSourceStore(connection.db, dataDirectory);
+  return { catalog, charts, connection, workspace, store };
 }
 
 function start() {
   const environment = localEnvironment(projectRoot);
   const { development, port, host, dataDirectory } = runtimeConfig(environment, projectRoot, process.argv);
-  // Keep the original database and credential location for existing CN installations.
   const cn = openRegion(DEFAULT_WORKSPACE_REGION, dataDirectory);
   let jp: (ReturnType<typeof openRegion> & { sources: JpSourceManager }) | undefined;
   let jpInitialization: Promise<JpSourceManager> | undefined;
-  const lxnsInitialization: Partial<Record<WorkspaceRegion, Promise<SourceManager>>> = {};
+  let lxnsInitialization: Promise<SourceManager> | undefined;
   let stopping = false;
 
-  function loadLxnsManager(region: WorkspaceRegion, lxns: SourceManager) {
+  function getJp() {
     if (stopping) throw new SyncError("SHUTTING_DOWN", "服务正在关闭。", 503);
-    return lxnsInitialization[region] ??= lxns.initialize().then(() => lxns).catch(error => {
-      delete lxnsInitialization[region];
-      throw error;
-    });
+    if (!jp) {
+      const directory = resolve(dataDirectory, "jp");
+      const region = openRegion("jp", directory);
+      jp = { ...region, sources: new JpSourceManager({
+        store: new JpSourceStore(region.connection.db, directory),
+        providers: { munet: munetProvider, rin: rinProvider, otogame: otogameProvider },
+        charts: region.charts,
+        getCheckpoint: () => region.workspace.getSyncHistory()?.otogame,
+        mergeSync: result => region.workspace.mergeSync(result),
+      }) };
+    }
+    return jp;
+  }
+
+  function loadLxnsManager() {
+    if (stopping) throw new SyncError("SHUTTING_DOWN", "服务正在关闭。", 503);
+    if (!lxnsInitialization) {
+      const lxns = createSharedLxnsManager(cn, getJp());
+      lxnsInitialization = lxns.initialize().then(() => lxns).catch(error => {
+        lxnsInitialization = undefined;
+        throw error;
+      });
+    }
+    return lxnsInitialization;
   }
 
   const server = createAppServer({
@@ -51,25 +70,12 @@ function start() {
     ),
     workspace: cn.workspace,
     catalog: cn.catalog,
-    manager: () => loadLxnsManager(DEFAULT_WORKSPACE_REGION, cn.lxns),
+    manager: loadLxnsManager,
     regions: {
       jp: () => {
-        if (stopping) throw new SyncError("SHUTTING_DOWN", "服务正在关闭。", 503);
-        if (!jp) {
-          const directory = resolve(dataDirectory, "jp");
-          const region = openRegion("jp", directory);
-          jp = { ...region, sources: new JpSourceManager({
-            store: new JpSourceStore(region.connection.db, directory),
-            providers: { munet: munetProvider, rin: rinProvider, otogame: otogameProvider },
-            charts: region.charts,
-            getCheckpoint: () => region.workspace.getSyncHistory()?.otogame,
-            mergeSync: result => region.workspace.mergeSync(result),
-          }) };
-        }
-        const { catalog, workspace, lxns, sources: jpSources } = jp;
+        const { catalog, workspace, sources: jpSources } = getJp();
         return {
-          catalog, workspace,
-          manager: () => loadLxnsManager("jp", lxns),
+          catalog, workspace, manager: loadLxnsManager,
           browserManager: () => {
             if (stopping) throw new SyncError("SHUTTING_DOWN", "服务正在关闭。", 503);
             jpInitialization ??= jpSources.initialize().then(() => jpSources).catch(error => {
@@ -90,8 +96,8 @@ function start() {
     stopping = true;
     const drained = new Promise<void>(resolve => server.close(() => resolve()));
     try {
-      await Promise.all([...Object.values(lxnsInitialization), jpInitialization].map(task => task?.catch(() => undefined)));
-      await Promise.all([cn.lxns.close(), jp?.lxns.close(), jp?.sources.close()]);
+      const [lxns] = await Promise.all([lxnsInitialization?.catch(() => undefined), jpInitialization?.catch(() => undefined)]);
+      await Promise.all([lxns?.close(), jp?.sources.close()]);
       await drained;
     } finally {
       jp?.connection.close();

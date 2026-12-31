@@ -271,7 +271,7 @@ public final class MainActivity extends Activity {
                 new ByteArrayInputStream(new byte[0]));
     }
 
-    private void receive(String payload, WebMessagePort proxy, String region, MachunNativeServices services) {
+    private void receive(String payload, WebMessagePort proxy, String pageRegion, MachunNativeServices services) {
         if (payload == null || payload.length() > MAX_MESSAGE_LENGTH) return;
         long id = 0;
         try {
@@ -280,12 +280,14 @@ public final class MainActivity extends Activity {
             if (!(requestId instanceof Integer || requestId instanceof Long)) return;
             id = ((Number) requestId).longValue();
             if (id <= 0) return;
-            String operation = message.getString("operation");
             JSONObject params = message.getJSONObject("params");
-            if (params.has("region") && !region.equals(params.opt("region"))) {
+            MachunBridgeRoute route = MachunBridgeRoute.resolve(pageRegion, message.getString("operation"), params);
+            if (route == null) {
                 reply(proxy, id, null, "工作区区服无效。");
                 return;
             }
+            String operation = route.operation;
+            String region = route.region;
             if ("file.export".equals(operation)) {
                 beginExport(proxy, id, params);
                 return;

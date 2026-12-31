@@ -317,6 +317,7 @@ html:has(.workspace-settings-page[open]) { overflow: hidden; }
 .workspace-export-nickname button:disabled { cursor: default; }
 
 .settings-feedback {
+  white-space: pre-line;
   margin: 0;
   padding: 12px var(--settings-gutter);
   border-top: 1px solid var(--line-soft);
@@ -330,8 +331,8 @@ html:has(.workspace-settings-page[open]) { overflow: hidden; }
 .settings-feedback.error { background: #fff1f2; }
 
 @media (min-width: 768px) {
-  .workspace-settings-page:has(.account-data-toolbar) { --settings-width: 960px; }
-  .workspace-source-cards:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace-settings-page { --settings-width: 960px; }
+  .workspace-source-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .workspace-source-cards > :nth-child(even)::before {
     content: "";
     position: absolute;
@@ -342,14 +343,10 @@ html:has(.workspace-settings-page[open]) { overflow: hidden; }
 }
 
 @media (min-width: 1080px) {
-  .workspace-settings-page { --settings-width: 960px; }
-  .workspace-settings-page:has(.account-data-toolbar) { --settings-width: 1200px; }
+  .workspace-settings-page { --settings-width: 1200px; }
   .workspace-settings-content {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     gap: 20px;
     padding-block: 24px;
-  }
-  .workspace-settings-content:has(.account-data-toolbar) {
     grid-template-columns: minmax(320px, 1fr) minmax(0, 2.1fr);
     grid-template-rows: max-content 1fr;
   }

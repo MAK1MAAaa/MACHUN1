@@ -1,5 +1,5 @@
 import type { OtogameCheckpoint } from "./core/syncHistory";
-import type { WorkspaceSnapshot } from "./accountTypes";
+import type { RegionReports, WorkspaceSnapshot } from "./accountTypes";
 import type { SingleRating } from "./types";
 import type { ExternalScoreSource, SourceImportReport } from "./core/sources";
 
@@ -38,6 +38,7 @@ export interface SyncResult {
   source: ExternalScoreSource;
   records: SingleRating[];
   report: SourceImportReport;
+  regionReports?: RegionReports;
   connection: SourceConnection;
 }
 
