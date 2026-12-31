@@ -2896,6 +2896,9 @@ async function verifyChartPreview(page: Page) {
       // Three adjacent slide ends with AIR triggers spanning all 16 lanes.
       ['SLD', 384 * 12, 0, 5, 384, 0, 5], ['SLD', 384 * 12, 5, 6, 384, 5, 6], ['SLD', 384 * 12, 11, 5, 384, 11, 5],
       ['AIR', 384 * 13, 0, 5, 'SLD'], ['AIR', 384 * 13, 5, 6, 'SLD'], ['AIR', 384 * 13, 11, 5, 'SLD'],
+      ['TAP', 384 * 14, 1, 4], ['ASD', 384 * 14, 1, 4, 'TAP', 5, 54, 11, 4, 5, 'DEF'],
+      ['CHR', 384 * 15, 2, 4, 'UP'], ['AUR', 384 * 15, 2, 4, 'CHR'],
+      ['TAP', 384 * 15, 10, 4], ['ADL', 384 * 15, 10, 4, 'TAP'],
       ['TAP', 384 * 16, 0, 16]],
   }));
   const ranges: string[] = [];
@@ -3251,17 +3254,87 @@ async function verifyChartPreview(page: Page) {
     assert.deepEqual(await triggerShape(), raised, 'AIR height does not move or reshape the trigger at ' + time);
     await airHeight.click();
   }
+  // Sample the bright green rail independently of the trigger and the lane.
+  const sampleRail = (row: number) => foreground.evaluate((el: HTMLCanvasElement, row) => {
+    const { data } = el.getContext('2d')!.getImageData(0, Math.floor(el.height * row), el.width, 1);
+    const xs: number[] = [];
+    let opacity = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 1] > 230 && data[i + 2] < 110 && data[i + 3] > 100) {
+        xs.push(i / 4);
+        opacity = Math.max(opacity, data[i + 3] / 255);
+      }
+    }
+    if (!xs.length) throw new Error('Missing AIR rail at relative height ' + row);
+    return { x: (xs[0] + xs[xs.length - 1]) / 2, opacity };
+  }, row);
   await progress.fill('15.5');
-  const railReachesBottom = () => foreground.evaluate((el: HTMLCanvasElement) =>
-    el.getContext('2d')!.getImageData(el.width / 2, el.height - 1, 1, 1).data[3] > 0);
-  const raisedRail = await frame();
-  assert(await railReachesBottom(), 'active AIR continues through judgment to the bottom of the screen');
+  assert((await sampleRail(0.62)).opacity > 0.95, 'the raised rail retains its brightness');
+  const stem = await sampleRail(0.99);
+  assert(stem.opacity > 0.5 && stem.opacity < 0.75, 'only the stem below the active rail is translucent');
   await airHeight.click();
-  assert(await railReachesBottom() && (await frame()) !== raisedRail, 'flattening the path preserves its landing');
+  assert((await sampleRail(0.99)).opacity > 0.95, 'the flat rail stays opaque through judgment');
   await airHeight.click();
+  // Crossing the trigger must not pivot an already visible diagonal rail.
+  for (const speed of [8, 4]) {
+    await setSpeed(speed);
+    for (const mode of ['raised', 'flat']) {
+      await progress.fill('27.9999');
+      const before = await sampleRail(0.62);
+      if (mode === 'raised') assert((await sampleRail(0.7)).opacity > 0.95, 'the approaching trigger stem stays opaque');
+      await progress.fill('28.0001');
+      const after = await sampleRail(0.62);
+      assert(Math.abs(before.x - after.x) <= 2 && after.opacity > 0.95,
+        `${mode} AIR at ${speed} moved from ${before.x} to ${after.x} at judgment`);
+      if (mode === 'raised') {
+        // The upright follows the mirrored lane without pulling down the airborne joint.
+        const width = await foreground.evaluate((el: HTMLCanvasElement) => el.width);
+        for (const elapsed of [0, 0.05, 0.12]) {
+          await progress.fill(String(28 + elapsed));
+          const lane = 5 - 10 * elapsed / (54 / 192);
+          const center = width * (0.5 + lane * 1173 / 1920 / 16);
+          const upper = await sampleRail(0.7), lower = await sampleRail(0.99);
+          assert(Math.abs(upper.x - center) < 3 && Math.abs(upper.x - lower.x) <= 1,
+            'vertical AIR stem follows the contact at +' + elapsed);
+          // The trigger sheen still overlaps the upper sample on the exact hit frame.
+          assert(lower.opacity > 0.5 && lower.opacity < 0.75, 'only the post-judgment stem fades at +' + elapsed);
+        }
+      }
+      await airHeight.click();
+    }
+  }
+  await setSpeed(8);
+  await progress.fill('30');
+  const upperGuides = () => foreground.evaluate((el: HTMLCanvasElement) => {
+    // The two bare arrows sit below this band. Each raised cue has a slim
+    // center line and a wider white trail on either side of it.
+    const { width, height } = el;
+    const unit = width * 1173 / 1920 / 16;
+    const ctx = el.getContext('2d')!;
+    return [-4, 4].map(lane => {
+      const x = Math.round(width / 2 + lane * unit);
+      const y = Math.floor(height * 0.67), rows = Math.floor(height * 0.12);
+      return [x, Math.round(x + unit * 0.7)].map(column => {
+        const { data } = ctx.getImageData(column, y, 1, rows);
+        let count = 0;
+        for (let i = 3; i < data.length; i += 4) if (data[i] > 25) count++;
+        return count / rows;
+      });
+    });
+  });
+  const raisedGuides = await upperGuides();
+  for (const [stem, trail] of raisedGuides) {
+    assert(stem > 0.9 && trail > 0.1, 'both UP and DOWN draw an upper trail and a centered vertical stem');
+  }
+  await airHeight.click();
+  assert.deepEqual(await upperGuides(), [[0, 0], [0, 0]], 'flat mode hides the raised cues');
+  await airHeight.click();
+  assert.deepEqual(await upperGuides(), raisedGuides, 'redrawing the paused frame restores both AIR guides');
   await progress.fill('16.75');
-  const [bottom, far] = await foreground.evaluate((el: HTMLCanvasElement) =>
-    [el.height - 1, Math.floor(el.height * 0.35)].map(y => {
+  // The rounded cap clips the silver rim at the last pixel on some Canvas
+  // backends. Check coverage there and both sides one row above it.
+  const [last, bottom, far] = await foreground.evaluate((el: HTMLCanvasElement) =>
+    [el.height - 1, el.height - 2, Math.floor(el.height * 0.35)].map(y => {
       const { data } = el.getContext('2d')!.getImageData(0, y, el.width, 1);
       const colors: string[] = [];
       for (let i = 0; i < data.length; i += 4) {
@@ -3272,6 +3345,7 @@ async function verifyChartPreview(page: Page) {
       }
       return colors;
     }));
+  assert(last.includes('black') && last.includes('red'), 'both decorations reach the bottom edge');
   const core = bottom.indexOf('black');
   assert(core > 0 && bottom.lastIndexOf('edge') > core && bottom.indexOf('edge') < core,
     'black decoration has a light edge on both sides below judgment');

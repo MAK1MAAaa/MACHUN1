@@ -28,13 +28,17 @@ function fit(g: Brush, blocks: number) {
   g.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
 }
 
+function stroke(g: Brush, color: string | CanvasGradient, thickness: number) {
+  g.strokeStyle = color;
+  g.lineWidth = thickness;
+  g.stroke();
+}
+
 function line(g: Brush, x: number, y: number, u: number, v: number, color: string | CanvasGradient, thickness = 1) {
   g.beginPath();
   g.moveTo(x, y);
   g.lineTo(u, v);
-  g.strokeStyle = color;
-  g.lineWidth = thickness;
-  g.stroke();
+  stroke(g, color, thickness);
 }
 
 function strip(g: Brush, x: number, y: number, a: number, u: number, v: number, b: number, fill: string | CanvasGradient) {
@@ -202,7 +206,11 @@ function triggerPaints(g: Brush) {
   shade.addColorStop(0, "#ffffffff");
   shade.addColorStop(0.42, "#ffffffea");
   shade.addColorStop(1, "#ffffff35");
-  return { AIR: base("AIR"), DOWN: base("DOWN"), edge, shade };
+  const trail = g.createLinearGradient(0, 0, 0, 1);
+  trail.addColorStop(0, "#ffffffea");
+  trail.addColorStop(0.32, "#ffffffac");
+  trail.addColorStop(1, "#ffffff00");
+  return { AIR: base("AIR"), DOWN: base("DOWN"), edge, shade, trail };
 }
 
 type TriggerPaints = ReturnType<typeof triggerPaints>;
@@ -249,16 +257,41 @@ function drawSlideTrigger(g: Brush, paints: TriggerPaints, x: number, y: number,
 
 const headSize = (laneWidth: number) => laneWidth * 0.6;
 
-function drawTrigger(g: Brush, paints: TriggerPaints, tone: TriggerTone, direction: number, x: number, y: number, width: number,
-  foot: number, laneWidth: number, slideHeight: number) {
-  const mid = x + width / 2, size = headSize(laneWidth);
-  // Keep the same shoulder inset as note width increases. No screen-size cap.
-  const half = Math.max(width / 3, width / 2 - laneWidth);
-  if (slideHeight > 0 && direction === 0) {
-    drawSlideTrigger(g, paints, x, y, width, slideHeight, half, 1.19 * laneWidth, tone);
-    return;
+// A pale moving chevron indicates direction above the fixed, playable arrow.
+// The upright stays centered even when the chevron leans left or right.
+function drawAirGuide(g: Brush, paints: TriggerPaints, tone: TriggerTone, mid: number, top: number, foot: number,
+  half: number, lean: number, size: number, phase: number, stem: boolean) {
+  const room = foot - size * 2 - top;
+  if (room <= 0) return;
+  const down = tone === "DOWN";
+  if (stem) {
+    line(g, mid, top, mid, foot - size, down ? "#fc65d09c" : "#9ffe5b9c", size * 0.38);
+    stroke(g, "#ffffffa6", size * 0.09);
   }
-  const lean = direction * Math.min(size * 0.5, half * 0.45);
+  // Shear the two halves so the fading edge follows the arrow's V, even
+  // on very wide keys. Only the white sheen moves, never the Z anchor.
+  const height = Math.min(room, size * 3.6);
+  const peak = lean * 2;
+  g.save();
+  g.translate(mid + peak, down ? top + height : top);
+  g.scale(1, down ? -height : height);
+  g.fillStyle = paints.trail;
+  for (let side = -1; side <= 1; side += 2) {
+    g.save();
+    g.transform(side * half - peak, 0.32, 0, 0.68, 0, 0);
+    g.globalAlpha = 0.52;
+    g.fillRect(0, 0, 1, 1);
+    g.globalAlpha = 4 * phase * (1 - phase);
+    g.translate(0, (1 - phase) * 0.52);
+    g.scale(1, 0.44);
+    g.fillRect(0, 0, 1, 1);
+    g.restore();
+  }
+  g.restore();
+}
+
+function drawTrigger(g: Brush, paints: TriggerPaints, tone: TriggerTone, mid: number, foot: number,
+  half: number, lean: number, size: number) {
   const center = mid + lean;
   const arrowY = foot - size;
   const down = tone === "DOWN";
@@ -299,10 +332,10 @@ function drawTrigger(g: Brush, paints: TriggerPaints, tone: TriggerTone, directi
 }
 
 function drawChip(g: Brush, chips: HTMLCanvasElement, tone: keyof typeof chipRows, x: number, y: number,
-  width: number, size: number, lift: number, foot: number) {
+  width: number, size: number, lift: number, foot: number | undefined) {
   const mid = x + width / 2;
   // Air action markers carry a short ladder down to the exact contact point.
-  if (lift > size * 0.55 && (tone === "ACTION" || tone === "CRUSH")) {
+  if (foot !== undefined && lift > size * 0.55 && (tone === "ACTION" || tone === "CRUSH")) {
     const head = y - lift + size * 0.29;
     const rungs = Math.max(1, Math.min(8, Math.round((foot - head) / (size * 0.55))));
     for (let k = 1; k <= rungs; k++) {
@@ -388,11 +421,24 @@ const pathLayer = { DECORATION: 0, HOLD: 1, SLIDE: 1, ACTION: 2, CRUSH: 2 };
 
 // Match exact footprints before projection. A different-width key at the
 // same instant must retain its own shape, including when the field is mirrored.
-function airContacts({ notes, paths }: Playback) {
+function prepareAir({ notes, paths }: Playback) {
   const contacts = new Map<PreviewNote, PreviewNote>();
   const replacedEnds = new Set<PreviewNote>();
+  const crushStems = new Set<PreviewNote>();
   const actionHeads = new Map<string, PreviewNote>();
   const key = (n: Pick<PreviewNote, "tick" | "lane" | "width">) => `${n.tick}/${n.lane}/${n.width}`;
+  // A vertical CRUSH already supplies the connector. A simultaneous arrow
+  // shares that line and the purple cap, without an extra stem or ladder.
+  const stemKeys = new Set<string>();
+  const colors = paths.map(p => {
+    const color = airLineColor(p);
+    if (p.kind === "CRUSH" && p.lane === p.endLane && p.width === p.endWidth &&
+        p.height !== p.endHeight && (p.height === 1 || p.endHeight === 1)) {
+      stemKeys.add(key(p));
+      return color ?? "#fa67c9";
+    }
+    return color;
+  });
   let first = 0;
   for (let i = 0; i < notes.length; i++) {
     const n = notes[i];
@@ -400,6 +446,7 @@ function airContacts({ notes, paths }: Playback) {
     if (n.height === undefined) continue;
     const startsAction = n.kind === "ACTION" && n.edge === "head";
     if (startsAction) actionHeads.set(key(n), n);
+    if (stemKeys.size && stemKeys.has(key(n))) crushStems.add(n);
     for (let j = first; j < notes.length && notes[j].tick === n.tick; j++) {
       const base = notes[j];
       if (base.height !== undefined || base.lane !== n.lane || base.width !== n.width) continue;
@@ -411,7 +458,7 @@ function airContacts({ notes, paths }: Playback) {
     }
   }
   const heads = paths.map(p => p.kind === "ACTION" ? actionHeads.get(key(p)) : undefined);
-  return { contacts, replacedEnds, heads };
+  return { contacts, replacedEnds, crushStems, heads, colors };
 }
 
 export function createPlayfield(back: HTMLCanvasElement, canvas: HTMLCanvasElement, data: Playback) {
@@ -451,14 +498,11 @@ export function createPlayfield(back: HTMLCanvasElement, canvas: HTMLCanvasEleme
     const levels = height <= 9 ? height - 1 : 8 + 5 * (height - 9) / (height - 4);
     return levels / 4 * (nearAir + (farAir - nearAir) * depth);
   }
-  function railLift(height: number, depth: number) {
-    // Bring each rail back to its real lane at judgment, continuously through a seek.
-    if (depth <= 0) return 0;
-    return airLift(height, depth) * Math.min(1, depth / 0.63);
+  function liftFactor(depth: number) {
+    return Math.max(0, Math.min(1, depth / 0.63));
   }
   const { notes, noteTimes, paths, starts, ends, through, beats, downbeats } = data;
-  const { contacts, replacedEnds, heads } = airContacts(data);
-  const colors = paths.map(airLineColor);
+  const { contacts, replacedEnds, crushStems, heads, colors } = prepareAir(data);
   const paints = triggerPaints(g);
   const groundSize = (depth: number) => Math.max(4, 34.5 * (unit(depth) * 16 / near) ** 2);
   const contact = (n: PreviewNote, depth: number) => contacts.has(n) && wall < 15 ? groundSize(depth) / 2 : 0;
@@ -479,8 +523,16 @@ export function createPlayfield(back: HTMLCanvasElement, canvas: HTMLCanvasEleme
   crush.addColorStop(0.66, "#65e9ff");
   crush.addColorStop(1, "#f8ff88");
 
+  function strokeAirRail(color: string | undefined, isCrush: boolean, thickness: number) {
+    stroke(g, isCrush ? "#c9abff30" : "#b3ff462d", thickness * 1.8);
+    stroke(g, color ?? (isCrush ? crush : airPath), thickness);
+    if (!color) stroke(g, "#ffffffe0", thickness * 0.22);
+  }
+
   function paintNotes(now: number, speed: number, mirror: boolean, airHeight: boolean) {
     const travel = approachTime(speed);
+    // Use playback time so seeking and pausing reproduce the exact same frame.
+    const phase = (now * 2.5) % 1;
     const groundRange = travel * wallDepth(wall);
     const fullUntil = profiles.horizon(now, travel);
     const groundUntil = wall && wall < 15 ? profiles.horizon(now, groundRange) : fullUntil;
@@ -516,6 +568,9 @@ export function createPlayfield(back: HTMLCanvasElement, canvas: HTMLCanvasEleme
     else drawLayer(2, travel, fullUntil);
 
     function drawLayer(layer: 0 | 1 | 2, range: number, until: number) {
+      const lastNote = layer === 0 ? 0 : after(noteTimes, until);
+      // Trails go behind the rails. Keep the colored arrows and caps in front.
+      if (layer === 2 && airHeight) drawNotes(layer, range, lastNote, true);
       // Keep the previous decoration segment until its end leaves the screen.
       // Project this short stretch in elapsed time so a stop cannot leave a trail.
       const decoration = layer === 0;
@@ -543,26 +598,51 @@ export function createPlayfield(back: HTMLCanvasElement, canvas: HTMLCanvasEleme
         const y0 = y(d0), y1 = y(d1);
         if (p.height !== undefined && p.endHeight !== undefined) {
           const dz = p.endHeight - p.height;
-          // Only the first visible segment is attached to the compact trigger glyph.
           const trigger = a === 0 && starts[i] > now ? heads[i] : undefined;
-          const z0 = trigger ? contact(trigger, d0) + headSize(u) * 1.2
-            : airHeight ? railLift(p.height + dz * a, d0) : 0;
-          const z1 = airHeight ? railLift(p.height + dz * b, d1) : 0;
+          const triggerLift = trigger ? contact(trigger, d0) + headSize(u) * 1.2 : 0;
+          // Keep both ends of a playable rail at their chart heights. Only
+          // decorative strokes taper back to the track near the bottom.
+          const z0 = airHeight ? airLift(p.height + dz * a, d0) * (decoration ? liftFactor(d0) : 1)
+            : triggerLift * liftFactor(d0);
+          const z1 = airHeight ? airLift(p.height + dz * b, d1) * (decoration ? liftFactor(d1) : 1) : 0;
           const cx0 = x0 + w0 / 2, cx1 = x1 + w1 / 2;
+          const nearY = y0 - z0, farY = y1 - z1;
           const color = colors[i];
           if (decoration && color) {
-            drawDecoration(g, cx0, y0 - z0, u, cx1, y1 - z1, v, color, p.airColor === "BLK");
+            drawDecoration(g, cx0, nearY, u, cx1, farY, v, color, p.airColor === "BLK");
             continue;
           }
           const thickness = (u + v) * 0.14;
           const active = starts[i] <= now;
-          const slope = Math.max(-1.5, Math.min(1.5, (cx0 - cx1) / Math.max(1, hit - y1 + z1)));
-          const bottomX = active ? cx0 + slope * (h - hit + thickness) : cx0;
-          const bottomY = active ? h + thickness : y0 - z0;
-          const paint = color ?? (p.kind === "CRUSH" ? crush : airPath);
-          line(g, bottomX, bottomY, cx1, y1 - z1, p.kind === "CRUSH" ? "#c9abff30" : "#b3ff462d", thickness * 1.8);
-          line(g, bottomX, bottomY, cx1, y1 - z1, paint, thickness);
-          if (!color) line(g, bottomX, bottomY, cx1, y1 - z1, "#ffffffe0", thickness * 0.22);
+          const isCrush = p.kind === "CRUSH";
+          if (active && z0 > 0) {
+            // Fade only the upright below the contact, leaving the rail on its Z plane.
+            g.save();
+            g.globalAlpha = 0.6;
+            g.lineCap = "round";
+            g.beginPath();
+            g.moveTo(cx0, nearY);
+            g.lineTo(cx0, h + thickness);
+            strokeAirRail(color, isCrush, thickness);
+            g.restore();
+          }
+          g.beginPath();
+          g.moveTo(cx1, farY);
+          if (active && z0 === 0) {
+            const slope = Math.max(-1.5, Math.min(1.5, (cx0 - cx1) / Math.max(1, hit - farY)));
+            g.lineTo(cx0, hit);
+            g.lineTo(cx0 + slope * (h - hit + thickness), h + thickness);
+          } else if (trigger && z0 < triggerLift) {
+            // Trim along the rail under the arrow. Limit the horizontal inset
+            // to its shoulder so a nearly horizontal rail stays connected.
+            const dx = cx1 - cx0, dy = farY - nearY;
+            const cut = Math.min(1, (triggerLift - z0) / Math.max(1, -dy), w0 / 3 / Math.max(1, Math.abs(dx)));
+            g.lineTo(cx0 + dx * cut, nearY + dy * cut);
+          } else {
+            g.lineTo(cx0, nearY);
+            if (trigger && z0 > triggerLift) g.lineTo(cx0, y0 - triggerLift);
+          }
+          strokeAirRail(color, isCrush, thickness);
         } else {
           // Leave room for the outermost stroke when a ribbon crosses the wall.
           if (wall && Math.max(y0, y1) + 3 < edge) continue;
@@ -585,30 +665,40 @@ export function createPlayfield(back: HTMLCanvasElement, canvas: HTMLCanvasEleme
           }
         }
       }
-      if (layer === 0) return;
-      const lastNote = after(noteTimes, until);
+      if (layer !== 0) drawNotes(layer, range, lastNote, false);
+    }
+
+    function drawNotes(layer: 1 | 2, range: number, lastNote: number, guides: boolean) {
       for (let i = lastNote - 1; i >= firstNote; i--) {
         const n = notes[i];
         if ((n.height !== undefined) !== (layer === 2) || replacedEnds.has(n)) continue;
+        const tone = noteTone(n);
+        if (guides && tone !== "AIR" && tone !== "DOWN") continue;
         const distance = notePositions[i] - origins[noteCurves[i].index];
         if (distance < -1e-7 || distance > range) continue;
         const d = projectedDepth(Math.max(0, distance) / travel, ratio), u = unit(d);
-        const tone = noteTone(n);
         const foot = y(d) - contact(n, d);
+        const x = mid + track(n.lane, n.width, mirror) * u, width = n.width * u;
         if (tone === "AIR" || tone === "DOWN") {
-          // Trigger heads stay attached to their ground notes at either AIR height.
           const base = contacts.get(n);
-          const span = base ?? n;
           const direction = n.kind === "AUL" || n.kind === "ADL" ? -1 : n.kind === "AUR" || n.kind === "ADR" ? 1 : 0;
-          const slideHeight = base && replacedEnds.has(base) ? groundSize(d) : 0;
-          drawTrigger(g, paints, tone, mirror ? -direction : direction, mid + track(span.lane, span.width, mirror) * u,
-            y(d), span.width * u, foot, u, slideHeight);
+          // Keep the same shoulder inset as note width increases. No screen-size cap.
+          const half = Math.max(width / 3, width / 2 - u), size = headSize(u);
+          const lean = (mirror ? -direction : direction) * Math.min(size * 0.5, half * 0.45);
+          if (guides && n.height !== undefined) {
+            const stem = n.kind !== "ACTION" && !crushStems.has(n);
+            drawAirGuide(g, paints, tone, x + width / 2, y(d) - airLift(n.height, d), foot, half, lean, size, phase, stem);
+          } else if (base && replacedEnds.has(base) && direction === 0) {
+            drawSlideTrigger(g, paints, x, y(d), width, groundSize(d), half, 1.19 * u, tone);
+          } else {
+            drawTrigger(g, paints, tone, x + width / 2, foot, half, lean, size);
+          }
         } else {
           // A short strip on the lane scales twice with depth. Raised caps face the viewer.
           const size = n.height === undefined ? groundSize(d) : 22 * (1 - d * 0.54);
           if (wall && layer === 1 && y(d) + size * 2 / 3 < edge) continue;
-          const lift = airHeight && n.height !== undefined ? railLift(n.height, d) : 0;
-          drawChip(g, chips, tone, mid + track(n.lane, n.width, mirror) * u, y(d), n.width * u, size, lift, foot);
+          const lift = airHeight && n.height !== undefined ? airLift(n.height, d) : 0;
+          drawChip(g, chips, tone, x, y(d), width, size, lift, tone === "CRUSH" && crushStems.has(n) ? undefined : foot);
         }
       }
     }
