@@ -2,7 +2,6 @@ import {
   lazy,
   Suspense,
   useEffect,
-  useImperativeHandle,
   useMemo,
   useRef,
   useState,
@@ -24,7 +23,7 @@ import { useWorkspace } from "./components/useWorkspace";
 import { useCoverDownload } from "./components/useCoverDownload";
 import { useSourceSync } from "./components/SourceSyncControls";
 import { SyncNotice } from "./components/SyncNotice";
-import { WorkspaceNavigation, regionalPanel, workspacePanelId, useWorkspacePanels } from "./components/WorkspaceNavigation";
+import { WorkspaceNavigation, workspacePanelId, useWorkspacePanels } from "./components/WorkspaceNavigation";
 import { readSyncHistory, type SyncHistory } from "./core/syncHistory";
 import { SYNC_SOURCES } from "./syncTypes";
 import { WorkspaceSettings, backupSummaryRows } from "./components/WorkspaceSettings";
@@ -67,9 +66,7 @@ function App({ initial, initialNotice }: AppProps) {
   const { destination, switchRegion, viewRef } = useRegionTransition();
   const workspace = useWorkspace(initial);
   const localState = workspace.snapshot.state;
-  const { activePanel, selectPanel, direction } = useWorkspacePanels(initialRegionView?.panel);
-  const [regionalPanelVisited, setRegionalPanelVisited] = useState(activePanel === regionalPanel);
-  useImperativeHandle(activePanel === regionalPanel ? viewRef : undefined, () => ({ panel: regionalPanel }), []);
+  const { activePanel, selectPanel, direction, visited } = useWorkspacePanels(initialRegionView?.panel);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(initialNotice ? { kind: "warning", text: initialNotice } : null);
   const covers = useCoverDownload(setNotice);
@@ -272,10 +269,7 @@ function App({ initial, initialNotice }: AppProps) {
     <div className="app-shell" inert={!!destination}>
       <div className={activePanel === "b30" ? "workspace-b30-view" : undefined}>
         <WorkspaceHeader disabled={scoreActionsBusy} destination={destination} onSelect={switchRegion}>
-          <WorkspaceNavigation activePanel={activePanel} onSelect={panel => {
-            if (panel === regionalPanel) setRegionalPanelVisited(true);
-            selectPanel(panel);
-          }} />
+          <WorkspaceNavigation activePanel={activePanel} onSelect={selectPanel} />
           <div className="site-header-settings">
             <WorkspaceSettings region={workspaceRegion} covers={covers} sourceSync={sourceSync}
               open={settingsOpen} onOpenChange={setSettingsOpen}
@@ -342,13 +336,18 @@ function App({ initial, initialNotice }: AppProps) {
               initialView={initialRegionView?.panel === "titles" ? initialRegionView : undefined}
               viewRef={activePanel === "titles" ? viewRef : undefined} />
           </div>
-          <div id={workspacePanelId(regionalPanel)} hidden={activePanel !== regionalPanel}>
-            {regionalPanelVisited && (isChina
-              ? <OverPowerSection active={activePanel === regionalPanel}
-                  scores={localState.scores} nicknameOverrides={localState.nicknameOverrides} />
-              : <Suspense fallback={<p role="status">正在读取达成率…</p>}>
-                <RatesSection active={activePanel === regionalPanel} scores={localState.scores} onOpenSong={setSelectedSong} />
-              </Suspense>)}
+          <div id={workspacePanelId("overpower")} hidden={activePanel !== "overpower"}>
+            {visited.includes("overpower") && <OverPowerSection active={activePanel === "overpower"}
+              initialView={initialRegionView?.panel === "overpower" ? initialRegionView : undefined}
+              viewRef={activePanel === "overpower" ? viewRef : undefined}
+              scores={localState.scores} nicknameOverrides={localState.nicknameOverrides} />}
+          </div>
+          <div id={workspacePanelId("rates")} hidden={activePanel !== "rates"}>
+            {visited.includes("rates") && <Suspense fallback={<p role="status">正在读取达成率…</p>}>
+              <RatesSection active={activePanel === "rates"} scores={localState.scores} onOpenSong={setSelectedSong}
+                initialView={initialRegionView?.panel === "rates" ? initialRegionView : undefined}
+                viewRef={activePanel === "rates" ? viewRef : undefined} />
+            </Suspense>}
           </div>
         </main>
         <footer>

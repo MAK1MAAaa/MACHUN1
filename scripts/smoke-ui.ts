@@ -71,10 +71,9 @@ const legacy: LocalState = {
   scores: { [basicKey]: legacyScore(basic, 900_000, 'lxns'), [key]: legacyScore(chart, 1_010_000, 'manual') },
   nicknameOverrides: { [chart.id]: ['测试专用别名'] },
 };
-const cnPanelNames = {
-  b30: 'BEST 30', records: '全部成绩', constants: '定数表', titles: '称号', overpower: 'OP',
+const panelNames = {
+  b30: 'BEST 30', records: '全部成绩', constants: '定数表', titles: '称号', overpower: 'OP', rates: '达成率',
 } as const;
-const panelNames = { ...cnPanelNames, rates: '达成率' } as const;
 const panelHeadings = { ...panelNames, overpower: 'OVER POWER' };
 type WorkspacePanel = keyof typeof panelNames;
 const browserSyncScore = 1_002_000;
@@ -214,15 +213,17 @@ async function verifyNavigationLayout(navigation: Locator, width: number) {
         expanded: text.width > 0 && style.visibility !== 'hidden' && Number(style.opacity) > 0,
         width: box.width, left: box.left, right: box.right,
         fits: box.left >= row.left - 1 && box.right <= row.right + 1 && icon.width > 0 && icon.height > 0
+          && icon.left >= box.left - 1 && icon.right <= box.right + 1
+          && (!text.width || (text.right <= box.right + 1 && label.scrollWidth <= label.clientWidth + 1))
           && Math.abs(box.top + box.height / 2 - row.top - row.height / 2) <= 1,
       };
     });
   });
-  assert.equal(buttons.length, 5);
+  assert.equal(buttons.length, 6);
   const active = buttons.filter(button => button.current);
   assert.equal(active.length, 1);
   assert(buttons.every((button, index) => button.fits && (!index || button.left >= buttons[index - 1].right - 1)),
-    `all five icons fit in a single row at ${width}px`);
+    `all six icons and the active label fit in a single row at ${width}px`);
   assert(buttons.every(button => button.current === button.expanded && (button.current || button.width < active[0].width)),
     `only the current navigation item expands to show its label at ${width}px`);
 }
@@ -406,7 +407,7 @@ async function verifyWorkspacePanelSpacing(page: Page) {
     for (const [width, height, gap] of [[1440, 900, 12], [702, 736, 12], [501, 736, 8], [320, 480, 4], [568, 320, 4]]) {
       await page.setViewportSize({ width, height });
       let reference: { top: number; left: number; right: number } | undefined;
-      for (const panel of Object.keys(cnPanelNames) as WorkspacePanel[]) {
+      for (const panel of Object.keys(panelNames) as WorkspacePanel[]) {
         await selectWorkspacePanel(page, panel);
         const section = page.getByRole('region', { name: panelHeadings[panel], exact: true });
         const { edges, header } = await section.evaluate(element => {
@@ -475,7 +476,7 @@ async function verifyBottomNavigation(page: Page) {
     const dock = await navigation.boundingBox();
     assert(dock && dock.x >= insets.left && dock.x + dock.width <= 402 - insets.right
       && dock.y + dock.height <= 874 - insets.bottom, 'the dock stays inside asymmetric safe areas');
-    for (const panel of ['records', 'constants', 'titles', 'overpower', 'b30'] as const) {
+    for (const panel of ['records', 'constants', 'titles', 'overpower', 'rates', 'b30'] as const) {
       const item = navigation.getByRole('button', { name: panelNames[panel], exact: true });
       await item.tap();
       await page.getByRole('heading', { name: panelHeadings[panel], exact: true }).waitFor();
@@ -623,7 +624,7 @@ async function openWorkspace(page: Page, origin: string) {
   assert.equal(await page.locator('[autocomplete="username"]').count(), 0);
   const nav = workspaceNavigation(page);
   await verifyNavigationLayout(nav, page.viewportSize()!.width);
-  assert.deepEqual((await nav.getByRole('button').allTextContents()).map(name => name.trim()), Object.values(cnPanelNames));
+  assert.deepEqual((await nav.getByRole('button').allTextContents()).map(name => name.trim()), Object.values(panelNames));
   const current = await nav.getByRole('button', { name: 'BEST 30', exact: true }).getAttribute('aria-current');
   assert(current && current !== 'false');
   const settings = await openSettings(page);
@@ -1821,21 +1822,43 @@ async function verifyOverpower(page: Page) {
   await trial.waitFor({ state: 'hidden' });
   assert.deepEqual((await workspace(page)).state.scores, before.state.scores, 'OP trials cannot modify saved scores');
 
+  await search.fill(jpLxnsChart.id);
+  await mode.selectOption('level');
+  await level.selectOption('15+');
+  assert.match(await rows.innerText(), /MAS 15\.5/);
   const switcher = page.getByRole('group', { name: '工作台区服' });
   await switcher.getByRole('button', { name: '日服', exact: true }).click();
   await page.waitForURL(url => url.searchParams.get('region') === 'jp');
-  await page.getByRole('heading', { name: '达成率', exact: true }).waitFor();
-  assert.equal(await page.locator('[aria-controls="workspace-panel-overpower"]').count(), 0);
-  const lastItem = workspaceNavigation(page).getByRole('button').last();
-  assert.equal(await lastItem.getAttribute('aria-controls'), 'workspace-panel-rates');
-  assert.equal(await lastItem.getAttribute('aria-current'), 'page');
+  await panel.waitFor();
+  assert.equal(await workspaceNavigation(page).getByRole('button', { name: 'OP', exact: true }).getAttribute('aria-current'), 'page');
+  assert.equal(await search.inputValue(), jpLxnsChart.id);
+  assert.equal(await level.inputValue(), '15+');
+  assert.match(await rows.innerText(), /MAS 15\.6/);
+  assert.match(await rows.locator('.op-contribution').innerText(), /\/ 93\.00$/);
+  await rows.click();
+  const jpTrial = page.getByRole('dialog', { name: /OP 试算$/ });
+  await jpTrial.getByRole('button', { name: 'SSS', exact: true }).click();
+  assert.equal(await jpTrial.locator('.op-trial-result strong').first().innerText(), '88.0000');
+  await page.keyboard.press('Escape');
+  await jpTrial.waitFor({ state: 'hidden' });
+
+  await selectWorkspacePanel(page, 'rates');
   await verifyAchievementRates(page);
+  const rates = page.getByRole('region', { name: '达成率', exact: true });
+  await rates.getByLabel('达成率难度').selectOption('EXP');
+  await rates.getByLabel('达成率定数').selectOption('14.0');
+  assert.match(await rates.locator('.rates-stat').innerText(), /8 \/ 8 张有统计/);
   await switcher.getByRole('button', { name: '国服', exact: true }).click();
   await page.waitForURL(url => url.searchParams.get('region') === 'cn');
-  await panel.waitFor();
-  assert.equal(await page.locator('[aria-controls="workspace-panel-rates"]').count(), 0);
-  assert.equal(await lastItem.getAttribute('aria-controls'), 'workspace-panel-overpower');
-  assert.equal(await lastItem.getAttribute('aria-current'), 'page');
+  await rates.waitFor();
+  assert.equal(await workspaceNavigation(page).getByRole('button', { name: '达成率', exact: true }).getAttribute('aria-current'), 'page');
+  assert.equal(await rates.getByLabel('达成率难度').inputValue(), 'EXP');
+  assert.equal(await rates.getByLabel('达成率定数').inputValue(), '14.0');
+  assert.equal(await rates.getByRole('button', { name: 'SSS+', exact: true }).getAttribute('aria-pressed'), 'true');
+  assert.match(await rates.locator('.rates-stat').innerText(), /9 \/ 9 张有统计/);
+  assert.equal(await rates.locator('.rates-source').innerText(), rateSource.name);
+  await rates.locator('[data-chart-key="180:EXP"] .rate-row').click();
+  assert.equal(await rates.locator('[data-chart-key="180:EXP"] .rate-meta b').innerText(), 'EXP 14.0');
   await page.reload();
   await page.locator('#workspace-panel-b30:visible').waitFor();
 }
@@ -1966,8 +1989,8 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   assert.deepEqual(await wordmark.boundingBox(), before, 'entering the next region keeps the header aligned');
   await verifyHeaderBrand(page, jpCatalog.date);
   assert.deepEqual((await page.locator('.workspace-navigation-panel button').allTextContents()).map(name => name.trim()),
-    ['BEST 30', '全部成绩', '定数表', '称号', '达成率']);
-  assert.equal(await page.locator('#workspace-panel-overpower').count(), 0);
+    Object.values(panelNames));
+  assert.equal(await page.locator('#workspace-panel-overpower').count(), 1);
   assert.deepEqual((await workspace(page, 'jp')).state.scores, {});
 
   const { titles, filters, difficulty, version, plate, selectedPlate, progress, byLevel, byProgress } = titleControls(page);
@@ -3559,7 +3582,7 @@ try {
   await verifyNewSongConstantTable(page, { covers: 10, scores: 5 });
   await verifyTitleProgress(page);
   await verifyOverpower(page);
-  console.log('PASS: CN OP counts songs once, supports chart trials without saving and switches both ways with JP achievement rates in the fifth navigation slot');
+  console.log('PASS: OP and achievement rates keep their panels and filters across regions and use the selected catalog for trials and rankings');
   assert.deepEqual(unexpected, []);
   await desktop.close();
 
@@ -3602,7 +3625,7 @@ try {
   await verifyRegionSwitch(phone, running.origin);
   await verifyBottomNavigation(phone);
   assert.deepEqual(mobile.unexpected, []);
-  console.log('PASS: only the current label expands and all five navigation items stay accessible after scrolling, reload and rotation');
+  console.log('PASS: only the current label expands and all six navigation items stay accessible after scrolling, reload and rotation');
   console.log('PASS: all 30 B30 preview cards, scores, Ratings and footer fit without scrolling on desktop and phone, including landscape');
   console.log('PASS: the iPhone safe area keeps the header, B30 panel, navigation, settings, and footer accessible');
   console.log('PASS: the wordmark and header accent align with the region and date row; navigation works on desktop and mobile');

@@ -31,10 +31,12 @@ describe("workspace layout", () => {
     expect(html).not.toContain('退出登录');
     expect(html).toContain('aria-controls="workspace-panel-b30" aria-current="page"');
     expect(html).toMatch(/<section id="workspace-panel-b30"[^>]+ aria-labelledby="b30-title">/);
-    for (const panel of ["records", "constants", "titles", "overpower"]) {
+    for (const panel of ["records", "constants", "titles", "overpower", "rates"]) {
+      expect(html).toContain(`aria-controls="workspace-panel-${panel}"`);
       expect(html).toContain(`id="workspace-panel-${panel}" hidden=""`);
     }
-    expect(html).not.toContain("workspace-panel-rates");
+    expect(html).not.toContain("rates-list");
+    expect(html).not.toContain("op-list");
   });
 
   it("loads the saved export nickname into settings without showing it on BEST 30", () => {

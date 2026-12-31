@@ -243,8 +243,8 @@
       "total": 3000,
       "tap": 1868,
       "hold": 138,
-      "slide": 388,
-      "air": 427,
+      "slide": 386,
+      "air": 429,
       "flick": 179
     },
     "genre": "ORIGINAL",
@@ -1523,9 +1523,9 @@
     "bpm": 199,
     "notes": {
       "total": 3000,
-      "tap": 1340,
+      "tap": 1341,
       "hold": 236,
-      "slide": 540,
+      "slide": 539,
       "air": 743,
       "flick": 141
     },
@@ -2105,7 +2105,7 @@
     "bpm": 180,
     "notes": {
       "total": 2264,
-      "tap": 1453,
+      "tap": 1549,
       "hold": 287,
       "slide": 222,
       "air": 157,
@@ -3476,7 +3476,7 @@
     "bpm": 180,
     "notes": {
       "total": 2195,
-      "tap": 1423,
+      "tap": 1274,
       "hold": 138,
       "slide": 69,
       "air": 475,
@@ -3715,9 +3715,9 @@
       "total": 2356,
       "tap": 1317,
       "hold": 181,
-      "slide": 226,
+      "slide": 225,
       "air": 437,
-      "flick": 195
+      "flick": 196
     },
     "genre": "ORIGINAL",
     "version": "MATE",
@@ -4270,7 +4270,7 @@
       "tap": 1437,
       "hold": 49,
       "slide": 466,
-      "air": 832,
+      "air": 822,
       "flick": 296
     },
     "genre": "ORIGINAL",
@@ -4805,7 +4805,7 @@
       "tap": 1325,
       "hold": 110,
       "slide": 560,
-      "air": 340,
+      "air": 400,
       "flick": 160
     },
     "genre": "VARIETY",
@@ -7486,9 +7486,9 @@
     "notes": {
       "total": 2619,
       "tap": 1140,
-      "hold": 429,
+      "hold": 428,
       "slide": 592,
-      "air": 417,
+      "air": 418,
       "flick": 41
     },
     "genre": "ORIGINAL",
@@ -8768,8 +8768,8 @@
     "notes": {
       "total": 2555,
       "tap": 667,
-      "hold": 938,
-      "slide": 904,
+      "hold": 937,
+      "slide": 905,
       "air": 38,
       "flick": 8
     },
@@ -8787,10 +8787,10 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/c2b32892f2d395f1.jpg",
     "bpm": 200,
     "notes": {
-      "total": 1748,
+      "total": 1848,
       "tap": 974,
       "hold": 101,
-      "slide": 302,
+      "slide": 402,
       "air": 289,
       "flick": 82
     },
@@ -8983,7 +8983,7 @@
       "hold": 273,
       "slide": 286,
       "air": 507,
-      "flick": 193
+      "flick": 194
     },
     "genre": "ORIGINAL",
     "version": "SUN",
@@ -9454,7 +9454,7 @@
       "total": 1346,
       "tap": 1098,
       "hold": 114,
-      "slide": 46,
+      "slide": 49,
       "air": 76,
       "flick": 9
     },
@@ -10380,7 +10380,7 @@
     "bpm": 174,
     "notes": {
       "total": 1798,
-      "tap": 1096,
+      "tap": 1093,
       "hold": 68,
       "slide": 289,
       "air": 261,
@@ -11651,11 +11651,11 @@
     "bpm": 160,
     "notes": {
       "total": 1986,
-      "tap": 1112,
+      "tap": 1114,
       "hold": 72,
       "slide": 267,
       "air": 412,
-      "flick": 123
+      "flick": 121
     },
     "genre": "VARIETY",
     "version": "SUN PLUS",
@@ -11958,10 +11958,10 @@
     "bpm": 212,
     "notes": {
       "total": 2536,
-      "tap": 838,
-      "hold": 194,
+      "tap": 837,
+      "hold": 192,
       "slide": 246,
-      "air": 946,
+      "air": 949,
       "flick": 312
     },
     "genre": "ゲキマイ",
@@ -12565,7 +12565,7 @@
     "bpm": 160,
     "notes": {
       "total": 1847,
-      "tap": 946,
+      "tap": 949,
       "hold": 215,
       "slide": 140,
       "air": 428,
@@ -12665,8 +12665,8 @@
       "total": 1413,
       "tap": 781,
       "hold": 52,
-      "slide": 271,
-      "air": 271,
+      "slide": 267,
+      "air": 221,
       "flick": 92
     },
     "genre": "VARIETY",
@@ -12889,7 +12889,7 @@
     "bpm": 195,
     "notes": {
       "total": 1906,
-      "tap": 1083,
+      "tap": 1063,
       "hold": 190,
       "slide": 233,
       "air": 310,
@@ -13502,7 +13502,7 @@
       "tap": 1101,
       "hold": 236,
       "slide": 474,
-      "air": 280,
+      "air": 281,
       "flick": 212
     },
     "genre": "ゲキマイ",
@@ -14980,7 +14980,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/101d4e7b03a5a89e.jpg",
     "bpm": 173,
     "notes": {
-      "total": 1759,
+      "total": 1768,
       "tap": 968,
       "hold": 117,
       "slide": 233,
@@ -15339,11 +15339,11 @@
     "bpm": 290,
     "notes": {
       "total": 1954,
-      "tap": 1178,
+      "tap": 1183,
       "hold": 33,
       "slide": 179,
       "air": 496,
-      "flick": 68
+      "flick": 63
     },
     "genre": "東方Project",
     "version": "SUN",
@@ -15718,7 +15718,7 @@
     "bpm": 220,
     "notes": {
       "total": 2078,
-      "tap": 1207,
+      "tap": 1214,
       "hold": 222,
       "slide": 308,
       "air": 308,
@@ -16288,10 +16288,10 @@
     "bpm": 160,
     "notes": {
       "total": 1629,
-      "tap": 842,
+      "tap": 838,
       "hold": 47,
       "slide": 286,
-      "air": 378,
+      "air": 382,
       "flick": 76
     },
     "genre": "東方Project",
@@ -17327,7 +17327,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/3f8eb68a4f6089dc.jpg",
     "bpm": 210,
     "notes": {
-      "total": 1817,
+      "total": 2248,
       "tap": 741,
       "hold": 203,
       "slide": 791,
@@ -17577,7 +17577,7 @@
     "bpm": 168,
     "notes": {
       "total": 2058,
-      "tap": 906,
+      "tap": 926,
       "hold": 208,
       "slide": 338,
       "air": 441,
@@ -18305,7 +18305,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/3e6be4cb3e4b7322.jpg",
     "bpm": 185,
     "notes": {
-      "total": 2820,
+      "total": 2790,
       "tap": 1058,
       "hold": 119,
       "slide": 822,
@@ -19242,8 +19242,8 @@
       "total": 2651,
       "tap": 1305,
       "hold": 138,
-      "slide": 358,
-      "air": 746,
+      "slide": 357,
+      "air": 747,
       "flick": 104
     },
     "genre": "POPS & ANIME",
@@ -20635,12 +20635,12 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/4f8ebd6b102d379a.jpg",
     "bpm": 118,
     "notes": {
-      "total": 2358,
-      "tap": 1025,
-      "hold": 89,
-      "slide": 496,
-      "air": 556,
-      "flick": 192
+      "total": 1960,
+      "tap": 968,
+      "hold": 208,
+      "slide": 329,
+      "air": 284,
+      "flick": 171
     },
     "level": "13+"
   },
@@ -22475,7 +22475,7 @@
     "bpm": 160,
     "notes": {
       "total": 1570,
-      "tap": 670,
+      "tap": 678,
       "hold": 93,
       "slide": 352,
       "air": 289,
@@ -23428,8 +23428,8 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/3c8481ae79bb7075.jpg",
     "bpm": 186,
     "notes": {
-      "total": 1779,
-      "tap": 810,
+      "total": 1787,
+      "tap": 818,
       "hold": 296,
       "slide": 344,
       "air": 249,
@@ -24509,7 +24509,7 @@
       "total": 1673,
       "tap": 825,
       "hold": 0,
-      "slide": 642,
+      "slide": 643,
       "air": 205,
       "flick": 0
     },
@@ -25918,10 +25918,10 @@
     "bpm": 144,
     "notes": {
       "total": 2090,
-      "tap": 955,
+      "tap": 980,
       "hold": 204,
       "slide": 121,
-      "air": 616,
+      "air": 591,
       "flick": 194
     },
     "level": "13+"
@@ -26530,7 +26530,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/1a8ae160a19317f9.jpg",
     "bpm": 215,
     "notes": {
-      "total": 1602,
+      "total": 1612,
       "tap": 951,
       "hold": 108,
       "slide": 334,
@@ -27022,7 +27022,7 @@
       "hold": 389,
       "slide": 250,
       "air": 256,
-      "flick": 137
+      "flick": 139
     },
     "level": "13+"
   },
@@ -27039,8 +27039,8 @@
     "bpm": 141,
     "notes": {
       "total": 1400,
-      "tap": 723,
-      "hold": 38,
+      "tap": 731,
+      "hold": 39,
       "slide": 204,
       "air": 313,
       "flick": 113
@@ -27692,10 +27692,10 @@
     "bpm": 173,
     "notes": {
       "total": 1827,
-      "tap": 784,
+      "tap": 786,
       "hold": 299,
       "slide": 321,
-      "air": 341,
+      "air": 342,
       "flick": 79
     },
     "level": "13+"
@@ -29881,7 +29881,7 @@
       "tap": 784,
       "hold": 120,
       "slide": 274,
-      "air": 442,
+      "air": 422,
       "flick": 50
     },
     "level": "13"
@@ -31476,7 +31476,7 @@
       "hold": 125,
       "slide": 304,
       "air": 532,
-      "flick": 153
+      "flick": 159
     },
     "level": "13"
   },
@@ -32463,8 +32463,8 @@
       "total": 1550,
       "tap": 832,
       "hold": 177,
-      "slide": 238,
-      "air": 218,
+      "slide": 240,
+      "air": 216,
       "flick": 85
     },
     "level": "13"
@@ -33435,7 +33435,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/0192ebe0c2a1d0bc.jpg",
     "bpm": 234,
     "notes": {
-      "total": 1753,
+      "total": 1757,
       "tap": 934,
       "hold": 43,
       "slide": 501,
@@ -34046,8 +34046,8 @@
     "bpm": 170,
     "notes": {
       "total": 1485,
-      "tap": 414,
-      "hold": 753,
+      "tap": 753,
+      "hold": 414,
       "slide": 126,
       "air": 192,
       "flick": 0
@@ -35285,8 +35285,8 @@
       "total": 1987,
       "tap": 783,
       "hold": 164,
-      "slide": 307,
-      "air": 589,
+      "slide": 303,
+      "air": 593,
       "flick": 144
     },
     "level": "13"
@@ -35565,7 +35565,7 @@
       "total": 1558,
       "tap": 805,
       "hold": 217,
-      "slide": 827,
+      "slide": 327,
       "air": 209,
       "flick": 0
     },
@@ -36122,12 +36122,12 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/5f167154120c68ed.jpg",
     "bpm": 220,
     "notes": {
-      "total": 2452,
+      "total": 2451,
       "tap": 1296,
       "hold": 228,
       "slide": 427,
       "air": 352,
-      "flick": 150
+      "flick": 148
     },
     "level": "15"
   },
@@ -36206,12 +36206,12 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/2877b4d46acb4d1b.jpg",
     "bpm": 153,
     "notes": {
-      "total": 1658,
+      "total": 1657,
       "tap": 938,
       "hold": 81,
       "slide": 248,
       "air": 297,
-      "flick": 94
+      "flick": 93
     },
     "level": "14"
   },
@@ -37288,7 +37288,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/746be3b1dd293756.jpg",
     "bpm": 132,
     "notes": {
-      "total": 1192,
+      "total": 1194,
       "tap": 386,
       "hold": 86,
       "slide": 464,
@@ -37309,7 +37309,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/746be3b1dd293756.jpg",
     "bpm": 132,
     "notes": {
-      "total": 1466,
+      "total": 1468,
       "tap": 647,
       "hold": 102,
       "slide": 314,
@@ -37707,7 +37707,7 @@
     "bpm": 147,
     "notes": {
       "total": 1299,
-      "tap": 585,
+      "tap": 588,
       "hold": 194,
       "slide": 234,
       "air": 283,
@@ -38372,7 +38372,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/8b1f25ededff1ff4.jpg",
     "bpm": 180,
     "notes": {
-      "total": 903,
+      "total": 703,
       "tap": 320,
       "hold": 44,
       "slide": 240,
@@ -40598,7 +40598,7 @@
     "notes": {
       "total": 1262,
       "tap": 582,
-      "hold": 140,
+      "hold": 150,
       "slide": 285,
       "air": 245,
       "flick": 0
@@ -40874,7 +40874,7 @@
     "bpm": 222,
     "notes": {
       "total": 1074,
-      "tap": 368,
+      "tap": 388,
       "hold": 126,
       "slide": 353,
       "air": 207,
@@ -41020,7 +41020,7 @@
       "tap": 468,
       "hold": 96,
       "slide": 135,
-      "air": 136,
+      "air": 161,
       "flick": 0
     }
   },
@@ -41077,8 +41077,8 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/0f124624d6e0be68.jpg",
     "bpm": 190,
     "notes": {
-      "total": 1497,
-      "tap": 525,
+      "total": 1500,
+      "tap": 528,
       "hold": 142,
       "slide": 287,
       "air": 543,
@@ -42313,7 +42313,7 @@
       "hold": 235,
       "slide": 263,
       "air": 201,
-      "flick": 73
+      "flick": 74
     }
   },
   {
@@ -45319,7 +45319,7 @@
     "bpm": 141,
     "notes": {
       "total": 1081,
-      "tap": 557,
+      "tap": 577,
       "hold": 44,
       "slide": 197,
       "air": 263,
@@ -45427,8 +45427,8 @@
       "total": 1309,
       "tap": 646,
       "hold": 35,
-      "slide": 185,
-      "air": 424,
+      "slide": 183,
+      "air": 426,
       "flick": 19
     }
   },
@@ -45908,7 +45908,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/a7b2b5f25040f5fc.jpg",
     "bpm": 216,
     "notes": {
-      "total": 1238,
+      "total": 1243,
       "tap": 546,
       "hold": 144,
       "slide": 349,
@@ -46879,7 +46879,7 @@
     "bpm": 135,
     "notes": {
       "total": 952,
-      "tap": 478,
+      "tap": 475,
       "hold": 78,
       "slide": 269,
       "air": 130,
@@ -49438,7 +49438,7 @@
       "tap": 746,
       "hold": 233,
       "slide": 317,
-      "air": 160,
+      "air": 180,
       "flick": 0
     }
   },
@@ -49712,7 +49712,7 @@
       "tap": 810,
       "hold": 203,
       "slide": 382,
-      "air": 161,
+      "air": 163,
       "flick": 0
     }
   },
@@ -49922,7 +49922,7 @@
     "bpm": 142,
     "notes": {
       "total": 1028,
-      "tap": 564,
+      "tap": 570,
       "hold": 193,
       "slide": 151,
       "air": 114,
@@ -50123,7 +50123,7 @@
     "bpm": 170,
     "notes": {
       "total": 1326,
-      "tap": 681,
+      "tap": 661,
       "hold": 145,
       "slide": 274,
       "air": 246,
@@ -52443,7 +52443,7 @@
     "bpm": 193,
     "notes": {
       "total": 968,
-      "tap": 467,
+      "tap": 497,
       "hold": 80,
       "slide": 222,
       "air": 169,
@@ -53753,8 +53753,8 @@
       "tap": 756,
       "hold": 62,
       "slide": 296,
-      "air": 423,
-      "flick": 73
+      "air": 422,
+      "flick": 74
     }
   },
   {
@@ -56200,8 +56200,8 @@
       "total": 1630,
       "tap": 735,
       "hold": 113,
-      "slide": 228,
-      "air": 554,
+      "slide": 229,
+      "air": 553,
       "flick": 0
     }
   },
@@ -59007,8 +59007,8 @@
       "total": 1293,
       "tap": 694,
       "hold": 68,
-      "slide": 205,
-      "air": 137,
+      "slide": 196,
+      "air": 231,
       "flick": 104
     }
   },
@@ -68740,7 +68740,7 @@
     "notes": {
       "total": 939,
       "tap": 623,
-      "hold": 43,
+      "hold": 42,
       "slide": 154,
       "air": 120,
       "flick": 0
@@ -72970,7 +72970,7 @@
       "tap": 569,
       "hold": 114,
       "slide": 395,
-      "air": 339,
+      "air": 336,
       "flick": 0
     }
   },
@@ -73682,7 +73682,7 @@
       "tap": 624,
       "hold": 106,
       "slide": 213,
-      "air": 301,
+      "air": 201,
       "flick": 0
     }
   },
@@ -77354,8 +77354,8 @@
       "total": 1786,
       "tap": 755,
       "hold": 30,
-      "slide": 204,
-      "air": 615,
+      "slide": 202,
+      "air": 617,
       "flick": 182
     }
   },
@@ -84153,7 +84153,7 @@
     "bpm": 160,
     "notes": {
       "total": 1135,
-      "tap": 614,
+      "tap": 613,
       "hold": 133,
       "slide": 331,
       "air": 58,
@@ -89630,7 +89630,7 @@
     "bpm": 210,
     "notes": {
       "total": 1575,
-      "tap": 702,
+      "tap": 704,
       "hold": 72,
       "slide": 457,
       "air": 342,
@@ -89812,7 +89812,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/7e446b403499e42c.jpg",
     "bpm": 175,
     "notes": {
-      "total": 1575,
+      "total": 1076,
       "tap": 701,
       "hold": 209,
       "slide": 99,
@@ -93026,7 +93026,7 @@
     "bpm": 171,
     "notes": {
       "total": 1489,
-      "tap": 535,
+      "tap": 555,
       "hold": 66,
       "slide": 600,
       "air": 268,
@@ -100387,7 +100387,7 @@
     "bpm": 227,
     "notes": {
       "total": 1385,
-      "tap": 711,
+      "tap": 714,
       "hold": 207,
       "slide": 257,
       "air": 207,
@@ -103140,11 +103140,11 @@
     "bpm": 158,
     "notes": {
       "total": 1988,
-      "tap": 756,
+      "tap": 758,
       "hold": 175,
       "slide": 490,
       "air": 499,
-      "flick": 68
+      "flick": 66
     }
   },
   {
@@ -106888,7 +106888,7 @@
     "bpm": 190,
     "notes": {
       "total": 1472,
-      "tap": 749,
+      "tap": 739,
       "hold": 145,
       "slide": 364,
       "air": 224,
@@ -108120,8 +108120,8 @@
       "total": 902,
       "tap": 369,
       "hold": 56,
-      "slide": 288,
-      "air": 189,
+      "slide": 287,
+      "air": 190,
       "flick": 0
     }
   },
@@ -108771,7 +108771,7 @@
       "total": 2010,
       "tap": 503,
       "hold": 280,
-      "slide": 514,
+      "slide": 517,
       "air": 710,
       "flick": 0
     }
@@ -111908,7 +111908,7 @@
       "total": 1415,
       "tap": 664,
       "hold": 247,
-      "slide": 363,
+      "slide": 383,
       "air": 121,
       "flick": 0
     }
@@ -116340,7 +116340,7 @@
     "bpm": 190,
     "notes": {
       "total": 1123,
-      "tap": 517,
+      "tap": 617,
       "hold": 114,
       "slide": 231,
       "air": 161,
@@ -120149,10 +120149,10 @@
     "bpm": 158,
     "notes": {
       "total": 1576,
-      "tap": 787,
+      "tap": 786,
       "hold": 102,
       "slide": 402,
-      "air": 285,
+      "air": 286,
       "flick": 0
     }
   },
@@ -123516,10 +123516,10 @@
     "notes": {
       "total": 1001,
       "tap": 671,
-      "hold": 254,
-      "slide": 942,
-      "air": 435,
-      "flick": 176
+      "hold": 78,
+      "slide": 173,
+      "air": 70,
+      "flick": 9
     }
   },
   {
@@ -129232,8 +129232,8 @@
       "total": 2048,
       "tap": 956,
       "hold": 4,
-      "slide": 488,
-      "air": 525,
+      "slide": 486,
+      "air": 527,
       "flick": 75
     }
   },
@@ -134439,10 +134439,10 @@
     "bpm": 192,
     "notes": {
       "total": 2100,
-      "tap": 1008,
+      "tap": 1009,
       "hold": 136,
       "slide": 398,
-      "air": 517,
+      "air": 516,
       "flick": 41
     }
   },
@@ -139971,8 +139971,8 @@
       "total": 1330,
       "tap": 668,
       "hold": 150,
-      "slide": 296,
-      "air": 216,
+      "slide": 292,
+      "air": 220,
       "flick": 0
     }
   },
@@ -140528,7 +140528,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/d2569f79ac476b86.jpg",
     "bpm": 256,
     "notes": {
-      "total": 1416,
+      "total": 1422,
       "tap": 824,
       "hold": 140,
       "slide": 253,
@@ -141677,11 +141677,11 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/4f8ebd6b102d379a.jpg",
     "bpm": 118,
     "notes": {
-      "total": 1516,
-      "tap": 920,
-      "hold": 89,
-      "slide": 299,
-      "air": 208,
+      "total": 1491,
+      "tap": 702,
+      "hold": 109,
+      "slide": 408,
+      "air": 272,
       "flick": 0
     }
   },
@@ -141814,11 +141814,11 @@
     "bpm": 185,
     "notes": {
       "total": 2149,
-      "tap": 702,
+      "tap": 728,
       "hold": 167,
       "slide": 525,
       "air": 655,
-      "flick": 100
+      "flick": 74
     }
   },
   {
@@ -142637,7 +142637,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/012d2c4163c46499.jpg",
     "bpm": 185,
     "notes": {
-      "total": 1416,
+      "total": 1413,
       "tap": 789,
       "hold": 142,
       "slide": 314,
@@ -148158,7 +148158,7 @@
     "bpm": 164,
     "notes": {
       "total": 1314,
-      "tap": 657,
+      "tap": 655,
       "hold": 131,
       "slide": 366,
       "air": 162,
@@ -151478,7 +151478,7 @@
     "bpm": 192,
     "notes": {
       "total": 1680,
-      "tap": 526,
+      "tap": 529,
       "hold": 279,
       "slide": 329,
       "air": 543,
@@ -152672,7 +152672,7 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/62f64027ead02a9e.jpg",
     "bpm": 190,
     "notes": {
-      "total": 1135,
+      "total": 1335,
       "tap": 764,
       "hold": 129,
       "slide": 217,
@@ -153364,11 +153364,11 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/8b83d79f9f04ef92.jpg",
     "bpm": 175,
     "notes": {
-      "total": 1453,
-      "tap": 851,
-      "hold": 63,
-      "slide": 399,
-      "air": 140,
+      "total": 1030,
+      "tap": 480,
+      "hold": 105,
+      "slide": 343,
+      "air": 102,
       "flick": 0
     }
   },
@@ -153385,12 +153385,12 @@
     "coverUrl": "https://otoge-db.net/chunithm/jacket/8b83d79f9f04ef92.jpg",
     "bpm": 175,
     "notes": {
-      "total": 2065,
-      "tap": 1264,
-      "hold": 52,
-      "slide": 261,
-      "air": 338,
-      "flick": 150
+      "total": 1245,
+      "tap": 598,
+      "hold": 113,
+      "slide": 168,
+      "air": 197,
+      "flick": 169
     }
   },
   {
@@ -153632,11 +153632,11 @@
     "bpm": 222,
     "notes": {
       "total": 1767,
-      "tap": 0,
-      "hold": 0,
-      "slide": 0,
-      "air": 0,
-      "flick": 0
+      "tap": 909,
+      "hold": 163,
+      "slide": 293,
+      "air": 333,
+      "flick": 69
     }
   },
   {

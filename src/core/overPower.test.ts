@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import sources from "../data/catalog-sources.json";
 import type { CatalogChart, SingleRating } from "../types";
 import { chartKey } from "./b30";
-import { bundledCnCatalog } from "./catalog";
+import { bundledCnCatalog, bundledJpCatalog } from "./catalog";
 import { buildOverPower, calculateOverPower, projectOverPower } from "./overPower";
 
 describe("国服单谱 OVER POWER", () => {
@@ -57,7 +57,18 @@ describe("国服 OVER POWER 模拟", () => {
   });
 });
 
-describe("国服 OVER POWER 汇总", () => {
+describe("OVER POWER 汇总", () => {
+  it("同一成绩按当前区服的定数计算贡献和理论值，不沿用成绩中的旧定数", () => {
+    const key = "2739:MAS";
+    const cn = bundledCnCatalog.find(chart => chartKey(chart) === key)!;
+    const jp = bundledJpCatalog.find(chart => chartKey(chart) === key)!;
+    const scores = { [key]: record(cn, 1_007_500) };
+    expect(buildOverPower([cn], scores)).toMatchObject({ value: 87.5, maximum: 92.5 });
+    expect(buildOverPower([jp], scores)).toMatchObject({ value: 88, maximum: 93 });
+    const missing = bundledJpCatalog.find(chart => chartKey(chart) === "160:MAS")!;
+    expect(buildOverPower([missing], { "160:MAS": record(missing, 1_010_000) }).entries).toHaveLength(0);
+  });
+
   it("按曲取最高实得值和独立的理论上限，忽略已下架成绩和无定数谱面", () => {
     const scores = {
       [chartKey(master)]: record(master, 975_000),

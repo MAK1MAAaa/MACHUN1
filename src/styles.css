@@ -183,7 +183,7 @@ footer,
   content: "";
   position: absolute;
   pointer-events: none;
-  inset: 12% min(31.5rem, 66%) 12% calc(var(--wordmark-width, 0px) + 8px);
+  inset: 12% min(35rem, 66%) 12% calc(var(--wordmark-width, 0px) + 8px);
   background: url("./assets/header-wave.svg") center / 100% 100% no-repeat;
   animation: wave-in 620ms var(--ease-out);
 }
@@ -198,7 +198,7 @@ footer,
   justify-self: end;
   align-items: center;
   gap: 12px;
-  width: min(100%, 30.5rem);
+  width: min(100%, 34rem);
 }
 
 .site-header-settings {
@@ -999,7 +999,7 @@ dialog::backdrop {
 /* Responsive Breakpoints */
 @media (max-width: 760px), (max-width: 960px) and (max-height: 500px) and (pointer: coarse) {
   :root {
-    --nav-width: min(352px, max(296px, 86vw), var(--safe-viewport-width) - 24px);
+    --nav-width: min(404px, max(352px, 90vw), var(--safe-viewport-width) - 20px);
     --nav-inset: 12px;
     --nav-clearance: calc(var(--nav-height) + var(--nav-inset) + 9px);
   }
@@ -1061,7 +1061,7 @@ dialog::backdrop {
 /* On a short phone in landscape, the B30 credits and dock share one row. */
 @media (min-width: 560px) and (max-width: 760px) and (max-height: 420px),
        (min-width: 761px) and (max-width: 960px) and (max-height: 420px) and (pointer: coarse) {
-  :root { --nav-width: clamp(296px, 52vw, 352px); --nav-height: 52px; --nav-inset: 4px; }
+  :root { --nav-width: clamp(316px, 54vw, 384px); --nav-height: 52px; --nav-inset: 4px; }
   .workspace-b30-view > footer {
     display: grid;
     grid-template-columns: 1fr var(--nav-width) 1fr;

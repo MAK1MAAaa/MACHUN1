@@ -28,11 +28,15 @@ describe("region switches", () => {
     expect(consumeRegionView("jp")).toBeUndefined();
     saveRegionView("jp", true, null);
     expect(consumeRegionView("jp")).toEqual({ animate: true, view: null });
-    saveRegionView("jp", false, { panel: "overpower" });
-    expect(consumeRegionView("jp")).toEqual({ animate: false, view: { panel: "rates" } });
+    const op: RegionView = { panel: "overpower", scope: { field: "level", value: "15+" }, query: "2739", sort: "remaining" };
+    saveRegionView("jp", false, op);
+    expect(consumeRegionView("jp")).toEqual({ animate: false, view: op });
     expect(consumeRegionView("jp")).toBeUndefined();
-    saveRegionView("cn", true, { panel: "rates" });
-    expect(consumeRegionView("cn")).toEqual({ animate: true, view: { panel: "overpower" } });
+    const rates: RegionView = {
+      panel: "rates", filters: { difficulty: "EXP", level: "14", constant: "14.0", metric: "sssPlus", ascending: true },
+    };
+    saveRegionView("cn", true, rates);
+    expect(consumeRegionView("cn")).toEqual({ animate: true, view: rates });
   });
 
   it("resets unavailable choices before checking the remaining constant", () => {

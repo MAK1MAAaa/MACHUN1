@@ -1,4 +1,4 @@
-import { useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useContext, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CatalogChart, ComboStatus, SingleRating } from "../types";
 import { chartKey } from "../core/b30";
 import { catalog } from "../core/catalog";
@@ -10,6 +10,7 @@ import { COMBO_LABELS } from "../core/scoreAchievements";
 import { normalizeSearchText } from "../core/search";
 import { CloseButton } from "./CloseButton";
 import { CoverRevisionContext } from "./coverRevision";
+import type { RegionViewProps } from "./RegionSwitcher";
 import { VirtualRecordRows } from "./VirtualRecordRows";
 import { WorkspaceSection } from "./WorkspaceSection";
 import "./OverPowerSection.css";
@@ -31,13 +32,13 @@ function Cover({ chart }: { chart: CatalogChart }) {
   </span>;
 }
 
-interface Props {
+interface Props extends RegionViewProps<"overpower"> {
   active: boolean;
   scores: Record<string, SingleRating>;
   nicknameOverrides: Record<string, string[]>;
 }
 
-export function OverPowerSection({ active, scores, nicknameOverrides }: Props) {
+export function OverPowerSection({ active, scores, nicknameOverrides, initialView, viewRef }: Props) {
   const options = useMemo(() => {
     const charts = catalog.filter(chart => chart.constant !== null);
     const { versions, genres } = getRecordsFilterOptions(charts);
@@ -46,9 +47,16 @@ export function OverPowerSection({ active, scores, nicknameOverrides }: Props) {
       .sort((a, b) => parseInt(b) - parseInt(a) || b.length - a.length);
     return { version: versions.reverse(), genre: genres, level: levels };
   }, []);
-  const [scope, setScope] = useState<OverPowerFilter>({ field: "version", value: "" });
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<keyof typeof sorts>("value");
+  const [scope, setScope] = useState<OverPowerFilter>(() => {
+    const saved = initialView?.scope;
+    const field = saved?.field === "genre" || saved?.field === "level" ? saved.field : "version";
+    return { field, value: saved && options[field].includes(saved.value) ? saved.value : "" };
+  });
+  const [query, setQuery] = useState(typeof initialView?.query === "string" ? initialView.query : "");
+  const [sort, setSort] = useState<keyof typeof sorts>(
+    initialView?.sort === "remaining" || initialView?.sort === "progress" ? initialView.sort : "value",
+  );
+  useImperativeHandle(viewRef, () => ({ panel: "overpower" as const, scope, query, sort }), [scope, query, sort]);
   const [dialog, setDialog] = useState<OverPowerEntry | "rules">();
   const summary = useMemo(() => buildOverPower(catalog, scores, scope), [scores, scope]);
   const scopeName = !scope.value ? "全曲" : scope.field === "level" ? "Lv. " + scope.value : scope.value;
@@ -136,7 +144,7 @@ export function OverPowerSection({ active, scores, nicknameOverrides }: Props) {
         <dt>单曲贡献</dt>
         <dd>每首歌只计入筛选范围内 OP 最高的一张谱面，常规谱和 ULT 一起比较。按等级筛选时，同曲同等级的多张谱面也只计一次。</dd>
         <dt>分数与加成</dt>
-        <dd>不超过 1,007,500 分时，按落雪国服公式计算单谱 Rating，保留完整精度后乘以 5。超过该分数后，每多 1 分增加 0.0015 OP。</dd>
+        <dd>使用当前区服的谱面定数。不超过 1,007,500 分时，单谱 Rating 保留完整精度后乘以 5。超过该分数后，每多 1 分增加 0.0015 OP。</dd>
         <dd>达到 S 后，FC 加 0.5，AJ 加 1。满分按 AJC 计算，额外加 0.25。</dd>
         <dt>理论值与达成率</dt>
         <dd>单谱理论值为（定数 + 3）× 5。每首歌取筛选范围内的最高定数。理论值按本地曲库全部解锁估算，达成率为当前 OP 除以理论值。</dd>

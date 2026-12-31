@@ -57,7 +57,9 @@ pnpm charts:build
 pnpm dev
 ```
 
-脚本按 `v0.9.0` 的日服 MATE 快照筛选谱面，排除 MATE PLUS 新增谱面。若本地缺少该标签，可运行 `node scripts/build-chart-preview.mjs --catalog /path/to/catalog.json` 指定同一快照。脚本逐张校验压缩结果，在 `.cache/chart-preview/` 生成索引 `index.json` 和分块压缩包 `charts.bin`。`audit.json` 单独记录跳过、缺失及物量差异，现有曲库保持不变。
+运行 `pnpm catalog:notes` 可单独校准两服曲库的物量。命令按曲目 ID 和难度读取 C2S 的 `T_JUDGE_ALL` 和五类判定数，检查合计后只更新 `notes`，保留各服定数。没有对应文件的谱面保留曲库数据。`pnpm catalog:refresh` 刷新国服时也会自动应用本地物量。
+
+`pnpm charts:build` 按 `v0.9.0` 的日服 MATE 快照筛选谱面，排除 MATE PLUS 新增谱面。若本地缺少该标签，可运行 `node scripts/build-chart-preview.mjs --catalog /path/to/catalog.json` 指定同一快照。脚本逐张校验压缩结果，在 `.cache/chart-preview/` 生成索引 `index.json` 和分块压缩包 `charts.bin`。`audit.json` 单独记录跳过、缺失及物量差异，现有曲库保持不变。
 
 打开歌曲详情，点击相应难度的「谱面」。仅当前区服有对应谱面且本地包中有数据时显示入口。每次打开都从第 0 小节（00:00）开始，保留首个音符前的空白小节。左右滑动翻段，上下滑动移动小节，双指缩放，点按小节编号可直接跳转。点按音符可查看类型、时间和轨道。格式参考 [chuni-chart-rs](https://github.com/watagashi-uni/chuni-chart-rs)。
 

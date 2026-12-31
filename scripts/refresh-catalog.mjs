@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
+import { syncChartNotes } from './sync-chart-notes.mjs';
 
 const api = 'https://maimai.lxns.net/api/v0/chunithm';
 const difficulties = ['BAS', 'ADV', 'EXP', 'MAS', 'ULT'];
@@ -145,7 +146,7 @@ if (process.argv[1] && import.meta.url === new URL(process.argv[1], 'file:').hre
   const sha256 = raw => createHash('sha256').update(raw).digest('hex');
   const save = (file, data) => writeFile(new URL(`../src/data/${file}.json`, import.meta.url), JSON.stringify(data, null, 2) + '\n');
   await Promise.all([
-    save('catalog', charts),
+    save('catalog', syncChartNotes(charts).charts),
     save('catalog-sources', {
       ...metadata,
       songsUrl, songsSha256: sha256(songs),

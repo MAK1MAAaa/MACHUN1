@@ -1,5 +1,7 @@
 import { isDifficulty, type CatalogChart, type ScoreSource, type WorkspaceRegion } from "../types";
+import type { RateFilters } from "./achievementRates";
 import { DEFAULT_CONSTANT_TABLE_FILTERS, type ConstantTableFilters } from "./constantTable";
+import type { OverPowerFilter } from "./overPower";
 import {
   EMPTY_RECORDS_FILTERS, getAvailableChartConstants, reconcileRecordsChartFilters,
   resolveChartLevelSelection, type RecordsFilters,
@@ -7,7 +9,8 @@ import {
 import type { TitleDifficulty, TitlePlate } from "./titleProgress";
 
 export type RegionView =
-  | { panel: "overpower" | "rates" }
+  | { panel: "overpower"; scope: OverPowerFilter; query: string; sort: "value" | "remaining" | "progress" }
+  | { panel: "rates"; filters: RateFilters }
   | { panel: "records"; filters: RecordsFilters; filtersExpanded: boolean; showTolerance?: boolean }
   | { panel: "constants"; filters: ConstantTableFilters; showScores: boolean }
   | { panel: "titles"; version: string; difficulty: TitleDifficulty; plate: TitlePlate; groupByLevel?: boolean };
@@ -30,13 +33,9 @@ export function consumeRegionView(region: WorkspaceRegion) {
       destination: WorkspaceRegion; animate: boolean; view: RegionView | null;
     };
     if (destination !== region) return;
-    // Only the navigation slot is shared. OP and achievement rates have unrelated filters.
-    if (view?.panel === "overpower" || view?.panel === "rates") {
-      const target: RegionView = { panel: region === "cn" ? "overpower" : "rates" };
-      return { animate: animate === true, view: target };
-    }
-    const valid = view?.panel === "titles"
-      || ((view?.panel === "records" || view?.panel === "constants") && view.filters && typeof view.filters === "object");
+    const valid = view?.panel === "titles" || view?.panel === "overpower"
+      || ((view?.panel === "records" || view?.panel === "constants" || view?.panel === "rates")
+        && view.filters && typeof view.filters === "object");
     return { animate: animate === true, view: valid ? view : null };
   } catch { return; }
 }

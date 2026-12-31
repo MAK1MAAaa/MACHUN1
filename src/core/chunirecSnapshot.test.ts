@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import snapshot from "../data/chunirec-rates.json";
 import { chartKey } from "./b30";
 import { bundledCnCatalog, bundledJpCatalog } from "./catalog";
-import { noteDifference, rateCounts, rateSource } from "./chunirecSnapshot";
+import { rateCounts, rateSource } from "./chunirecSnapshot";
 
 describe("chunirec MAT 离线样本", () => {
   it("两服共享同一份统计，保留日服已移除的国服谱面", () => {
@@ -36,19 +36,11 @@ describe("chunirec MAT 离线样本", () => {
     expect(invalid).toEqual([]);
   });
 
-  it("仅标记两服物量存在差异的谱面，国服在前", () => {
-    const jp = new Map(bundledJpCatalog.map(chart => [chartKey(chart), chart.notes.total]));
-    const differences: Record<string, number[]> = {};
-    for (const chart of bundledCnCatalog) {
-      const key = chartKey(chart);
-      const total = jp.get(key);
-      if (rateCounts(key) && total !== undefined && chart.notes.total !== total) {
-        differences[key] = [chart.notes.total, total];
-      }
-    }
-    expect(Object.keys(differences)).toHaveLength(11);
-    expect(snapshot.noteTotalsCNJP).toEqual(differences);
-    expect(noteDifference("2120:MAS")).toEqual([1960, 2358]);
-    expect(noteDifference("2537:MAS")).toBeUndefined();
+  it("共享统计的同一谱面采用相同的本地判定物量和分类", () => {
+    const jp = new Map(bundledJpCatalog.map(chart => [chartKey(chart), chart.notes]));
+    const shared = bundledCnCatalog.filter(chart => rateCounts(chartKey(chart)) && jp.has(chartKey(chart)));
+    expect(shared).toHaveLength(2924);
+    for (const chart of shared) expect(jp.get(chartKey(chart)), chartKey(chart)).toEqual(chart.notes);
+    expect(jp.get("2120:MAS")).toEqual({ total: 1960, tap: 968, hold: 208, slide: 329, air: 284, flick: 171 });
   });
 });

@@ -1,19 +1,13 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { workspaceRegion } from "../core/regions";
 import "./WorkspaceNavigation.css";
-
-const regionalPanels = {
-  cn: { id: "overpower", label: "OP", icon: "M13.5 2 4 13h7l-.5 9L20 10h-7z" },
-  jp: { id: "rates", label: "达成率", icon: "m5 19 14-14M9 6.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0m11 11a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0" },
-} as const;
-export const regionalPanel = regionalPanels[workspaceRegion].id;
 
 const PANELS = [
   { id: "b30", label: "BEST 30", icon: "M4 19v-6m5.3 6V8m5.4 11v-9M20 19V4" },
   { id: "records", label: "全部成绩", icon: "M4 5.5h.5M4 12h.5M4 18.5h.5M9 5.5h11M9 12h11M9 18.5h11" },
   { id: "constants", label: "定数表", icon: "M6 3.5h12a2.5 2.5 0 0 1 2.5 2.5v12a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 18V6A2.5 2.5 0 0 1 6 3.5ZM12 4v16M4 12h16" },
   { id: "titles", label: "称号", icon: "m12 2 3 4.2 5 1.6-3.1 4.1.2 5.2-5.1-1.7-5.1 1.7.2-5.2L4 7.8l5-1.6L12 2Zm-3.5 15-1 5 4.5-2 4.5 2-1-5" },
-  regionalPanels[workspaceRegion],
+  { id: "overpower", label: "OP", icon: "M13.5 2 4 13h7l-.5 9L20 10h-7z" },
+  { id: "rates", label: "达成率", icon: "m5 19 14-14M9 6.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0m11 11a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0" },
 ] as const;
 
 export type WorkspacePanel = (typeof PANELS)[number]["id"];
@@ -27,10 +21,11 @@ function panelIndex(panel: WorkspacePanel) {
 }
 
 export function useWorkspacePanels(initialPanel: WorkspacePanel = "b30") {
-  const [{ activePanel, direction }, setView] = useState<{
+  const [{ activePanel, direction, visited }, setView] = useState<{
     activePanel: WorkspacePanel;
     direction?: "forward" | "backward";
-  }>({ activePanel: initialPanel });
+    visited: WorkspacePanel[];
+  }>({ activePanel: initialPanel, visited: [initialPanel] });
   const outgoing = useRef<{ panel: HTMLElement; bounds: DOMRect; height: number } | null>(null);
 
   function selectPanel(panel: WorkspacePanel) {
@@ -43,7 +38,11 @@ export function useWorkspacePanels(initialPanel: WorkspacePanel = "b30") {
       if (height > 0) outgoing.current = { panel: current, bounds, height };
     }
     if (window.scrollY) window.scrollTo({ top: 0, behavior: "instant" });
-    setView({ activePanel: panel, direction: panelIndex(panel) > panelIndex(activePanel) ? "forward" : "backward" });
+    setView({
+      activePanel: panel,
+      direction: panelIndex(panel) > panelIndex(activePanel) ? "forward" : "backward",
+      visited: visited.includes(panel) ? visited : [...visited, panel],
+    });
   }
 
   useLayoutEffect(() => {
@@ -74,7 +73,7 @@ export function useWorkspacePanels(initialPanel: WorkspacePanel = "b30") {
     return clear;
   }, [activePanel]);
 
-  return { activePanel, selectPanel, direction };
+  return { activePanel, selectPanel, direction, visited };
 }
 
 export function WorkspaceNavigation({ activePanel, onSelect }: {

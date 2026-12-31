@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState, type CSSProperties } from "react";
+import { useContext, useImperativeHandle, useMemo, useState, type CSSProperties } from "react";
 import {
   DEFAULT_RATE_FILTERS, RATE_DIFFICULTIES, RATE_METRICS,
   rankRateCharts, ratePercent, selectRateCharts, type RateFilters, type RateRow,
@@ -11,6 +11,7 @@ import { getChartLevel } from "../core/recordsView";
 import { cssBackground, RATING_GRADIENTS } from "../core/scoreColors";
 import type { CatalogChart, SingleRating } from "../types";
 import { CoverRevisionContext } from "./coverRevision";
+import type { RegionViewProps } from "./RegionSwitcher";
 import { useRecordExpansion, VirtualRecordRows } from "./VirtualRecordRows";
 import { WorkspaceSection } from "./WorkspaceSection";
 import "./RatesSection.css";
@@ -127,14 +128,15 @@ function RateItem({ row, metric, expanded, onToggle, onOpenSong }: {
   </>;
 }
 
-export default function RatesSection({ active, scores, onOpenSong }: {
+export default function RatesSection({ active, scores, onOpenSong, initialView, viewRef }: RegionViewProps<"rates"> & {
   active: boolean;
   scores: Readonly<Record<string, SingleRating>>;
   onOpenSong: (chart: CatalogChart) => void;
 }) {
-  const [selection, setSelection] = useState(DEFAULT_RATE_FILTERS);
+  const [selection, setSelection] = useState(initialView?.filters ?? DEFAULT_RATE_FILTERS);
   const { selection: expanded, toggleRecord, collapse } = useRecordExpansion();
   const { charts, filters, levels, constants } = useMemo(() => selectRateCharts(catalog, selection), [catalog, selection]);
+  useImperativeHandle(viewRef, () => ({ panel: "rates" as const, filters }), [filters]);
   const { rows, count, median, achievedCount, recommendations } = useMemo(
     () => rankRateCharts(charts, filters, scores), [charts, filters, scores],
   );
