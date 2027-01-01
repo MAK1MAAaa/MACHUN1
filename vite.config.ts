@@ -1,5 +1,5 @@
 import { realpathSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { normalizePath } from "vite";
@@ -22,12 +22,20 @@ const privateFiles = [...privateDirectories].map(directory =>
 
 export default defineConfig({
   publicDir: PUBLIC_ASSET_DIRECTORY,
+  build: { copyPublicDir: false },
   plugins: [
     react(),
     {
-      name: "bundled-image-packs",
+      name: "bundled-assets",
       apply: "build",
       async generateBundle() {
+        const { publicDir, root } = this.environment.config;
+        // Keep /fonts/ stable without copying old jackets or Finder metadata into every client.
+        for (const entry of await readdir(join(publicDir, "fonts"), { withFileTypes: true })) {
+          if (!entry.isFile() || entry.name.startsWith(".") || !/(\.woff2|-OFL\.txt)$/.test(entry.name)) continue;
+          const fileName = `fonts/${entry.name}`;
+          this.emitFile({ type: "asset", fileName, source: await readFile(join(publicDir, fileName)) });
+        }
         for (const name of ["jackets", "trophies"]) {
           for (const extension of ["zip", "json"]) {
             const fileName = `image-packs/${name}.${extension}`;

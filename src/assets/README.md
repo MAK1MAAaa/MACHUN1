@@ -1,6 +1,6 @@
 # 应用素材
 
-`brand/` 存放项目标志、页头波形和区服字标，`ui/` 存放列表骨架图。`public/` 由 Vite 原样复制到构建目录，字体地址保持为 `/fonts/`。
+`brand/` 存放项目标志、页头波形和区服字标，`ui/` 存放列表骨架图。构建时只从 `public/fonts/` 复制 WOFF2 字体和 `-OFL.txt` 许可文件，字体地址保持为 `/fonts/`。
 
 ## 分表导出
 
@@ -31,7 +31,7 @@
 
 ## 图片包维护
 
-Git 只跟踪 [`image-packs/`](image-packs/) 下的两份 ZIP 和配套索引。常规构建和启动无需额外工具。桌面和 iPhone 首次运行时按索引校验并解压，各自复用同版本的文件。
+曲绘和称号只提交 [`image-packs/`](image-packs/) 下的两份 ZIP 和配套索引。常规构建和启动无需额外工具。`pnpm dev` 和 `pnpm start` 共用项目根目录下的 `.cache/images/`，iPhone 使用应用内的 `Library/Caches/MachunImages/`。首次启动时按索引校验并解压，各自复用同版本的文件。`/jackets/` 和 `/trophies/` 是运行时图片地址，无需在 `public/` 下创建同名目录。
 
 更新素材时，在项目根目录用 Python 3 标准库将原包解到本地编辑目录。下列两条命令会覆盖同名文件，只在开始编辑前执行。
 
