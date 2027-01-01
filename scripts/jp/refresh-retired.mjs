@@ -6,8 +6,8 @@ const sources = {
   chuniPenguin: 'https://raw.githubusercontent.com/beer-psi/chuni-penguin/cc3c2aaf520fbfef6446e2f61cccc7829488e798/chuni_penguin/database/seeds/songs.json',
 };
 const [deletedFile, songsFile] = process.argv.slice(2);
-if (!deletedFile || !songsFile) throw new Error('用法：node scripts/refresh-jp-retired.mjs music-ex-deleted.json songs.json');
-const file = name => new URL('../src/data/jp/' + name, import.meta.url);
+if (!deletedFile || !songsFile) throw new Error('用法：node scripts/jp/refresh-retired.mjs music-ex-deleted.json songs.json');
+const file = name => new URL('../../src/data/jp/' + name, import.meta.url);
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'));
 const { date, snapshotUpdate } = await readJson(file('catalog-sources.json'));
 const active = new Set((await readJson(file('catalog.json'))).map(chart => chart.id));

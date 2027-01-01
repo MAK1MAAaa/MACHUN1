@@ -1,6 +1,6 @@
-import { type ProviderSession, SyncError } from "../provider";
-import type { ScoreAchievements } from "../../src/types/score";
-import { readScoreAchievements } from "../../src/core/score/achievements";
+import { type ProviderSession, SyncError } from "../../provider";
+import type { ScoreAchievements } from "../../../src/types/score";
+import { readScoreAchievements } from "../../../src/core/score/achievements";
 
 export const REQUEST_TIMEOUT = 15_000;
 

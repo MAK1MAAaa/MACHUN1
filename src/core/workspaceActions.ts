@@ -4,6 +4,7 @@ import type { LocalState, WorkspaceRegion } from '../types/workspace';
 import { importBackup } from './backup';
 import { catalogByKey } from './catalog';
 import { DEFAULT_WORKSPACE_REGION } from './regions';
+import { acceptsScoreSource, REGION_RULES } from './regions/rules';
 import { importSourceFile } from './sources';
 import type { ExternalScoreSource, SourceImportReport } from '../types/sources';
 import { correctScore, EMPTY_STATE, enterManualScore, parseLocalState } from './storage';
@@ -19,11 +20,11 @@ function validImportSize(input: unknown): input is string {
 }
 
 function isRegionImportSource(source: unknown, region: WorkspaceRegion): source is ExternalScoreSource {
-  return region === 'jp' ? SYNC_SOURCES.some(option => option === source) : source === SYNC_SOURCE;
+  return SYNC_SOURCES.some(option => option === source) && acceptsScoreSource(region, source);
 }
 
 export function validateWorkspaceAction(input: Record<string, unknown>, region: WorkspaceRegion = DEFAULT_WORKSPACE_REGION): void {
-  if (region === 'cn' && (input.type === 'manual' || input.type === 'edit' || input.type === 'delete')) invalid('国服仅支持落雪成绩。');
+  if (!REGION_RULES[region].manualScores && (input.type === 'manual' || input.type === 'edit' || input.type === 'delete')) invalid('国服仅支持落雪成绩。');
   if ((input.type === 'import' || input.type === 'backup') && input.region !== undefined && input.region !== region) {
     invalid('导入目标与当前区服不匹配。');
   }
@@ -57,7 +58,7 @@ export function applyWorkspaceAction(
     }
     case 'clear': {
       const empty = cloneWorkspaceData(EMPTY_STATE);
-      if (region === 'jp') empty.syncHistory = emptySyncHistory();
+      if (REGION_RULES[region].syncHistory) empty.syncHistory = emptySyncHistory();
       return { state: empty, notice: '本地成绩和个人别名已清空。' };
     }
     case 'export-nickname': {

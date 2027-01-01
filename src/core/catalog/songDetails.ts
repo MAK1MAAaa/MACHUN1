@@ -1,5 +1,5 @@
 import { chartKey } from "./chartKey";
-import detailData from "../../data/song-chart-details.json";
+import { getRegionCatalog } from "./regionCatalog";
 import { isDifficulty, type SongChartDetail } from "../../types/catalog";
 import { catalog } from "./index";
 
@@ -21,7 +21,7 @@ function indexSongCharts(details: readonly SongChartDetail[]): Map<string, SongC
   return next;
 }
 
-let chartsBySong = indexSongCharts(detailData as SongChartDetail[]);
+let chartsBySong = indexSongCharts(getRegionCatalog("cn").details);
 
 export function getSongCharts(id: string): readonly SongChartDetail[] {
   return chartsBySong.get(id) ?? [];

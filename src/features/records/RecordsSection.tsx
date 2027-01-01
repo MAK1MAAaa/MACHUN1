@@ -24,6 +24,7 @@ import { SCORE_SOURCE_LABELS } from "../../core/sources";
 import { getSongCharts } from "../../core/catalog/songDetails";
 import { DIFFICULTIES, type CatalogChart } from "../../types/catalog";
 import { SCORE_SOURCES, type SingleRating } from "../../types/score";
+import { REGION_RULES } from "../../core/regions/rules";
 import { ChartPreviewDialog } from "../../components/ChartPreviewDialog";
 import { ScoreBadges } from "../../shared/ui/ScoreBadges";
 import { ScoreToleranceDialog } from "../score-tolerance/ScoreToleranceDialog";
@@ -106,10 +107,10 @@ export function RecordsSection({ active = true, region, scores, nicknameOverride
   const details = useRef<HTMLDivElement>(null);
   const { selection, toggleRecord, collapse } = useRecordExpansion(details);
   const recordedSources = useMemo(() => new Set(Object.values(scores).map(record => record.source)), [scores]);
+  const rules = REGION_RULES[region];
   function availableSources(selected: RecordsFilters["source"] = "") {
-    return SCORE_SOURCES.filter(source => region === "cn"
-      ? source === "lxns"
-      : source === "manual" || source === selected || recordedSources.has(source));
+    if (rules.onlyScoreSource) return [rules.onlyScoreSource];
+    return SCORE_SOURCES.filter(source => source === "manual" || source === selected || recordedSources.has(source));
   }
   const [filters, setFilters] = useState<RecordsFilters>(initialView
     ? () => restoreRecordsFilters(charts, availableSources(), initialView.filters)
@@ -129,7 +130,7 @@ export function RecordsSection({ active = true, region, scores, nicknameOverride
   );
   useImperativeHandle(viewRef, () => ({ panel: "records" as const, filters, filtersExpanded, showTolerance }),
     [filters, filtersExpanded, showTolerance]);
-  const actions = region === "jp" ? scoreActions : undefined;
+  const actions = rules.manualScores ? scoreActions : undefined;
   const activeFilterCount = [filters.difficulty, filters.level, filters.constant, filters.genre, filters.version, filters.source]
     .filter(Boolean).length + Number(!filters.source && !filters.includeUnplayed);
 

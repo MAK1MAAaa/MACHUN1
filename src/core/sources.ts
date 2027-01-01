@@ -3,8 +3,9 @@ import type { ExternalScoreSource, SourceImportReport } from "../types/sources";
 import { DIFFICULTIES, isDifficulty, type CatalogChart, type Difficulty } from "../types/catalog";
 import type { LocalState, WorkspaceRegion } from "../types/workspace";
 import type { ScoreSource, SingleRating } from "../types/score";
-import lxnsCatalog from "../data/catalog-sources.json";
-import retiredJp from "../data/jp/retired-songs.json";
+import { normalizeSourceTitle } from "./catalog/search";
+import { isRetiredLxnsChart } from "./regions/cn/catalog";
+import { isRetiredJpSong } from "./regions/jp/catalog";
 import { calculateChartRating } from "./score/rating";
 import { upsertHighScore } from "./storage";
 import { mergeScoreAchievements, readScoreAchievements } from "./score/achievements";
@@ -19,8 +20,6 @@ export const SCORE_SOURCE_LABELS: Record<ScoreSource, string> = {
 };
 
 const SCORE_FIELDS = ["score", "score_max", "scoreMax"] as const;
-const RETIRED_LXNS_CHARTS = new Set(lxnsCatalog.retiredChartKeys);
-const RETIRED_JP_TITLES = new Set(Object.values(retiredJp.songs).map(normalizeTitle));
 const ID_FIELDS = ["song_id", "songId", "music_id", "musicId", "id"] as const;
 const DIFFICULTY_FIELDS = ["difficulty", "level_index", "levelIndex", "level", "diff"] as const;
 const TITLE_FIELDS = ["song_name", "songName", "music_name", "musicName", "title", "name"] as const;
@@ -61,20 +60,10 @@ function readSongTitle(record: Record<string, unknown>): string | null {
   return typeof value === "string" && value.trim() ? value : null;
 }
 
-function normalizeTitle(value: string): string {
-  return value.normalize("NFKC").trim().toLocaleLowerCase("ja-JP");
-}
-
-function isRetiredJpSong(id: string | null, title: string | null): boolean {
-  // Oto history only provides a title. An unknown numeric ID must still be reported.
-  if (id && /^\d+$/.test(id)) return Object.prototype.hasOwnProperty.call(retiredJp.songs, id);
-  return !!title && RETIRED_JP_TITLES.has(normalizeTitle(title));
-}
-
 function createTitleIndex(charts: Map<string, CatalogChart>): Map<string, CatalogChart | null> {
   const index = new Map<string, CatalogChart | null>();
   for (const chart of charts.values()) {
-    const key = `${normalizeTitle(chart.title)}:${chart.difficulty}`;
+    const key = `${normalizeSourceTitle(chart.title)}:${chart.difficulty}`;
     const existing = index.get(key);
     if (existing && existing.id !== chart.id) index.set(key, null);
     else if (existing === undefined) index.set(key, chart);
@@ -191,11 +180,11 @@ export function importSourcePayload(
     }
 
     const chart = (id ? charts.get(`${id}:${difficulty}`) : undefined)
-      ?? (title ? (titleIndex ??= createTitleIndex(charts)).get(`${normalizeTitle(title)}:${difficulty}`) : undefined);
+      ?? (title ? (titleIndex ??= createTitleIndex(charts)).get(`${normalizeSourceTitle(title)}:${difficulty}`) : undefined);
     if (!chart) {
       // A returning song or a chart still playable in the target region takes precedence.
       if (region === "jp" && isRetiredJpSong(id, title)) continue;
-      if (source === "lxns" && RETIRED_LXNS_CHARTS.has(`${id}:${difficulty}`)) continue;
+      if (source === "lxns" && isRetiredLxnsChart(id, difficulty)) continue;
       report.unknownCharts += 1;
       continue;
     }

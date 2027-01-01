@@ -1,15 +1,11 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
-import { syncChartNotes } from './sync-chart-notes.mjs';
+import { noteDesignerName } from '../note-designer.mjs';
+import { syncChartNotes } from '../sync-chart-notes.mjs';
 
 const api = 'https://maimai.lxns.net/api/v0/chunithm';
 const difficulties = ['BAS', 'ADV', 'EXP', 'MAS', 'ULT'];
 const noteTypes = ['total', 'tap', 'hold', 'slide', 'air', 'flick'];
-
-export function noteDesignerName(value) {
-  const name = value?.trim();
-  return name && !/^[?？—-]+$/.test(name) ? name : undefined;
-}
 
 function validDate(value) {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -136,7 +132,8 @@ if (process.argv[1] && import.meta.url === new URL(process.argv[1], 'file:').hre
     return response.text();
   }
   const [songs, aliases] = await Promise.all([load(songsUrl, songsPath), load(aliasesUrl, aliasesPath)]);
-  const readSnapshot = async file => JSON.parse(await readFile(new URL(`../src/data/${file}.json`, import.meta.url), 'utf8'));
+  const snapshotFile = name => new URL(`../../src/data/cn/${name}.json`, import.meta.url);
+  const readSnapshot = async name => JSON.parse(await readFile(snapshotFile(name), 'utf8'));
   const previous = await readSnapshot('catalog-sources');
   const history = previous.retiredChartKeys ?? [];
   if (previous.date <= date && previous.gameVersion <= Number(version)) {
@@ -144,7 +141,7 @@ if (process.argv[1] && import.meta.url === new URL(process.argv[1], 'file:').hre
   }
   const { charts, releaseDates, metadata } = refreshCatalog(JSON.parse(songs), JSON.parse(aliases), date, Number(version), history);
   const sha256 = raw => createHash('sha256').update(raw).digest('hex');
-  const save = (file, data) => writeFile(new URL(`../src/data/${file}.json`, import.meta.url), JSON.stringify(data, null, 2) + '\n');
+  const save = (name, data) => writeFile(snapshotFile(name), JSON.stringify(data, null, 2) + '\n');
   await Promise.all([
     save('catalog', syncChartNotes(charts).charts),
     save('catalog-sources', {

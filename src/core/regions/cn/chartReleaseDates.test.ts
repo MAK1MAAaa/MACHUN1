@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { catalog } from './index';
-import { getChartReleaseDate } from './chartReleaseDates';
-import releaseDates from '../../data/chart-release-dates.json';
-import sources from '../../data/catalog-sources.json';
+import { catalog } from '../../catalog';
+import { getChartReleaseDate } from '../../catalog/chartReleaseDates';
+import releaseDates from '../../../data/cn/chart-release-dates.json';
+import sources from '../../../data/cn/catalog-sources.json';
 
 describe('落雪国服配信日期', () => {
   it('覆盖全部已收录的谱面键和已核实的日期', () => {

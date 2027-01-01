@@ -127,7 +127,7 @@ OP B30 沿用国服 OP 页的规则。每首歌在所有定数已知且有成绩
 
 SSS 和 FC 使用 Rating 的虹色，SSS+、AJ 和 AJC 使用虹极配色。满分和 AJC 带白色星芒。上下同色时渐变贯穿整个成绩区，中间保留细分隔线。未游玩谱面的分数和评级显示 `—`，状态为「未游玩」。定数表用浅绿色 CLEAR 表示已游玩且无 FC、AJ、AJC 的谱面，来源提供的通关状态仍保存在成绩中。
 
-定数表图片左上角显示标题和区服游戏名称，右上角显示筛选条件。底部列出谱面总数和排序规则。同一定数内按 ULT、MAS、EXP、ADV、BAS 排列，同难度按上线时间从早到晚排列。已确认的新增谱面日期优先，其余使用歌曲首发日期，未知日期置后。手机自动减少列数。两种模式均可预览并保存图片，很长的图片按画布像素预算等比缩小并保留所有谱面。[国服谱面日期来源](../src/data/catalog-sources.json) · [日服谱面日期来源](../src/data/jp/catalog-sources.json)
+定数表图片左上角显示标题和区服游戏名称，右上角显示筛选条件。底部列出谱面总数和排序规则。同一定数内按 ULT、MAS、EXP、ADV、BAS 排列，同难度按上线时间从早到晚排列。已确认的新增谱面日期优先，其余使用歌曲首发日期，未知日期置后。手机自动减少列数。两种模式均可预览并保存图片，很长的图片按画布像素预算等比缩小并保留所有谱面。[国服谱面日期来源](../src/data/cn/catalog-sources.json) · [日服谱面日期来源](../src/data/jp/catalog-sources.json)
 
 <a id="titles"></a>
 
@@ -164,7 +164,9 @@ SSS 和 FC 使用 Rating 的虹色，SSS+、AJ 和 AJC 使用虹极配色。满�
 | `.machun.local/jp/machun1.sqlite` | 日服成绩、个人别名、共享落雪绑定和日服来源绑定 |
 | `.cache/images/` | 首次运行解压的曲绘和称号牌面，可从内置包恢复 |
 | `.env` | 可选的本机端口和数据目录 |
-| `src/data/` | 项目附带的全难度曲库、谱面日期和来源记录 |
+| `src/data/cn/`、`src/data/jp/` | 各服的全难度曲库、谱面日期和来源记录 |
+| `src/data/chunirec/` | 两服共用的达成率快照 |
+| `src/data/shared/` | 跨服补充别名 |
 
 已有成绩和绑定可按[本机运行指南](local.md#restore-data)恢复。迁移旧浏览器数据后会保留原 `localStorage` 副本。
 
@@ -177,24 +179,33 @@ src/app/              工作台入口、导航、区服与页面状态交接
 src/features/         六个业务页面、设置、歌曲详情、容错和图片导出
 src/components/       谱面预览、播放控制和画布绘制
 src/core/catalog/     曲库、谱面键、等级、版本及筛选
+src/core/regions/cn/  国服曲库适配、下架谱面与功能规则
+src/core/regions/jp/  日服曲库适配、下架曲目、功能规则与专用来源
 src/core/score/       Rating、B30、OP、评级和容错
 src/core/             成绩解析、合并、同步和存储
 src/types/            曲库、成绩、数据来源和工作台类型
 src/shared/           公共组件、画布工具与图片地址
 src/styles/           全局样式和响应式布局
-src/data/             全难度曲库、谱面日期和来源快照
-server/providers/     落雪、MuNET、Rin服与大饼的同步适配
+src/assets/brand/region/{cn,jp}/  区服切换字标
+src/data/{cn,jp}/     各服曲库、谱面日期和来源快照
+src/data/chunirec/    达成率样本
+src/data/shared/      两服共用的补充别名
+server/providers/     两服共用的落雪同步适配
+server/jp/            MuNET、Rin服与大饼的登录、同步及绑定存储
 server/db/            SQLite 数据库与来源状态存储
 server/               本地 API、工作台事务与同步调度
 ios/                  iPhone 原生外壳、登录、存储和文件分享
-scripts/              曲库维护、浏览器测试和 iPhone 构建
+scripts/{cn,jp}/      各服曲库维护
+scripts/              双服物量同步、图片打包、浏览器测试和 iPhone 构建
 ```
 
 本地有匹配的 C2S 时，物量和五类音符数量以游戏谱面为准，定数仍取自各区服。[同步本地物量](local.md#本地离线谱面预览)
 
-国服曲库取自落雪公开曲表。刷新时一并更新谱面定数、公开别名、物量、上线日期和来源记录，收录截止日及此前配信的五种常规难度。日服按 CHUNITHM 官方清单和公告核对配信范围与标级，按 ChuniSupport 核对定数、谱师、BPM 和总物量，沿用 OTOGE DB 的历史资料。旧曲追加难度时，只更新新增谱面的配信日期。[国服快照](../src/data/catalog-sources.json) · [日服快照](../src/data/jp/catalog-sources.json) · [落雪公开 API](https://maimai.lxns.net/docs/api/chunithm#公共-api)
+国服曲库取自落雪公开曲表。刷新时一并更新谱面定数、公开别名、物量、上线日期和来源记录，收录截止日及此前配信的五种常规难度。日服按 CHUNITHM 官方清单和公告核对配信范围与标级，按 ChuniSupport 核对定数、谱师、BPM 和总物量，沿用 OTOGE DB 的历史资料。旧曲追加难度时，只更新新增谱面的配信日期。[国服快照](../src/data/cn/catalog-sources.json) · [日服快照](../src/data/jp/catalog-sources.json) · [落雪公开 API](https://maimai.lxns.net/docs/api/chunithm#公共-api)
 
-[补充别名表](../src/data/song-aliases.json)由两服共用，按歌曲 ID 和原曲名匹配，合并时保留各服原有别名。别名随应用打包，搜索和查看详情无需联网。刷新曲库时若曲名发生变化，请核对对应条目。个人别名单独保存在本机。
+[补充别名表](../src/data/shared/song-aliases.json)由两服共用，按歌曲 ID 和原曲名匹配，合并时保留各服原有别名。别名随应用打包，搜索和查看详情无需联网。刷新曲库时若曲名发生变化，请核对对应条目。个人别名单独保存在本机。
+
+两服按谱面键读取同一份 [chunirec 达成率快照](../src/data/chunirec/rates.json)，筛选和计算使用当前区服的定数。刷新任一服的曲库时，达成率快照保持不变。国服曲绘按曲目 ID 匹配日服在架和历史曲绘，图片包只保留一份。
 
 2026-12-15 整理时，中文别名参考了两服原有数据、[落雪中二节奏](https://maimai.lxns.net/docs/api/chunithm)、[ChunithmUtil](https://github.com/AmethystTim/ChunithmUtil/blob/a86c4cda1aaa47b3c06cb9146c7ff22c1ac8fb8d/data/alias.json) 和[落雪舞萌](https://maimai.lxns.net/docs/api/maimai)中曲名、曲师一致的乐曲。罗马字和英文名主要参考 [chuni-penguin 曲名表](https://github.com/beer-psi/chuni-penguin/blob/cc3c2aaf520fbfef6446e2f61cccc7829488e798/chuni_penguin/database/seeds/songs.json)。
 
@@ -208,9 +219,9 @@ pnpm catalog:refresh 24000 2026-12-06
 
 国服快照的 `retiredChartKeys` 按歌曲 ID 和难度记录下架谱面，初始记录来自落雪 22000、23000 和 24000 三版曲表。后续刷新会保留历史记录，补入消失或停用的谱面，并移除重新上线的谱面。
 
-日服历史下架曲目取自 OTOGE DB 和 chuni-penguin。按[清单](../src/data/jp/retired-songs.json)中的两个来源下载快照后，运行 `node scripts/refresh-jp-retired.mjs music-ex-deleted.json songs.json` 重新生成。脚本排除日服当前仍可游玩的曲目，并核对最近一次更新的下架记录。
+日服历史下架曲目取自 OTOGE DB 和 chuni-penguin。按[清单](../src/data/jp/retired-songs.json)中的两个来源下载快照后，运行 `node scripts/jp/refresh-retired.mjs music-ex-deleted.json songs.json` 重新生成。脚本排除日服当前仍可游玩的曲目，并核对最近一次更新的下架记录。
 
-国服刷新时一并读取落雪的 `note_designer`。日服可运行 `node scripts/refresh-jp-designers.mjs` 从 [ChuniSupport](https://docs.chunisupport.net/api/songs/) 单独更新署名，也可在命令末尾传入已保存的 `songs.json`。脚本核对曲目 ID、曲名和难度，将缺少署名的谱面列入[日服快照](../src/data/jp/catalog-sources.json)的 `noteDesignerSource.missing`，保留现有定数和配信日期。
+国服刷新时一并读取落雪的 `note_designer`。日服可运行 `node scripts/jp/refresh-designers.mjs` 从 [ChuniSupport](https://docs.chunisupport.net/api/songs/) 单独更新署名，也可在命令末尾传入已保存的 `songs.json`。脚本核对曲目 ID、曲名和难度，将缺少署名的谱面列入[日服快照](../src/data/jp/catalog-sources.json)的 `noteDesignerSource.missing`，保留现有定数和配信日期。
 
 <a id="faq"></a>
 

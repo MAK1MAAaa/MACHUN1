@@ -1,14 +1,14 @@
-import type { OtogameCheckpoint } from "../src/types/sources";
+import type { OtogameCheckpoint } from "../../src/types/sources";
 import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import type { WorkspaceResult } from "../src/types/workspace";
-import { parseSyncScores } from "../src/core/sync";
-import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SourceIdentity, type SyncResult } from "../src/types/sync";
-import type { CatalogChart } from "../src/types/catalog";
+import type { WorkspaceResult } from "../../src/types/workspace";
+import { parseSyncScores } from "../../src/core/sync";
+import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SourceIdentity, type SyncResult } from "../../src/types/sync";
+import type { CatalogChart } from "../../src/types/catalog";
 import { browserLauncher, type BrowserLauncher } from "./browser";
-import type { JpSavedSource, JpSourceStore } from "./db/jpSourceStore";
-import { safeError } from "./manager";
-import { SyncError, type BrowserProvider, type BrowserSession } from "./provider";
+import type { JpSavedSource, JpSourceStore } from "./sourceStore";
+import { safeError } from "../manager";
+import { SyncError, type BrowserProvider, type BrowserSession } from "../provider";
 
 type OperationKind = "bind" | "sync" | "unbind";
 

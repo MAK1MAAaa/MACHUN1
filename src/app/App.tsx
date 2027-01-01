@@ -15,6 +15,7 @@ import { RegionTransition } from "./region/RegionTransition";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 import type { WorkspaceNotice, WorkspaceSnapshot } from "../types/workspace";
 import { workspaceRegion } from "../core/regions";
+import { REGION_RULES } from "../core/regions/rules";
 import { useWorkspace } from "./useWorkspace";
 import { SyncNotice } from "../features/settings/SyncNotice";
 import { WorkspaceNavigation, workspacePanelId, useWorkspacePanels } from "./navigation/WorkspaceNavigation";
@@ -40,6 +41,7 @@ interface AppProps {
 
 function App({ initial, initialNotice }: AppProps) {
   const isChina = workspaceRegion === "cn";
+  const rules = REGION_RULES[workspaceRegion];
   const { destination, switchRegion, viewRef } = useRegionTransition();
   const cn = useWorkspace(isChina ? initial : null, "cn");
   const jp = useWorkspace(isChina ? null : initial, "jp");
@@ -58,8 +60,8 @@ function App({ initial, initialNotice }: AppProps) {
   const [scoreToDelete, setScoreToDelete] = useState<SingleRating | null>(null);
   const { b30, exportingImage, imageExport, exportB30Image, closeImageExport } = useB30Export(
     localState.scores,
-    isChina,
-    (!isChina && jp.snapshot.exportNickname) || sourceSync.connections.lxns.identity?.label,
+    rules.opB30,
+    (rules.customExportNickname && workspace.snapshot.exportNickname) || sourceSync.connections.lxns.identity?.label,
     setNotice,
   );
   const imageExportDisabled = exportingImage !== null || sourceSync.loading || workspace.busy;
@@ -107,7 +109,7 @@ function App({ initial, initialNotice }: AppProps) {
         {sourceSync.outcome && <SyncNotice key={sourceSync.outcome.source} outcome={sourceSync.outcome} onDismiss={sourceSync.dismissOutcome} />}
 
         <main className="workspace-main" data-direction={direction}>
-          <B30Section id={workspacePanelId("b30")} active={activePanel === "b30"} data={b30} includeOp={isChina}
+          <B30Section id={workspacePanelId("b30")} active={activePanel === "b30"} data={b30} includeOp={rules.opB30}
             exporting={exportingImage} exportDisabled={imageExportDisabled}
             onExport={mode => { void exportB30Image(mode); }}
             onOpenSong={slot => { setSelectedSong(catalogByKey.get(chartKey(slot)) ?? null); }} />
@@ -121,10 +123,10 @@ function App({ initial, initialNotice }: AppProps) {
               scores={localState.scores}
               nicknameOverrides={localState.nicknameOverrides}
               disabled={scoreActionsBusy}
-              scoreActions={isChina ? undefined : {
+              scoreActions={rules.manualScores ? {
                 edit: (chart, record) => setScoreEntry({ chart, record }),
                 remove: setScoreToDelete,
-              }}
+              } : undefined}
               onOpenSong={setSelectedSong}
             />
           </div>
@@ -154,7 +156,7 @@ function App({ initial, initialNotice }: AppProps) {
         </main>
         <footer>
           <span>UNOFFICIAL FAN TOOL</span>
-          <p>{isChina ? "曲库和定数来自落雪，曲绘来自 OTOGE DB。" : "曲库数据来自 CHUNITHM 官方与 OTOGE DB。"}</p>
+          <p>{rules.catalogCredit}</p>
         </footer>
       </div>
 

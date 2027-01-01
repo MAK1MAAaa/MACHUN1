@@ -1,7 +1,7 @@
 import { isDifficulty, type CatalogChart } from "../types/catalog";
 import type { ImportMode, ImportReport, LocalState, WorkspaceRegion } from "../types/workspace";
 import type { ScoreSource, SingleRating } from "../types/score";
-import { SYNC_SOURCE } from "../types/sync";
+import { acceptsScoreSource, REGIONS, REGION_RULES } from "./regions/rules";
 import { calculateChartRating } from "./score/rating";
 import { isWorkspaceRegion } from "./regions";
 import { readScoreAchievements } from "./score/achievements";
@@ -13,7 +13,7 @@ import { cloneWorkspaceData } from "./workspaceRuntime";
 export function createFullBackup(state: LocalState, catalogVersion: string, region?: WorkspaceRegion) {
   return { schemaVersion: 2, catalogVersion, exportedAt: new Date().toISOString(),
     ...(region ? { region } : {}),
-    ...(region === "jp" ? { syncHistory: readSyncHistory(state.syncHistory) ?? emptySyncHistory() } : {}),
+    ...(region && REGION_RULES[region].syncHistory ? { syncHistory: readSyncHistory(state.syncHistory) ?? emptySyncHistory() } : {}),
     scores: Object.values(state.scores), nicknameOverrides: cloneWorkspaceData(state.nicknameOverrides) };
 }
 
@@ -57,7 +57,7 @@ export function importBackup(
   if (expectedRegion) {
     if (backup.region !== undefined && !isWorkspaceRegion(backup.region)) throw new Error("备份区服无效");
     const catalogVersion = typeof backup.catalogVersion === "string" ? backup.catalogVersion : "";
-    const catalogRegion = catalogVersion.startsWith("LXNS-CN-") ? "cn" : /^Mate-/i.test(catalogVersion) ? "jp" : undefined;
+    const catalogRegion = REGIONS.find(region => REGION_RULES[region].legacyCatalogVersion.test(catalogVersion));
     if ((backup.region && backup.region !== expectedRegion) || (catalogRegion && catalogRegion !== expectedRegion)) {
       throw new Error("备份与当前区服不匹配");
     }
@@ -95,7 +95,7 @@ export function importBackup(
       report.skippedScores += 1;
       continue;
     }
-    if (expectedRegion === "cn" && candidate.source !== SYNC_SOURCE) {
+    if (expectedRegion && !acceptsScoreSource(expectedRegion, candidate.source)) {
       throw new Error("国服备份仅支持落雪成绩");
     }
 
@@ -142,7 +142,8 @@ export function importBackup(
     throw new Error("备份中没有可恢复的成绩或别名");
   }
 
-  if ((expectedRegion ?? backup.region) === "jp") {
+  const targetRegion = expectedRegion ?? backup.region;
+  if (isWorkspaceRegion(targetRegion) && REGION_RULES[targetRegion].syncHistory) {
     const history = readSyncHistory(backup.syncHistory) ?? emptySyncHistory();
     // Incomplete backups cannot prove that the plays before the saved boundary were restored.
     if (report.skippedScores) delete history.otogame;

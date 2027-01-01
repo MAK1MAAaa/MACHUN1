@@ -13,6 +13,10 @@ export function normalizeSearchText(value: string): string {
   return value.normalize("NFKC").toLocaleLowerCase("zh-CN").trim();
 }
 
+export function normalizeSourceTitle(value: string): string {
+  return value.normalize("NFKC").trim().toLocaleLowerCase("ja-JP");
+}
+
 export function buildSearchSongs(
   catalog: CatalogChart[],
   nicknameOverrides: Record<string, string[]>,

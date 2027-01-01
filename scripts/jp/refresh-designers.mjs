@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
-import { noteDesignerName } from './refresh-catalog.mjs';
+import { noteDesignerName } from '../note-designer.mjs';
 
 const songsUrl = 'https://static.chunisupport.net/v1/songs.json';
 const difficulties = { EXP: 'EXPERT', MAS: 'MASTER', ULT: 'ULTIMA' };
@@ -33,7 +33,7 @@ async function loadSongs(filename) {
 }
 
 if (process.argv[1] && import.meta.url === new URL(process.argv[1], 'file:').href) {
-  const directory = new URL('../src/data/jp/', import.meta.url);
+  const directory = new URL('../../src/data/jp/', import.meta.url);
   const file = name => new URL(name, directory);
   const catalog = JSON.parse(await readFile(file('catalog.json'), 'utf8'));
   const metadata = JSON.parse(await readFile(file('catalog-sources.json'), 'utf8'));

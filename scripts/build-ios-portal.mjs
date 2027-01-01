@@ -14,7 +14,7 @@ export async function buildIosPortal(directory) {
       outDir: resolve(directory),
       emptyOutDir: false,
       lib: {
-        entry: resolve(root, 'src/core/iosPortalAdapter.ts'),
+        entry: resolve(root, 'src/core/regions/jp/iosPortalAdapter.ts'),
         name: 'MachunIosPortalAdapter',
         formats: ['iife'],
         fileName: () => 'portal-adapter.js',

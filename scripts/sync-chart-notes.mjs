@@ -43,7 +43,8 @@ export function syncChartNotes(catalog, directory = music) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const regions = ['catalog.json', 'jp/catalog.json'].map(name => {
+  const regions = ['cn', 'jp'].map(region => {
+    const name = `${region}/catalog.json`;
     const file = new URL('../src/data/' + name, import.meta.url);
     const catalog = JSON.parse(readFileSync(file, 'utf8'));
     return { name, file, ...syncChartNotes(catalog) };

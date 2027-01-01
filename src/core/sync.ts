@@ -3,6 +3,7 @@ import type { CatalogChart } from "../types/catalog";
 import type { LocalState, WorkspaceRegion } from "../types/workspace";
 import type { SyncResult } from "../types/sync";
 import { catalogByKey } from "./catalog";
+import { REGION_RULES } from "./regions/rules";
 import { importSourcePayload } from "./sources";
 import type { ExternalScoreSource, OtogameCheckpoint } from "../types/sources";
 import { mergeScoreAchievements } from "./score/achievements";
@@ -50,7 +51,7 @@ export function mergeSyncResult(
     ? { gameId: "SDHD", userMusicDetailList: candidates }
     : candidates;
   const merged = importSourcePayload(payload, result.source, current, charts, undefined, region);
-  if (region === "jp") {
+  if (region && REGION_RULES[region].syncHistory) {
     const history = merged.state.syncHistory ??= emptySyncHistory();
     if (result.source === "otogame" && result.otogameCheckpoint !== undefined) {
       // A concurrent restore/clear may have removed plays the incremental read skipped.

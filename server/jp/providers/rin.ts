@@ -1,5 +1,5 @@
-import type { SourceIdentity } from "../../src/types/sync";
-import { requireIdentity, SyncError, type BrowserProvider, type ProviderSession } from "../provider";
+import type { SourceIdentity } from "../../../src/types/sync";
+import { requireIdentity, SyncError, type BrowserProvider, type ProviderSession } from "../../provider";
 import { identifier, isObject, requestJson, safeMusicDetails } from "./browserHttp";
 
 const PORTAL = "https://portal.naominet.live";

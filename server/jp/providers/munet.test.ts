@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { BrowserSession } from "../provider";
+import type { BrowserSession } from "../../provider";
 import { munetProvider } from "./munet";
 
 const token = (sub = "42", nonce = "old") => `header.${Buffer.from(JSON.stringify({ sub, nonce })).toString("base64url")}.signature`;

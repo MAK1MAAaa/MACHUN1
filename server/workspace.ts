@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { localTransaction, withLocalDatabase } from './db/sqlite';
 import { catalogByKey } from '../src/core/catalog';
 import { DEFAULT_WORKSPACE_REGION } from '../src/core/regions';
+import { acceptsScoreSource, REGION_RULES } from '../src/core/regions/rules';
 import type { WorkspaceRegion, LocalState, WorkspaceSnapshot, WorkspaceResult } from '../src/types/workspace';
 import { calculateChartRating } from '../src/core/score/rating';
 import { chartKey } from '../src/core/catalog/chartKey';
@@ -53,7 +54,7 @@ export class WorkspaceRepository {
     if (history) state.syncHistory = history;
     const scores = this.db.prepare('SELECT song_id, difficulty, score, source, combo, full_chain, clear_status, updated_at FROM scores').all() as ScoreRow[];
     for (const row of scores) {
-      if (this.region === 'cn' && row.source !== SYNC_SOURCE) continue;
+      if (!acceptsScoreSource(this.region, row.source)) continue;
       const chart = this.charts.get(`${row.song_id}:${row.difficulty}`);
       if (!chart) continue;
       state.scores[chartKey(chart)] = {
@@ -185,7 +186,8 @@ export class WorkspaceRepository {
     return this.change(state => mergeLegacyWorkspace(state, legacy, this.charts), true);
   }
   async mergeSync(result: SyncResult): Promise<WorkspaceResult> {
-    if (this.region === 'cn' && (result.source !== SYNC_SOURCE || result.records.some(record => record.source !== SYNC_SOURCE))) {
+    const required = REGION_RULES[this.region].onlyScoreSource;
+    if (required && (result.source !== required || result.records.some(record => record.source !== required))) {
       invalid('国服仅支持落雪成绩。');
     }
     return this.change(state => mergeSyncResult(state, result, this.charts, this.region));

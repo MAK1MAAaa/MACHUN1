@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import snapshot from "../../data/chunirec-rates.json";
+import snapshot from "../../data/chunirec/rates.json";
 import { chartKey } from "../../core/catalog/chartKey";
 import { bundledCnCatalog, bundledJpCatalog } from "../../core/catalog";
 import { rateCounts, rateSource } from "./chunirecSnapshot";

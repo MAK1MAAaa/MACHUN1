@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { DIFFICULTIES } from "../types/catalog";
-import type { SingleRating } from "../types/score";
-import { chartKey } from "./catalog/chartKey";
-import { bundledJpCatalog } from "./catalog";
+import { DIFFICULTIES } from "../../../types/catalog";
+import type { SingleRating } from "../../../types/score";
+import { chartKey } from "../../catalog/chartKey";
+import { bundledJpCatalog } from "../../catalog";
 import { createMunetSongData } from "./munetExport";
-import { importSourcePayload } from "./sources";
-import { EMPTY_STATE } from "./storage";
+import { importSourcePayload } from "../../sources";
+import { EMPTY_STATE } from "../../storage";
 
 function record(changes: Partial<SingleRating> = {}): SingleRating {
   return {

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventEmitter } from "node:events";
 import { setImmediate } from "node:timers/promises";
-import type { OtogameCheckpoint } from "../../src/types/sources";
-import type { BrowserSession } from "../provider";
-import type { SyncProgress } from "../../src/types/sync";
+import type { OtogameCheckpoint } from "../../../src/types/sources";
+import type { BrowserSession } from "../../provider";
+import type { SyncProgress } from "../../../src/types/sync";
 import { otogameProvider } from "./otogame";
 
 const ORIGIN = "https://u.otogame.net";

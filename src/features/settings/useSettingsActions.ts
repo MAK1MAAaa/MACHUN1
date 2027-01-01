@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { useWorkspace } from "../../app/useWorkspace";
 import { createFullBackup, downloadFullBackup } from "../../core/backup";
 import { getRegionCatalog } from "../../core/catalog/regionCatalog";
-import { downloadMunetSongData } from "../../core/munetExport";
+import { downloadMunetSongData } from "../../core/regions/jp/munetExport";
 import { SCORE_SOURCE_LABELS } from "../../core/sources";
 import { readSyncHistory } from "../../core/syncHistory";
 import type { ExternalScoreSource, SourceImportReport, SyncHistory } from "../../types/sources";

@@ -1,32 +1,13 @@
-import type { CatalogSnapshot, SongChartDetail } from '../../types/catalog';
-import cnSources from '../../data/catalog-sources.json';
-import cnReleaseDates from '../../data/chart-release-dates.json';
-import cnDetails from '../../data/song-chart-details.json';
-import jpSources from '../../data/jp/catalog-sources.json';
-import jpReleaseDates from '../../data/jp/chart-release-dates.json';
-import { bundledCnCatalog, bundledJpCatalog } from './index';
-import type { WorkspaceRegion } from '../../types/workspace';
+import type { CatalogSnapshot } from "../../types/catalog";
+import type { WorkspaceRegion } from "../../types/workspace";
+import { createCnCatalog } from "../regions/cn/catalog";
+import { jpCatalog, jpCovers } from "../regions/jp/catalog";
 
-const jpCatalog: CatalogSnapshot = {
-  date: jpSources.date,
-  version: jpSources.version,
-  gameVersion: jpSources.gameVersion,
-  displayName: jpSources.gameTitle,
-  charts: bundledJpCatalog,
-  details: [],
-  releaseDates: jpReleaseDates,
+const catalogs = {
+  cn: createCnCatalog(jpCovers),
+  jp: jpCatalog,
 };
 
-const cnCatalog: CatalogSnapshot = {
-  date: cnSources.date,
-  version: cnSources.version,
-  gameVersion: cnSources.versionName,
-  displayName: cnSources.gameTitle,
-  charts: bundledCnCatalog,
-  details: cnDetails as SongChartDetail[],
-  releaseDates: cnReleaseDates,
-};
-
-export function getRegionCatalog(region: WorkspaceRegion): CatalogSnapshot {
-  return region === 'cn' ? cnCatalog : jpCatalog;
+export function getRegionCatalog(region: WorkspaceRegion): Required<CatalogSnapshot> {
+  return catalogs[region];
 }

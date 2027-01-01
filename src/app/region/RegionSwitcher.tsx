@@ -1,12 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { selectWorkspaceRegion, workspaceRegion } from "../../core/regions";
+import { REGIONS, REGION_RULES } from "../../core/regions/rules";
 import type { WorkspaceRegion } from "../../types/workspace";
 import { consumeRegionView, saveRegionView, type RegionView } from "./regionView";
-
-const regions: ReadonlyArray<{ id: WorkspaceRegion; label: string }> = [
-  { id: "cn", label: "国服" },
-  { id: "jp", label: "日服" },
-];
 
 export const REGION_EXIT_MS = 300;
 const arrival = consumeRegionView(workspaceRegion);
@@ -45,7 +41,7 @@ interface RegionSwitcherProps {
 
 export function RegionSwitcher({ disabled = false, destination, onSelect = selectWorkspaceRegion }: RegionSwitcherProps) {
   return <div className="region-switcher" role="group" aria-label="工作台区服" data-region={destination ?? workspaceRegion}>
-    {regions.map(({ id, label }) => <button key={id} type="button" aria-pressed={id === workspaceRegion}
-      disabled={disabled && id !== workspaceRegion} onClick={() => onSelect(id)}>{label}</button>)}
+    {REGIONS.map(id => <button key={id} type="button" aria-pressed={id === workspaceRegion}
+      disabled={disabled && id !== workspaceRegion} onClick={() => onSelect(id)}>{REGION_RULES[id].label}</button>)}
   </div>;
 }

@@ -1,12 +1,13 @@
-import type { WorkspaceRegion } from '../types/workspace';
-import { isAndroidApp } from './androidBridge';
-import { isIosApp } from './iosBridge';
+import type { WorkspaceRegion } from '../../types/workspace';
+import { isAndroidApp } from '../androidBridge';
+import { isIosApp } from '../iosBridge';
+import { REGIONS } from './rules';
 
 export const DEFAULT_WORKSPACE_REGION: WorkspaceRegion = 'cn';
 const STORAGE_KEY = 'machun1-workspace-region';
 
 export function isWorkspaceRegion(value: unknown): value is WorkspaceRegion {
-  return value === 'cn' || value === 'jp';
+  return REGIONS.some(region => region === value);
 }
 
 function selectedRegion(): WorkspaceRegion {

@@ -16,7 +16,7 @@ import { B30_IMAGE_LABELS, type B30ImageMode } from "./B30Section";
 
 export function useB30Export(
   scores: Record<string, SingleRating>,
-  isChina: boolean,
+  includeOp: boolean,
   nickname: string | undefined,
   setNotice: (notice: WorkspaceNotice) => void,
 ) {
@@ -24,7 +24,7 @@ export function useB30Export(
   const records = useMemo(() => Object.values(scores).filter(record => catalogByKey.has(chartKey(record))), [scores]);
   const b30 = useMemo(() => createB30Export(records, catalogByKey, CATALOG_VERSION), [records]);
   const exportB30Image = async (mode: B30ImageMode) => {
-    if (exportingImage !== null || (mode === "op" && !isChina)) return;
+    if (exportingImage !== null || (mode === "op" && !includeOp)) return;
     const imageLabel = B30_IMAGE_LABELS[mode];
     setNotice({ kind: "success", text: `正在加载曲绘并生成 ${imageLabel} 图片` });
     try {

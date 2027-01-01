@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
-import type { BrowserSession } from "./provider";
-import { SyncError } from "./provider";
+import type { BrowserSession } from "../provider";
+import { SyncError } from "../provider";
 
 export interface BrowserLauncher {
   open(profilePath: string, url: string, visible: boolean): Promise<BrowserSession>;

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { BrowserSource, SourceIdentity } from "../../src/types/sync";
 import { SyncError } from "../provider";
-import { withLocalDatabase } from "./sqlite";
+import { withLocalDatabase } from "../db/sqlite";
 
 export interface JpSavedSource {
   binding: { identity: SourceIdentity; profile: string } | null;

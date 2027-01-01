@@ -5,6 +5,7 @@ import { getChartReleaseDate } from "../../core/catalog/chartReleaseDates";
 import { coverImageUrl } from "../../shared/images/jackets";
 import { formatScore } from "../../core/score/rating";
 import type { WorkspaceRegion } from "../../types/workspace";
+import { REGION_RULES } from "../../core/regions/rules";
 import { TOLERANCE_DIFFICULTIES } from "../../core/score/tolerance";
 import { type SongChartDetail, DIFFICULTIES, type CatalogChart } from "../../types/catalog";
 import type { SingleRating } from "../../types/score";
@@ -85,7 +86,7 @@ export function SongDetailsDialog({ region, chart, charts, scores, aliases, pers
         <div className="song-details-title-group">
           <div className="song-details-tags">
             <span className="song-details-id">{chart.id}</span>
-            <span className="song-details-region">{region === "cn" ? "国服" : "日服"}</span>
+            <span className="song-details-region">{REGION_RULES[region].label}</span>
           </div>
           <h2 id={titleId}>{chart.title}</h2>
         </div>

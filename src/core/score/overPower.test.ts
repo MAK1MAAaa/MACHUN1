@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import sources from "../../data/catalog-sources.json";
+import sources from "../../data/cn/catalog-sources.json";
 import type { CatalogChart } from "../../types/catalog";
 import type { SingleRating } from "../../types/score";
 import { chartKey } from "../catalog/chartKey";

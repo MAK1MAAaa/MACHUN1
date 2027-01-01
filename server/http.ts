@@ -7,7 +7,7 @@ import type { WorkspaceRegion } from "../src/types/workspace";
 import { serveChartPreview } from "./chartPreviewAssets";
 import type { ImageDirectories } from "./imagePacks";
 import { type SourceManager, safeError } from "./manager";
-import type { JpSourceManager } from "./jpSourceManager";
+import type { JpSourceManager } from "./jp/sourceManager";
 import { portalSyncMode, SyncError } from "./provider";
 import type { WorkspaceRepository } from "./workspace";
 import type { CatalogSnapshot } from "../src/types/catalog";

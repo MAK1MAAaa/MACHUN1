@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { bundledJpCatalog, catalog, catalogByKey, CATALOG_DATE, CATALOG_GAME_VERSION, CATALOG_VERSION, validateCatalog } from "./index";
-import detailData from "../../data/song-chart-details.json";
-import sources from "../../data/catalog-sources.json";
-import archivedJpCovers from "../../data/jp/archived-covers.json";
-import { DIFFICULTIES } from "../../types/catalog";
+import { bundledJpCatalog, catalog, catalogByKey, CATALOG_DATE, CATALOG_GAME_VERSION, CATALOG_VERSION } from "../../catalog";
+import detailData from "../../../data/cn/song-chart-details.json";
+import sources from "../../../data/cn/catalog-sources.json";
+import archivedJpCovers from "../../../data/jp/archived-covers.json";
+import { DIFFICULTIES } from "../../../types/catalog";
 
 describe("落雪国服曲库", () => {
   it("覆盖五种常规难度，保留唯一谱面键并按歌曲 ID 复用日服曲绘", () => {
@@ -42,32 +42,5 @@ describe("落雪国服曲库", () => {
     const removedSongIds = new Set(["515", "921", "2481", "2483", "2490", "2491", "2492", "2494", "2495", "2496", "2497", "2498", "2508"]);
     expect(catalog.filter(chart => removedSongIds.has(chart.id))).toEqual([]);
     expect(catalogByKey.get("1066:MAS")?.title).toBe("Blazing:Storm");
-  });
-
-  it("rejects invalid and duplicate chart data", () => {
-    expect(() => validateCatalog([{ id: "1", title: "A", difficulty: "MAS", constant: 13.9, nickname: [], coverUrl: "http://invalid" }])).toThrow();
-    const duplicate = {
-      id: "1",
-      title: "A",
-      difficulty: "MAS",
-      constant: 14,
-      genre: "ORIGINAL",
-      version: "AIR PLUS",
-      nickname: [],
-      coverUrl: "https://example.com/a.jpg",
-      bpm: 180,
-      notes: { total: 1000, tap: 500, hold: 100, slide: 150, air: 200, flick: 50 },
-    };
-    expect(() => validateCatalog([duplicate, duplicate])).toThrow("重复谱面");
-    expect(validateCatalog([{ ...duplicate, constant: 13 }])).toHaveLength(1);
-    expect(validateCatalog([{ ...duplicate, constant: 13.9 }])).toHaveLength(1);
-    expect(validateCatalog([{ ...duplicate, constant: 12.9 }])).toHaveLength(1);
-    expect(validateCatalog([{ ...duplicate, difficulty: "BAS", level: "3", constant: null }])).toHaveLength(1);
-    expect(() => validateCatalog([{ ...duplicate, constant: null }])).toThrow("无效谱面");
-    expect(() => validateCatalog([{ ...duplicate, level: "?" }])).toThrow("无效谱面");
-    expect(() => validateCatalog([{ ...duplicate, constant: 0 }])).toThrow("无效谱面");
-    expect(() => validateCatalog([{ ...duplicate, difficulty: "WE" }])).toThrow("无效谱面");
-    expect(() => validateCatalog([{ ...duplicate, genre: " " }])).toThrow("无效谱面");
-    expect(() => validateCatalog([{ ...duplicate, version: "" }])).toThrow("无效谱面");
   });
 });

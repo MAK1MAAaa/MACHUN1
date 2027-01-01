@@ -1,6 +1,7 @@
 import { useImperativeHandle, useMemo, useState, type CSSProperties } from "react";
 import { chartKey } from "../../core/catalog/chartKey";
 import { CATALOG_GAME_VERSION, catalog } from "../../core/catalog";
+import { REGION_RULES } from "../../core/regions/rules";
 import { DIFFICULTY_COLORS } from "../../shared/ui/difficultyColors";
 import { coverImageUrl } from "../../shared/images/jackets";
 import { formatScore } from "../../core/score/rating";
@@ -46,7 +47,8 @@ export function TitleSection({ region, scores, onOpenSong, initialView, viewRef 
 }) {
   const currentVersion = CATALOG_GAME_VERSION;
   const versions = useMemo(() => getChartFilterOptions(catalog.filter(chart => chart.difficulty !== "ULT")).versions, [catalog]);
-  const defaultVersion = region === "jp" ? versions.filter(version => version !== currentVersion).pop() ?? currentVersion : currentVersion;
+  const { previewCurrentTitle } = REGION_RULES[region];
+  const defaultVersion = previewCurrentTitle ? versions.filter(version => version !== currentVersion).pop() ?? currentVersion : currentVersion;
   const [selectedVersion, setSelectedVersion] = useState(initialView && versions.includes(initialView.version) ? initialView.version : defaultVersion);
   const [difficulty, setDifficulty] = useState<TitleDifficulty>(initialView && TITLE_DIFFICULTIES.includes(initialView.difficulty) ? initialView.difficulty : "MAS");
   const [plate, setPlate] = useState<TitlePlate>(initialView && TITLE_PLATES.includes(initialView.plate) ? initialView.plate : "SPIRIT");
@@ -60,7 +62,7 @@ export function TitleSection({ region, scores, onOpenSong, initialView, viewRef 
   const selectedGroup = groups.find(group => group.difficulty === difficulty);
   const { remaining, unplayed, achieved } = useMemo(() => groupTitleChartsByProgress(selectedGroup?.entries ?? []), [selectedGroup]);
   const levelGroups = useMemo(() => groupByLevel && selectedGroup ? groupTitleChartsByLevel(selectedGroup.entries) : [], [groupByLevel, selectedGroup]);
-  const progressPreview = region === "jp" && version === currentVersion;
+  const progressPreview = previewCurrentTitle && version === currentVersion;
   const preview = progressPreview ? undefined : getOfficialTitlePreview(version, plate);
   const titleName = preview?.name ?? formatVersionTitleName(version, plate);
   const progressGroups = [

@@ -1,8 +1,9 @@
 import { chartKey } from "./chartKey";
-import releaseDates from '../../data/chart-release-dates.json';
+import { getRegionCatalog } from './regionCatalog';
 import type { CatalogChart } from '../../types/catalog';
 
-let activeReleaseDates: Record<string, string | null> = releaseDates;
+const releaseDates = getRegionCatalog('cn').releaseDates;
+let activeReleaseDates = releaseDates;
 
 export function installChartReleaseDates(dates?: Record<string, string | null>): void {
   activeReleaseDates = dates ?? releaseDates;

@@ -6,10 +6,11 @@ import { BROWSER_SOURCES, SYNC_SOURCE, type SourceConnection, type SyncResult } 
 import type { CatalogChart } from '../types/catalog';
 import { callAndroid, isAndroidApp } from './androidBridge';
 import { callIos, isIosApp } from './iosBridge';
-import { createNativeBrowserSources } from './nativeBrowserSources';
+import { createNativeBrowserSources } from './regions/jp/nativeBrowserSources';
 import { calculateChartRating } from './score/rating';
 import { getRegionCatalog } from './catalog/regionCatalog';
 import { workspaceRegion } from './regions';
+import { acceptsScoreSource, REGION_RULES } from './regions/rules';
 import { EMPTY_STATE } from './storage';
 import { readSyncHistory, readOtogameCheckpoint } from './syncHistory';
 import type { OtogameCheckpoint } from '../types/sources';
@@ -31,7 +32,7 @@ function invalid(error: unknown) {
 function visibleWorkspace(snapshot: WorkspaceSnapshot, charts: Map<string, CatalogChart>, region: WorkspaceRegion): WorkspaceSnapshot {
   const scores: LocalState['scores'] = {};
   for (const [key, record] of Object.entries(snapshot.state.scores)) {
-    if (region === 'cn' && record.source !== SYNC_SOURCE) continue;
+    if (!acceptsScoreSource(region, record.source)) continue;
     const chart = charts.get(key);
     if (chart) scores[key] = {
       ...record, title: chart.title, constant: chart.constant,
@@ -75,7 +76,7 @@ function createRegionStore(call: typeof callIos, region: WorkspaceRegion) {
   }> {
     const stored = await getWorkspace();
     const before = visibleWorkspace(stored, charts, region);
-    if (region === 'jp' && !before.state.syncHistory && !replace) {
+    if (REGION_RULES[region].syncHistory && !before.state.syncHistory && !replace) {
       const [lxns, portals] = await Promise.all([
         read<SourceConnection>('source'),
         read<Record<string, Pick<SourceConnection, 'lastSuccessAt'>>>('browserSources'),

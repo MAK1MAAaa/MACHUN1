@@ -1,4 +1,4 @@
-import snapshot from "../../data/chunirec-rates.json";
+import snapshot from "../../data/chunirec/rates.json";
 
 export interface RateCounts {
   players: number;

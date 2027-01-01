@@ -36,7 +36,7 @@ def pack(folder, pattern):
         raise ValueError(f"没有找到 {folder} 的 WebP 素材")
     names = {file["name"] for file in files}
     if folder == "jackets":
-        ids = {chart["id"] for region in ("", "jp") for chart in
+        ids = {chart["id"] for region in ("cn", "jp") for chart in
                json.loads((ASSETS.parent / "data" / region / "catalog.json").read_text(encoding="utf-8"))}
         unmatched = {f"{song_id}.webp" for song_id in ids} ^ names
         if unmatched:

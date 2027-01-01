@@ -96,7 +96,7 @@ pnpm start
 
 **OVER POWER**　按版本、分类或等级筛选，常规谱和 ULT 合并统计，每首歌只计入范围内最高的一张。把「当前 OP」切换为「可提升」，查看哪些歌还有提分空间，点歌名试算目标分数和连击标记对 OP 的影响。试算不会改写成绩。[查看计算规则](docs/usage.md#over-power)
 
-**达成率**　按难度、等级或定数比较 SS+、SSS、SSS+ 和 AJ 的达成率，查看中位数、个人进度和距目标的分差。已有成绩时，还能看到超过半数玩家达成、自己仍未达标的谱面。点曲名查看达成人数，点曲绘打开歌曲详情。两服排行共用 2026 年 12 月 16 日保存的 [chunirec MAT 样本](src/data/chunirec-rates.json)，可离线查看。无样本的谱面列在末尾，不计入排名和中位数。
+**达成率**　按难度、等级或定数比较 SS+、SSS、SSS+ 和 AJ 的达成率，查看中位数、个人进度和距目标的分差。已有成绩时，还能看到超过半数玩家达成、自己仍未达标的谱面。点曲名查看达成人数，点曲绘打开歌曲详情。两服排行共用 2026 年 12 月 16 日保存的 [chunirec MAT 样本](src/data/chunirec/rates.json)，可离线查看。无样本的谱面列在末尾，不计入排名和中位数。
 
 <a id="score-tolerance"></a>
 
@@ -185,7 +185,7 @@ pnpm start
 
 | 区服 | 游戏版本 | 收录截止日 | 曲目 | 谱面 |
 | --- | --- | --- | ---: | ---: |
-| [国服](src/data/catalog-sources.json) | 中二节奏 2027 | 2026.12.10 | 1,428 | 5,803 |
+| [国服](src/data/cn/catalog-sources.json) | 中二节奏 2027 | 2026.12.10 | 1,428 | 5,803 |
 | [日服](src/data/jp/catalog-sources.json) | CHUNITHM MATE PLUS | 2026.12.24 | 1,716 | 6,979 |
 
 根据 2026 年 12 月 31 日的 [ChuniSupport 核对记录](src/data/jp/catalog-sources.json)，日服有 6,324 张谱面已确认定数，655 张沿用上版定数。《言ノ葉遊戯》MASTER 的定数已补为 12.2。

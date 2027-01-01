@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { BrowserSession } from "../provider";
+import type { BrowserSession } from "../../provider";
 import { rinProvider } from "./rin";
 
 const account = { accessToken: "private-access", refreshToken: "private-refresh", tokenType: "Bearer" };
