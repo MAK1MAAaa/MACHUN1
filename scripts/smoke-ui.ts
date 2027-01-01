@@ -6,25 +6,26 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { chromium, type Browser, type Locator, type Page } from 'playwright';
-import { CoverCache } from '../server/coverCache';
 import { loadLocalCatalog, openLocalDatabase } from '../server/db/sqlite';
 import { SqliteSourceStore } from '../server/db/sqliteSourceStore';
 import { createAppServer, type HttpBrowserManager } from '../server/http';
-import { SourceManager } from '../server/manager';
-import { LxnsProvider } from '../server/providers/lxns';
+import { prepareImagePacks } from '../server/imagePacks';
+import { createSharedLxnsManager } from '../server/manager';
+import { LxnsProvider } from '../src/core/sync/providers/lxns';
 import { WorkspaceRepository } from '../server/workspace';
-import type { WorkspaceResult, WorkspaceSnapshot } from '../src/accountTypes';
-import { B30_SIZE, chartKey } from '../src/core/b30';
+import type { WorkspaceResult, WorkspaceSnapshot, LocalState } from '../src/types/workspace';
+import { B30_SIZE } from '../src/core/score/b30';
+import { chartKey } from '../src/core/catalog/chartKey';
 import { CATALOG_GAME_VERSION } from '../src/core/catalog';
-import { catalogCoverFilename } from '../src/core/catalogCoverFilename';
-import { encodeChart } from '../src/core/chartCodec';
-import { scrollSpeeds } from '../src/core/chartPlayback';
-import { rateCounts, rateSource } from '../src/core/chunirecSnapshot';
-import { calculateChartRating, calculateRating, formatScore } from '../src/core/rating';
-import { cssBackground, GRADE_COLORS, LAMP_COLORS } from '../src/core/scoreColors';
-import { STORAGE_KEY } from '../src/core/storage';
-import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SyncResult } from '../src/syncTypes';
-import { DIFFICULTIES, type CatalogChart, type LocalState, type ScoreSource } from '../src/types';
+import { encodeChart } from '../src/features/chart-preview/engine/chartCodec';
+import { scrollSpeeds } from '../src/features/chart-preview/engine/chartPlayback';
+import { rateCounts, rateSource } from '../src/features/achievement-rates/chunirecSnapshot';
+import { calculateChartRating, calculateRating, formatScore } from '../src/core/score/rating';
+import { cssBackground, GRADE_COLORS, LAMP_COLORS } from '../src/core/score/colors';
+import { STORAGE_KEY } from '../src/platform/web/legacyStorage';
+import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SyncResult } from '../src/types/sync';
+import { DIFFICULTIES, type CatalogChart } from '../src/types/catalog';
+import type { ScoreSource } from '../src/types/score';
 
 function requiredChart(chart: CatalogChart | undefined): CatalogChart {
   assert(chart, 'A chart fixture is missing from the catalog');
@@ -53,15 +54,11 @@ const newSong = {
 } as const;
 const newUltKey = `${newSong.id}:ULT`;
 const dataDirectory = await mkdtemp(join(tmpdir(), 'machun-smoke-ui-'));
-const coverDirectory = join(dataDirectory, 'cover-cache', 'jp');
-const coverFilename = catalogCoverFilename(jpChart.coverUrl);
-assert(coverFilename && chart.coverUrl === jpChart.coverUrl);
-const coverFile = join(coverDirectory, `${jpChart.id}.jpg`);
-const coverPath = `/api/covers/${coverFilename}`;
-const coverJpeg = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AP//Z', 'base64');
-const allowCoverDownload = Promise.withResolvers<void>();
-let coverFetches = 0;
+assert.equal(chart.coverUrl, jpChart.coverUrl);
+const coverPath = bundledJacketPath(jpChart);
 const distDirectory = fileURLToPath(new URL('../dist/', import.meta.url));
+const imageDirectories = prepareImagePacks(join(distDirectory, 'image-packs'), join(dataDirectory, 'images'));
+assert(imageDirectories.jackets && imageDirectories.trophies);
 const legacyScore = (target: CatalogChart, score: number, source: ScoreSource) => ({
   id: target.id, title: target.title, difficulty: target.difficulty, constant: target.constant,
   score, rating: calculateChartRating(score, target.constant), source, updatedAt: '2026-10-04T00:00:00Z',
@@ -128,14 +125,24 @@ function testBrowserManager(jpWorkspace: WorkspaceRepository) {
   };
 }
 
-function testLxnsProvider(token: string, player: () => { friend_code: number; name: string }, target: CatalogChart, score: number) {
+let lxnsScoreRequests = 0;
+function testLxnsProvider() {
   return new LxnsProvider(async (request, init) => {
-    assert.equal(new Headers(init?.headers).get('X-User-Token'), token);
+    const token = new Headers(init?.headers).get('X-User-Token');
+    assert(token === 'smoke-test-token' || token === jpLxnsToken);
     const path = new URL(String(request)).pathname;
     const playerPath = '/api/v0/user/chunithm/player';
-    assert(path === playerPath || path === `${playerPath}/scores`);
-    const data = path === playerPath ? player() : [{ id: target.id, level_index: DIFFICULTIES.indexOf(target.difficulty), score }];
-    return Response.json({ success: true, data });
+    assert(path === playerPath || path === playerPath + '/scores');
+    const second = token === jpLxnsToken;
+    if (path === playerPath) {
+      return Response.json({ success: true, data: second
+        ? { friend_code: 12345, name: jpLxnsNickname } : { friend_code: 54321, name: lxnsNickname } });
+    }
+    lxnsScoreRequests++;
+    const target = second ? jpLxnsChart : chart;
+    return Response.json({ success: true, data: [{
+      id: target.id, level_index: DIFFICULTIES.indexOf(target.difficulty), score: second ? jpLxnsScore : 1_006_000,
+    }] });
   });
 }
 
@@ -146,34 +153,25 @@ async function startServer() {
   const jpCharts = new Map(jpCatalog.charts.map(chart => [chartKey(chart), chart]));
   const jpWorkspace = new WorkspaceRepository(jpConnection.db, jpCharts, 'jp');
   const browserFixture = testBrowserManager(jpWorkspace);
-  const covers = new CoverCache(coverDirectory, [jpChart], async url => {
-    assert.equal(url, jpChart.coverUrl);
-    coverFetches++;
-    await allowCoverDownload.promise;
-    return new Response(new Uint8Array(coverJpeg), { headers: { 'Content-Type': 'image/jpeg' } });
-  });
-  const manager = new SourceManager({
-    store: new SqliteSourceStore(connection.db, dataDirectory),
-    lxns: testLxnsProvider('smoke-test-token', () => ({ friend_code: 54321, name: lxnsNickname }), chart, 1_006_000),
-  });
-  const jpManager = new SourceManager({
-    store: new SqliteSourceStore(jpConnection.db, jpDirectory), charts: jpCharts,
-    lxns: testLxnsProvider(jpLxnsToken, () => ({ friend_code: 12345, name: jpLxnsNickname }), jpLxnsChart, jpLxnsScore),
-  });
+  const cnWorkspace = new WorkspaceRepository(connection.db);
+  const manager = createSharedLxnsManager(
+    { store: new SqliteSourceStore(connection.db, dataDirectory), workspace: cnWorkspace },
+    { store: new SqliteSourceStore(jpConnection.db, jpDirectory), workspace: jpWorkspace },
+    testLxnsProvider(),
+  );
   const server = createAppServer({
-    catalog, distDirectory, covers, workspace: new WorkspaceRepository(connection.db),
+    catalog, distDirectory, imageDirectories, workspace: cnWorkspace,
     manager: async () => manager,
-    regions: { jp: () => ({ catalog: jpCatalog, workspace: jpWorkspace, manager: async () => jpManager, browserManager: async () => browserFixture.manager }) },
+    regions: { jp: () => ({ catalog: jpCatalog, workspace: jpWorkspace, manager: async () => manager, browserManager: async () => browserFixture.manager }) },
   });
   try {
-    await Promise.all([manager.initialize(), jpManager.initialize()]);
+    await manager.initialize();
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);
       server.listen(0, '127.0.0.1', resolve);
     });
   } catch (error) {
-    await covers.close();
-    await Promise.all([manager.close(), jpManager.close()]);
+    await manager.close();
     connection.close();
     jpConnection.close();
     throw error;
@@ -187,8 +185,7 @@ async function startServer() {
       try {
         await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
       } finally {
-        await covers.close();
-        try { await Promise.all([manager.close(), jpManager.close()]); } finally { connection.close(); jpConnection.close(); }
+        try { await manager.close(); } finally { connection.close(); jpConnection.close(); }
       }
     },
   };
@@ -450,6 +447,8 @@ async function openSettings(page: Page) {
   await page.getByRole('button', { name: '设置', exact: true }).click();
   const settings = page.getByRole('dialog', { name: '设置', exact: true });
   await settings.waitFor();
+  await settings.locator('.workspace-source-settings:not([inert])').waitFor();
+  assert.equal(await settings.getByText(/下载封面|封面已内置/).count(), 0);
   assert(await settings.evaluate(element => {
     const box = element.getBoundingClientRect();
     return box.x === 0 && box.y === 0 && Math.abs(box.width - innerWidth) < 1 && Math.abs(box.height - innerHeight) < 1;
@@ -546,10 +545,10 @@ async function verifyIphoneSafeArea(page: Page) {
     assert(heading && content && heading.y >= top && content.y + content.height <= height - bottom,
       'full-screen settings keeps controls between the safe areas');
     assert.equal(await settings.locator('.workspace-settings-content').evaluate(el => getComputedStyle(el).scrollbarWidth), 'none');
-    const sync = settings.getByRole('button', { name: '同步成绩', exact: true });
+    const sync = settings.locator('.source-card.lxns').getByRole('button', { name: '同步成绩', exact: true });
     const notice = page.locator('.sync-notice');
     await sync.click();
-    await notice.getByText('成绩无变化', { exact: true }).waitFor();
+    await notice.getByText('国服 成绩无变化 日服 成绩无变化', { exact: true }).waitFor();
     const banner = await notice.boundingBox();
     const x = 402 / 2;
     assert(banner && Math.abs(banner.x + banner.width / 2 - x) <= 1 && banner.y >= top && banner.y <= top + 12,
@@ -573,7 +572,7 @@ async function verifyIphoneSafeArea(page: Page) {
     assert(await settings.isVisible(), 'dismissing sync feedback keeps settings open');
 
     const failure = '暂时无法同步，请稍后重试。';
-    await page.route('**/api/sources/lxns/sync', route => route.fulfill({
+    await page.route('**/api/sources/lxns/sync?region=jp', route => route.fulfill({
       status: 503, json: { code: 'SERVICE_ERROR', error: failure },
     }), { times: 1 });
     await sync.click();
@@ -603,23 +602,34 @@ async function openB30Exports(page: Page) {
   return actions;
 }
 
-async function openWorkspace(page: Page, origin: string) {
+async function loadWorkspacePage(page: Page, origin: string, sample?: WorkspaceSnapshot) {
   const unexpected: string[] = [];
   page.on('pageerror', error => unexpected.push(error.message));
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    if (url.origin !== origin) return route.abort();
-    if (url.pathname.startsWith('/api/auth/')) unexpected.push(url.pathname);
+    if (url.origin !== origin) {
+      if (route.request().resourceType() === 'image') unexpected.push(url.href);
+      return route.abort();
+    }
+    if (url.pathname.startsWith('/api/') && !/^\/api\/(catalog|sources|workspace)(?:\/|$)/.test(url.pathname)) {
+      unexpected.push(url.pathname);
+    }
+    if (sample && url.pathname === '/api/workspace') return route.fulfill({ json: sample });
     return route.continue();
   });
   await page.goto(origin);
+  return unexpected;
+}
+
+async function openWorkspace(page: Page, origin: string) {
+  const unexpected = await loadWorkspacePage(page, origin);
   await page.getByRole('heading', { name: 'MACHUN1', exact: true }).waitFor();
   await page.getByRole('heading', { name: 'BEST 30', exact: true }).waitFor();
   assert.deepEqual(
     await page.locator('[id^="workspace-panel-"]:visible').evaluateAll(panels => panels.map(panel => panel.id)),
     ['workspace-panel-b30'],
   );
-  assert.equal(await page.getByRole('region', { name: '本地数据' }).count(), 0);
+  assert.equal(await page.getByRole('region', { name: '日服数据' }).count(), 0);
   assert.equal(await page.getByRole('button', { name: '退出登录' }).count(), 0);
   assert.equal(await page.locator('[autocomplete="username"]').count(), 0);
   const nav = workspaceNavigation(page);
@@ -628,9 +638,11 @@ async function openWorkspace(page: Page, origin: string) {
   const current = await nav.getByRole('button', { name: 'BEST 30', exact: true }).getAttribute('aria-current');
   assert(current && current !== 'false');
   const settings = await openSettings(page);
-  const toolbar = settings.getByRole('region', { name: '本地数据' });
-  assert.deepEqual((await toolbar.getByRole('button').allTextContents()).map(name => name.trim()), ['下载封面']);
-  assert(await toolbar.evaluate(element => element.scrollWidth <= element.clientWidth));
+  assert(await settings.getByRole('region', { name: '日服数据' }).isVisible());
+  assert(await settings.getByRole('button', { name: /^导出 MuNET 歌曲数据/ }).isVisible());
+  assert(await settings.getByRole('region', { name: '成绩来源' }).isVisible());
+  assert(await settings.getByRole('textbox', { name: '日服导出昵称', exact: true }).isVisible());
+  assert(await settings.locator('.workspace-settings-content').evaluate(el => el.scrollWidth <= el.clientWidth));
   await closeSettings(settings);
   const b30 = page.getByRole('region', { name: 'BEST 30', exact: true });
   const exportActions = await openB30Exports(page);
@@ -645,6 +657,26 @@ async function openWorkspace(page: Page, origin: string) {
   return { unexpected };
 }
 
+async function verifyWebPExport(preview: Locator, stem: string) {
+  assert.equal(await preview.locator('.image-export-note').count(), 0, 'all exported covers load without placeholders');
+  const dimensions = await preview.getByRole('img').evaluate(async (image: HTMLImageElement) => {
+    await image.decode();
+    return [image.naturalWidth, image.naturalHeight];
+  });
+  assert(dimensions.every(side => side > 0));
+  const [download] = await Promise.all([
+    preview.page().waitForEvent('download'),
+    preview.getByRole('button', { name: '保存图片', exact: true }).click(),
+  ]);
+  const filename = download.suggestedFilename();
+  assert.match(filename, new RegExp(`^machun1-${stem}-\\d{4}-\\d{2}-\\d{2}\\.webp$`));
+  assert((await preview.locator('small').innerText()).startsWith(filename));
+  const bytes = await readFile(await download.path());
+  assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+  return dimensions;
+}
+
 async function verifyB30Preview(page: Page, origin: string, viewports: ReadonlyArray<readonly [number, number]>, difficultyVisible: boolean) {
   const charts = catalog.charts.filter((chart): chart is CatalogChart & { constant: number } => chart.constant !== null && chart.constant >= 13
     && ['EXP', 'MAS', 'ULT'].includes(chart.difficulty)).slice(0, B30_SIZE + 5);
@@ -657,16 +689,9 @@ async function verifyB30Preview(page: Page, origin: string, viewports: ReadonlyA
         combo: index % 4 === 0 ? 'ajc' : 'fc',
       }];
     })) },
-    revision: 1, legacyMigrated: true, exportNickname: '',
+    revision: 1, legacyMigrated: true, exportNickname: '旧国服署名',
   };
-  await page.route('**/*', route => {
-    const url = new URL(route.request().url());
-    if (url.origin !== origin) return route.abort();
-    if (url.pathname === '/api/workspace') return route.fulfill({ json: sample });
-    if (url.pathname.startsWith('/api/covers/')) return route.fulfill({ contentType: 'image/jpeg', body: coverJpeg });
-    return route.continue();
-  });
-  await page.goto(origin);
+  const unexpected = await loadWorkspacePage(page, origin, sample);
   const preview = page.getByRole('list', { name: 'B30 分表预览', exact: true });
   await preview.waitFor();
   assert.equal(await preview.getByRole('button').count(), B30_SIZE);
@@ -752,13 +777,10 @@ async function verifyB30Preview(page: Page, origin: string, viewports: ReadonlyA
   await actions.getByRole('button', { name: '导出 OP B30 图片', exact: true }).click();
   const opPreview = page.getByRole('dialog', { name: 'OP B30 图片预览', exact: true });
   await opPreview.waitFor();
-  assert.deepEqual(await opPreview.getByRole('img').evaluate(async (image: HTMLImageElement) => {
-    await image.decode();
-    return [image.naturalWidth, image.naturalHeight];
-  }), [2360, 1360]);
-  assert.match(await opPreview.locator('small').innerText(), /^machun1-op-b30-\d{4}-\d{2}-\d{2}\.png/);
+  assert.deepEqual(await verifyWebPExport(opPreview, 'op-b30'), [2360, 1360]);
   await opPreview.getByRole('button', { name: '关闭图片预览' }).click();
   await session?.detach();
+  assert.deepEqual(unexpected, []);
   await page.close();
 }
 
@@ -774,6 +796,7 @@ async function verifyImageNickname(page: Page, nickname: string) {
     .locator('.b30-preview-achievement').allTextContents();
   const canvas = await page.evaluateHandle(() => {
     const labels: string[] = [];
+    const jacketPaths: string[] = [];
     let badgeCount = 0;
     const prototype = CanvasRenderingContext2D.prototype;
     const fillText = prototype.fillText;
@@ -788,10 +811,12 @@ async function verifyImageNickname(page: Page, nickname: string) {
       apply(target, context, args) {
         Reflect.apply(target, context, args);
         const [image] = args;
-        if (image instanceof HTMLImageElement && image.naturalWidth === 64 && image.naturalHeight === 18) badgeCount++;
+        if (!(image instanceof HTMLImageElement)) return;
+        if (image.naturalWidth === 64 && image.naturalHeight === 18) badgeCount++;
+        if (image.naturalWidth === 190 && image.naturalHeight === 190) jacketPaths.push(new URL(image.currentSrc).pathname);
       },
     });
-    return { labels, badgeCount() { return badgeCount; }, restore() { prototype.fillText = fillText; prototype.drawImage = drawImage; } };
+    return { labels, jacketPaths, badgeCount() { return badgeCount; }, restore() { prototype.fillText = fillText; prototype.drawImage = drawImage; } };
   });
   try {
     const exports = await openB30Exports(page);
@@ -799,12 +824,12 @@ async function verifyImageNickname(page: Page, nickname: string) {
     const preview = page.getByRole('dialog', { name: 'B30 图片预览', exact: true });
     await preview.waitFor();
     assert.equal(await preview.getByText(/手机可长按图片保存/).count(), 0);
-    assert(await preview.getByRole('img').evaluate(async image => {
-      const png = image as HTMLImageElement;
-      await png.decode();
-      return png.naturalWidth > 0;
-    }));
-    assert(await canvas.evaluate(({ labels }, name) => labels.includes(name), nickname), `expected B30 PNG to show ${nickname}`);
+    await verifyWebPExport(preview, 'b30');
+    const paths = await page.locator('.b30-preview-cover img').evaluateAll(images => images.map(image => image.getAttribute('src')));
+    assert.equal(paths.length, achievements.length);
+    for (const path of paths) assert.match(path ?? '', /^\/jackets\/[0-9]+\.webp$/);
+    assert.deepEqual(await canvas.evaluate(audit => audit.jacketPaths), paths, 'B30 draws each bundled jacket in preview order');
+    assert(await canvas.evaluate(({ labels }, name) => labels.includes(name), nickname), `expected B30 WebP to show ${nickname}`);
     const labels = await canvas.evaluate(audit => audit.labels);
     assert(!labels.includes('CHUNITHM'), 'the version should appear only once in the export header');
     assert.equal(labels.filter(label => label === 'EMPTY SLOT').length, B30_SIZE - achievements.length);
@@ -819,59 +844,21 @@ async function verifyImageNickname(page: Page, nickname: string) {
   }
 }
 
-async function verifyCoverDownload(page: Page, image: Locator) {
+function bundledJacketPath(item: CatalogChart) {
+  return '/jackets/' + item.id + '.webp';
+}
+
+async function verifyBundledCover(image: Locator, item: CatalogChart) {
   await image.scrollIntoViewIfNeeded();
-  const resumed = await page.context().newPage();
-  const jpUrl = new URL(page.url());
-  jpUrl.searchParams.set('region', 'jp');
-  await resumed.goto(jpUrl.toString());
-  const resumedSettings = await openSettings(resumed);
-  await resumedSettings.getByRole('button', { name: '下载封面', exact: true }).waitFor();
-  await closeSettings(resumedSettings);
-
-  const settings = await openSettings(page);
-  await settings.getByRole('button', { name: '下载封面' }).click();
-  const progress = settings.getByRole('button', { name: '下载中 0/1' });
-  await progress.waitFor();
-  assert(await progress.isDisabled());
-  assert.equal(await progress.getAttribute('data-complete'), null);
-  // Opening Settings in an existing JP tab should pick up the CN download.
-  await openSettings(resumed);
-  const resumedProgress = resumedSettings.getByRole('button', { name: '下载中 0/1' });
-  await resumedProgress.waitFor();
-  assert(await resumedProgress.isDisabled());
-
-  const localResponse = page.waitForResponse(response => new URL(response.url()).pathname === coverPath && response.status() === 200);
-  allowCoverDownload.resolve();
-  await settings.getByText('封面下载完成，已保存 1/1 张。').waitFor();
-  await resumedSettings.getByText('封面下载完成，已保存 1/1 张。').waitFor();
-  for (const panel of [settings, resumedSettings]) {
-    const complete = panel.getByRole('button', { name: '下载封面', exact: true });
-    assert.equal(await complete.getAttribute('aria-description'), '已下载全部封面');
-    const background = await complete.evaluate(async el => {
-      await Promise.allSettled(el.getAnimations().map(animation => animation.finished));
-      return getComputedStyle(el).backgroundColor;
-    });
-    assert(['rgb(4, 120, 87)', 'rgb(6, 95, 70)'].includes(background), `expected a green download button, got ${background}`);
-  }
-  assert.equal(await settings.getByRole('button', { name: /^导出 MuNET 歌曲数据/ }).count(), 0);
-  await resumed.reload();
-  await resumed.getByRole('button', { name: '设置', exact: true }).waitFor();
-  assert(!await resumedSettings.isVisible(), 'a normal refresh does not reopen Settings');
-  await openSettings(resumed);
-  await resumedSettings.locator('.account-cover-download[data-complete]').waitFor();
-  await resumed.close();
-  await closeSettings(settings);
-  assert.deepEqual(await readFile(coverFile), coverJpeg);
-  const downloaded = await localResponse;
-  assert.equal(downloaded.headers()['content-type'], 'image/jpeg');
-  assert.deepEqual(await downloaded.body(), coverJpeg);
-  assert(await image.evaluate(async element => {
-    const cover = element as HTMLImageElement;
+  const path = bundledJacketPath(item);
+  assert.deepEqual(await image.evaluate(async (cover: HTMLImageElement) => {
     await cover.decode();
-    return cover.naturalWidth === 1;
-  }));
-  assert.equal(coverFetches, 1);
+    return { src: cover.currentSrc, width: cover.naturalWidth, height: cover.naturalHeight };
+  }), { src: new URL(path, image.page().url()).href, width: 190, height: 190 });
+  const response = await image.page().request.get(path, { maxRedirects: 0 });
+  assert.equal(response.status(), 200);
+  assert.equal(response.headers()['content-type'], 'image/webp');
+  assert.deepEqual(await response.body(), await readFile(join(imageDirectories.jackets!, item.id + '.webp')));
 }
 
 function recordRow(page: Page, key: string) {
@@ -924,10 +911,6 @@ async function verifyMateDataLayout(page: Page, toolbar: Locator) {
       assert.equal(cards.length, 4);
       assert(await sources.evaluate(el => el.scrollWidth <= el.clientWidth), `source cards fit at ${width}px`);
       if (width === 1440) {
-        const local = await toolbar.boundingBox();
-        const nickname = await settings.locator('.workspace-export-nickname').boundingBox();
-        assert(local && nickname && local.x === nickname.x && nickname.y >= local.y + local.height
-          && local.x + local.width <= cards[0].left, 'local data and nickname stack on the left of sources');
         const [munet, rin, otogame, lxns] = cards;
         assert(munet.top === rin.top && otogame.top === lxns.top && munet.right <= rin.left
           && munet.left === otogame.left && rin.left === lxns.left && otogame.top >= Math.max(munet.bottom, rin.bottom),
@@ -936,35 +919,16 @@ async function verifyMateDataLayout(page: Page, toolbar: Locator) {
         assert(cards.every((box, i) => box.left === cards[0].left && box.width === cards[0].width
           && (i === 0 || box.top >= cards[i - 1].bottom)), `all sources stack on mobile at ${width}px`);
       }
-      const layout = await toolbar.evaluate(element => {
+      assert(await settings.getByRole('textbox', { name: '日服导出昵称', exact: true }).isVisible());
+      assert(await toolbar.evaluate(element => {
         const box = element.getBoundingClientRect();
-        const style = getComputedStyle(element);
-        const heading = element.querySelector('h3')!.getBoundingClientRect();
-        const buttons = Array.from(element.querySelectorAll('button'), button => {
-          const { left, right, top, bottom, width, height } = button.getBoundingClientRect();
-          return { left, right, top, bottom, width, height };
-        });
-        return {
-          left: box.left + element.clientLeft + parseFloat(style.paddingLeft),
-          right: box.left + element.clientLeft + element.clientWidth - parseFloat(style.paddingRight),
-          heading: { right: heading.right, top: heading.top, bottom: heading.bottom },
-          buttons,
-          overflow: element.scrollWidth > element.clientWidth,
-        };
-      });
-      const { buttons: [first, second, third, fourth, munet], heading, left, right } = layout;
-      assert(!layout.overflow, `MATE local data toolbar overflows at ${width}px`);
-      assert(layout.buttons.every(button => button.height >= 44), `MATE buttons remain at least 44px high at ${width}px`);
-      assert(Math.abs(fourth.right - right) < 1, `MATE buttons align to the right edge at ${width}px`);
-
-      assert(heading.bottom <= first.top && first.top === second.top && third.top === fourth.top && third.top >= first.bottom,
-        `MATE buttons form two rows under the heading at ${width}px`);
-      assert(Math.abs(first.left - left) < 1 && first.left === third.left && second.left === fourth.left,
-        `MATE columns span the available width at ${width}px`);
-      assert([second, third, fourth].every(button => Math.abs(button.width - first.width) < 1),
-        `MATE columns have equal widths at ${width}px`);
-      assert(munet.top >= fourth.bottom && munet.left === first.left && munet.right === fourth.right,
-        `the dedicated MuNET export spans both columns at ${width}px`);
+        const actions = Array.from(element.querySelectorAll('button'), button => button.getBoundingClientRect());
+        return element.scrollWidth <= element.clientWidth && actions.length === 4
+          && actions.every((action, i) => action.width >= 44 && action.height >= 44
+            && action.left >= box.left && action.right <= box.right && action.top >= box.top && action.bottom <= box.bottom
+            && actions.slice(0, i).every(other => other.right <= action.left || other.left >= action.right
+              || other.bottom <= action.top || other.top >= action.bottom));
+      }), `all four data actions fit without overlap at ${width}px`);
     }
   } finally {
     await page.setViewportSize(viewport);
@@ -982,11 +946,12 @@ async function verifyMateLocalData(page: Page, row: Locator) {
   const jpBefore = await workspace(page, 'jp');
 
   const settings = await openSettings(page);
-  const toolbar = settings.getByRole('region', { name: '本地数据' });
-  assert.deepEqual((await toolbar.locator('.account-data-actions button').allTextContents()).map(name => name.trim()),
-    ['导入备份', '导出备份', '下载封面', '清除数据']);
+  const toolbar = settings.getByRole('region', { name: '日服数据' });
+  for (const name of ['导入备份', '导出备份', '清除数据']) {
+    assert(await toolbar.getByRole('button', { name, exact: true }).isVisible());
+  }
   const munet = toolbar.getByRole('button', { name: /^导出 MuNET 歌曲数据/ });
-  assert.equal(await settings.getByRole('region').first().getByRole('heading').innerText(), '本地数据');
+  assert(await munet.isVisible());
   assert.equal(await settings.getByText('最近成功同步', { exact: true }).count(), 0);
   const munetCard = settings.getByRole('article', { name: 'MuNET', exact: true });
   const otogame = settings.getByRole('article', { name: '大饼', exact: true });
@@ -1071,21 +1036,8 @@ async function verifyMateLocalData(page: Page, row: Locator) {
   assert.deepEqual((await workspace(page, 'jp')).state, { ...jpBefore.state, syncHistory: payload.syncHistory });
   assert.deepEqual(await workspace(page), cnBefore);
 
-  await toolbar.getByRole('button', { name: '下载封面', exact: true }).click();
-  await settings.getByText('封面下载完成，已保存 1/1 张。', { exact: true }).waitFor();
   await closeSettings(settings);
-  const cover = await page.request.get(coverPath, { maxRedirects: 0 });
-  assert.equal(cover.status(), 200);
-  assert.equal(cover.headers()['content-type'], 'image/jpeg');
-  assert.deepEqual(await cover.body(), coverJpeg);
-  assert.equal(coverFetches, 1);
-  const image = row.locator('.record-list-cover img');
-  await image.scrollIntoViewIfNeeded();
-  assert.deepEqual(await image.evaluate(async element => {
-    const coverElement = element as HTMLImageElement;
-    await coverElement.decode();
-    return { width: coverElement.naturalWidth, path: new URL(coverElement.currentSrc).pathname };
-  }), { width: 1, path: coverPath });
+  await verifyBundledCover(row.locator('.record-list-cover img'), jpChart);
 }
 
 async function verifyMateSourceImports(page: Page) {
@@ -1138,19 +1090,19 @@ async function verifyMateSourceImports(page: Page) {
       chooser.setFiles(file),
     ]);
     assert(response.ok(), `MATE import failed for ${file.name}`);
-    assert.deepEqual(await workspace(page), cnBefore);
+    if (label !== '选择落雪 CSV / JSON') assert.deepEqual(await workspace(page), cnBefore);
     return response.json();
   };
 
   try {
     await page.setViewportSize({ ...viewport, width: 320 });
-    const titles = ['MuNET', 'Rin服', '大饼', '国服 · 落雪'];
+    const titles = ['MuNET', 'Rin服', '大饼', '落雪 · 双服'];
     assert.deepEqual(await section.getByRole('article').getByRole('heading').allTextContents(), titles);
     for (const title of titles) {
       const article = sourceCard(title);
       const helpButton = article.getByRole('button', { name: /帮助/ });
       await helpButton.click();
-      const help = page.getByRole('dialog', { name: title === '国服 · 落雪' ? '国服 · 落雪同步方法' : `${title} 同步与导入帮助`, exact: true });
+      const help = page.getByRole('dialog', { name: title === '落雪 · 双服' ? '落雪 · 双服同步方法' : `${title} 同步与导入帮助`, exact: true });
       await help.waitFor();
       await page.keyboard.press('Escape');
       await help.waitFor({ state: 'hidden' });
@@ -1202,11 +1154,14 @@ async function verifyMateSourceImports(page: Page) {
       assert.equal((await workspace(page, 'jp')).state.scores[target]?.score, score);
     }
 
-    const lxns = sourceCard('国服 · 落雪');
+    const lxns = sourceCard('落雪 · 双服');
     const syncLxns = lxns.getByRole('button', { name: '同步成绩', exact: true });
     const token = lxns.getByLabel('个人 API Token', { exact: true });
     const saveToken = lxns.getByRole('button', { name: '保存 Token', exact: true });
+    await lxns.getByText(lxnsNickname, { exact: true }).waitFor();
+    await lxns.getByRole('button', { name: '解绑', exact: true }).click();
     await lxns.getByText('未绑定', { exact: true }).waitFor();
+    assert.equal((await sources('cn'))[0].bound, false);
     assert(await saveToken.isDisabled() && await syncLxns.isDisabled());
     await token.fill(jpLxnsToken);
     await saveToken.click();
@@ -1220,14 +1175,19 @@ async function verifyMateSourceImports(page: Page) {
       syncLxns.click(),
     ]);
     assert(lxnsSync.ok());
-    await notice.getByText('国服 同步完成', { exact: true }).waitFor();
-    await notice.getByText('新增 1 条 · 更新 0 条', { exact: true }).waitFor();
+    await notice.getByText('落雪 同步完成', { exact: true }).waitFor();
+    await notice.getByText('国服 新增 1 条 · 更新 0 条 日服 新增 1 条 · 更新 0 条', { exact: true }).waitFor();
     await notice.getByRole('button', { name: '关闭同步提示' }).click();
     const synced = (await lxnsSync.json() as SyncResult).records.find(record => chartKey(record) === jpLxnsKey);
     assert.equal(synced?.constant, jpLxnsChart.constant);
     assert.equal(synced.rating, calculateChartRating(jpLxnsScore, jpLxnsChart.constant));
     assert.equal((await workspace(page, 'jp')).state.scores[jpLxnsKey]?.score, jpLxnsScore);
-    assert.deepEqual(await workspace(page), cnBefore);
+    const matchingCnChart = requiredChart(catalog.charts.find(item => chartKey(item) === jpLxnsKey));
+    const cnSynced = (await workspace(page)).state.scores[jpLxnsKey];
+    assert.equal(cnSynced.score, jpLxnsScore);
+    assert.equal(cnSynced.constant, matchingCnChart.constant);
+    assert.equal(cnSynced.rating, calculateChartRating(jpLxnsScore, matchingCnChart.constant));
+    assert.notEqual(cnSynced.rating, synced.rating);
 
     const lxnsLevel = DIFFICULTIES.indexOf(jpLxnsChart.difficulty);
     const csvScore = 1_006_543;
@@ -1236,22 +1196,29 @@ async function verifyMateSourceImports(page: Page) {
       buffer: Buffer.from(`id,level_index,score\n${jpLxnsChart.id},${lxnsLevel},${csvScore}`),
     });
     assert.equal(csv.state.scores[jpLxnsKey]?.score, csvScore);
+    assert.equal(csv.regionReports?.cn?.updatedScores, 1);
+    assert.equal((await workspace(page)).state.scores[jpLxnsKey]?.score, csvScore);
     const jsonScore = 1_007_654;
     const raw = JSON.stringify({ success: true, data: [{ id: jpLxnsChart.id, level_index: lxnsLevel, score: jsonScore }] });
     const json = await importFile(lxns, '选择落雪 CSV / JSON', {
       name: 'chunithm-scores.json', mimeType: 'application/json', buffer: Buffer.from(raw),
     });
     assert.equal(json.state.scores[jpLxnsKey]?.score, jsonScore);
+    assert.equal(json.regionReports?.jp?.updatedScores, 1);
+    const afterImport = await workspace(page);
+    assert.equal(afterImport.state.scores[jpLxnsKey]?.score, jsonScore);
+    assert.deepEqual(afterImport.state.scores[key], cnBefore.state.scores[key]);
     const wrongLxnsRegion = await page.request.post('/api/workspace/actions?region=cn', {
       headers: { 'X-Machun-Request': '1' },
       data: { type: 'import', source: 'lxns', filename: 'chunithm-scores.json', region: 'jp', raw },
     });
     assert.equal(wrongLxnsRegion.status(), 400);
-    assert.deepEqual(await workspace(page), cnBefore);
+    assert.deepEqual(await workspace(page), afterImport);
 
     await lxns.getByRole('button', { name: '解绑', exact: true }).click();
     await lxns.getByText('未绑定', { exact: true }).waitFor();
-    assert.deepEqual(await sources('cn'), cnSourcesBefore);
+    assert.equal((await sources('cn'))[0].bound, false);
+    assert.equal((await sources('jp')).find(connection => connection.source === 'lxns')?.bound, false);
     const records = (await workspace(page, 'jp')).state.scores;
     assert.equal(records[jpLxnsKey]?.source, 'lxns');
     for (const { source, target, score } of fixtures) {
@@ -1586,16 +1553,21 @@ async function assertNoTitlePlateCaption(trophy: Locator) {
   assert.equal(await captions.count(), 0, 'the title plate has no visible requirement or progress caption');
 }
 
-async function assertBundledTitleImage(image: Locator, id: number) {
+async function assertBundledTitleImage(image: Locator, filename: string) {
   await image.waitFor();
-  const { sameOrigin, path, width, height } = await image.evaluate(async (element: HTMLImageElement) => {
+  const { sameOrigin, path, width, height, displaySize } = await image.evaluate(async (element: HTMLImageElement) => {
     await element.decode();
     const url = new URL(element.currentSrc);
-    return { sameOrigin: url.origin === location.origin, path: url.pathname, width: element.naturalWidth, height: element.naturalHeight };
+    return {
+      sameOrigin: url.origin === location.origin, path: url.pathname,
+      width: element.naturalWidth, height: element.naturalHeight,
+      displaySize: `${element.clientWidth}x${element.clientHeight}`,
+    };
   });
-  assert(sameOrigin, `title image ${id} is served by this app`);
-  assert.match(path, new RegExp(`^/assets/trophy-${id}-[\\w-]+\\.png$`));
+  assert(sameOrigin, `title image ${filename} is served by this app`);
+  assert.equal(path, '/trophies/' + filename + '.webp');
   assert.deepEqual([width, height], [608, 74]);
+  return displaySize;
 }
 
 async function verifyMateRecordActions(page: Page) {
@@ -1975,6 +1947,11 @@ async function verifyRegionSwitch(page: Page, origin: string) {
       const { left, top, right, bottom } = el.getBoundingClientRect();
       return right > left && bottom > top && left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight;
     }), 'the destination mark fits inside the viewport');
+    // The new document's font can finish loading before ResizeObserver aligns the wordmark.
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
     assert.deepEqual(await wordmark.boundingBox(), before, 'the wordmark stays in place while the next workspace loads');
     assert.equal(await page.locator('.workspace-main').count(), 0, 'no previous scores during a slow region change');
     assert(!await page.locator('.catalog-stamp time').isVisible(), 'no date from the previous catalog');
@@ -2006,8 +1983,10 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   assert.equal(await version.inputValue(), 'PLUS');
   assert.equal(await selectedPlate.textContent(), 'TRIBUTE');
   assert(await byProgress.isVisible(), 'the level view is preserved when switching region');
+  const beforeReload = await openSettings(page);
   await page.reload();
   await page.locator('#workspace-panel-b30:visible').waitFor();
+  assert(!await beforeReload.isVisible(), 'a normal refresh does not reopen Settings');
   assert.equal(await transition.count(), 0, 'ordinary reload consumes no region transition');
   await selectWorkspacePanel(page, 'rates');
   await verifyAchievementRates(page);
@@ -2021,24 +2000,30 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   const trophy = titles.locator('.title-plate');
   const plateSizes = new Set<string>();
   const plateColors = new Set<string>();
-  for (const gameVersion of [latestCompletedVersion, 'X-VERSE', 'X-VERSE-X', 'MATE PLUS']) {
+  const imageSizes = new Set<string>();
+  for (const gameVersion of [latestCompletedVersion, 'X-VERSE', 'X-VERSE-X', 'MATE PLUS', 'CHUNITHM', 'VERSE']) {
     await version.selectOption(gameVersion);
     const chartTotal = countCharts(gameVersion);
     assert(chartTotal > 0);
     await progress.getByText(`0/${chartTotal}`, { exact: true }).waitFor();
     assert.equal(await masterCharts.locator('[data-chart-key]').count(), chartTotal);
-    const bundled = jpCatalog.charts.filter(item => item.version === gameVersion && item.difficulty === 'MAS'
-      && item.coverUrl && !catalogCoverFilename(item.coverUrl));
-    for (const item of bundled) {
+    const official = jpCatalog.charts.filter(item => item.version === gameVersion && item.difficulty === 'MAS'
+      && item.coverUrl.startsWith('https://new.chunithm-net.com/'));
+    for (const item of official) {
       const image = masterCharts.locator(`[data-chart-key="${chartKey(item)}"] img`);
-      await image.scrollIntoViewIfNeeded();
-      assert.match(await image.getAttribute('src') ?? '', /^\/assets\/.+\.jpg$/);
-      await image.evaluate((img: HTMLImageElement) => img.decode());
+      await verifyBundledCover(image, item);
     }
     for (const [selection, name] of [
       ['SPIRIT', 'Spirit'], ['TRIBUTE', 'Tribute'], ['LEGEND', 'Legend'],
     ] as const) {
       await plate(selection).click();
+      if (gameVersion !== latestCompletedVersion && gameVersion !== 'MATE PLUS') {
+        const title = gameVersion === 'CHUNITHM' ? 'ORIGIN' : gameVersion;
+        const image = trophy.getByRole('img', { name: `${name} of ${title}`, exact: true });
+        imageSizes.add(await assertBundledTitleImage(image, `${title}-${selection}`.toLowerCase()));
+        await assertNoTitlePlateCaption(trophy);
+        continue;
+      }
       const badge = trophy.locator(`strong.title-plate-name[data-plate="${selection}"]`);
       await badge.and(trophy.getByText(`${name} of ${gameVersion}`, { exact: true })).waitFor();
       const fill = await badge.evaluate(el => getComputedStyle(el).backgroundImage);
@@ -2054,15 +2039,7 @@ async function verifyRegionSwitch(page: Page, origin: string) {
   assert.equal(plateSizes.size, 1, 'text plates keep the same size across tiers and versions');
   assert.equal(plateColors.size, 3, 'each tier has its own color');
 
-  for (const [gameVersion, title, id] of [['CHUNITHM', 'ORIGIN', 8754], ['VERSE', 'VERSE', 9705]] as const) {
-    await version.selectOption(gameVersion);
-    for (const [offset, selection, name] of [[0, 'SPIRIT', 'Spirit'], [1, 'TRIBUTE', 'Tribute'], [2, 'LEGEND', 'Legend']] as const) {
-      await plate(selection).click();
-      const image = trophy.getByRole('img', { name: `${name} of ${title}`, exact: true });
-      await assertBundledTitleImage(image, id + offset);
-      await assertNoTitlePlateCaption(trophy);
-    }
-  }
+  assert.equal(imageSizes.size, 1, 'bundled title images keep the same rendered size across versions and tiers');
 
   await version.selectOption(jpChart.version);
   await plate('SPIRIT').click();
@@ -2119,8 +2096,27 @@ async function verifyRegionSwitch(page: Page, origin: string) {
 
   await verifyMateLocalData(page, await chartRow(page, jpChart));
 
+  const customNickname = '分表测试玩家';
+  const nicknameSettings = await openSettings(page);
+  const nicknameInput = nicknameSettings.getByRole('textbox', { name: '日服导出昵称', exact: true });
+  assert.equal(await nicknameInput.getAttribute('placeholder'), lxnsNickname);
+  await nicknameInput.fill(`  ${customNickname}  `);
+  await nicknameSettings.getByRole('button', { name: '保存昵称', exact: true }).click();
+  await nicknameSettings.getByText('导出昵称已保存。', { exact: true }).waitFor();
+  await closeSettings(nicknameSettings);
+  assert.equal((await workspace(page, 'cn')).exportNickname, '');
+  await verifyImageNickname(page, customNickname);
+
   await page.goto(origin);
   await jp.and(switcher.getByRole('button', { pressed: true })).waitFor();
+  const savedSettings = await openSettings(page);
+  const savedNickname = savedSettings.getByRole('textbox', { name: '日服导出昵称', exact: true });
+  assert.equal(await savedNickname.inputValue(), customNickname);
+  await savedNickname.fill('');
+  await savedSettings.getByRole('button', { name: '保存昵称', exact: true }).click();
+  await savedSettings.getByText('已恢复默认导出昵称。', { exact: true }).waitFor();
+  await closeSettings(savedSettings);
+  await verifyImageNickname(page, lxnsNickname);
   await verifyMateSourceImports(page);
   await cn.and(switcher.getByRole('button', { pressed: true })).waitFor();
   await verifyHeaderBrand(page, catalog.date);
@@ -2567,12 +2563,7 @@ async function verifyNewSongConstantTable(page: Page, gridColumns: { covers: num
   await exportButton.click();
   const preview = page.getByRole('dialog', { name: '定数表 图片预览', exact: true });
   await preview.waitFor();
-  assert(await preview.getByRole('img').evaluate(async img => {
-    const png = img as HTMLImageElement;
-    await png.decode();
-    return png.naturalWidth > 0;
-  }));
-  assert(await preview.getByRole('button', { name: '保存 PNG', exact: true }).isEnabled());
+  await verifyWebPExport(preview, 'constant-table-scores');
   await preview.getByRole('button', { name: '关闭图片预览', exact: true }).click();
   await preview.waitFor({ state: 'hidden' });
 
@@ -2654,8 +2645,7 @@ async function verifyTitleProgress(page: Page) {
   }
 
   const trophy = titles.locator('.title-plate');
-  const spiritBadge = trophy.locator('strong.title-plate-name[data-plate="SPIRIT"]');
-  await spiritBadge.and(titles.getByText(`Spirit of ${CATALOG_GAME_VERSION}`, { exact: true })).waitFor();
+  await assertBundledTitleImage(trophy.getByRole('img', { name: `Spirit of ${CATALOG_GAME_VERSION}`, exact: true }), 'x-verse-spirit');
   await assertNoTitlePlateCaption(trophy);
   await checkProgress('MAS', 1);
   const achieved = titles.locator('[data-group="achieved"]');
@@ -2708,12 +2698,12 @@ async function verifyTitleProgress(page: Page) {
 
   await version.selectOption('CHUNITHM');
   assert.equal(await titles.locator(`[data-chart-key="${newSong.id}:EXP"]`).count(), 0);
-  for (const [selection, name, id] of [
-    ['LEGEND', 'Legend of ORIGIN', 8756], ['SPIRIT', 'Spirit of ORIGIN', 8754], ['TRIBUTE', 'Tribute of ORIGIN', 8755],
+  for (const [selection, name] of [
+    ['LEGEND', 'Legend of ORIGIN'], ['SPIRIT', 'Spirit of ORIGIN'], ['TRIBUTE', 'Tribute of ORIGIN'],
   ] as const) {
     await plate(selection).click();
     const image = titles.getByRole('img', { name, exact: true });
-    await assertBundledTitleImage(image, id);
+    await assertBundledTitleImage(image, `origin-${selection.toLowerCase()}`);
   }
 
   await version.selectOption('PLUS');
@@ -2724,7 +2714,7 @@ async function verifyTitleProgress(page: Page) {
   assert.equal(await version.inputValue(), 'PLUS');
   assert.equal(await selectedPlate.textContent(), 'TRIBUTE');
   assert(await byProgress.isVisible(), 'the selected grouping survives panel changes');
-  await assertBundledTitleImage(titles.getByRole('img', { name: 'Tribute of ORIGIN PLUS', exact: true }), 8758);
+  await assertBundledTitleImage(titles.getByRole('img', { name: 'Tribute of ORIGIN PLUS', exact: true }), 'origin-plus-tribute');
 }
 
 async function verifyVirtualRows(page: Page, panel: Locator, selector: string, total: number, options: {
@@ -2887,7 +2877,6 @@ async function verifyVirtualRecords(page: Page) {
 
 async function verifyChartPreview(page: Page) {
   // Synthetic notes keep this test independent of the private MATE files.
-  await page.route('**/api/covers/**', route => route.fulfill({ contentType: 'image/jpeg', body: coverJpeg }));
   const block = gzipSync(encodeChart({
     resolution: 384, bpmDef: [120, 120, 240, 80], metDef: [4, 4], total: 10, finalTick: 384 * 16,
     rows: [['SFL', 384, 384, 0.5], ['ALD', 384, 7, 2, 0, 4, 384, 11, 2, 8, 'VLT'],
@@ -3034,7 +3023,7 @@ async function verifyChartPreview(page: Page) {
   const jacket = dialog.locator('.chart-preview-cover img');
   await verifyCloseButton(button('关闭谱面预览'));
   const originalCover = await page.locator('.song-details-cover img').getAttribute('src');
-  assert(originalCover?.startsWith(coverPath));
+  assert.equal(originalCover, coverPath);
   assert.equal(await jacket.getAttribute('src'), originalCover);
   await jacket.evaluate((image: HTMLImageElement) => image.decode());
   await button('下一段').click();
@@ -3539,7 +3528,7 @@ async function verifyChartPreview(page: Page) {
   await page.keyboard.press('Tab');
   assert.equal(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineWidth), '2px',
     'keyboard navigation still shows the focus position after a tap');
-  await button('查看国服落雪同步帮助').tap();
+  await button('查看落雪双服同步帮助').tap();
   await verifyCloseButton(button('关闭帮助'));
   assert.equal(await button('关闭帮助').evaluate(el => getComputedStyle(el).outlineStyle), 'none');
   await button('关闭帮助').tap();
@@ -3578,12 +3567,21 @@ try {
   assert.deepEqual(Object.keys(migrated.state.scores), [basicKey]);
   assert.equal(migrated.state.scores[basicKey]?.source, 'lxns');
   assert.equal(migrated.state.scores[basicKey]?.score, legacy.scores[basicKey].score);
-  const initialSettings = await openSettings(page);
+  // Reopening on CN must not enable backup actions with a stale JP snapshot after a failed read.
+  await page.route('**/api/workspace?region=jp', route => route.fulfill({
+    status: 503, json: { error: '日服暂时不可用' },
+  }), { times: 1 });
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  const initialSettings = page.getByRole('dialog', { name: '设置', exact: true });
+  await initialSettings.getByText('日服暂时不可用').waitFor();
+  assert(await initialSettings.getByRole('button', { name: '导出备份', exact: true }).isDisabled());
+  assert(await initialSettings.getByRole('button', { name: '清除数据', exact: true }).isDisabled());
+  await initialSettings.getByRole('button', { name: '重新读取日服数据' }).click();
+  await initialSettings.locator('.workspace-source-settings:not([inert])').waitFor();
+  assert(await initialSettings.getByRole('button', { name: '导出备份', exact: true }).isEnabled());
   const cards = initialSettings.locator('.source-card');
-  assert.equal(await cards.count(), 1);
-  const card = cards.locator('h3');
-  assert.equal(await card.textContent(), '国服 · 落雪');
-  await cards.getByText('未绑定', { exact: true }).waitFor();
+  assert.deepEqual(await cards.locator('h3').allTextContents(), ['MuNET', 'Rin服', '大饼', '落雪 · 双服']);
+  await initialSettings.locator('.source-card.lxns').getByText('未绑定', { exact: true }).waitFor();
   assert(await cards.getByRole('button', { name: '保存 Token', exact: true }).isDisabled());
   await closeSettings(initialSettings);
 
@@ -3606,12 +3604,13 @@ try {
     ])) }),
   ]);
   assert(scoreResponse.ok());
+  assert.equal((await workspace(page, 'jp')).state.scores[key].score, score);
   await closeSettings(scoreImportSettings);
   await row.getByText(formatScore(score), { exact: true }).waitFor();
   assert.equal(await row.getByRole('button', { name: /^(修改分数|录入分数|删除)$/ }).count(), 0);
   assert.equal((await workspace(page)).state.scores[key].score, score);
   assert.equal((await workspace(page)).state.scores[key].source, 'lxns');
-  await verifyCoverDownload(page, row.locator('.record-cover img'));
+  await verifyBundledCover(row.locator('.record-cover img'), chart);
 
   await verifyImageNickname(page, '神秘游客');
 
@@ -3620,10 +3619,13 @@ try {
   await syncSettings.getByRole('button', { name: '保存 Token', exact: true }).click();
   await syncSettings.getByText(lxnsNickname, { exact: true }).waitFor();
   lxnsNickname = '落雪改名玩家';
-  await syncSettings.getByRole('button', { name: '同步成绩', exact: true }).click();
+  const requestCount = lxnsScoreRequests;
+  await syncSettings.locator('.source-card.lxns').getByRole('button', { name: '同步成绩', exact: true }).click();
   await syncSettings.getByText(lxnsNickname, { exact: true }).waitFor();
   const syncNotice = page.locator('.sync-notice');
-  await syncNotice.getByRole('status').getByText('新增 0 条 · 更新 1 条', { exact: true }).waitFor();
+  await syncNotice.getByRole('status').getByText('国服 新增 0 条 · 更新 1 条 日服 新增 0 条 · 更新 1 条', { exact: true }).waitFor();
+  assert.equal(lxnsScoreRequests, requestCount + 1);
+  assert.equal((await workspace(page, 'jp')).state.scores[key].score, 1_006_000);
   await closeSettings(syncSettings);
   await syncNotice.waitFor();
   await syncNotice.waitFor({ state: 'hidden', timeout: 3_000 });
@@ -3632,16 +3634,6 @@ try {
   await row.getByText(formatScore(1_006_000), { exact: true }).waitFor();
   assert.equal((await workspace(page)).state.scores[key].source, 'lxns');
   await verifyImageNickname(page, lxnsNickname);
-  const customNickname = '分表测试玩家';
-  const nicknameSettings = await openSettings(page);
-  const nicknameInput = nicknameSettings.getByRole('textbox', { name: '导出昵称', exact: true });
-  assert.equal(await nicknameInput.getAttribute('placeholder'), lxnsNickname);
-  await nicknameInput.fill(`  ${customNickname}  `);
-  await nicknameSettings.getByRole('button', { name: '保存昵称', exact: true }).click();
-  await nicknameSettings.getByText('导出昵称已保存。', { exact: true }).waitFor();
-  await closeSettings(nicknameSettings);
-  assert.equal((await workspace(page, 'jp')).exportNickname, '');
-  await verifyImageNickname(page, customNickname);
 
   const importSettings = await openSettings(page);
   const [sourceChooser] = await Promise.all([
@@ -3654,6 +3646,7 @@ try {
     ) }),
   ]);
   assert(csvResponse.ok());
+  assert.equal((await workspace(page, 'jp')).state.scores[basicKey].combo, 'fc');
   await importNewSong(page, importSettings);
   await closeSettings(importSettings);
   await selectWorkspacePanel(page, 'records');
@@ -3674,24 +3667,28 @@ try {
   const phone = await browser.newPage({ baseURL: running.origin, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const mobile = await openWorkspace(phone, running.origin);
   await verifyIphoneSafeArea(phone);
-  const cachedCover = await phone.request.get(coverPath, { maxRedirects: 0 });
-  assert.equal(cachedCover.status(), 200);
-  assert.equal(cachedCover.headers()['content-type'], 'image/jpeg');
-  assert.deepEqual(await cachedCover.body(), coverJpeg);
-  assert.equal(coverFetches, 1);
   await verifyRecordsList(phone);
   const mobileRow = await chartRow(phone);
+  await verifyBundledCover(mobileRow.locator('.record-list-cover img'), chart);
   await mobileRow.getByText(formatScore(1_006_000), { exact: true }).waitFor();
   assert(await phone.locator('.records-browser .record-table-wrap').evaluate(element => element.scrollWidth <= element.clientWidth + 1),
     'mobile record rows must fit without horizontal scrolling');
   assert.equal(await mobileRow.getByRole('button', { name: /^(修改分数|录入分数|删除)$/ }).count(), 0);
   const mobileSettings = await openSettings(phone);
   await mobileSettings.getByText(lxnsNickname, { exact: true }).waitFor();
-  const savedNickname = mobileSettings.getByRole('textbox', { name: '导出昵称', exact: true });
-  assert.equal(await savedNickname.inputValue(), customNickname);
-  await savedNickname.fill('');
-  await mobileSettings.getByRole('button', { name: '保存昵称', exact: true }).click();
-  await mobileSettings.getByText('已恢复默认导出昵称。', { exact: true }).waitFor();
+  const beforeClear = await workspace(phone);
+  const jpFromCn = await workspace(phone, 'jp');
+  const [jpDownload] = await Promise.all([
+    phone.waitForEvent('download'), mobileSettings.getByRole('button', { name: '导出备份', exact: true }).click(),
+  ]);
+  const jpBackup = JSON.parse(await readFile(await jpDownload.path(), 'utf8'));
+  assert.equal(jpBackup.region, 'jp');
+  assert.equal(jpBackup.catalogVersion, jpCatalog.version);
+  assert.deepEqual(jpBackup.scores, Object.values(jpFromCn.state.scores));
+  await confirmMateAction(phone, () => mobileSettings.getByRole('button', { name: '清除数据', exact: true }).click());
+  await mobileSettings.getByText('本地成绩和个人别名已清空。', { exact: true }).waitFor();
+  assert.deepEqual((await workspace(phone, 'jp')).state.scores, {});
+  assert.deepEqual(await workspace(phone), beforeClear);
   await closeSettings(mobileSettings);
   await verifyImageNickname(phone, lxnsNickname);
   await selectWorkspacePanel(phone, 'records');
@@ -3712,7 +3709,7 @@ try {
   console.log('PASS: the iPhone safe area keeps the header, B30 panel, navigation, settings, and footer accessible');
   console.log('PASS: the wordmark and header accent align with the region and date row; navigation works on desktop and mobile');
   console.log('PASS: the catalog stamp shows only the region switcher and the current region’s catalog date side by side');
-  console.log('PASS: desktop and bottom mobile navigation switch one panel at a time, preserve filters and generated results, and keep downloads and syncing in Settings');
+  console.log('PASS: desktop and bottom mobile navigation switch one panel at a time, preserve filters and generated results, and keep local data and syncing in Settings');
   console.log('PASS: desktop and mobile tolerance, OP and achievement rates virtualize long lists and preserve interactions');
   console.log('PASS: desktop and mobile records virtualize scrolling, lazy-load covers and preserve detail positions');
   console.log('PASS: panel transitions follow the latest selection and respect reduced motion');
@@ -3721,25 +3718,24 @@ try {
   console.log('PASS: the desktop records table uses equal metadata columns and a compact score column, shrinks the song column first, and scrolls to its right edge');
   console.log('PASS: record rows align constants and scores, fit badges down to 319px and sort scores both ways before restoring Rating order');
   console.log('PASS: CN migrates only LXNS scores, hides manual score entry and filters, imports LXNS files, and persists after SQLite restart');
-  console.log('PASS: custom export nicknames persist by region and override LXNS in B30 PNGs until cleared, with a guest fallback');
+  console.log('PASS: CN exports use the LXNS name or guest fallback, JP supports a persistent custom nickname until cleared');
   console.log('PASS: LXNS token binding, score sync and JSON import of all five chart difficulties, including ULT 15.0 with its release date');
   console.log('PASS: song details use compact BAS and ADV rows, aligned constants and equal badge widths down to 320px');
   console.log('PASS: difficulty-specific level options, stale filter reset and current 15+ constants on desktop and mobile');
   console.log('PASS: constant-table filters update immediately, clear an empty constant selection, and export the current table on desktop and mobile');
   console.log('PASS: title progress, descending unplayed constants, score gaps, expanded achievements and level grouping work from 320px through desktop');
-  console.log('PASS: cover download progress is shared across regions and the JP JPEG is stored once by song ID and reused after restart');
+  console.log('PASS: both regions and image exports use bundled WebP jackets without network downloads or cover-cache requests');
   console.log('PASS: 国服 / 日服 switches the catalog and preserves separate scores for the same chart, including after reload and JP manual entry');
   console.log('PASS: switching regions keeps the active panel and valid filters, clears unavailable versions and sources, and leaves ordinary reloads on BEST 30');
   console.log('PASS: JP records can be edited from the desktop table and deleted from mobile cards without changing CN scores');
   console.log('PASS: song details show the selected workspace region, its score, and its release date after switching');
   console.log('PASS: full-screen Settings adapts local actions and expanded source cards from 320px to 1440px and exports only JP song data for MuNET');
   console.log('PASS: MATE Settings exports a region-marked backup, confirms clearing and replacing local data without affecting CN, and reuses the shared JP cover');
-  console.log('PASS: MATE Settings opens help for each source at 320px, binds/syncs/unbinds via the browser fixture, and isolates JP imports and sync from CN');
-  console.log('PASS: JP Settings binds, syncs, imports CSV and JSON and unbinds LXNS independently, with scores from all four sources coexisting');
-  console.log('PASS: X-VERSE and X-VERSE-X show their three title badges and progress for each available regional catalog');
+  console.log('PASS: Shared Settings opens help for each source at 320px and keeps non-LXNS sync, imports, JP backups and clearing isolated from CN');
+  console.log('PASS: LXNS shares a binding and applies one online download, CSV and JSON to both catalogs with independent ratings');
+  console.log('PASS: X-VERSE and X-VERSE-X show all three bundled title images at the same size as ORIGIN and VERSE');
   console.log('PASS: CN and JP display bundled trophy images with external requests blocked');
 } finally {
-  allowCoverDownload.resolve();
   try {
     await browser?.close();
   } finally {

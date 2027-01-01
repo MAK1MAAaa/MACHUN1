@@ -23,7 +23,9 @@ final class MachunFileExporter: NSObject, UIDocumentPickerDelegate, QLPreviewCon
               let data = Data(base64Encoded: encoded), !data.isEmpty else { throw ExportError.invalidFile }
 
         let ext = (filename as NSString).pathExtension.lowercased()
-        guard (ext == "png" && mime == "image/png") || (ext == "json" && mime == "application/json") else {
+        guard (ext == "webp" && mime == "image/webp")
+                || (ext == "png" && mime == "image/png")
+                || (ext == "json" && mime == "application/json") else {
             throw ExportError.invalidFile
         }
 

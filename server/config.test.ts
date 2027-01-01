@@ -24,7 +24,9 @@ describe("local runtime configuration", () => {
     expect(() => runtimeConfig({ MACHUN_PORT: port }, "/project")).toThrow("MACHUN_PORT");
   });
 
-  it.each([".", "..", "/project/dist/private", "public/data"])("rejects unsafe data directory %s", directory => {
+  it.each([
+    ".", "..", "/project/dist/private", "public/data", "src/assets/public", "/project/src/assets/public/fonts/private",
+  ])("rejects unsafe data directory %s", directory => {
     expect(() => runtimeConfig({ MACHUN_DATA_DIR: directory }, "/project")).toThrow("MACHUN_DATA_DIR");
   });
 });

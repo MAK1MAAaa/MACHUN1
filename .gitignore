@@ -17,6 +17,10 @@ coverage/
 /filtered_music/
 *.c2s
 
+# Editable WebP files. Commit the ZIPs and their indexes in src/assets/image-packs/.
+/src/assets/jackets/*.webp
+/src/assets/trophies/*.webp
+
 # Local credentials, bindings, tokens and browser profiles
 .machun.local/
 /cover-cache/
@@ -64,6 +68,13 @@ Desktop.ini
 /machun1-b30*.png
 /machun1-aj-b30*.png
 /machun1-b50*.png
+/machun1-op-b30*.png
+/machun1-constant-table*.png
+/machun1-b30*.webp
+/machun1-aj-b30*.webp
+/machun1-b50*.webp
+/machun1-op-b30*.webp
+/machun1-constant-table*.webp
 /chusan_*_exported.json
 /chunithm-scores.csv
 /oto.json

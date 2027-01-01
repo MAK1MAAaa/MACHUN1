@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { SYNC_SOURCE } from '../../src/syncTypes';
+import { SYNC_SOURCE } from '../../src/types/sync';
 import { loadLegacyLxnsBinding, validateSavedSource, type SavedSource, type SourceStore } from '../store';
 import { localTransaction, withLocalDatabase } from './sqlite';
 

@@ -1,14 +1,32 @@
 import Foundation
+import OSLog
 import WebKit
 
 @MainActor
 final class MachunAssetHandler: NSObject, WKURLSchemeHandler {
     static let origin = URL(string: "machun://app/")!
-    private let services: MachunNativeServices
-    private let root = Bundle.main.resourceURL!.appendingPathComponent("www", isDirectory: true)
-    private var coverRequests: [ObjectIdentifier: Task<Void, Never>] = [:]
+    private static let root = Bundle.main.resourceURL!.appendingPathComponent("www", isDirectory: true)
 
-    init(services: MachunNativeServices) { self.services = services }
+    private var imageDirectories: [String: URL] = [:]
+
+    // Multiple scenes share a single background extraction. A failed pack only affects its images.
+    private static let images = Task.detached(priority: .userInitiated) { [root] in
+        let source = root.appendingPathComponent("image-packs", isDirectory: true)
+        let cache = URL.cachesDirectory.appendingPathComponent("MachunImages", isDirectory: true)
+        var directories: [String: URL] = [:]
+        for name in ["jackets", "trophies"] {
+            do {
+                directories[name] = try MachunImagePack.prepare(name, source: source, cache: cache)
+            } catch {
+                Logger().error("Image pack \(name, privacy: .public) failed (\((error as NSError).code, privacy: .public))")
+            }
+        }
+        return directories
+    }
+
+    func prepareImages() async {
+        imageDirectories = await Self.images.value
+    }
 
     static func isLocal(_ url: URL?) -> Bool {
         guard let url else { return false }
@@ -24,37 +42,23 @@ final class MachunAssetHandler: NSObject, WKURLSchemeHandler {
             return
         }
         let components = path.split(separator: "/", omittingEmptySubsequences: true)
-        guard components.allSatisfy({ $0 != "." && $0 != ".." }) else {
+        guard components.first?.lowercased() != "image-packs", components.allSatisfy({ $0 != "." && $0 != ".." }) else {
             task.didFailWithError(URLError(.badURL))
             return
         }
-        if components.count == 3, components[0] == "api", components[1] == "covers" {
-            let filename = String(components[2])
-            guard MachunWorkspaceRegion(url: url) != nil else {
+        let root: URL
+        let relative: String
+        if let folder = components.first, let images = imageDirectories[String(folder)] {
+            guard components.count == 2, components[1].hasSuffix(".webp") else {
                 task.didFailWithError(URLError(.badURL))
                 return
             }
-            let store = services.covers
-            guard store.supports(filename) else {
-                task.didFailWithError(URLError(.badURL))
-                return
-            }
-            let key = ObjectIdentifier(task)
-            coverRequests[key] = Task { [weak self] in
-                guard let self else { return }
-                do {
-                    let data = try await store.image(filename: filename)
-                    guard coverRequests.removeValue(forKey: key) != nil else { return }
-                    send(data, mime: store.mimeType, url: url, to: task)
-                } catch {
-                    guard coverRequests.removeValue(forKey: key) != nil else { return }
-                    task.didFailWithError(URLError(.resourceUnavailable))
-                }
-            }
-            return
+            root = images
+            relative = String(components[1])
+        } else {
+            root = Self.root
+            relative = components.isEmpty ? "index.html" : components.joined(separator: "/")
         }
-
-        let relative = components.isEmpty ? "index.html" : components.joined(separator: "/")
         let asset = root.appendingPathComponent(relative).resolvingSymlinksInPath()
         guard asset.path.hasPrefix(root.resolvingSymlinksInPath().path + "/"),
               let mime = Self.mimeTypes[asset.pathExtension.lowercased()],
@@ -65,9 +69,7 @@ final class MachunAssetHandler: NSObject, WKURLSchemeHandler {
         send(data, mime: mime, url: url, to: task)
     }
 
-    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {
-        coverRequests.removeValue(forKey: ObjectIdentifier(task))?.cancel()
-    }
+    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
 
     private func send(_ data: Data, mime: String, url: URL, to task: any WKURLSchemeTask) {
         var headers = [
@@ -77,7 +79,7 @@ final class MachunAssetHandler: NSObject, WKURLSchemeHandler {
             "X-Content-Type-Options": "nosniff",
         ]
         if mime.hasPrefix("text/html") {
-            headers["Content-Security-Policy"] = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://assets2.lxns.net https://otoge-db.net; base-uri 'none'; form-action 'none'"
+            headers["Content-Security-Policy"] = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'"
         }
         guard let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers) else {
             task.didFailWithError(URLError(.badServerResponse))

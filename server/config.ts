@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { parseEnv } from "node:util";
-import { SyncError } from "./provider";
+import { SyncError } from "../src/core/sync/provider";
+
+export const PUBLIC_ASSET_DIRECTORY = "src/assets/public";
 
 export function localEnvironment(projectRoot: string): NodeJS.ProcessEnv {
   try {
@@ -22,7 +24,8 @@ export function runtimeConfig(environment: NodeJS.ProcessEnv, projectRoot: strin
     const path = relative(parent, child);
     return !isAbsolute(path) && path !== ".." && !path.startsWith(`..${sep}`);
   };
-  if (contains(dataDirectory, projectRoot) || ["dist", "public"].some(folder => contains(resolve(projectRoot, folder), dataDirectory))) {
+  const staticDirectories = ["dist", "public", PUBLIC_ASSET_DIRECTORY];
+  if (contains(dataDirectory, projectRoot) || staticDirectories.some(folder => contains(resolve(projectRoot, folder), dataDirectory))) {
     throw new SyncError("INVALID_CONFIG", "MACHUN_DATA_DIR 必须指向单独的数据目录，不能使用项目目录或静态文件目录。");
   }
 

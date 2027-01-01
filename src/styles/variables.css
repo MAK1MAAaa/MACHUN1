@@ -1,0 +1,76 @@
+:root {
+  --font-sans: "Plus Jakarta Sans", "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --font-numeric: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  font-family: var(--font-sans);
+  color: var(--text);
+  background: var(--bg);
+  color-scheme: light;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  /* Porcelain & Slate Neutral System */
+  --bg: #f5f7fc;
+  --bg-subtle: #eaf0fa;
+  --surface: rgba(255, 255, 255, 0.94);
+  --surface-solid: #ffffff;
+  --surface-2: #f2f5fc;
+  --surface-hover: #f3f6ff;
+  --text: #111a37;
+  --text-secondary: #364361;
+  --muted: #5b6985;
+  --muted-light: #8493af;
+  --line: rgba(63, 82, 135, 0.17);
+  --line-soft: rgba(63, 82, 135, 0.095);
+  --line-strong: rgba(63, 82, 135, 0.28);
+  --focus-color: #52525b;
+
+  /* Brand & Prism Accents */
+  --cyan: #424ddd;
+  --cyan-hover: #333bbf;
+  --cyan-soft: #edf0ff;
+  --primary-fill: linear-gradient(115deg, #345bed, #5741da);
+  --prism-sky: #0ea5e9;
+  --prism-violet: #7c3aed;
+  --lime: #ecfdf5;
+  --sage: #6366f1;
+  --sage-soft: rgba(99, 102, 241, 0.1);
+  --olive: #d97706;
+  --orange: #c2410c;
+  --danger: #e11d48;
+  --danger-soft: rgba(225, 29, 72, 0.08);
+
+  /* CHUNITHM Semantic Difficulty Colors */
+  --expert: #e11d48;
+  --purple: #7c3aed;
+  --ultima: #18181b;
+
+  /* Geometry & Elevation */
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-right: env(safe-area-inset-right, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-area-left: env(safe-area-inset-left, 0px);
+  --safe-viewport-width: calc(100vw - var(--safe-area-left) - var(--safe-area-right));
+  --safe-viewport-height: calc(100vh - var(--safe-area-top) - var(--safe-area-bottom));
+  --shell-gutter: clamp(12px, calc(12px + (100vw - 660px) * 0.12), 24px);
+  --nav-height: 60px;
+  --nav-clearance: 0px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --shadow-xs: 0 1px 2px #233d7710;
+  --shadow-sm: 0 2px 4px #21386508, 0 5px 14px -6px #233d771c;
+  --shadow-panel: 0 2px 4px #142e6906, 0 12px 36px -12px #1b39811c;
+  --shadow-hover: 0 2px 4px #27389012, 0 9px 24px -7px #393fce42;
+  --shadow-modal: 0 22px 70px -14px #0f1b4852, 0 1px 4px #0f1b4814;
+  --ease-out: cubic-bezier(0.2, 0.75, 0.22, 1);
+  --motion-fast: 130ms;
+  --motion-base: 220ms;
+}
+
+@supports (height: 100dvh) {
+  :root { --safe-viewport-height: calc(100dvh - var(--safe-area-top) - var(--safe-area-bottom)); }
+}

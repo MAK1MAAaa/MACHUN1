@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { chartCommands, decodeChart, encodeChart } from '../src/core/chartCodec.ts';
+import { chartCommands, decodeChart, encodeChart } from '../src/features/chart-preview/engine/chartCodec.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const snapshot = 'v0.9.0:src/data/jp/catalog.json';

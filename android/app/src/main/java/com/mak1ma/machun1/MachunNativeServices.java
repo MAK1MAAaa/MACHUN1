@@ -2,12 +2,10 @@ package com.mak1ma.machun1;
 
 import android.content.Context;
 import android.content.res.AssetManager;
-import android.net.Uri;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.AtomicFile;
 import android.util.Base64;
-import android.webkit.WebResourceResponse;
 
 import org.json.JSONObject;
 
@@ -40,19 +38,13 @@ final class MachunNativeServices {
     private static final int NONCE_BYTES = 12;
     private static final String PLAYER_URL = "https://maimai.lxns.net/api/v0/user/chunithm/player";
     private static final Object STORAGE_LOCK = new Object();
-    private static MachunCoverCache sharedCovers;
 
     private final File dataDirectory;
     private final AssetManager assets;
-    private final MachunCoverCache covers;
 
     MachunNativeServices(Context context) {
         dataDirectory = context.getNoBackupFilesDir();
         assets = context.getAssets();
-        synchronized (STORAGE_LOCK) {
-            if (sharedCovers == null) sharedCovers = new MachunCoverCache(new File(context.getCacheDir(), "jackets"));
-            covers = sharedCovers;
-        }
     }
 
     Object perform(String operation, JSONObject params, String region) throws Exception {
@@ -82,10 +74,6 @@ final class MachunNativeServices {
                 if (!(params.opt("scores") instanceof Boolean)) throw new IllegalArgumentException("落雪请求无效。");
                 String token = params.has("token") ? validToken(params.get("token")) : readToken(region);
                 return requestLxns(params.getBoolean("scores"), token);
-            case "covers.status":
-            case "covers.cached":
-            case "covers.start":
-                return covers.request(operation, params.has("filenames") ? params.getJSONArray("filenames") : null);
             case "chartPreview.index":
                 try (var pack = assets.openFd(CHART_PACK);
                      InputStream index = assets.open("chart-preview/index.json")) {
@@ -115,10 +103,6 @@ final class MachunNativeServices {
         try (var chart = new GZIPInputStream(new ByteArrayInputStream(block))) {
             return Base64.encodeToString(readBounded(chart, 4 * CHART_BLOCK_LIMIT), Base64.NO_WRAP);
         }
-    }
-
-    WebResourceResponse coverResponse(Uri uri) {
-        return covers.response(uri);
     }
 
     private AtomicFile storageFile(JSONObject params, String region) {

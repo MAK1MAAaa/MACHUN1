@@ -1,0 +1,224 @@
+import {
+  constantTableAppearance,
+  CONSTANT_TABLE_DIFFICULTY_ORDER,
+  CONSTANT_TABLE_LAMP_LABELS,
+  validateConstantTableSelection,
+  type ConstantTableEntry,
+  type ConstantTableFilters,
+  type ConstantTableGroup,
+} from "../../../core/catalog/constantTable";
+import { DIFFICULTY_COLORS } from "../../../shared/ui/difficultyColors";
+import { scoreGrade } from "../../../core/score/rating";
+import { catalog } from "../../../core/catalog";
+import { getAvailableChartConstants } from "../../../core/catalog/filters";
+import { roundRect } from "../../../shared/canvas/paths";
+import { drawSparkles, scoreFill, waitForFonts } from "../canvas";
+import { loadExportCovers } from "../covers";
+import { encodeImage } from "../encoder";
+import type { GeneratedImage } from "../types";
+import { exportVersionName } from "./brand";
+
+export interface ConstantTableImageOptions {
+  showScores: boolean;
+  filters: ConstantTableFilters;
+}
+
+const WIDTH = 2000;
+const MARGIN = 40;
+const GAP = 12;
+const HEADER_HEIGHT = 94;
+const FOOTER_HEIGHT = 52;
+const CARD_RADIUS = 16;
+const GROUP_HEADING = 58;
+const GROUP_GAP = 28;
+// Stay within the Canvas pixel budget used by mobile browsers, preserving every entry.
+const MAX_CANVAS_SIDE = 16_000;
+const MAX_CANVAS_PIXELS = 16_000_000;
+const COVER_DEADLINE_MS = 20_000;
+const scoreFormatter = new Intl.NumberFormat("en-US");
+
+function fitText(context: CanvasRenderingContext2D, text: string, width: number): string {
+  const characters = Array.from(text);
+  if (context.measureText(text).width <= width) return text;
+  while (characters.length && context.measureText(`${characters.join("")}…`).width > width) characters.pop();
+  return `${characters.join("")}…`;
+}
+
+function cover(context: CanvasRenderingContext2D, entry: ConstantTableEntry, image: HTMLImageElement | null | undefined, x: number, y: number, size: number, withScore: boolean): void {
+  context.fillStyle = DIFFICULTY_COLORS[entry.chart.difficulty];
+  context.fillRect(x, y, size, size);
+  const inset = 5;
+  const innerSize = size - inset * 2;
+  const radius = CARD_RADIUS - inset;
+  context.save();
+  context.beginPath();
+  roundRect(context, x + inset, y + inset, innerSize, innerSize, withScore ? [radius, 0, 0, radius] : radius);
+  context.clip();
+  if (image) {
+    const scale = Math.max(innerSize / image.naturalWidth, innerSize / image.naturalHeight);
+    const width = image.naturalWidth * scale, height = image.naturalHeight * scale;
+    context.drawImage(image, x + (size - width) / 2, y + (size - height) / 2, width, height);
+  } else {
+    context.fillStyle = "#e8ede7";
+    context.fillRect(x + inset, y + inset, innerSize, innerSize);
+    context.fillStyle = "#718574";
+    context.font = '700 15px "Noto Sans SC", "PingFang SC", sans-serif';
+    context.textAlign = "center";
+    context.fillText("NO COVER", x + size / 2, y + size / 2 + 5);
+  }
+  context.restore();
+}
+
+function scorePanel(context: CanvasRenderingContext2D, entry: ConstantTableEntry, x: number, y: number, size: number): void {
+  const topHeight = Math.round(size * 0.62);
+  const bottomHeight = size - topHeight;
+  const { lamp, gradeColors, lampColors, continuous, sparkles } = constantTableAppearance(entry.record);
+  const gradeHeight = continuous ? size : topHeight;
+  context.fillStyle = scoreFill(context, gradeColors.background, x, y, size, gradeHeight);
+  context.fillRect(x, y, size, gradeHeight);
+  if (!continuous) {
+    context.fillStyle = scoreFill(context, lampColors.background, x, y + topHeight, size, bottomHeight);
+    context.fillRect(x, y + topHeight, size, bottomHeight);
+  }
+  if (sparkles === "panel") drawSparkles(context, x, y, size, size);
+  if (sparkles === "grade") drawSparkles(context, x, y, size, topHeight);
+  if (sparkles === "lamp") drawSparkles(context, x, y + topHeight, size, bottomHeight);
+
+  // Subtle horizontal divider between score tier and lamp tier
+  context.fillStyle = "rgba(15, 23, 42, 0.1)";
+  context.fillRect(x, y + topHeight, size, 1);
+
+  context.strokeStyle = "#cbd5e1";
+  context.lineWidth = 1;
+  context.beginPath();
+  roundRect(context, x + 0.5, y + 0.5, size - 1, size - 1, [0, CARD_RADIUS - 0.5, CARD_RADIUS - 0.5, 0]);
+  context.stroke();
+
+  // Score & Grade in top layer
+  context.textAlign = "center";
+  context.fillStyle = gradeColors.color;
+  const score = entry.record ? scoreFormatter.format(entry.record.score) : "—";
+  let scoreSize = 32;
+  do { context.font = `900 ${scoreSize--}px "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace`; }
+  while (context.measureText(score).width > size - 20 && scoreSize > 16);
+  context.fillText(score, x + size / 2, y + topHeight * 0.44);
+  context.font = '900 28px "Plus Jakarta Sans", "PingFang SC", sans-serif';
+  context.fillText(entry.record ? scoreGrade(entry.record.score) : "—", x + size / 2, y + topHeight * 0.84);
+
+  // Lamp label in bottom layer
+  const label = CONSTANT_TABLE_LAMP_LABELS[lamp];
+  context.fillStyle = lampColors.color;
+  let lampSize = 21;
+  do { context.font = `800 ${lampSize--}px "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", sans-serif`; }
+  while (context.measureText(label).width > size - 16 && lampSize > 12);
+  context.fillText(label, x + size / 2, y + topHeight + bottomHeight * 0.64);
+}
+
+function subtitle(options: ConstantTableImageOptions, constants: string[]): string {
+  const hasGaps = constants.some((value, index) => index > 0 && Math.round(Number(value) * 10) - Math.round(Number(constants[index - 1]) * 10) !== 1);
+  const constant = constants.length === 1 || hasGaps ? constants.join("、") : `${constants[0]}–${constants[constants.length - 1]}`;
+  return [options.filters.difficulty || "全部难度", options.filters.level ? `等级 ${options.filters.level}` : "全部等级",
+    `定数 ${constant}`, options.filters.genre || "全部分类", options.filters.version || "全部版本", options.showScores ? "显示成绩" : "封面模式"].join(" · ");
+}
+
+function drawHeader(context: CanvasRenderingContext2D, version: string, filters: string): void {
+  const centerY = 56;
+  const title = "定数表";
+  context.save();
+  context.textBaseline = "middle";
+  context.textAlign = "left";
+  context.fillStyle = "#0f172a";
+  context.font = '900 42px "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", sans-serif';
+  context.fillText(title, MARGIN, centerY);
+  const versionX = MARGIN + context.measureText(title).width + 22;
+  context.fillStyle = "#4338ca";
+  context.font = '800 23px "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", sans-serif';
+  context.fillText(version, versionX, centerY);
+  const filterWidth = WIDTH - MARGIN - versionX - context.measureText(version).width - 40;
+  context.textAlign = "right";
+  context.fillStyle = "#475569";
+  context.font = '600 23px "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", sans-serif';
+  context.fillText(fitText(context, filters, filterWidth), WIDTH - MARGIN, centerY);
+  context.restore();
+}
+
+/** Render every supplied entry in its existing group order; never trim rows to fit. */
+export async function generateConstantTableImage(groups: readonly ConstantTableGroup[], options: ConstantTableImageOptions): Promise<GeneratedImage> {
+  const constants = validateConstantTableSelection(options.filters, getAvailableChartConstants(catalog, options.filters));
+  const version = exportVersionName();
+  const count = groups.reduce((sum, group) => sum + group.entries.length, 0);
+  if (!count) throw new Error("没有可导出的谱面，请调整筛选条件。");
+  if (groups.length > constants.length || count > 5000 || groups.some(group => !constants.includes(group.constant))) throw new Error("定数表内容超出范围，请调整筛选条件。");
+  const columns = options.showScores ? 5 : 10;
+  const cardWidth = (WIDTH - MARGIN * 2 - GAP * (columns - 1)) / columns;
+  const cardHeight = options.showScores ? cardWidth / 2 : cardWidth;
+  const bodyHeight = groups.reduce((sum, group) => {
+    const rows = Math.ceil(group.entries.length / columns);
+    return sum + GROUP_HEADING + (rows ? rows * cardHeight + (rows - 1) * GAP : 42) + GROUP_GAP;
+  }, 0);
+  const logicalHeight = Math.ceil(HEADER_HEIGHT + bodyHeight + FOOTER_HEIGHT);
+  const scale = Math.min(1, MAX_CANVAS_SIDE / logicalHeight, Math.sqrt(MAX_CANVAS_PIXELS / (WIDTH * logicalHeight)));
+  const urls = groups.flatMap(group => group.entries.map(entry => entry.chart.coverUrl));
+  const [, images] = await Promise.all([
+    waitForFonts(),
+    loadExportCovers(urls, { timeoutMs: 8_000, deadlineMs: COVER_DEADLINE_MS }),
+  ]);
+  const canvas = document.createElement("canvas");
+  try {
+    canvas.width = Math.floor(WIDTH * scale);
+    canvas.height = Math.floor(logicalHeight * scale);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("当前浏览器不支持 Canvas 图片导出。");
+    context.scale(scale, scale);
+    context.fillStyle = "#f5f7fc"; context.fillRect(0, 0, WIDTH, logicalHeight);
+    const accentBar = context.createLinearGradient(0, 0, WIDTH, 0);
+    accentBar.addColorStop(0, "#4f46e5");
+    accentBar.addColorStop(0.5, "#0ea5e9");
+    accentBar.addColorStop(1, "#7c3aed");
+    context.fillStyle = accentBar; context.fillRect(0, 0, WIDTH, 6);
+    drawHeader(context, version, subtitle(options, constants));
+    let groupY = HEADER_HEIGHT;
+    groups.forEach((group, index) => {
+      if (index) {
+        context.strokeStyle = "#cbd5e1"; context.lineWidth = 2; context.beginPath();
+        context.moveTo(MARGIN, groupY + 2); context.lineTo(WIDTH - MARGIN, groupY + 2); context.stroke();
+      }
+      context.textAlign = "left"; context.fillStyle = "#4f46e5";
+      context.font = '900 32px "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace'; context.fillText(group.constant, MARGIN, groupY + 39);
+      context.font = '600 20px "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", sans-serif'; context.fillStyle = "#64748b";
+      context.fillText(`${group.entries.length} 张`, MARGIN + 112, groupY + 37);
+      const cardY = groupY + GROUP_HEADING;
+      group.entries.forEach((entry, entryIndex) => {
+        const x = MARGIN + (entryIndex % columns) * (cardWidth + GAP);
+        const y = cardY + Math.floor(entryIndex / columns) * (cardHeight + GAP);
+        context.save();
+        context.beginPath();
+        roundRect(context, x, y, cardWidth, cardHeight, CARD_RADIUS);
+        context.clip();
+        cover(context, entry, images.get(entry.chart.coverUrl), x, y, cardHeight, options.showScores);
+        if (options.showScores) scorePanel(context, entry, x + cardHeight, y, cardHeight);
+        context.restore();
+      });
+      const rows = Math.ceil(group.entries.length / columns);
+      if (!rows) { context.textAlign = "left"; context.fillText("该定数暂无匹配谱面", MARGIN, cardY + 27); }
+      groupY += GROUP_HEADING + (rows ? rows * cardHeight + (rows - 1) * GAP : 42) + GROUP_GAP;
+    });
+    context.textAlign = "left";
+    context.font = '500 17px "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", sans-serif';
+    context.fillStyle = "#64748b";
+    const scaleNote = scale < 0.999 ? ` · 已缩放至 ${Math.round(scale * 100)}%，全部谱面均保留` : "";
+    context.fillText(`共 ${count} 张谱面 · ${CONSTANT_TABLE_DIFFICULTY_ORDER.join(" → ")} · 上线时间从早到晚${scaleNote}`, MARGIN, logicalHeight - 32);
+
+    const basename = `machun1-constant-table${options.showScores ? "-scores" : ""}-${new Date().toISOString().slice(0, 10)}`;
+    const image = await encodeImage(canvas, basename, {
+      failed: "定数表图片生成失败，请缩小筛选范围后重试。",
+      timeout: "定数表图片生成超时，请缩小筛选范围后重试。",
+      exception: "定数表图片无法编码，请检查封面访问或缩小筛选范围。",
+    });
+    return { ...image, missingCovers: [...images.values()].filter(cover => !cover).length };
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+    images.clear();
+  }
+}

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="src/assets/machun1-logo.png" width="88" alt="">
+  <img src="src/assets/brand/machun1-logo.png" width="88" alt="">
 </p>
 
 <h1 align="center">MACHUN1</h1>
@@ -21,7 +21,7 @@
   <a href="LICENSE">Apache-2.0</a>
 </p>
 
-**v1.0.11** · 国服和日服都能查看 OP 与达成率。国服新增 OP B30 图片，日服曲库更新至 2026.12.24，并支持向 MuNET 导出歌曲成绩。
+**v1.0.12** · 一次落雪同步或文件导入即可更新国服和日服。网页与 iPhone 均内置 1,727 张曲绘和 63 张称号牌面，首次启动自动解压。分表和定数表优先导出 WebP。
 
 ![国服 BEST 30 桌面预览，展示单曲成绩、Rating 和五种分表导出选项](docs/previews/desktop-b30.png)
 
@@ -31,7 +31,9 @@
 
 ### iPhone
 
-从 [GitHub Releases](https://github.com/MAK1MAAaa/MACHUN1/releases/latest) 下载文件名含 **`chart-preview`** 的 IPA，适用于 **iOS 17 及以上**。安装包未签名，需要自行签名后安装。主屏幕名称为 `machun1`。更新或重装前请先[备份日服成绩](docs/local.md#restore-data)。也可以在 Mac 上[使用 Xcode 构建](docs/local.md#ios-build)。
+从 [GitHub Releases](https://github.com/MAK1MAAaa/MACHUN1/releases/latest) 下载文件名含 **`chart-preview`** 的 IPA，适用于 **iOS 17 及以上**。安装包未签名，需要自行签名后安装。主屏幕名称为 `machun1`。也可以在 Mac 上[使用 Xcode 构建](docs/local.md#ios-build)。
+
+升级前请先[备份日服数据](docs/local.md#restore-data)，并保留国服落雪成绩文件或确认可以重新同步。首次打开时，曲绘和称号会从安装包恢复，无需另行下载。
 
 ### 本机网页
 
@@ -46,29 +48,34 @@ pnpm start
 
 打开 [127.0.0.1:4399](http://127.0.0.1:4399/)。服务仅监听本机，按 `Ctrl+C` 停止。[端口与数据目录配置](docs/local.md)
 
-源码仓库不含原始 C2S 文件或预览包。网页版如需看谱，可使用已获授权的谱面文件，按[本地谱面构建指南](docs/local.md#chart-preview)生成预览包。
+首次启动后，曲绘和称号位于项目根目录的 [`.cache/images/`](docs/local.md#image-cache)。源码仓库不含原始 C2S 文件或谱面预览包。网页版如需看谱，可使用已获授权的谱面文件，按[本地谱面构建指南](docs/local.md#chart-preview)生成预览包。
 
 ### 导入第一份成绩
 
-在页眉选择区服，打开全屏「设置」。在「成绩来源」中绑定账号或导入文件，完成后回到「BEST 30」查看分表。两服分别保存成绩和账号绑定。
+从任一区服打开「设置 → 成绩来源」，找到 **落雪 · 双服**。在线同步时，填写个人 API Token，点「保存 Token」再点「同步成绩」。已有成绩文件时，可直接点「选择落雪 CSV / JSON」。两服各自保存最高分和达成标记，按本服曲库和定数计算 Rating。
 
-| 区服 | 账号同步 | 文件与手动录入 |
+| 更新范围 | 账号同步 | 文件与手动录入 |
 | --- | --- | --- |
-| 国服 | 落雪个人 API Token | 落雪 CSV / JSON |
-| 日服 | 落雪个人 API Token、MuNET、Rin服、大饼（OtoGame） | 落雪 CSV / JSON、其他来源的 JSON，也可手动录入、修改和删除成绩 |
+| 国服和日服 | 落雪个人 API Token | 落雪 CSV / JSON |
+| 仅日服 | MuNET、Rin服、大饼（OtoGame） | 对应来源的 JSON，也可在日服手动录入、修改和删除成绩 |
 
 日服来源需要网页登录时，iPhone 登录后点「确认绑定」。网页版使用本机 Chrome 或通过 `pnpm browser:install` 安装的 Chromium。大饼支持增量同步全部成绩，也可单独同步 B50。[各来源的权限和同步步骤](docs/usage.md#sync)
 
+<details>
+  <summary>查看两服共用的设置页</summary>
+  <img src="docs/previews/desktop-settings.png" alt="设置页左侧为日服备份和导出昵称，右侧为四个成绩来源。落雪标有双服。">
+</details>
+
 ### 日服备份与 MuNET 导出
 
-在日服「设置 → 本地数据」中，按用途选择导出方式。
+从任意区服打开「设置 → 日服数据」，按用途选择导出方式。
 
 | 用途 | 选择 | 包含的数据 |
 | --- | --- | --- |
 | 换机、重装或在网页与 iPhone 间迁移 | [导出备份](docs/local.md#restore-data) | 日服成绩、达成标记、个人别名、同步时间和大饼的续读位置 |
 | 将歌曲成绩合入已有的 MuNET 存档 | [导出 MuNET 歌曲数据](docs/usage.md#导出到-munet) | 各谱面的本地最高分和可转换的达成标记，保存为 `machun1-munet-scores.json` |
 
-导入 MACHUN1 备份会替换本地日服数据。备份不含 Token 或网页登录会话，新设备需要重新绑定。MuNET 导出文件不含完整游玩历史，不能用来恢复工作台。
+**导入备份和清除数据只影响日服的成绩、个人别名和同步记录。** 国服数据、本机绑定和日服导出昵称保留。备份不含 Token 或网页登录会话，新设备需要重新绑定。MuNET 导出文件不含完整游玩历史，不能用来恢复工作台。
 
 ## 界面预览
 
@@ -76,9 +83,9 @@ pnpm start
 | :---: | :---: | :---: |
 | ![日服成绩按 Rating 排序，展开 ULT 谱面的分数与达成标记](docs/previews/mobile-records-expanded.png) | ![日服 14.0 定数的分数达成和完成情况](docs/previews/mobile-constants.png) | ![日服 PARADISE 的 TRIBUTE 达成进度与分差](docs/previews/mobile-titles.png) |
 
-无需导入成绩即可查歌、计算容错，或查看已安装的谱面。桌面使用顶部导航，手机使用底部导航。切换区服后保留当前页面和可用的筛选条件。截图使用演示成绩。
+无需导入成绩即可查歌、计算容错，或查看已安装的谱面。桌面使用顶部导航，手机使用底部导航。切换区服后保留当前页面和可用的筛选条件。截图使用演示成绩。分表和定数表默认导出 WebP，浏览器不支持 WebP 编码时自动使用 PNG。
 
-- **BEST 30** 可[导出图片](docs/usage.md#图片导出)，包括 B30、AJ B30、B30 + 候选 20 和 B50。B50 按当前区服的版本选取旧曲 30 张和新曲 20 张。国服还可导出 OP 贡献最高的 30 首歌。
+- **BEST 30** 可[导出图片](docs/usage.md#图片导出)，包括 B30、AJ B30、B30 + 候选 20 和 B50。B50 按当前区服的版本选取旧曲 30 张和新曲 20 张。国服还可导出 OP 贡献最高的 30 首歌。国服分表使用落雪昵称，日服可在设置中自定义导出昵称。
 - **全部成绩** 支持按曲名、别名或 ID 搜索，按分数或 Rating 排序。手机上点成绩行可查看到下一评级的分差和 Rating 增量。成绩、容错表、OP 和达成率列表都可连续滚动，曲绘按需加载。
 - **定数表** 按每档定数分别统计分数评级和完成情况。悬停查看各档张数，点击或轻触可固定浮窗。导出时可只显示曲绘，也可叠加成绩和达成标记。
 - **称号** 默认按进度分组，先列出最接近目标的谱面。未游玩谱面按定数从高到低排列，已达成内容始终展开。点「改为按等级分组」可切换视图。
@@ -96,7 +103,7 @@ pnpm start
 
 **OVER POWER**　按版本、分类或等级筛选，常规谱和 ULT 合并统计，每首歌只计入范围内最高的一张。把「当前 OP」切换为「可提升」，查看哪些歌还有提分空间，点歌名试算目标分数和连击标记对 OP 的影响。试算不会改写成绩。[查看计算规则](docs/usage.md#over-power)
 
-**达成率**　按难度、等级或定数比较 SS+、SSS、SSS+ 和 AJ 的达成率，查看中位数、个人进度和距目标的分差。已有成绩时，还能看到超过半数玩家达成、自己仍未达标的谱面。点曲名查看达成人数，点曲绘打开歌曲详情。两服排行共用 2026 年 12 月 16 日保存的 [chunirec MAT 样本](src/data/chunirec-rates.json)，可离线查看。无样本的谱面列在末尾，不计入排名和中位数。
+**达成率**　按难度、等级或定数比较 SS+、SSS、SSS+ 和 AJ 的达成率，查看中位数、个人进度和距目标的分差。已有成绩时，还能看到超过半数玩家达成、自己仍未达标的谱面。点曲名查看达成人数，点曲绘打开歌曲详情。两服排行共用 2026 年 12 月 16 日保存的 [chunirec MAT 样本](src/data/chunirec/rates.json)，可离线查看。无样本的谱面列在末尾，不计入排名和中位数。
 
 <a id="score-tolerance"></a>
 
@@ -179,18 +186,16 @@ pnpm start
   </p>
 </details>
 
-[查看《ANU》MASTER 的 BPM 和变速提示动图（旧版界面）](docs/previews/chart-player.gif)
-
 ## 曲库与数据
 
 | 区服 | 游戏版本 | 收录截止日 | 曲目 | 谱面 |
 | --- | --- | --- | ---: | ---: |
-| [国服](src/data/catalog-sources.json) | 中二节奏 2027 | 2026.12.10 | 1,428 | 5,803 |
+| [国服](src/data/cn/catalog-sources.json) | 中二节奏 2027 | 2026.12.10 | 1,428 | 5,803 |
 | [日服](src/data/jp/catalog-sources.json) | CHUNITHM MATE PLUS | 2026.12.24 | 1,716 | 6,979 |
 
 根据 2026 年 12 月 31 日的 [ChuniSupport 核对记录](src/data/jp/catalog-sources.json)，日服有 6,324 张谱面已确认定数，655 张沿用上版定数。《言ノ葉遊戯》MASTER 的定数已补为 12.2。
 
-- 两服曲库均已内置，成绩、个人别名和来源绑定分开保存。浏览或导出图片时，缺少的曲绘会按需下载并保存到本机。也可以在「设置」中点「下载封面」一次补齐，两服共用[同一份曲绘缓存](docs/usage.md#cover-cache)。
+- 两服共用[内置曲绘和称号牌面](docs/usage.md#cover-cache)，首次启动自动解压，离线也能浏览和导出图片。成绩与个人别名按区服分开保存。
 - 网页版使用本机 SQLite，默认目录为 `.machun.local/` 和 `.machun.local/jp/`。iPhone 在应用沙箱中独立保存数据，落雪 Token 存放在 Keychain。
 
 ## 开发
@@ -214,7 +219,7 @@ pnpm start
 
 - [落雪查分器（LXNS）](https://maimai.lxns.net/docs/api/chunithm) 提供国服曲库、定数、谱师、公共别名、称号牌面及两服个人成绩接口。
 - [chuni-penguin](https://github.com/beer-psi/chuni-penguin) 及曲名整理者 lomotos10、Tukkun 提供罗马字和英文曲名参考，中文社区别名也参考了 [ChunithmUtil](https://github.com/AmethystTim/ChunithmUtil)。
-- [ChuniSupport](https://docs.chunisupport.net/api/songs/) 提供日服定数、谱师、BPM 和物量资料。[OTOGE DB](https://github.com/zvuc/otoge-db) 提供日服曲库资料及两服共用的曲绘。日服 12 月 24 日新增的 3 首歌使用[内置曲绘](src/assets/README.md#乐曲封面)。
+- [ChuniSupport](https://docs.chunisupport.net/api/songs/) 提供日服定数、谱师、BPM 和物量资料。[OTOGE DB](https://github.com/zvuc/otoge-db) 提供日服曲库资料及两服共用的曲绘。日服 12 月 24 日新增的 3 首歌使用[官方曲绘](src/assets/README.md#乐曲封面)。
 - [chunirec](https://chunirec.net/) 提供日服谱面达成率的统计样本。
 - [MuNET](https://portal.mumur.net/)、[Rin服](https://portal.naominet.live/) 和[大饼（OtoGame）](https://u.otogame.net/) 为日服玩家提供成绩记录与导入来源。
 - [CHUNITHM 官方](https://chunithm.sega.jp/) 提供曲目清单和配信公告。
@@ -228,4 +233,4 @@ MACHUN1 是玩家独立维护的非官方工具，与 SEGA CORPORATION、华立�
 
 仓库自有代码采用 [Apache License 2.0](LICENSE)。游戏商标、曲绘、称号牌面、谱面及其他第三方资源归各自权利人所有，使用和分发须遵循相应授权。详见[素材与字体来源](src/assets/README.md)。
 
-切换动画中的[区服字标](src/assets/region/)由本项目绘制，配色与排版参考[国服《中二节奏 2027》公告](https://www.bilibili.com/opus/1241473035844714514)和[日服《CHUNITHM MATE PLUS》官网](https://chunithm.sega.jp/)。
+切换动画中的[区服字标](src/assets/brand/region/)由本项目绘制，配色与排版参考[国服《中二节奏 2027》公告](https://www.bilibili.com/opus/1241473035844714514)和[日服《CHUNITHM MATE PLUS》官网](https://chunithm.sega.jp/)。

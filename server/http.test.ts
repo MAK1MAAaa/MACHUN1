@@ -1,21 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { request as httpRequest, type Server } from "node:http";
-import { mkdtemp, mkdir, readFile, readdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { createAppServer, type HttpBrowserManager, type HttpManager, type HttpOptions } from "./http";
-import { SyncError } from "./provider";
+import { SyncError } from "../src/core/sync/provider";
 import { loadLocalCatalog, openLocalDatabase } from "./db/sqlite";
 import { SqliteSourceStore } from "./db/sqliteSourceStore";
-import { SourceManager } from "./manager";
-import { LxnsProvider } from "./providers/lxns";
+import { createSharedLxnsManager, SourceManager } from "./manager";
+import { LxnsProvider } from "../src/core/sync/providers/lxns";
 import { WorkspaceRepository } from "./workspace";
-import type { SourceConnection, SyncResult } from "../src/syncTypes";
-import { CoverCache } from "./coverCache";
-import { chartKey } from "../src/core/b30";
-import { calculateChartRating } from "../src/core/rating";
-import { DIFFICULTIES, type CatalogChart } from "../src/types";
+import type { SourceConnection, SyncResult } from "../src/types/sync";
+import { chartKey } from "../src/core/catalog/chartKey";
+import { calculateChartRating } from "../src/core/score/rating";
+import { DIFFICULTIES, type CatalogChart } from "../src/types/catalog";
 
 const servers: Server[] = [];
 const directories: string[] = [];
@@ -227,7 +226,92 @@ describe("local HTTP boundary", () => {
     expect(browserManager.sync).toHaveBeenLastCalledWith("otogame", "b50");
   });
 
-  it("binds and synchronizes LXNS against the JP catalog and keeps CN separate", async () => {
+  it("merges one LXNS response and both file formats against each local catalog, without copying JP data", async () => {
+    const root = await mkdtemp(join(tmpdir(), "machun-shared-lxns-"));
+    directories.push(root);
+    const open = (region: "jp" | "cn") => {
+      const directory = join(root, region);
+      const connection = openLocalDatabase(directory);
+      databases.push(connection);
+      const catalog = loadLocalCatalog(region);
+      const charts = new Map(catalog.charts.map(item => [chartKey(item), item]));
+      const workspace = new WorkspaceRepository(connection.db, charts, region);
+      return { catalog, charts, workspace, store: new SqliteSourceStore(connection.db, directory), db: connection.db };
+    };
+    const cn = open("cn");
+    const jp = open("jp");
+    const shared = cn.catalog.charts.find(c => c.difficulty === "MAS" && c.constant && jp.charts.get(chartKey(c))?.constant
+      && c.constant !== jp.charts.get(chartKey(c))?.constant)!;
+    const key = chartKey(shared);
+    const cnOnly = cn.catalog.charts.find(c => !jp.charts.has(chartKey(c)))!;
+    const jpOnly = jp.catalog.charts.find(c => !cn.charts.has(chartKey(c)))!;
+    const scores = [shared, cnOnly, jpOnly].map(c => ({ id: c.id, level_index: DIFFICULTIES.indexOf(c.difficulty), score: 1_005_000, combo: "fc" }));
+    let calls = 0;
+    const manager = createSharedLxnsManager(cn, jp, new LxnsProvider(async url => {
+      if (String(url).endsWith("/scores")) { calls++; return Response.json({ data: scores }); }
+      return Response.json({ data: { friend_code: 42, name: "玩家" } });
+    }));
+    await manager.initialize();
+    const { send } = await setup({
+      catalog: cn.catalog, workspace: cn.workspace, manager: async () => manager,
+      regions: { jp: () => ({ catalog: jp.catalog, workspace: jp.workspace, manager: async () => manager }) },
+    });
+    const post = (path: string, input: object = {}) => send(path, { method: "POST", headers: writeHeaders, body: JSON.stringify(input) });
+    const file = (input: object) => post("/api/workspace/actions?region=jp", { type: "import", source: "lxns", region: "jp", ...input });
+    expect((await post("/api/sources/lxns/bind?region=jp", { token: "fixture-token" })).status).toBe(200);
+    expect(JSON.parse((await send("/api/sources")).text).sources[0].identity.id).toBe("42");
+    await jp.workspace.action({ type: "manual", key, score: "1006000" });
+    const sync = await post("/api/sources/lxns/sync?region=jp");
+    expect(sync.status).toBe(200);
+    expect(calls).toBe(1);
+    const result = JSON.parse(sync.text);
+    expect(result.regionReports).toMatchObject({ cn: { importedScores: 2 }, jp: { importedScores: 1 } });
+    expect(result.report).toEqual(result.regionReports.jp);
+    expect(result.workspace.state.scores[key]).toMatchObject({ score: 1_006_000, source: "manual", combo: "fc", constant: jp.charts.get(key)!.constant });
+    expect(result.workspace.state.scores[chartKey(cnOnly)]).toBeUndefined();
+    expect(result.workspace.state.scores[chartKey(jpOnly)]).toBeDefined();
+    const cnState = (await cn.workspace.get()).state;
+    expect(cnState.scores[key]).toMatchObject({ score: 1_005_000, constant: shared.constant, rating: calculateChartRating(1_005_000, shared.constant), combo: "fc" });
+    expect(cnState.scores[chartKey(cnOnly)]).toBeDefined();
+    expect(cnState.scores[chartKey(jpOnly)]).toBeUndefined();
+    const csv = { filename: "scores.csv", raw: `id,level_index,score\n${shared.id},3,1005500` };
+    expect((await file({ ...csv, region: "cn" })).status).toBe(400);
+    expect((await file({ ...csv, raw: "invalid" })).status).toBe(400);
+    expect((await cn.workspace.get()).state).toEqual(cnState);
+    const imported = JSON.parse((await file(csv)).text);
+    expect(imported.regionReports).toMatchObject({ cn: { updatedScores: 1 }, jp: { updatedScores: 0 } });
+    expect(imported.state.scores[key].score).toBe(1_006_000);
+    const json = { filename: "scores.json", raw: JSON.stringify([{ id: shared.id, level_index: 3, score: 1_007_500 }]) };
+    cn.db.exec("CREATE TRIGGER fail_write BEFORE UPDATE ON scores BEGIN SELECT RAISE(ABORT, 'read only'); END");
+    expect((await file(json)).status).toBe(503);
+    expect((await jp.workspace.get()).state.scores[key].score).toBe(1_006_000);
+    cn.db.exec("DROP TRIGGER fail_write");
+    // An error deferred until COMMIT occurs after the other file is already durable.
+    jp.db.exec(`
+      PRAGMA foreign_keys = ON;
+      CREATE TABLE deferred_error (id INTEGER REFERENCES workspace(id) DEFERRABLE INITIALLY DEFERRED);
+      CREATE TRIGGER fail_commit AFTER UPDATE ON scores BEGIN INSERT INTO deferred_error VALUES (2); END;
+    `);
+    const partial = await file(json);
+    expect(partial.status).toBe(503);
+    expect(JSON.parse(partial.text).code).toBe("PARTIAL_IMPORT");
+    expect((await cn.workspace.get()).state.scores[key].score).toBe(1_007_500);
+    expect((await jp.workspace.get()).state.scores[key].score).toBe(1_006_000);
+    jp.db.exec("DROP TRIGGER fail_commit");
+    expect((await file(json)).status).toBe(200);
+    for (const target of [cn, jp]) {
+      expect((await target.workspace.get()).state.scores[key]).toMatchObject({
+        score: 1_007_500, combo: "fc", source: "lxns", rating: calculateChartRating(1_007_500, target.charts.get(key)!.constant),
+      });
+    }
+    const fromCn = JSON.parse((await post("/api/sources/lxns/sync")).text);
+    expect(fromCn.report).toEqual(fromCn.regionReports.cn);
+    expect(fromCn.workspace).toMatchObject(await cn.workspace.get());
+    expect(calls).toBe(2);
+    await manager.close();
+  });
+
+  it("binds and synchronizes a standalone JP manager against the JP catalog", async () => {
     const directory = await mkdtemp(join(tmpdir(), "machun-jp-lxns-http-"));
     directories.push(directory);
     const database = openLocalDatabase(directory);
@@ -343,45 +427,33 @@ describe("local HTTP boundary", () => {
     expect((await send(packPath, { headers: { Range: "bytes=0-1048576" } })).status).toBe(416);
   });
 
-  it("shares JP jacket URLs, downloads and cached images across regions", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "machun-http-covers-"));
-    directories.push(directory);
-    const coverDirectory = join(directory, "cover-cache");
-    const coverUrl = "https://otoge-db.net/chunithm/jacket/jacket.jpg";
-    const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0xff, 0xd9]);
-    const fetcher = vi.fn<typeof fetch>(async () => new Response(jpeg));
-    const covers = new CoverCache(coverDirectory, [{ id: "2746", coverUrl }], fetcher);
-    const { send } = await setup({ covers });
-    try {
-      expect(JSON.parse((await send("/api/covers/cached")).text)).toEqual([]);
-      expect(fetcher).not.toHaveBeenCalled();
-      expect(await send("/api/covers/jacket.jpg")).toMatchObject({
-        status: 200, text: Buffer.from(jpeg).toString(), headers: { "content-type": "image/jpeg" },
-      });
-      expect(await readFile(join(coverDirectory, "2746.jpg"))).toEqual(Buffer.from(jpeg));
-      expect(JSON.parse((await send("/api/covers/cached?region=jp")).text)).toEqual(["jacket.jpg"]);
-      expect((await send("/api/covers/jacket.jpg?region=jp")).status).toBe(200);
-      expect((await send("/api/covers/other.jpg")).status).toBe(404);
-      expect((await send("/api/covers/2746.png")).status).toBe(404);
-      expect((await send("/api/covers/download", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status).toBe(403);
-      expect((await send("/api/covers/download", { method: "POST", headers: writeHeaders, body: '{"extra":true}' })).status).toBe(400);
-      expect((await send("/api/covers/download?region=jp", { method: "POST", headers: writeHeaders, body: "{}" })).status).toBe(202);
-      await vi.waitFor(async () => {
-        const status = await send("/api/covers/status");
-        expect(JSON.parse(status.text)).toEqual({ state: "complete", total: 1, cached: 1, failed: 0 });
-      });
-      expect(await readdir(coverDirectory)).toEqual(["2746.jpg"]);
-      expect(await readFile(join(coverDirectory, "2746.jpg"))).toEqual(Buffer.from(jpeg));
-      expect(await send("/api/covers/jacket.jpg")).toMatchObject({
-        status: 200, text: Buffer.from(jpeg).toString(), headers: {
-          "content-type": "image/jpeg", "content-length": String(jpeg.length), "x-content-type-options": "nosniff",
-        },
-      });
-      expect(await send("/api/covers/jacket.jpg", { method: "HEAD" })).toMatchObject({ status: 200, text: "" });
-      expect(fetcher).toHaveBeenCalledTimes(1);
-    } finally {
-      await covers.close();
+  it("serves bundled WebP jackets as read-only files without exposing the legacy cache or downloads", async () => {
+    const root = await mkdtemp(join(tmpdir(), "machun-test-jackets-"));
+    directories.push(root);
+    const { send, dist } = await setup({ imageDirectories: { jackets: root } });
+    const stem = "2652";
+    const path = `/jackets/${stem}.webp`;
+    await mkdir(join(dist, "image-packs"));
+    await writeFile(join(dist, "image-packs", "jackets.zip"), "private archive");
+    await writeFile(join(root, `${stem}.webp`), "webp-jacket");
+    const legacy = join(dist, "..", "cover-cache", "jp");
+    await mkdir(legacy, { recursive: true });
+    await writeFile(join(legacy, "2652.jpg"), "legacy");
+
+    expect(await send(path)).toMatchObject({
+      status: 200, text: "webp-jacket",
+      headers: { "content-type": "image/webp", "x-content-type-options": "nosniff" },
+    });
+    expect(await send(path, { method: "HEAD" })).toMatchObject({ status: 200, text: "" });
+    const tag = (await send(path)).headers.etag as string;
+    expect((await send(path, { headers: { "If-None-Match": tag } })).status).toBe(304);
+    expect((await send(path, { method: "POST" })).status).toBe(405);
+    expect((await send(path, { headers: { Origin: "https://example.org" } })).status).toBe(403);
+    for (const url of ["/image-packs/jackets.zip", "/cover-cache/jp/2652.jpg", "/jackets/..%2F..%2Fcover-cache/jp/2652.jpg",
+      "/api/covers/status", "/api/covers/cached", `/api/covers/${stem}.jpg`]) {
+      expect((await send(url)).status).toBe(404);
     }
+    expect((await send("/api/covers/download", { method: "POST", headers: writeHeaders, body: "{}" })).status).toBe(404);
   });
 
   it("rejects forged hosts, cross-site origins and simple form requests", async () => {
@@ -396,7 +468,7 @@ describe("local HTTP boundary", () => {
   it("accepts same-origin writes, rejects arbitrary sources and invalid methods", async () => {
     const { send, manager, port } = await setup();
     expect((await send("/api/sources/lxns/sync", { method: "POST", headers: { ...writeHeaders, Origin: `http://127.0.0.1:${port}` }, body: "{}" })).status).toBe(200);
-    expect(manager.sync).toHaveBeenCalledWith(expect.any(Function));
+    expect(manager.sync).toHaveBeenCalledWith(expect.any(Function), "cn");
     expect(JSON.parse((await send("/api/sources")).text).sources.map((source: SourceConnection) => source.source)).toEqual(["lxns"]);
     for (const source of ["unknown", "rin", "munet", "otogame"]) {
       expect((await send(`/api/sources/${source}/sync`, { method: "POST", headers: writeHeaders, body: "{}" })).status).toBe(404);

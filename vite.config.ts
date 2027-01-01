@@ -1,12 +1,12 @@
 import { realpathSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { normalizePath } from "vite";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { serveChartPreview } from "./server/chartPreviewAssets";
-import { localEnvironment, runtimeConfig } from "./server/config";
+import { localEnvironment, PUBLIC_ASSET_DIRECTORY, runtimeConfig } from "./server/config";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const chartDirectory = join(root, ".cache", "chart-preview");
@@ -21,8 +21,29 @@ const privateFiles = [...privateDirectories].map(directory =>
   `${normalizePath(directory).replace(/[[\]{}()*?!+@]/g, "\\$&")}/**`);
 
 export default defineConfig({
+  publicDir: PUBLIC_ASSET_DIRECTORY,
+  build: { copyPublicDir: false },
   plugins: [
     react(),
+    {
+      name: "bundled-assets",
+      apply: "build",
+      async generateBundle() {
+        const { publicDir, root } = this.environment.config;
+        // Keep /fonts/ stable without copying old jackets or Finder metadata into every client.
+        for (const entry of await readdir(join(publicDir, "fonts"), { withFileTypes: true })) {
+          if (!entry.isFile() || entry.name.startsWith(".") || !/(\.woff2|-OFL\.txt)$/.test(entry.name)) continue;
+          const fileName = `fonts/${entry.name}`;
+          this.emitFile({ type: "asset", fileName, source: await readFile(join(publicDir, fileName)) });
+        }
+        for (const name of ["jackets", "trophies"]) {
+          for (const extension of ["zip", "json"]) {
+            const fileName = `image-packs/${name}.${extension}`;
+            this.emitFile({ type: "asset", fileName, source: await readFile(join(root, "src/assets", fileName)) });
+          }
+        }
+      },
+    },
     {
       name: "local-chart-preview",
       configureServer(server) {
@@ -58,11 +79,13 @@ export default defineConfig({
     fs: {
       deny: [
         ".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.machun.local/**", "**/cover-cache/**",
-        "**/.cache/**", "**/filtered_music/**", "**/*.c2s", "**/chart-preview/**", ...privateFiles,
+        "**/.cache/**", "**/filtered_music/**", "**/*.c2s", "**/chart-preview/**", "**/image-packs/*.zip", ...privateFiles,
       ],
     },
     proxy: {
       "/api": { target: `http://127.0.0.1:${apiPort}` },
+      "/jackets/": { target: `http://127.0.0.1:${apiPort}` },
+      "/trophies/": { target: `http://127.0.0.1:${apiPort}` },
     },
   },
   preview: {

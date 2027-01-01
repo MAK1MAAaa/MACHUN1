@@ -1,0 +1,383 @@
+{
+  "sha256": "bb4eaea0ce3e3f90a59da1be56109662ad7195fb01f9f79eb2a4c1e5eabf1f77",
+  "files": [
+    {
+      "name": "air-legend.webp",
+      "offset": 45,
+      "length": 42874,
+      "size": 42920
+    },
+    {
+      "name": "air-plus-legend.webp",
+      "offset": 42969,
+      "length": 42620,
+      "size": 42666
+    },
+    {
+      "name": "air-plus-spirit.webp",
+      "offset": 85639,
+      "length": 34833,
+      "size": 34822
+    },
+    {
+      "name": "air-plus-tribute.webp",
+      "offset": 120523,
+      "length": 37447,
+      "size": 37526
+    },
+    {
+      "name": "air-spirit.webp",
+      "offset": 158015,
+      "length": 34674,
+      "size": 34712
+    },
+    {
+      "name": "air-tribute.webp",
+      "offset": 192735,
+      "length": 37347,
+      "size": 37374
+    },
+    {
+      "name": "amazon-legend.webp",
+      "offset": 230130,
+      "length": 44816,
+      "size": 44884
+    },
+    {
+      "name": "amazon-plus-legend.webp",
+      "offset": 274999,
+      "length": 45513,
+      "size": 45576
+    },
+    {
+      "name": "amazon-plus-spirit.webp",
+      "offset": 320565,
+      "length": 36914,
+      "size": 36928
+    },
+    {
+      "name": "amazon-plus-tribute.webp",
+      "offset": 357533,
+      "length": 39061,
+      "size": 39104
+    },
+    {
+      "name": "amazon-spirit.webp",
+      "offset": 396642,
+      "length": 37823,
+      "size": 37866
+    },
+    {
+      "name": "amazon-tribute.webp",
+      "offset": 434514,
+      "length": 39722,
+      "size": 39788
+    },
+    {
+      "name": "crystal-legend.webp",
+      "offset": 474285,
+      "length": 45486,
+      "size": 45548
+    },
+    {
+      "name": "crystal-plus-legend.webp",
+      "offset": 519825,
+      "length": 44844,
+      "size": 44894
+    },
+    {
+      "name": "crystal-plus-spirit.webp",
+      "offset": 564723,
+      "length": 35725,
+      "size": 35714
+    },
+    {
+      "name": "crystal-plus-tribute.webp",
+      "offset": 600503,
+      "length": 38168,
+      "size": 38210
+    },
+    {
+      "name": "crystal-spirit.webp",
+      "offset": 638720,
+      "length": 36667,
+      "size": 36676
+    },
+    {
+      "name": "crystal-tribute.webp",
+      "offset": 675437,
+      "length": 39430,
+      "size": 39466
+    },
+    {
+      "name": "luminous-legend.webp",
+      "offset": 714917,
+      "length": 43286,
+      "size": 43314
+    },
+    {
+      "name": "luminous-plus-legend.webp",
+      "offset": 758258,
+      "length": 43948,
+      "size": 43982
+    },
+    {
+      "name": "luminous-plus-spirit.webp",
+      "offset": 802261,
+      "length": 34093,
+      "size": 34078
+    },
+    {
+      "name": "luminous-plus-tribute.webp",
+      "offset": 836410,
+      "length": 36980,
+      "size": 37046
+    },
+    {
+      "name": "luminous-spirit.webp",
+      "offset": 873440,
+      "length": 34915,
+      "size": 34968
+    },
+    {
+      "name": "luminous-tribute.webp",
+      "offset": 908406,
+      "length": 37106,
+      "size": 37156
+    },
+    {
+      "name": "new-legend.webp",
+      "offset": 945557,
+      "length": 40744,
+      "size": 40776
+    },
+    {
+      "name": "new-plus-legend.webp",
+      "offset": 986351,
+      "length": 42883,
+      "size": 42932
+    },
+    {
+      "name": "new-plus-spirit.webp",
+      "offset": 1029284,
+      "length": 34288,
+      "size": 34314
+    },
+    {
+      "name": "new-plus-tribute.webp",
+      "offset": 1063623,
+      "length": 36211,
+      "size": 36210
+    },
+    {
+      "name": "new-spirit.webp",
+      "offset": 1099879,
+      "length": 31608,
+      "size": 31612
+    },
+    {
+      "name": "new-tribute.webp",
+      "offset": 1131533,
+      "length": 33676,
+      "size": 33706
+    },
+    {
+      "name": "origin-legend.webp",
+      "offset": 1165257,
+      "length": 40272,
+      "size": 40282
+    },
+    {
+      "name": "origin-plus-legend.webp",
+      "offset": 1205582,
+      "length": 43107,
+      "size": 43148
+    },
+    {
+      "name": "origin-plus-spirit.webp",
+      "offset": 1248742,
+      "length": 33473,
+      "size": 33502
+    },
+    {
+      "name": "origin-plus-tribute.webp",
+      "offset": 1282269,
+      "length": 34944,
+      "size": 35004
+    },
+    {
+      "name": "origin-spirit.webp",
+      "offset": 1317261,
+      "length": 31435,
+      "size": 31490
+    },
+    {
+      "name": "origin-tribute.webp",
+      "offset": 1348745,
+      "length": 33698,
+      "size": 33740
+    },
+    {
+      "name": "paradise-legend.webp",
+      "offset": 1382493,
+      "length": 43386,
+      "size": 43412
+    },
+    {
+      "name": "paradise-lost-legend.webp",
+      "offset": 1425934,
+      "length": 44827,
+      "size": 44874
+    },
+    {
+      "name": "paradise-lost-spirit.webp",
+      "offset": 1470816,
+      "length": 36399,
+      "size": 36410
+    },
+    {
+      "name": "paradise-lost-tribute.webp",
+      "offset": 1507271,
+      "length": 38639,
+      "size": 38700
+    },
+    {
+      "name": "paradise-spirit.webp",
+      "offset": 1545960,
+      "length": 33650,
+      "size": 33642
+    },
+    {
+      "name": "paradise-tribute.webp",
+      "offset": 1579661,
+      "length": 36321,
+      "size": 36372
+    },
+    {
+      "name": "star-legend.webp",
+      "offset": 1616028,
+      "length": 45978,
+      "size": 46036
+    },
+    {
+      "name": "star-plus-legend.webp",
+      "offset": 1662057,
+      "length": 45643,
+      "size": 45700
+    },
+    {
+      "name": "star-plus-spirit.webp",
+      "offset": 1707751,
+      "length": 38403,
+      "size": 38416
+    },
+    {
+      "name": "star-plus-tribute.webp",
+      "offset": 1746206,
+      "length": 39661,
+      "size": 39690
+    },
+    {
+      "name": "star-spirit.webp",
+      "offset": 1785913,
+      "length": 38244,
+      "size": 38250
+    },
+    {
+      "name": "star-tribute.webp",
+      "offset": 1824204,
+      "length": 39957,
+      "size": 39998
+    },
+    {
+      "name": "sun-legend.webp",
+      "offset": 1864206,
+      "length": 46279,
+      "size": 46310
+    },
+    {
+      "name": "sun-plus-legend.webp",
+      "offset": 1910535,
+      "length": 45953,
+      "size": 45996
+    },
+    {
+      "name": "sun-plus-spirit.webp",
+      "offset": 1956538,
+      "length": 42255,
+      "size": 42240
+    },
+    {
+      "name": "sun-plus-tribute.webp",
+      "offset": 1998844,
+      "length": 40229,
+      "size": 40286
+    },
+    {
+      "name": "sun-spirit.webp",
+      "offset": 2039118,
+      "length": 42223,
+      "size": 42208
+    },
+    {
+      "name": "sun-tribute.webp",
+      "offset": 2081387,
+      "length": 40199,
+      "size": 40230
+    },
+    {
+      "name": "verse-legend.webp",
+      "offset": 2121633,
+      "length": 44691,
+      "size": 44762
+    },
+    {
+      "name": "verse-spirit.webp",
+      "offset": 2166371,
+      "length": 35870,
+      "size": 35886
+    },
+    {
+      "name": "verse-tribute.webp",
+      "offset": 2202289,
+      "length": 39644,
+      "size": 39694
+    },
+    {
+      "name": "x-verse-legend.webp",
+      "offset": 2241982,
+      "length": 44396,
+      "size": 44428
+    },
+    {
+      "name": "x-verse-spirit.webp",
+      "offset": 2286427,
+      "length": 35845,
+      "size": 35838
+    },
+    {
+      "name": "x-verse-tribute.webp",
+      "offset": 2322322,
+      "length": 40040,
+      "size": 40082
+    },
+    {
+      "name": "x-verse-x-legend.webp",
+      "offset": 2362413,
+      "length": 44074,
+      "size": 44108
+    },
+    {
+      "name": "x-verse-x-spirit.webp",
+      "offset": 2406538,
+      "length": 36097,
+      "size": 36088
+    },
+    {
+      "name": "x-verse-x-tribute.webp",
+      "offset": 2442687,
+      "length": 39836,
+      "size": 39878
+    }
+  ]
+}

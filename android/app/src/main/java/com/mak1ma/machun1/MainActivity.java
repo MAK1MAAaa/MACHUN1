@@ -208,12 +208,9 @@ public final class MainActivity extends Activity {
                     || url.getPathSegments().stream().anyMatch(part -> ".".equals(part) || "..".equals(part))) {
                 return unavailable(403);
             }
-            if (path.startsWith("/api/covers/") && !request.isForMainFrame()) {
-                WebResourceResponse cover = services.coverResponse(url);
-                return cover == null ? unavailable(404) : cover;
-            }
             boolean page = "/".equals(path) || PAGE.equals(path);
-            if (!page && !path.startsWith("/assets/") && !path.startsWith("/fonts/")) return unavailable(404);
+            if (!page && !path.startsWith("/assets/") && !path.startsWith("/fonts/")
+                    && !path.startsWith("/jackets/") && !path.startsWith("/trophies/")) return unavailable(404);
             if (page && regionOf(url.toString()) == null) return unavailable(403);
             Uri asset = "/".equals(path) ? url.buildUpon().path(PAGE).build() : url;
             WebResourceResponse result = assets.shouldInterceptRequest(asset);
@@ -274,7 +271,7 @@ public final class MainActivity extends Activity {
                 new ByteArrayInputStream(new byte[0]));
     }
 
-    private void receive(String payload, WebMessagePort proxy, String region, MachunNativeServices services) {
+    private void receive(String payload, WebMessagePort proxy, String pageRegion, MachunNativeServices services) {
         if (payload == null || payload.length() > MAX_MESSAGE_LENGTH) return;
         long id = 0;
         try {
@@ -283,12 +280,14 @@ public final class MainActivity extends Activity {
             if (!(requestId instanceof Integer || requestId instanceof Long)) return;
             id = ((Number) requestId).longValue();
             if (id <= 0) return;
-            String operation = message.getString("operation");
             JSONObject params = message.getJSONObject("params");
-            if (params.has("region") && !region.equals(params.opt("region"))) {
+            MachunBridgeRoute route = MachunBridgeRoute.resolve(pageRegion, message.getString("operation"), params);
+            if (route == null) {
                 reply(proxy, id, null, "工作区区服无效。");
                 return;
             }
+            String operation = route.operation;
+            String region = route.region;
             if ("file.export".equals(operation)) {
                 beginExport(proxy, id, params);
                 return;
@@ -378,7 +377,8 @@ public final class MainActivity extends Activity {
         String mime = params.optString("mime", "");
         String encoded = params.optString("base64", "");
         String lowerName = filename.toLowerCase(Locale.ROOT);
-        boolean validFormat = (lowerName.endsWith(".png") && "image/png".equals(mime))
+        boolean validFormat = (lowerName.endsWith(".webp") && "image/webp".equals(mime))
+                || (lowerName.endsWith(".png") && "image/png".equals(mime))
                 || (lowerName.endsWith(".json") && "application/json".equals(mime));
         if (!"save".equals(params.opt("action")) || !validFormat || filename.startsWith(".")
                 || filename.getBytes(StandardCharsets.UTF_8).length > 200 || filename.contains("/")
