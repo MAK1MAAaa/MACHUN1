@@ -1,8 +1,8 @@
 import { StrictMode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { regionArrival } from "./components/RegionSwitcher";
-import { WorkspaceApp } from "./components/WorkspaceApp";
+import { regionArrival } from "./app/region/RegionSwitcher";
+import { WorkspaceApp } from "./app/WorkspaceApp";
 import { connectAndroidBridge, isAndroidApp } from "./core/androidBridge";
 import { isIosApp } from "./core/iosBridge";
 import "./styles/variables.css";

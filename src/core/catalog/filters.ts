@@ -1,4 +1,4 @@
-import type { CatalogChart, Difficulty } from "../../types/catalog";
+import { isDifficulty, type CatalogChart, type Difficulty } from "../../types/catalog";
 import { getAvailableChartLevels, getChartLevel, levelFilterGroup } from "./levels";
 import { compareGameVersions } from "./versions";
 
@@ -12,6 +12,17 @@ export interface ChartFilters {
 export const EMPTY_CHART_FILTERS: ChartFilters = {
   difficulty: "", level: "", genre: "", version: "",
 };
+
+export function restoreChartFilters(charts: readonly CatalogChart[], saved: ChartFilters): ChartFilters {
+  const difficulty: ChartFilters["difficulty"] = isDifficulty(saved.difficulty) && charts.some(c => c.difficulty === saved.difficulty)
+    ? saved.difficulty : "";
+  return {
+    difficulty,
+    level: saved.level,
+    genre: charts.some(c => c.genre === saved.genre) ? saved.genre : "",
+    version: charts.some(c => c.version === saved.version) ? saved.version : "",
+  };
+}
 
 export function matchesChartFilters(chart: CatalogChart, filters: ChartFilters): boolean {
   return (!filters.difficulty || chart.difficulty === filters.difficulty)

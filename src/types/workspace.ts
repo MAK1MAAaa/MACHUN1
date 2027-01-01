@@ -28,6 +28,11 @@ export interface ImportReport {
   warnings: string[];
 }
 
+export interface WorkspaceNotice {
+  kind: "success" | "warning" | "error";
+  text: string;
+}
+
 export interface WorkspaceSnapshot { state: LocalState; revision: number; legacyMigrated: boolean; exportNickname: string }
 export type WorkspaceAction =
   | { type: 'manual'; key: string; score: string }

@@ -19,7 +19,7 @@ import { chartKey } from '../src/core/catalog/chartKey';
 import { CATALOG_GAME_VERSION } from '../src/core/catalog';
 import { encodeChart } from '../src/core/chartCodec';
 import { scrollSpeeds } from '../src/core/chartPlayback';
-import { rateCounts, rateSource } from '../src/core/chunirecSnapshot';
+import { rateCounts, rateSource } from '../src/features/achievement-rates/chunirecSnapshot';
 import { calculateChartRating, calculateRating, formatScore } from '../src/core/score/rating';
 import { cssBackground, GRADE_COLORS, LAMP_COLORS } from '../src/core/score/colors';
 import { STORAGE_KEY } from '../src/core/storage';
@@ -1947,6 +1947,11 @@ async function verifyRegionSwitch(page: Page, origin: string) {
       const { left, top, right, bottom } = el.getBoundingClientRect();
       return right > left && bottom > top && left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight;
     }), 'the destination mark fits inside the viewport');
+    // The new document's font can finish loading before ResizeObserver aligns the wordmark.
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
     assert.deepEqual(await wordmark.boundingBox(), before, 'the wordmark stays in place while the next workspace loads');
     assert.equal(await page.locator('.workspace-main').count(), 0, 'no previous scores during a slow region change');
     assert(!await page.locator('.catalog-stamp time').isVisible(), 'no date from the previous catalog');

@@ -13,7 +13,7 @@ describe("Vite development credential protection", () => {
     const cover = resolve(config.root, "cover-cache/test.jpg");
     expect(isFileServingAllowed(config, cover)).toBe(false);
     expect(isFileServingAllowed(config, `/@fs/${cover}`)).toBe(false);
-    expect(isFileServingAllowed(config, resolve(config.root, "src/App.tsx"))).toBe(true);
+    expect(isFileServingAllowed(config, resolve(config.root, "src/main.tsx"))).toBe(true);
   });
 
   it("blocks arbitrary files in a configured data directory", async () => {

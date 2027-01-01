@@ -173,7 +173,9 @@ SSS 和 FC 使用 Rating 的虹色，SSS+、AJ 和 AJC 使用虹极配色。满�
 ## 曲库维护
 
 ```text
-src/components/       工作台、成绩表、来源控制和详情卡
+src/app/              工作台入口、导航、区服与页面状态交接
+src/features/         六个业务页面、设置、歌曲详情、容错和图片导出
+src/components/       谱面预览、播放控制和画布绘制
 src/core/catalog/     曲库、谱面键、等级、版本及筛选
 src/core/score/       Rating、B30、OP、评级和容错
 src/core/             成绩解析、合并、同步和存储

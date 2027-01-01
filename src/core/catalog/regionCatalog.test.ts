@@ -6,7 +6,7 @@ import { createB50Export } from '../score/b30Export';
 import { CATALOG_DISPLAY_NAME, catalogByKey, installCatalogSnapshot } from './index';
 import { getChartReleaseDate } from './chartReleaseDates';
 import { calculateChartRating } from '../score/rating';
-import { buildRecordsRows, EMPTY_RECORDS_FILTERS } from '../recordsView';
+import { buildRecordsRows, EMPTY_RECORDS_FILTERS } from '../../features/records/recordsView';
 import { getRegionCatalog } from './regionCatalog';
 import { normalizeSearchText } from './search';
 

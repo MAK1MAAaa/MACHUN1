@@ -2,13 +2,13 @@
 
 ## 规范依据
 
-本规范更新于 2026-12-14，覆盖本机网页、iPhone 工作台和应用生成的成绩图片。以当前运行界面、共享样式和浏览器回归断言为依据。业务计算、同步与存储规则见使用指南。[界面入口](src/App.tsx) · [共享样式](src/styles/) · [浏览器回归](scripts/smoke-ui.ts) · [使用指南](docs/usage.md)
+本规范更新于 2026-12-14，覆盖本机网页、iPhone 工作台和应用生成的成绩图片。以当前运行界面、共享样式和浏览器回归断言为依据。业务计算、同步与存储规则见使用指南。[界面入口](src/app/App.tsx) · [共享样式](src/styles/) · [浏览器回归](scripts/smoke-ui.ts) · [使用指南](docs/usage.md)
 
 预览使用同一工作台的演示成绩。[桌面 BEST 30](docs/previews/desktop-b30.png) · [窄屏称号](docs/previews/mobile-titles.png)
 
 ## 品牌
 
-工作台使用 `MACHUN1` 字标，末尾数字 `1` 使用靛蓝、天蓝和紫色渐变。字标与页眉底部彩条始终等宽，并与「国服 / 日服」和曲库日期组成的区域对齐。iPhone 主屏幕应用名为 `machun1`。页脚保留 `UNOFFICIAL FAN TOOL` 和当前区服的数据来源。应用图标、原始 Logo 与成绩图标分别使用仓库现有素材。[页眉与页脚](src/App.tsx) · [应用素材](src/assets/README.md) · [iPhone 工程](ios/MACHUN1-CN.xcodeproj/project.pbxproj)
+工作台使用 `MACHUN1` 字标，末尾数字 `1` 使用靛蓝、天蓝和紫色渐变。字标与页眉底部彩条始终等宽，并与「国服 / 日服」和曲库日期组成的区域对齐。iPhone 主屏幕应用名为 `machun1`。页脚保留 `UNOFFICIAL FAN TOOL` 和当前区服的数据来源。应用图标、原始 Logo 与成绩图标分别使用仓库现有素材。[页眉与页脚](src/app/App.tsx) · [应用素材](src/assets/README.md) · [iPhone 工程](ios/MACHUN1-CN.xcodeproj/project.pbxproj)
 
 ## 产品目标
 
@@ -35,7 +35,7 @@
 
 导航栏常显六个图标，只有当前板块展开显示名称。板块按导航顺序切换，前进时新内容从右侧进入，后退时从左侧进入。连续选择以最后一次为准。切换后回到页面顶部，保留各板块的筛选条件与结果。
 
-区服切换使用 `?region=cn` 或 `?region=jp` 加载独立工作台。选中底色滑向目标区服，背景逐渐模糊至 20px，目标区服字标在屏幕安全区内居中。曲库与成绩就绪后，字标短暂停留再淡出。首次打开、刷新页面或开启减少动态效果时跳过过渡。[区服路由](src/core/regions.ts) · [切换动画](src/components/RegionTransition.css)
+区服切换使用 `?region=cn` 或 `?region=jp` 加载独立工作台。选中底色滑向目标区服，背景逐渐模糊至 20px，目标区服字标在屏幕安全区内居中。曲库与成绩就绪后，字标短暂停留再淡出。首次打开、刷新页面或开启减少动态效果时跳过过渡。[区服路由](src/core/regions.ts) · [切换动画](src/app/region/RegionTransition.css)
 
 区服字标随应用内置。国服使用紫色切面字、荧光绿年份与青色光环，日服使用圆润的黄绿渐变字、橙粉描边和白色高光。字形以矢量路径绘制，避免系统字体差异。[中二节奏 2027](src/assets/brand/region/cn-2027.svg) · [CHUNITHM Mate PLUS](src/assets/brand/region/mate-plus.svg)
 
@@ -77,14 +77,14 @@
 | 设置和对话框 | 设置占满视口，顶栏只保留返回键与标题。关闭设置后保留当前区服和筛选。宽屏左侧放日服数据和日服导出昵称，右侧显示四个成绩来源。日服备份导入和导出并排，MuNET 导出独占一行。成绩来源在宽屏和平板上分两列，手机上纵向排列。内容区独立滚动，操作控件避开系统安全区。保留原生 `dialog` 的焦点管理与返回行为。歌曲详情用三栏展示类别、版本和 BPM。弹窗和同步提示共用 [CloseButton](src/shared/ui/CloseButton.tsx)，圆形按钮为 44×44px，关闭图标为 20×20px |
 | 成绩同步提示 | 在安全区顶部居中显示来源和合并结果，区分成绩无变化、空数据和未匹配记录。正常结果停留 2 秒，警告或失败停留 3 秒。可向左或向右划掉，也可点击关闭按钮，不抢焦点 |
 
-优先复用 `WorkspaceSection`、现有徽章、曲绘和弹窗样式。已绑定、正在加载、无结果和错误状态使用与常态一致的组件布局。[组件实现](src/components)
+优先复用 `WorkspaceSection`、现有徽章、曲绘和弹窗样式。已绑定、正在加载、无结果和错误状态使用与常态一致的组件布局。[共享组件](src/shared/ui) · [业务页面](src/features)
 
 ## 无障碍
 
 - 使用语义按钮、链接、输入框、下拉框和标题。只显示图标或选项值的控件仍提供可访问名称。选中板块、展开状态和排序方向通过 ARIA 表达。
 - 键盘可以打开曲目详情、操作各成绩来源的控件并用 `Esc` 关闭对话框。关闭后焦点回到触发操作。键盘导航用 2px 中性灰描边指示位置，深色区域用白色。触摸和鼠标点击不显示焦点框或光晕，已选项保留原有底色、文字或勾选标记。
 - 窄屏主要操作提供约 44px 的触控高度。工作台导航的每个入口都保留完整的无障碍名称，用 `aria-current="page"` 标明当前板块。成绩搜索输入字号至少 16px。辅助技术能读出达成状态和操作反馈。
-- 尊重 `prefers-reduced-motion`。新增控件以 WCAG 2.2 AA 为可访问性目标。[共享无障碍样式](src/styles/base.css) · [窄屏控件](src/styles/mobile.css) · [导航语义](src/components/WorkspaceNavigation.tsx)
+- 尊重 `prefers-reduced-motion`。新增控件以 WCAG 2.2 AA 为可访问性目标。[共享无障碍样式](src/styles/base.css) · [窄屏控件](src/styles/mobile.css) · [导航语义](src/app/navigation/WorkspaceNavigation.tsx)
 
 ## 响应式布局
 
@@ -96,7 +96,7 @@
 | 760px 及以下 | 定数表的分数达成和完成情况分两行显示。称号牌面移到进度条上方，档位和难度保持在同一行 |
 | 700px 及以下 | 定数表筛选为两等列，封面四列，成绩两列 |
 
-定数表与称号的曲绘网格从宽到窄使用 10、8、6、4 列，定数表成绩模式对应 5、4、3、2 列。称号进度视图中的已达成缩略图按可用宽度排布，每张至少 44px。[定数表布局](src/components/ConstantTableSection.css) · [称号布局](src/components/TitleSection.css)
+定数表与称号的曲绘网格从宽到窄使用 10、8、6、4 列，定数表成绩模式对应 5、4、3、2 列。称号进度视图中的已达成缩略图按可用宽度排布，每张至少 44px。[定数表布局](src/features/constant-table/ConstantTableSection.css) · [称号布局](src/features/titles/TitleSection.css)
 
 谱面播放使用固定 16∶9 视角。以 1920 × 1080 为基准，轨道远端位于 y = 176，宽 282，判定线位于 y = 1001，宽 1173。缩放时保持透视比例。背景亮度只改变轨道的黑色遮罩透明度。灰色挡板按深度控制音符显露，档位与实机距离的对应关系为近似值。挡板前方的 AIR 可以高出挡板下沿。[轨道绘制](src/components/chartPlayfield.ts)
 
@@ -104,7 +104,7 @@
 
 曲目信息、播放画面、进度条和播放控制自上而下排列。桌面和手机横屏在右侧展开播放设置，手机竖屏在控制栏下方展开，设置列表独立滚动。流速和挡板滑条位于顶部，镜像开关在流速旁。轨道等分用五个图标按钮，亮度从 0 到 −5 用六个图标按钮。AIR 高度、谱面运动和默认关闭的 BPM、变速提示折叠在「更多播放设置」中。开合面板时保留播放位置和状态。全屏控制浮在顶部，播放时自动隐藏，避免遮住判定线。[播放布局](src/components/ChartPlayer.css) · [设置面板](src/components/ChartPlayerSettings.tsx)
 
-BEST 30 默认 5 列 6 行。窄屏宽高比达到 0.53 时改为 6 列 5 行。宽度至少 560px 且高度不超过 560px 时优先使用 10 列 3 行。页眉、分表和页脚共用一屏高度。窄屏页脚在底部导航上方居中，横屏空间紧张时文字分列在导航两侧。每格扣除分数、Rating 和间距后，以剩余高度和列宽中较小的值作为封面边长。[BEST 30 布局](src/components/B30Section.css)
+BEST 30 默认 5 列 6 行。窄屏宽高比达到 0.53 时改为 6 列 5 行。宽度至少 560px 且高度不超过 560px 时优先使用 10 列 3 行。页眉、分表和页脚共用一屏高度。窄屏页脚在底部导航上方居中，横屏空间紧张时文字分列在导航两侧。每格扣除分数、Rating 和间距后，以剩余高度和列宽中较小的值作为封面边长。[BEST 30 布局](src/features/best30/B30Section.css)
 
 支持宽至桌面、窄至 320px 的网页视口。页面、弹窗和表格均隐藏横向与纵向滚动条，保留触摸、滚轮和键盘滚动。iPhone 应用为竖屏，背景延伸至屏幕边缘，内容与弹窗使用系统安全区，键盘弹出时缩短可用视口。[iPhone 工作台](ios/MachunViewController.swift) · [视口设置](index.html)
 

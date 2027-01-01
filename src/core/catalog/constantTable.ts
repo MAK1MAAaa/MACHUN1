@@ -3,7 +3,8 @@ import type { SingleRating } from "../../types/score";
 import { GRADE_COLORS, LAMP_COLORS, scoreTier } from "../score/colors";
 import { chartKey } from "./chartKey";
 import { scoreGrade } from "../score/rating";
-import { EMPTY_CHART_FILTERS, getAvailableChartConstants, matchesChartFilters, type ChartFilters } from "./filters";
+import { EMPTY_CHART_FILTERS, getAvailableChartConstants, matchesChartFilters, restoreChartFilters, type ChartFilters } from "./filters";
+import { resolveChartLevelSelection } from "./levels";
 import { getChartReleaseDate } from "./chartReleaseDates";
 
 export const MAX_CONSTANT_TABLE_SELECTION = 5;
@@ -19,6 +20,20 @@ export const DEFAULT_CONSTANT_TABLE_FILTERS: ConstantTableFilters = {
 };
 
 export type ConstantTableSelectionMode = "single" | "all";
+
+export function restoreConstantFilters(charts: readonly CatalogChart[], saved: ConstantTableFilters): ConstantTableFilters {
+  const filters = restoreChartFilters(charts, saved);
+  filters.level = resolveChartLevelSelection(charts, filters.difficulty, filters.level);
+  const available = getAvailableChartConstants(charts, filters);
+  if (saved.selectionMode === "all" && filters.level && available.length) {
+    return { ...filters, selectionMode: "all", constants: available };
+  }
+  // Preserve an explicitly empty selection. The initial 14.0 is only valid for some levels.
+  const selection = saved.selectionMode === "all" ? undefined : saved.constants?.[0];
+  const constants = selection && available.includes(selection) ? [selection]
+    : saved.constants?.length ? DEFAULT_CONSTANT_TABLE_FILTERS.constants.filter(value => available.includes(value)) : [];
+  return { ...filters, selectionMode: "single", constants };
+}
 
 export function resolveConstantTableSelection(
   charts: readonly CatalogChart[],
