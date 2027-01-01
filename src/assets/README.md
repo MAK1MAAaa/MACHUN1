@@ -2,9 +2,11 @@
 
 `brand/` 存放项目标志、页头波形和区服字标，`ui/` 存放列表骨架图。构建时只从 `public/fonts/` 复制 WOFF2 字体和 `-OFL.txt` 许可文件，字体地址保持为 `/fonts/`。
 
-## 分表导出
+## 图片导出
 
-分表中的评级和达成标记由 Canvas 绘制，与「全部成绩」和歌曲详情共用[标记样式](../core/score/badges.ts)。
+分表和定数表直接读取[本机曲绘](../shared/images/jackets.ts)。分表中的评级和达成标记由 Canvas 绘制，与「全部成绩」和歌曲详情共用[标记样式](../core/score/badges.ts)。[成绩来源名称](../shared/ui/scoreSourceLabels.ts)与「全部成绩」保持一致。
+
+[导出编码器](../features/image-export/encoder.ts)优先生成质量参数为 `0.92` 的 WebP。浏览器返回 PNG 时，预览、保存和分享都使用实际编码对应的扩展名。下文的质量 85 只适用于内置曲绘。
 
 ## 乐曲封面
 
@@ -27,11 +29,20 @@
 | X-VERSE | [9715](https://assets2.lxns.net/chunithm/trophy/9715.png) | [9716](https://assets2.lxns.net/chunithm/trophy/9716.png) | [9717](https://assets2.lxns.net/chunithm/trophy/9717.png) |
 | X-VERSE-X | [10510](https://assets2.lxns.net/chunithm/trophy/10510.png) | [10511](https://assets2.lxns.net/chunithm/trophy/10511.png) | [10512](https://assets2.lxns.net/chunithm/trophy/10512.png) |
 
+界面按[称号索引](image-packs/trophies.json)查找文件。未收录官方图片的版本使用文字牌面，配色与选中的称号类型一致。[文件名映射](../shared/images/trophies.ts)
+
 素材版权归 SEGA 或相应权利人。
 
 ## 图片包维护
 
-曲绘和称号只提交 [`image-packs/`](image-packs/) 下的两份 ZIP 和配套索引。常规构建和启动无需额外工具。`pnpm dev` 和 `pnpm start` 共用项目根目录下的 `.cache/images/`，iPhone 使用应用内的 `Library/Caches/MachunImages/`。首次启动时按索引校验并解压，各自复用同版本的文件。`/jackets/` 和 `/trophies/` 是运行时图片地址，无需在 `public/` 下创建同名目录。
+曲绘和称号只提交 [`image-packs/`](image-packs/) 下的两份 ZIP 和配套索引。常规构建和启动无需额外工具。构建时把原包与索引复制到 `dist/image-packs/`，首次启动时按索引校验并解压。后续启动优先复用对应哈希目录中的完整文件。
+
+| 客户端 | 解压位置 | 实现 |
+| --- | --- | --- |
+| 本机网页 | `.cache/images/<类型>/<包哈希>/` | [本机服务](../../server/imagePacks.ts) |
+| iPhone | `Library/Caches/MachunImages/<类型>/<包哈希>/` | [图片包读取](../../ios/MachunImagePack.swift) |
+
+`/jackets/` 和 `/trophies/` 是运行时图片地址，无需在 `public/` 下创建同名目录。[查看本机缓存位置](../../docs/local.md#image-cache)
 
 更新素材时，在项目根目录用 Python 3 标准库将原包解到本地编辑目录。下列两条命令会覆盖同名文件，只在开始编辑前执行。
 
@@ -40,7 +51,9 @@ python3 -m zipfile -e src/assets/image-packs/jackets.zip src/assets/jackets
 python3 -m zipfile -e src/assets/image-packs/trophies.zip src/assets/trophies
 ```
 
-替换或新增 WebP 后，运行 `python3 scripts/pack-images.py`，再运行 `pnpm test`。转换新素材时，曲绘使用 `cwebp -q 85`，透明牌面使用 `cwebp -lossless -exact -m 6`。打包脚本按文件名排序并固定时间戳，同时生成 ZIP 和包含 SHA-256、压缩块位置及大小的 JSON。提交时一起更新对应的 ZIP 和 JSON，两个编辑目录里的 WebP 由 Git 忽略。
+转换新素材时，曲绘使用 `cwebp -q 85`，透明牌面使用 `cwebp -lossless -exact -m 6`。替换或新增 WebP 后，运行 `python3 scripts/pack-images.py`，再运行 `pnpm test`。
+
+[打包脚本](../../scripts/pack-images.py)会同时检查两个编辑目录。曲绘文件名须覆盖两服曲目 ID 的并集，每个称号版本须包含三种类型。脚本按文件名排序并固定时间戳，生成 ZIP 和包含 SHA-256、压缩块位置及大小的 JSON。提交时一起更新对应的 ZIP 和 JSON，两个编辑目录里的 WebP 由 Git 忽略。
 
 ## 字体
 

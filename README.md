@@ -21,7 +21,7 @@
   <a href="LICENSE">Apache-2.0</a>
 </p>
 
-**v1.0.11** · 国服和日服都能查看 OP 与达成率。国服新增 OP B30 图片，日服曲库更新至 2026.12.24，并支持向 MuNET 导出歌曲成绩。
+**v1.0.12** · 一次落雪同步或文件导入即可更新国服和日服。网页与 iPhone 均内置 1,727 张曲绘和 63 张称号牌面，首次启动自动解压。分表和定数表优先导出 WebP。
 
 ![国服 BEST 30 桌面预览，展示单曲成绩、Rating 和五种分表导出选项](docs/previews/desktop-b30.png)
 
@@ -31,7 +31,9 @@
 
 ### iPhone
 
-从 [GitHub Releases](https://github.com/MAK1MAAaa/MACHUN1/releases/latest) 下载文件名含 **`chart-preview`** 的 IPA，适用于 **iOS 17 及以上**。安装包未签名，需要自行签名后安装。主屏幕名称为 `machun1`。更新或重装前请先[备份日服成绩](docs/local.md#restore-data)。也可以在 Mac 上[使用 Xcode 构建](docs/local.md#ios-build)。
+从 [GitHub Releases](https://github.com/MAK1MAAaa/MACHUN1/releases/latest) 下载文件名含 **`chart-preview`** 的 IPA，适用于 **iOS 17 及以上**。安装包未签名，需要自行签名后安装。主屏幕名称为 `machun1`。也可以在 Mac 上[使用 Xcode 构建](docs/local.md#ios-build)。
+
+升级前请先[备份日服数据](docs/local.md#restore-data)，并保留国服落雪成绩文件或确认可以重新同步。首次打开时，曲绘和称号会从安装包恢复，无需另行下载。
 
 ### 本机网页
 
@@ -46,11 +48,11 @@ pnpm start
 
 打开 [127.0.0.1:4399](http://127.0.0.1:4399/)。服务仅监听本机，按 `Ctrl+C` 停止。[端口与数据目录配置](docs/local.md)
 
-源码仓库不含原始 C2S 文件或预览包。网页版如需看谱，可使用已获授权的谱面文件，按[本地谱面构建指南](docs/local.md#chart-preview)生成预览包。
+首次启动后，曲绘和称号位于项目根目录的 [`.cache/images/`](docs/local.md#image-cache)。源码仓库不含原始 C2S 文件或谱面预览包。网页版如需看谱，可使用已获授权的谱面文件，按[本地谱面构建指南](docs/local.md#chart-preview)生成预览包。
 
 ### 导入第一份成绩
 
-从任意区服打开「设置 → 成绩来源」。两服共用一个落雪账号，在线同步一次或导入一份落雪文件即可更新两服。两服各自保存最高分和达成标记，按各自的曲库和定数计算 Rating。
+从任一区服打开「设置 → 成绩来源」，找到 **落雪 · 双服**。在线同步时，填写个人 API Token，点「保存 Token」再点「同步成绩」。已有成绩文件时，可直接点「选择落雪 CSV / JSON」。两服各自保存最高分和达成标记，按本服曲库和定数计算 Rating。
 
 | 更新范围 | 账号同步 | 文件与手动录入 |
 | --- | --- | --- |
@@ -58,6 +60,11 @@ pnpm start
 | 仅日服 | MuNET、Rin服、大饼（OtoGame） | 对应来源的 JSON，也可在日服手动录入、修改和删除成绩 |
 
 日服来源需要网页登录时，iPhone 登录后点「确认绑定」。网页版使用本机 Chrome 或通过 `pnpm browser:install` 安装的 Chromium。大饼支持增量同步全部成绩，也可单独同步 B50。[各来源的权限和同步步骤](docs/usage.md#sync)
+
+<details>
+  <summary>查看两服共用的设置页</summary>
+  <img src="docs/previews/desktop-settings.png" alt="设置页左侧为日服备份和导出昵称，右侧为四个成绩来源。落雪标有双服。">
+</details>
 
 ### 日服备份与 MuNET 导出
 
@@ -68,7 +75,7 @@ pnpm start
 | 换机、重装或在网页与 iPhone 间迁移 | [导出备份](docs/local.md#restore-data) | 日服成绩、达成标记、个人别名、同步时间和大饼的续读位置 |
 | 将歌曲成绩合入已有的 MuNET 存档 | [导出 MuNET 歌曲数据](docs/usage.md#导出到-munet) | 各谱面的本地最高分和可转换的达成标记，保存为 `machun1-munet-scores.json` |
 
-导入 MACHUN1 备份会替换本地日服数据。备份不含 Token 或网页登录会话，新设备需要重新绑定。MuNET 导出文件不含完整游玩历史，不能用来恢复工作台。
+**导入备份和清除数据只影响日服的成绩、个人别名和同步记录。** 国服数据、本机绑定和日服导出昵称保留。备份不含 Token 或网页登录会话，新设备需要重新绑定。MuNET 导出文件不含完整游玩历史，不能用来恢复工作台。
 
 ## 界面预览
 
@@ -78,7 +85,7 @@ pnpm start
 
 无需导入成绩即可查歌、计算容错，或查看已安装的谱面。桌面使用顶部导航，手机使用底部导航。切换区服后保留当前页面和可用的筛选条件。截图使用演示成绩。分表和定数表默认导出 WebP，浏览器不支持 WebP 编码时自动使用 PNG。
 
-- **BEST 30** 可[导出图片](docs/usage.md#图片导出)，包括 B30、AJ B30、B30 + 候选 20 和 B50。B50 按当前区服的版本选取旧曲 30 张和新曲 20 张。国服还可导出 OP 贡献最高的 30 首歌。
+- **BEST 30** 可[导出图片](docs/usage.md#图片导出)，包括 B30、AJ B30、B30 + 候选 20 和 B50。B50 按当前区服的版本选取旧曲 30 张和新曲 20 张。国服还可导出 OP 贡献最高的 30 首歌。国服分表使用落雪昵称，日服可在设置中自定义导出昵称。
 - **全部成绩** 支持按曲名、别名或 ID 搜索，按分数或 Rating 排序。手机上点成绩行可查看到下一评级的分差和 Rating 增量。成绩、容错表、OP 和达成率列表都可连续滚动，曲绘按需加载。
 - **定数表** 按每档定数分别统计分数评级和完成情况。悬停查看各档张数，点击或轻触可固定浮窗。导出时可只显示曲绘，也可叠加成绩和达成标记。
 - **称号** 默认按进度分组，先列出最接近目标的谱面。未游玩谱面按定数从高到低排列，已达成内容始终展开。点「改为按等级分组」可切换视图。
@@ -178,8 +185,6 @@ pnpm start
     <img src="docs/previews/mobile-chart-player.png" width="38%" alt="手机竖屏下的 Forsaken Tale 播放设置">
   </p>
 </details>
-
-[查看《ANU》MASTER 的 BPM 和变速提示动图（旧版界面）](docs/previews/chart-player.gif)
 
 ## 曲库与数据
 
