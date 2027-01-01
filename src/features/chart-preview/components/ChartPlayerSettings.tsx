@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from "react";
-import { scrollSpeeds } from "../core/chartPlayback";
-import { aidModes, brightnessLevels, defaultPreferences, divisions, type ChartPreferences } from "./chartPreferences";
+import { scrollSpeeds } from "../engine/chartPlayback";
+import { aidModes, brightnessLevels, defaultPreferences, divisions, type ChartPreferences } from "../chartPreferences";
 import "./ChartPlayerSettings.css";
 
 interface Props {

@@ -1,11 +1,11 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { after, makeChangeCue, makePlayback, playbackTime, type Transport } from "../core/chartPlayback";
-import type { PreviewChart } from "../core/chartPreview";
-import { formatSpeed, makeScrollProfiles } from "../core/chartScroll";
-import { clock } from "./chartCanvas";
-import { createPlayfield } from "./chartPlayfield";
+import { after, makeChangeCue, makePlayback, playbackTime, type Transport } from "../engine/chartPlayback";
+import type { PreviewChart } from "../engine/chartPreview";
+import { formatSpeed, makeScrollProfiles } from "../engine/chartScroll";
+import { clock } from "../renderers/chartCanvas";
+import { createPlayfield } from "../renderers/chartPlayfield";
 import { ChartPlayerSettings } from "./ChartPlayerSettings";
-import type { ChartPreferences } from "./chartPreferences";
+import type { ChartPreferences } from "../chartPreferences";
 import "./ChartPlayer.css";
 
 export interface PlaybackCursor {

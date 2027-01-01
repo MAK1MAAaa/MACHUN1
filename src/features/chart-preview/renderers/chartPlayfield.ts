@@ -1,6 +1,6 @@
-import { roundRect } from "../shared/canvas/paths";
-import { after, approachTime, projectedDepth, wallDepth, type Playback } from "../core/chartPlayback";
-import type { PreviewNote } from "../core/chartPreview";
+import { roundRect } from "../../../shared/canvas/paths";
+import { after, approachTime, projectedDepth, wallDepth, type Playback } from "../engine/chartPlayback";
+import type { PreviewNote } from "../engine/chartPreview";
 import { airLineColor, airPath, blackLineRim, flickStripe, noteColors, noteTone } from "./chartNoteColors";
 
 type Brush = CanvasRenderingContext2D;

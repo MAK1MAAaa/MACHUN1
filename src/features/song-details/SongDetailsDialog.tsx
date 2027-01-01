@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { chartKey } from "../../core/catalog/chartKey";
-import { previewIndex, type PreviewIndex } from "../../core/chartPreviewStore";
+import { previewIndex, type PreviewIndex } from "../chart-preview/chartPreviewStore";
 import { getChartReleaseDate } from "../../core/catalog/chartReleaseDates";
 import { coverImageUrl } from "../../shared/images/jackets";
 import { formatScore } from "../../core/score/rating";
@@ -11,7 +11,7 @@ import { type SongChartDetail, DIFFICULTIES, type CatalogChart } from "../../typ
 import type { SingleRating } from "../../types/score";
 import { ScoreBadges } from "../../shared/ui/ScoreBadges";
 import { ScoreToleranceDialog } from "../score-tolerance/ScoreToleranceDialog";
-import { ChartPreviewDialog } from "../../components/ChartPreviewDialog";
+import { ChartPreviewDialog } from "../chart-preview/components/ChartPreviewDialog";
 import { CloseButton } from "../../shared/ui/CloseButton";
 import "./SongDetailsDialog.css";
 

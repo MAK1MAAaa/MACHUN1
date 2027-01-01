@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { scrollSpeeds } from "../core/chartPlayback";
-import type { PlayfieldSettings } from "./chartPlayfield";
+import { scrollSpeeds } from "./engine/chartPlayback";
+import type { PlayfieldSettings } from "./renderers/chartPlayfield";
 
 export const aidModes = ["off", "on", "effects"] as const;
 export type ChartAidMode = typeof aidModes[number];

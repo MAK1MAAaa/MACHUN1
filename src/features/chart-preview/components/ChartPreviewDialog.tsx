@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { chartKey } from "../core/catalog/chartKey";
-import { secondsAt, tempoAt, tickAt, type PreviewChart } from "../core/chartPreview";
-import { loadPreview, type PreviewIndex, type PreviewRange } from "../core/chartPreviewStore";
-import { type SongChartDetail, DIFFICULTIES } from "../types/catalog";
-import { clock, noteAt, paintScore, paintTimeline, type NoteHit } from "./chartCanvas";
+import { chartKey } from "../../../core/catalog/chartKey";
+import { secondsAt, tempoAt, tickAt, type PreviewChart } from "../engine/chartPreview";
+import { loadPreview, type PreviewIndex, type PreviewRange } from "../chartPreviewStore";
+import { type SongChartDetail, DIFFICULTIES } from "../../../types/catalog";
+import { clock, noteAt, paintScore, paintTimeline, type NoteHit } from "../renderers/chartCanvas";
 import { ChartPlayer, type PlaybackCursor, type PlayerView } from "./ChartPlayer";
-import { aidModes, useChartPreferences, type ChartAidMode } from "./chartPreferences";
-import { CloseButton } from "../shared/ui/CloseButton";
-import { flickStripe, noteColors } from "./chartNoteColors";
+import { aidModes, useChartPreferences, type ChartAidMode } from "../chartPreferences";
+import { CloseButton } from "../../../shared/ui/CloseButton";
+import { flickStripe, noteColors } from "../renderers/chartNoteColors";
 import "./ChartPreviewDialog.css";
 
 interface PreviewProps {

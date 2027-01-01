@@ -17,8 +17,8 @@ import type { WorkspaceResult, WorkspaceSnapshot, LocalState } from '../src/type
 import { B30_SIZE } from '../src/core/score/b30';
 import { chartKey } from '../src/core/catalog/chartKey';
 import { CATALOG_GAME_VERSION } from '../src/core/catalog';
-import { encodeChart } from '../src/core/chartCodec';
-import { scrollSpeeds } from '../src/core/chartPlayback';
+import { encodeChart } from '../src/features/chart-preview/engine/chartCodec';
+import { scrollSpeeds } from '../src/features/chart-preview/engine/chartPlayback';
 import { rateCounts, rateSource } from '../src/features/achievement-rates/chunirecSnapshot';
 import { calculateChartRating, calculateRating, formatScore } from '../src/core/score/rating';
 import { cssBackground, GRADE_COLORS, LAMP_COLORS } from '../src/core/score/colors';

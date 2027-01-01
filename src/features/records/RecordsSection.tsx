@@ -1,7 +1,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { chartKey } from "../../core/catalog/chartKey";
 import { catalog } from "../../core/catalog";
-import { previewIndex, type PreviewIndex } from "../../core/chartPreviewStore";
+import { previewIndex, type PreviewIndex } from "../chart-preview/chartPreviewStore";
 import { DIFFICULTY_COLORS } from "../../shared/ui/difficultyColors";
 import { coverImageUrl } from "../../shared/images/jackets";
 import { formatScore, ratingTier, SCORE_MAX } from "../../core/score/rating";
@@ -25,7 +25,7 @@ import { getSongCharts } from "../../core/catalog/songDetails";
 import { DIFFICULTIES, type CatalogChart } from "../../types/catalog";
 import { SCORE_SOURCES, type SingleRating } from "../../types/score";
 import { REGION_RULES } from "../../core/regions/rules";
-import { ChartPreviewDialog } from "../../components/ChartPreviewDialog";
+import { ChartPreviewDialog } from "../chart-preview/components/ChartPreviewDialog";
 import { ScoreBadges } from "../../shared/ui/ScoreBadges";
 import { ScoreToleranceDialog } from "../score-tolerance/ScoreToleranceDialog";
 import { ScoreToleranceTable } from "./ScoreToleranceTable";

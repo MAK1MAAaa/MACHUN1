@@ -1,4 +1,4 @@
-import type { PreviewNote, PreviewPath } from "../core/chartPreview";
+import type { PreviewNote, PreviewPath } from "../engine/chartPreview";
 
 export const noteColors = {
   TAP: "#ff3029", EX: "#ffde00", HOLD: "#ff9716", SLIDE: "#3283ff",

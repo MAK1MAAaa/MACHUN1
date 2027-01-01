@@ -176,8 +176,9 @@ SSS 和 FC 使用 Rating 的虹色，SSS+、AJ 和 AJC 使用虹极配色。满�
 
 ```text
 src/app/              工作台入口、导航、区服与页面状态交接
-src/features/         六个业务页面、设置、歌曲详情、容错和图片导出
-src/components/       谱面预览、播放控制和画布绘制
+src/features/         六个业务页面、设置、歌曲详情和容错
+src/features/chart-preview/  谱面索引、播放偏好、计算引擎、绘制和交互
+src/features/image-export/   导出绘制、曲绘加载、WebP 编码与图片预览
 src/core/catalog/     曲库、谱面键、等级、版本及筛选
 src/core/regions/cn/  国服曲库适配、下架谱面与功能规则
 src/core/regions/jp/  日服曲库适配、下架曲目、功能规则与专用来源

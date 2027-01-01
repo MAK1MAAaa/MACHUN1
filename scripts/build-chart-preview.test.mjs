@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { decodeChart, encodeChart } from '../src/core/chartCodec.ts';
+import { decodeChart, encodeChart } from '../src/features/chart-preview/engine/chartCodec.ts';
 import { buildChartPreview, parseChart } from './build-chart-preview.mjs';
 
 const fixture = [

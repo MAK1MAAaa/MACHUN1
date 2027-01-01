@@ -12,7 +12,7 @@ import type { SingleRating } from "../../types/score";
 import type { WorkspaceNotice } from "../../types/workspace";
 import { generateB30Image } from "../image-export/renderers/best30";
 import { useImageExport } from "../image-export/useImageExport";
-import { B30_IMAGE_LABELS, type B30ImageMode } from "./B30Section";
+import { B30_IMAGE_LABELS, type B30ImageMode } from "./exportModes";
 
 export function useB30Export(
   scores: Record<string, SingleRating>,

@@ -22,7 +22,8 @@ import { WorkspaceNavigation, workspacePanelId, useWorkspacePanels } from "./nav
 import { WorkspaceSettings } from "../features/settings/WorkspaceSettings";
 import { useSettingsActions } from "../features/settings/useSettingsActions";
 import { OverPowerSection } from "../features/overpower/OverPowerSection";
-import { B30_IMAGE_LABELS, B30Section } from "../features/best30/B30Section";
+import { B30_IMAGE_LABELS } from "../features/best30/exportModes";
+import { B30Section } from "../features/best30/B30Section";
 import { useB30Export } from "../features/best30/useB30Export";
 import { DeleteScoreDialog } from "../features/records/DeleteScoreDialog";
 import { ScoreEntryDialog, type ScoreEntry } from "../features/records/ScoreEntryDialog";

@@ -1,7 +1,7 @@
-import { roundRect } from "../shared/canvas/paths";
-import { formatSpeed } from "../core/chartScroll";
-import { chartIntervals } from "../core/chartIntervals";
-import { after, secondsAt, type PreviewChart, type PreviewNote, type PreviewPath } from "../core/chartPreview";
+import { roundRect } from "../../../shared/canvas/paths";
+import { formatSpeed } from "../engine/chartScroll";
+import { chartIntervals } from "../engine/chartIntervals";
+import { after, secondsAt, type PreviewChart, type PreviewNote, type PreviewPath } from "../engine/chartPreview";
 import { airLineColor, airPath, blackLineRim, flickStripe, noteColors, noteTone } from "./chartNoteColors";
 
 export interface ScoreView {

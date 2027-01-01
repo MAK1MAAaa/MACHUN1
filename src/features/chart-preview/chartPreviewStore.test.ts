@@ -1,6 +1,6 @@
 import { gunzipSync, gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { encodeChart } from "./chartCodec";
+import { encodeChart } from "./engine/chartCodec";
 import { loadPreview, previewIndex, type PreviewRange } from "./chartPreviewStore";
 
 const block = gzipSync(encodeChart({
