@@ -7,8 +7,9 @@ import { getRegionCatalog } from "../../src/core/catalog/regionCatalog";
 import { JpSourceStore } from "./sourceStore";
 import { openLocalDatabase } from "../db/sqlite";
 import { JpSourceManager } from "./sourceManager";
-import { SyncError, type BrowserSession } from "../provider";
-import { rinProvider } from "./providers/rin";
+import { SyncError } from "../../src/core/sync/provider";
+import type { BrowserSession } from "./browser";
+import { rinProvider } from "../../src/core/sync/providers/jp/rin";
 import { WorkspaceRepository } from "../workspace";
 
 const identity = { id: "42", label: "测试玩家", cardId: "9000" };

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { WorkspaceRegion, WorkspaceAction, WorkspaceResult, WorkspaceSnapshot } from '../types/workspace';
-import { EMPTY_STATE } from '../core/storage';
-import { workspaceClient, newerWorkspace } from '../core/workspaceClient';
+import { EMPTY_STATE } from '../core/workspace/state';
+import { workspaceClient, newerWorkspace } from '../platform/web/workspaceClient';
 
 const unloaded: WorkspaceSnapshot = { state: EMPTY_STATE, revision: -1, legacyMigrated: false, exportNickname: '' };
 

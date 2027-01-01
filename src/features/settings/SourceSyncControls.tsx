@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createSyncClient } from "../../core/syncClient";
-import { otogamePlaySummary } from "../../core/syncHistory";
+import { createSyncClient } from "../../platform/web/syncClient";
+import { otogamePlaySummary } from "../../core/sync/history";
 import type { SyncHistory, ExternalScoreSource } from "../../types/sources";
 import { SYNC_SOURCE, SYNC_SOURCES, type ConnectionStatus, type SourceConnection, type SyncResult } from "../../types/sync";
 

@@ -14,7 +14,7 @@ import { initialRegionView, useRegionTransition } from "./region/RegionSwitcher"
 import { RegionTransition } from "./region/RegionTransition";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 import type { WorkspaceNotice, WorkspaceSnapshot } from "../types/workspace";
-import { workspaceRegion } from "../core/regions";
+import { workspaceRegion } from "../platform/region";
 import { REGION_RULES } from "../core/regions/rules";
 import { useWorkspace } from "./useWorkspace";
 import { SyncNotice } from "../features/settings/SyncNotice";

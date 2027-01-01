@@ -175,29 +175,35 @@ SSS 和 FC 使用 Rating 的虹色，SSS+、AJ 和 AJC 使用虹极配色。满�
 ## 曲库维护
 
 ```text
-src/app/              工作台入口、导航、区服与页面状态交接
-src/features/         六个业务页面、设置、歌曲详情和容错
-src/features/chart-preview/  谱面索引、播放偏好、计算引擎、绘制和交互
-src/features/image-export/   导出绘制、曲绘加载、WebP 编码与图片预览
-src/core/catalog/     曲库、谱面键、等级、版本及筛选
-src/core/regions/cn/  国服曲库适配、下架谱面与功能规则
-src/core/regions/jp/  日服曲库适配、下架曲目、功能规则与专用来源
-src/core/score/       Rating、B30、OP、评级和容错
-src/core/             成绩解析、合并、同步和存储
-src/types/            曲库、成绩、数据来源和工作台类型
-src/shared/           公共组件、画布工具与图片地址
-src/styles/           全局样式和响应式布局
+src/app/                          工作台入口、导航、区服与页面状态交接
+src/features/                     六个业务页面、设置、歌曲详情和容错
+src/features/chart-preview/       谱面索引、播放偏好、计算引擎、绘制和交互
+src/features/image-export/        导出绘制、曲绘加载、WebP 编码与图片预览
+src/core/catalog/                 曲库、谱面键、等级、版本及筛选
+src/core/regions/cn/              国服曲库适配、下架谱面与功能规则
+src/core/regions/jp/              日服曲库适配、下架曲目和功能规则
+src/core/score/                   Rating、B30、OP、评级和容错
+src/core/sync/                    成绩解析、合并、同步历史及来源接口
+src/core/sync/providers/          双服共用的落雪适配，jp/ 存放日服专用来源
+src/core/workspace/               工作区状态、操作和旧版数据解析
+src/core/backup/                  备份转换和导入，jp/ 存放 MuNET 导出格式
+src/platform/                     区服路由、请求分发、文件下载和分享
+src/platform/web/                 工作区与同步客户端、浏览器旧存档读取
+src/platform/native/              原生工作区、共用桥接接口与日服网页登录适配
+src/platform/ios/                 iPhone 消息桥接和日服网页登录入口
+src/types/                        曲库、成绩、数据来源和工作台类型
+src/shared/                       公共组件、画布工具与图片地址
+src/styles/                       全局样式和响应式布局
 src/assets/brand/region/{cn,jp}/  区服切换字标
-src/data/{cn,jp}/     各服曲库、谱面日期和来源快照
-src/data/chunirec/    达成率样本
-src/data/shared/      两服共用的补充别名
-server/providers/     两服共用的落雪同步适配
-server/jp/            MuNET、Rin服与大饼的登录、同步及绑定存储
-server/db/            SQLite 数据库与来源状态存储
-server/               本地 API、工作台事务与同步调度
-ios/                  iPhone 原生外壳、登录、存储和文件分享
-scripts/{cn,jp}/      各服曲库维护
-scripts/              双服物量同步、图片打包、浏览器测试和 iPhone 构建
+src/data/{cn,jp}/                 各服曲库、谱面日期和来源快照
+src/data/chunirec/                达成率样本
+src/data/shared/                  两服共用的补充别名
+server/jp/                        日服网页登录会话、同步调度与绑定存储
+server/db/                        SQLite 数据库与来源状态存储
+server/                           本地 API、工作台事务与同步调度
+ios/                              iPhone 原生外壳、登录、存储和文件分享
+scripts/{cn,jp}/                  各服曲库维护
+scripts/                          双服物量同步、图片打包、浏览器测试和 iPhone 构建
 ```
 
 本地有匹配的 C2S 时，物量和五类音符数量以游戏谱面为准，定数仍取自各区服。[同步本地物量](local.md#本地离线谱面预览)

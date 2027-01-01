@@ -1,7 +1,7 @@
 import { chmod, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { SYNC_SOURCE, SourceIdentity } from "../src/types/sync";
-import { SyncError } from "./provider";
+import { SyncError } from "../src/core/sync/provider";
 
 export interface SavedSource {
   binding: { identity: SourceIdentity; token: string } | null;

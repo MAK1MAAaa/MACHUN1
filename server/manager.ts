@@ -1,12 +1,12 @@
 import type { WorkspaceResult, WorkspaceRegion } from "../src/types/workspace";
-import { parseSyncScores } from "../src/core/sync";
+import { parseSyncScores } from "../src/core/sync/scores";
 import { catalogByKey } from "../src/core/catalog";
-import { DEFAULT_WORKSPACE_REGION } from "../src/core/regions";
+import { DEFAULT_WORKSPACE_REGION } from "../src/core/regions/rules";
 import { SYNC_SOURCE, type SourceConnection, type SyncResult } from "../src/types/sync";
 import type { CatalogChart } from "../src/types/catalog";
-import { SyncError } from "./provider";
+import { SyncError } from "../src/core/sync/provider";
 import type { SourceStore, SavedSource } from "./store";
-import { LxnsProvider } from "./providers/lxns";
+import { LxnsProvider } from "../src/core/sync/providers/lxns";
 import type { WorkspaceRepository } from "./workspace";
 
 interface ManagerOptions {

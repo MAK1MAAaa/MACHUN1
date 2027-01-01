@@ -4,7 +4,7 @@ import { getRegionCatalog } from "../src/core/catalog/regionCatalog";
 import { DIFFICULTIES } from "../src/types/catalog";
 import type { WorkspaceRegion } from "../src/types/workspace";
 import { SourceManager } from "./manager";
-import { LxnsProvider } from "./providers/lxns";
+import { LxnsProvider } from "../src/core/sync/providers/lxns";
 import type { SavedSource, SourceStore } from "./store";
 
 function setup(region?: WorkspaceRegion) {

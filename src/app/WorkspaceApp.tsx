@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
 import App from './App';
 import type { WorkspaceSnapshot } from '../types/workspace';
-import { isAndroidApp } from '../core/androidBridge';
-import { workspaceClient } from '../core/workspaceClient';
+import { isNativeApp } from '../platform/native/bridge';
+import { workspaceClient } from '../platform/web/workspaceClient';
 import { installCatalogSnapshot } from '../core/catalog';
 import { getRegionCatalog } from '../core/catalog/regionCatalog';
 import { installSongChartDetails } from '../core/catalog/songDetails';
-import { loadLocalState } from '../core/storage';
-import { isIosApp } from '../core/iosBridge';
-import { workspaceRegion } from '../core/regions';
+import { loadLocalState } from '../platform/web/legacyStorage';
+import { workspaceRegion } from '../platform/region';
 import { regionArrival, RegionSwitcher } from './region/RegionSwitcher';
 import { RegionTransition } from './region/RegionTransition';
 import { WorkspaceHeader } from './WorkspaceHeader';
@@ -36,7 +35,7 @@ export function WorkspaceApp() {
         installSongChartDetails(snapshot.details);
         let initial = workspace;
         let notice: string | undefined;
-        if (workspaceRegion === 'cn' && !isIosApp() && !isAndroidApp() && !workspace.legacyMigrated) {
+        if (workspaceRegion === 'cn' && !isNativeApp() && !workspace.legacyMigrated) {
           try {
             const legacy = loadLocalState(window.localStorage);
             if (Object.keys(legacy.scores).length || Object.keys(legacy.nicknameOverrides).length) {

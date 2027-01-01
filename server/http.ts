@@ -2,13 +2,13 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { lstat, readFile, stat } from "node:fs/promises";
 import { basename, extname, join, resolve, sep } from "node:path";
 import { BROWSER_SOURCES, SYNC_SOURCE } from "../src/types/sync";
-import { DEFAULT_WORKSPACE_REGION, isWorkspaceRegion } from "../src/core/regions";
+import { DEFAULT_WORKSPACE_REGION, isWorkspaceRegion } from "../src/core/regions/rules";
 import type { WorkspaceRegion } from "../src/types/workspace";
 import { serveChartPreview } from "./chartPreviewAssets";
 import type { ImageDirectories } from "./imagePacks";
 import { type SourceManager, safeError } from "./manager";
 import type { JpSourceManager } from "./jp/sourceManager";
-import { portalSyncMode, SyncError } from "./provider";
+import { portalSyncMode, SyncError } from "../src/core/sync/provider";
 import type { WorkspaceRepository } from "./workspace";
 import type { CatalogSnapshot } from "../src/types/catalog";
 

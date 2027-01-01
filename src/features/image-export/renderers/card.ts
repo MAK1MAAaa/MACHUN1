@@ -3,7 +3,7 @@ import type { B30ExportSlot, OpB30ExportSlot } from "../../../core/score/b30Expo
 import { roundRect } from "../../../shared/canvas/paths";
 import { formatOp } from "../../../core/score/overPower";
 import { scoreBadges, type ScoreBadge } from "../../../core/score/badges";
-import { SCORE_SOURCE_LABELS } from "../../../core/sources";
+import { SCORE_SOURCE_LABELS } from "../../../shared/ui/scoreSourceLabels";
 import { drawSparkles, scoreFill } from "../canvas";
 
 const DIFFICULTY_GRADIENTS: Record<Difficulty, readonly [string, string]> = {

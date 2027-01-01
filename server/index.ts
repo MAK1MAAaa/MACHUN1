@@ -1,7 +1,7 @@
 import { chartKey } from "../src/core/catalog/chartKey";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DEFAULT_WORKSPACE_REGION } from "../src/core/regions";
+import { DEFAULT_WORKSPACE_REGION } from "../src/core/regions/rules";
 import type { WorkspaceRegion } from "../src/types/workspace";
 import { localEnvironment, runtimeConfig } from "./config";
 import { loadLocalCatalog, openLocalDatabase } from "./db/sqlite";
@@ -11,10 +11,8 @@ import { createAppServer } from "./http";
 import { prepareImagePacks } from "./imagePacks";
 import { JpSourceManager } from "./jp/sourceManager";
 import { createSharedLxnsManager, type SourceManager, safeError } from "./manager";
-import { SyncError } from "./provider";
-import { munetProvider } from "./jp/providers/munet";
-import { otogameProvider } from "./jp/providers/otogame";
-import { rinProvider } from "./jp/providers/rin";
+import { SyncError } from "../src/core/sync/provider";
+import { jpBrowserProviders } from "../src/core/sync/providers/jp";
 import { WorkspaceRepository } from "./workspace";
 
 const projectRoot = fileURLToPath(new URL("../", import.meta.url));
@@ -44,7 +42,7 @@ function start() {
       const region = openRegion("jp", directory);
       jp = { ...region, sources: new JpSourceManager({
         store: new JpSourceStore(region.connection.db, directory),
-        providers: { munet: munetProvider, rin: rinProvider, otogame: otogameProvider },
+        providers: jpBrowserProviders,
         charts: region.charts,
         getCheckpoint: () => region.workspace.getSyncHistory()?.otogame,
         mergeSync: result => region.workspace.mergeSync(result),

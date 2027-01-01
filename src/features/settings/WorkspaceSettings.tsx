@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { isAndroidApp } from "../../core/androidBridge";
-import { isIosApp } from "../../core/iosBridge";
+import { isAndroidApp } from "../../platform/android/bridge";
+import { isIosApp } from "../../platform/ios/bridge";
 import type { ExternalScoreSource, SyncHistory } from "../../types/sources";
-import { otogamePlaySummary } from "../../core/syncHistory";
+import { otogamePlaySummary } from "../../core/sync/history";
 import { SYNC_SOURCE, SYNC_SOURCES } from "../../types/sync";
 import { CloseButton } from "../../shared/ui/CloseButton";
 import { SourceSyncControls, type useSourceSync } from "./SourceSyncControls";

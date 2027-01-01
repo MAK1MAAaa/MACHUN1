@@ -15,7 +15,7 @@ export async function buildAndroidPortal(directory) {
       outDir: resolve(directory),
       emptyOutDir: false,
       lib: {
-        entry: resolve(root, 'src/core/regions/jp/portalAdapter.ts'),
+        entry: resolve(root, 'src/platform/native/jp/portalAdapter.ts'),
         name: 'MachunAndroidPortalAdapter',
         formats: ['iife'],
         fileName: () => 'portal-adapter.js',

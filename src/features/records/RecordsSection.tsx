@@ -20,7 +20,7 @@ import {
 import { AJ_HIGH, AJ_LOW, TOLERANCE_DIFFICULTIES } from "../../core/score/tolerance";
 import { getAvailableChartConstants, getChartFilterOptions } from "../../core/catalog/filters";
 import { getAvailableChartLevels, getChartLevel } from "../../core/catalog/levels";
-import { SCORE_SOURCE_LABELS } from "../../core/sources";
+import { SCORE_SOURCE_LABELS } from "../../shared/ui/scoreSourceLabels";
 import { getSongCharts } from "../../core/catalog/songDetails";
 import { DIFFICULTIES, type CatalogChart } from "../../types/catalog";
 import { SCORE_SOURCES, type SingleRating } from "../../types/score";

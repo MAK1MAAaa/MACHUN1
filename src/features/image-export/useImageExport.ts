@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createDownloadResource, type DownloadResource } from "../../core/fileDelivery";
+import { createDownloadResource, type DownloadResource } from "../../platform/fileDelivery";
 import type { GeneratedImage } from "./types";
 
 interface ImagePreview<Mode> {

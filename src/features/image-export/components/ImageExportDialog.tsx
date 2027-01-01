@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { isAndroidApp } from "../../../core/androidBridge";
-import { canSharePreparedFile, downloadPreparedFile, openIosPreparedFile, sharePreparedFile, type DownloadResource } from "../../../core/fileDelivery";
-import { isIosApp } from "../../../core/iosBridge";
+import { isAndroidApp } from "../../../platform/android/bridge";
+import { canSharePreparedFile, downloadPreparedFile, openIosPreparedFile, sharePreparedFile, type DownloadResource } from "../../../platform/fileDelivery";
+import { isIosApp } from "../../../platform/ios/bridge";
 import { CloseButton } from "../../../shared/ui/CloseButton";
 import "./ImageExportDialog.css";
 

@@ -1,19 +1,18 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { localTransaction, withLocalDatabase } from './db/sqlite';
 import { catalogByKey } from '../src/core/catalog';
-import { DEFAULT_WORKSPACE_REGION } from '../src/core/regions';
-import { acceptsScoreSource, REGION_RULES } from '../src/core/regions/rules';
+import { DEFAULT_WORKSPACE_REGION, acceptsScoreSource, REGION_RULES } from '../src/core/regions/rules';
 import type { WorkspaceRegion, LocalState, WorkspaceSnapshot, WorkspaceResult } from '../src/types/workspace';
 import { calculateChartRating } from '../src/core/score/rating';
 import { chartKey } from '../src/core/catalog/chartKey';
-import { EMPTY_STATE } from '../src/core/storage';
-import { applyWorkspaceAction, mergeLegacyWorkspace, parseLegacyWorkspace, validateWorkspaceAction, type WorkspaceMutation } from '../src/core/workspaceActions';
-import { readSyncHistory } from '../src/core/syncHistory';
-import { mergeSyncResult, parseSyncScores } from '../src/core/sync';
+import { EMPTY_STATE } from '../src/core/workspace/state';
+import { applyWorkspaceAction, mergeLegacyWorkspace, parseLegacyWorkspace, validateWorkspaceAction, type WorkspaceMutation } from '../src/core/workspace/actions';
+import { readSyncHistory } from '../src/core/sync/history';
+import { mergeSyncResult, parseSyncScores } from '../src/core/sync/scores';
 import { SYNC_SOURCE, type SourceConnection, type SyncResult } from '../src/types/sync';
 import type { CatalogChart } from '../src/types/catalog';
 import type { SingleRating } from '../src/types/score';
-import { SyncError } from './provider';
+import { SyncError } from '../src/core/sync/provider';
 
 type ScoreRow = {
   song_id: SingleRating['id'];

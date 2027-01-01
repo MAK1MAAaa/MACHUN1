@@ -2,7 +2,7 @@ import { EMPTY_CHART_FILTERS, getAvailableChartConstants, matchesChartFilters, r
 import { resolveChartLevelSelection } from "../../core/catalog/levels";
 import { chartKey } from "../../core/catalog/chartKey";
 import { normalizeSearchText } from "../../core/catalog/search";
-import { SCORE_SOURCE_LABELS } from "../../core/sources";
+import { SCORE_SOURCE_LABELS } from "../../shared/ui/scoreSourceLabels";
 import type { CatalogChart } from "../../types/catalog";
 import type { ScoreSource, SingleRating } from "../../types/score";
 

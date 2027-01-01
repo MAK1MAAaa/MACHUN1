@@ -1,8 +1,8 @@
-import { callAndroid, isAndroidApp } from "../../core/androidBridge";
-import { callIos, isIosApp } from "../../core/iosBridge";
+import { callAndroid, isAndroidApp } from "../../platform/android/bridge";
+import { callIos, isIosApp } from "../../platform/ios/bridge";
 import { decodeChart } from "./engine/chartCodec";
 import { prepareChart, type PreviewChart } from "./engine/chartPreview";
-import { workspaceRegion } from "../../core/regions";
+import { workspaceRegion } from "../../platform/region";
 
 export type PreviewRange = readonly [offset: number, length: number];
 export type PreviewIndex = ReadonlyMap<string, PreviewRange>;

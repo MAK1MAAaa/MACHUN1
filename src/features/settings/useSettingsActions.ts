@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import type { useWorkspace } from "../../app/useWorkspace";
-import { createFullBackup, downloadFullBackup } from "../../core/backup";
+import { createFullBackup } from "../../core/backup";
+import { downloadFullBackup, downloadMunetSongData } from "../../platform/backupDownloads";
 import { getRegionCatalog } from "../../core/catalog/regionCatalog";
-import { downloadMunetSongData } from "../../core/regions/jp/munetExport";
-import { SCORE_SOURCE_LABELS } from "../../core/sources";
-import { readSyncHistory } from "../../core/syncHistory";
+import { SCORE_SOURCE_LABELS } from "../../shared/ui/scoreSourceLabels";
+import { readSyncHistory } from "../../core/sync/history";
 import type { ExternalScoreSource, SourceImportReport, SyncHistory } from "../../types/sources";
 import { SYNC_SOURCE, SYNC_SOURCES } from "../../types/sync";
 import type { WorkspaceNotice } from "../../types/workspace";

@@ -11,7 +11,7 @@ import { SqliteSourceStore } from '../server/db/sqliteSourceStore';
 import { createAppServer, type HttpBrowserManager } from '../server/http';
 import { prepareImagePacks } from '../server/imagePacks';
 import { createSharedLxnsManager } from '../server/manager';
-import { LxnsProvider } from '../server/providers/lxns';
+import { LxnsProvider } from '../src/core/sync/providers/lxns';
 import { WorkspaceRepository } from '../server/workspace';
 import type { WorkspaceResult, WorkspaceSnapshot, LocalState } from '../src/types/workspace';
 import { B30_SIZE } from '../src/core/score/b30';
@@ -22,7 +22,7 @@ import { scrollSpeeds } from '../src/features/chart-preview/engine/chartPlayback
 import { rateCounts, rateSource } from '../src/features/achievement-rates/chunirecSnapshot';
 import { calculateChartRating, calculateRating, formatScore } from '../src/core/score/rating';
 import { cssBackground, GRADE_COLORS, LAMP_COLORS } from '../src/core/score/colors';
-import { STORAGE_KEY } from '../src/core/storage';
+import { STORAGE_KEY } from '../src/platform/web/legacyStorage';
 import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SyncResult } from '../src/types/sync';
 import { DIFFICULTIES, type CatalogChart } from '../src/types/catalog';
 import type { ScoreSource } from '../src/types/score';

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { parseEnv } from "node:util";
-import { SyncError } from "./provider";
+import { SyncError } from "../src/core/sync/provider";
 
 export const PUBLIC_ASSET_DIRECTORY = "src/assets/public";
 

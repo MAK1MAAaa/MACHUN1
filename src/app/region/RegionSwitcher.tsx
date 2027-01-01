@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { selectWorkspaceRegion, workspaceRegion } from "../../core/regions";
+import { selectWorkspaceRegion, workspaceRegion } from "../../platform/region";
 import { REGIONS, REGION_RULES } from "../../core/regions/rules";
 import type { WorkspaceRegion } from "../../types/workspace";
 import { consumeRegionView, saveRegionView, type RegionView } from "./regionView";

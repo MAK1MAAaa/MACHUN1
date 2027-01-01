@@ -3,7 +3,7 @@ import { chmod, lstat, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { BrowserSource, SourceIdentity } from "../../src/types/sync";
-import { SyncError } from "../provider";
+import { SyncError } from "../../src/core/sync/provider";
 import { withLocalDatabase } from "../db/sqlite";
 
 export interface JpSavedSource {

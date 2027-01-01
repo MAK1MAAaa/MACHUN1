@@ -2,10 +2,10 @@ import { chmodSync, closeSync, mkdirSync, openSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { getRegionCatalog } from '../../src/core/catalog/regionCatalog';
-import { DEFAULT_WORKSPACE_REGION } from '../../src/core/regions';
+import { DEFAULT_WORKSPACE_REGION } from '../../src/core/regions/rules';
 import type { WorkspaceRegion } from '../../src/types/workspace';
 import { type CatalogSnapshot, DIFFICULTIES } from '../../src/types/catalog';
-import { SyncError } from '../provider';
+import { SyncError } from '../../src/core/sync/provider';
 
 const SCHEMA_VERSION = 3;
 const CREATE_SCORES = `
