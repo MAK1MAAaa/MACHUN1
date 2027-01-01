@@ -1,5 +1,5 @@
-import type { SourceConnection } from "../syncTypes";
-import type { LocalState } from "../types";
+import type { SourceConnection } from "../types/sync";
+import type { LocalState } from "../types/workspace";
 
 // Only the JSON records shared with native storage can use the old WebView fallback.
 export function cloneWorkspaceData<T extends LocalState | LocalState["nicknameOverrides"] | SourceConnection>(value: T): T {

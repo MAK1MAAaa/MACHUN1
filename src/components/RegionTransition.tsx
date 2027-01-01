@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { WorkspaceRegion } from "../core/regions";
+import type { WorkspaceRegion } from "../types/workspace";
 import { REGION_EXIT_MS } from "./RegionSwitcher";
 import chinaMark from "../assets/brand/region/cn-2027.svg?inline";
 import japanMark from "../assets/brand/region/mate-plus.svg?inline";

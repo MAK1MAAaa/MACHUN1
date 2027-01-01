@@ -1,10 +1,10 @@
-import type { OtogameCheckpoint } from "../src/core/syncHistory";
+import type { OtogameCheckpoint } from "../src/types/sources";
 import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import type { WorkspaceResult } from "../src/accountTypes";
+import type { WorkspaceResult } from "../src/types/workspace";
 import { parseSyncScores } from "../src/core/sync";
-import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SourceIdentity, type SyncResult } from "../src/syncTypes";
-import type { CatalogChart } from "../src/types";
+import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SourceIdentity, type SyncResult } from "../src/types/sync";
+import type { CatalogChart } from "../src/types/catalog";
 import { browserLauncher, type BrowserLauncher } from "./browser";
 import type { JpSavedSource, JpSourceStore } from "./db/jpSourceStore";
 import { safeError } from "./manager";

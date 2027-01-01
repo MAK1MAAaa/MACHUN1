@@ -1,9 +1,9 @@
-import type { WorkspaceResult } from "../src/accountTypes";
+import type { WorkspaceResult, WorkspaceRegion } from "../src/types/workspace";
 import { parseSyncScores } from "../src/core/sync";
 import { catalogByKey } from "../src/core/catalog";
-import { DEFAULT_WORKSPACE_REGION, type WorkspaceRegion } from "../src/core/regions";
-import { SYNC_SOURCE, type SourceConnection, type SyncResult } from "../src/syncTypes";
-import type { CatalogChart } from "../src/types";
+import { DEFAULT_WORKSPACE_REGION } from "../src/core/regions";
+import { SYNC_SOURCE, type SourceConnection, type SyncResult } from "../src/types/sync";
+import type { CatalogChart } from "../src/types/catalog";
 import { SyncError } from "./provider";
 import type { SourceStore, SavedSource } from "./store";
 import { LxnsProvider } from "./providers/lxns";

@@ -1,6 +1,8 @@
+import { chartKey } from "../src/core/catalog/chartKey";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DEFAULT_WORKSPACE_REGION, type WorkspaceRegion } from "../src/core/regions";
+import { DEFAULT_WORKSPACE_REGION } from "../src/core/regions";
+import type { WorkspaceRegion } from "../src/types/workspace";
 import { localEnvironment, runtimeConfig } from "./config";
 import { loadLocalCatalog, openLocalDatabase } from "./db/sqlite";
 import { SqliteSourceStore } from "./db/sqliteSourceStore";
@@ -19,7 +21,7 @@ const projectRoot = fileURLToPath(new URL("../", import.meta.url));
 
 function openRegion(region: WorkspaceRegion, dataDirectory: string) {
   const catalog = loadLocalCatalog(region);
-  const charts = new Map(catalog.charts.map(chart => [`${chart.id}:${chart.difficulty}`, chart]));
+  const charts = new Map(catalog.charts.map(chart => [chartKey(chart), chart]));
   const connection = openLocalDatabase(dataDirectory);
   const workspace = new WorkspaceRepository(connection.db, charts, region);
   const store = new SqliteSourceStore(connection.db, dataDirectory);

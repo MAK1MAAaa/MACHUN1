@@ -1,7 +1,8 @@
 import { selectWorkspaceFetch } from "./nativeWorkspace";
-import { workspaceApiPath, type WorkspaceRegion } from "./regions";
-import type { ExternalScoreSource } from "./sources";
-import { SYNC_SOURCE, type SourceConnection, type SyncResult } from "../syncTypes";
+import { workspaceApiPath } from "./regions";
+import type { WorkspaceRegion } from "../types/workspace";
+import type { ExternalScoreSource } from "../types/sources";
+import { SYNC_SOURCE, type SourceConnection, type SyncResult } from "../types/sync";
 
 export const LOCAL_SERVICE_MESSAGE = "无法连接服务，请检查网络及后台服务；当前页面数据保留。";
 

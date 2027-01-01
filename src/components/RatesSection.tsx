@@ -5,14 +5,15 @@ import {
 } from "../core/achievementRates";
 import { catalog } from "../core/catalog";
 import { rateSource, type RateCounts } from "../core/chunirecSnapshot";
-import { CONSTANT_TABLE_DIFFICULTY_COLORS } from "../core/constantTable";
-import { coverImageUrl } from "../core/coverUrls";
-import { getChartLevel } from "../core/recordsView";
-import { cssBackground, RATING_GRADIENTS } from "../core/scoreColors";
-import type { CatalogChart, SingleRating } from "../types";
+import { DIFFICULTY_COLORS } from "../shared/ui/difficultyColors";
+import { coverImageUrl } from "../shared/images/jackets";
+import { getChartLevel } from "../core/catalog/levels";
+import { cssBackground, RATING_GRADIENTS } from "../core/score/colors";
+import type { CatalogChart } from "../types/catalog";
+import type { SingleRating } from "../types/score";
 import type { RegionViewProps } from "./RegionSwitcher";
-import { useRecordExpansion, VirtualRecordRows } from "./VirtualRecordRows";
-import { WorkspaceSection } from "./WorkspaceSection";
+import { useRecordExpansion, VirtualRecordRows } from "../shared/ui/VirtualRecordRows";
+import { WorkspaceSection } from "../shared/ui/WorkspaceSection";
 import "./RatesSection.css";
 
 const format = new Intl.NumberFormat("en-US").format;
@@ -42,7 +43,7 @@ function RateTrack({ counts }: { counts: RateCounts }) {
 
 function ChartLevel({ chart }: { chart: CatalogChart }) {
   const level = chart.constant?.toFixed(1) ?? "Lv. " + getChartLevel(chart);
-  return <b style={{ color: CONSTANT_TABLE_DIFFICULTY_COLORS[chart.difficulty] }}>{chart.difficulty} {level}</b>;
+  return <b style={{ color: DIFFICULTY_COLORS[chart.difficulty] }}>{chart.difficulty} {level}</b>;
 }
 
 function RateCover({ chart }: { chart: CatalogChart }) {

@@ -1,7 +1,9 @@
-import { SCORE_SOURCES, isDifficulty, type CatalogChart, type LocalState, type ScoreSource, type SingleRating } from "../types";
-import { chartKey } from "./b30";
-import { calculateChartRating } from "./rating";
-import { mergeScoreAchievements, readScoreAchievements } from "./scoreAchievements";
+import { SCORE_SOURCES, type ScoreSource, type SingleRating } from "../types/score";
+import { isDifficulty, type CatalogChart } from "../types/catalog";
+import type { LocalState } from "../types/workspace";
+import { chartKey } from "./catalog/chartKey";
+import { calculateChartRating } from "./score/rating";
+import { mergeScoreAchievements, readScoreAchievements } from "./score/achievements";
 import { cloneWorkspaceData } from "./workspaceRuntime";
 
 export const STORAGE_KEY = "chunithm-mate-b30:v2";

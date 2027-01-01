@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { formatScore } from "../core/rating";
-import type { SingleRating } from "../types";
+import { formatScore } from "../core/score/rating";
+import type { SingleRating } from "../types/score";
 
 export function DeleteScoreDialog({ record, disabled, onDelete, onClose }: {
   record: SingleRating;

@@ -1,6 +1,7 @@
-import { DIFFICULTIES, type SingleRating } from "../types";
+import { DIFFICULTIES } from "../types/catalog";
+import type { SingleRating } from "../types/score";
 import { downloadBlob } from "./fileDelivery";
-import { SCORE_MAX, scoreGrade } from "./rating";
+import { SCORE_MAX, scoreGrade } from "./score/rating";
 
 const GRADES = ["D", "C", "B", "BB", "BBB", "A", "AA", "AAA", "S", "S+", "SS", "SS+", "SSS", "SSS+"];
 

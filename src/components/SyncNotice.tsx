@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
-import type { RegionReports } from "../accountTypes";
-import { SCORE_SOURCE_LABELS, type SourceImportReport } from "../core/sources";
-import { CloseButton } from "./CloseButton";
+import type { RegionReports } from "../types/workspace";
+import { SCORE_SOURCE_LABELS } from "../core/sources";
+import type { SourceImportReport } from "../types/sources";
+import { CloseButton } from "../shared/ui/CloseButton";
 import type { SyncOutcome } from "./SourceSyncControls";
 import "./SyncNotice.css";
 

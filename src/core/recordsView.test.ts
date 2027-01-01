@@ -1,18 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { DIFFICULTIES, SCORE_SOURCES, type CatalogChart, type SingleRating } from "../types";
-import { chartKey } from "./b30";
+import { DIFFICULTIES, type CatalogChart } from "../types/catalog";
+import { SCORE_SOURCES, type SingleRating } from "../types/score";
+import { chartKey } from "./catalog/chartKey";
 import {
   buildRecordsRows,
   cycleRecordsSort,
   EMPTY_RECORDS_FILTERS,
-  getAvailableChartConstants,
-  getAvailableChartLevels,
-  getRecordsFilterOptions,
-  getChartLevel,
   reconcileRecordsChartFilters,
   type RecordsFilters,
   type RecordsSort,
 } from "./recordsView";
+import { getAvailableChartConstants, getChartFilterOptions } from "./catalog/filters";
+import { getAvailableChartLevels, getChartLevel } from "./catalog/levels";
 
 function chart(id: string, overrides: Partial<CatalogChart> = {}): CatalogChart {
   return {
@@ -178,7 +177,7 @@ describe("record browsing", () => {
       .toEqual([13.4, 13.1, 13]);
     expect(rows(charts, [], { level: "13+", includeUnplayed: true }).map((row) => row.chart.constant))
       .toEqual([13.9, 13.7, 13.5]);
-    expect(getRecordsFilterOptions([...charts].reverse()).levels).toEqual(["13", "13+", "14", "14+", "15", "15+"]);
+    expect(getChartFilterOptions([...charts].reverse()).levels).toEqual(["13", "13+", "14", "14+", "15", "15+"]);
     expect(rows(charts, [], { level: "15+", includeUnplayed: true }).map((row) => row.chart.constant)).toEqual([16, 15.9]);
   });
 
@@ -245,7 +244,7 @@ describe("record browsing", () => {
     const advanced = chart("advanced", { difficulty: "ADV", level: "7", constant: 7.5 });
     const charts = [basic, advanced];
     const records = [score(basic, null, { score: 1_010_000 }), score(advanced, 0, { score: 0 })];
-    expect(getRecordsFilterOptions(charts)).toMatchObject({ levels: ["4", "7"], constants: ["7.5"] });
+    expect(getChartFilterOptions(charts)).toMatchObject({ levels: ["4", "7"], constants: ["7.5"] });
     expect(getAvailableChartConstants(charts, { ...EMPTY_RECORDS_FILTERS, difficulty: "BAS", level: "4" })).toEqual([]);
     expect(getAvailableChartConstants(charts, { ...EMPTY_RECORDS_FILTERS, difficulty: "ADV", level: "7" })).toEqual(["7.5"]);
     expect(rows(charts, records, { difficulty: "BAS", level: "4", query: "basic" }).map(row => row.record?.score)).toEqual([1_010_000]);
@@ -256,7 +255,7 @@ describe("record browsing", () => {
   });
 
   it("provides unique catalog metadata and numeric constant options in 0.1 steps", () => {
-    const options = getRecordsFilterOptions([
+    const options = getChartFilterOptions([
       chart("1", { constant: 15.1 }), chart("2", { constant: 14.9 }),
       chart("3", { constant: 15 }), chart("4", { constant: 15.1, genre: "VARIETY", version: "AIR PLUS" }),
     ]);
@@ -274,8 +273,8 @@ describe("record browsing", () => {
       "VERSE", "X-VERSE", "X-VERSE-X", "MATE", "MATE PLUS",
     ];
     const charts = [...versions].reverse().map((version, index) => chart(String(index), { version }));
-    expect(getRecordsFilterOptions(charts).versions).toEqual(versions);
-    expect(getRecordsFilterOptions([...charts.slice(8), ...charts.slice(0, 8)]).versions).toEqual(versions);
+    expect(getChartFilterOptions(charts).versions).toEqual(versions);
+    expect(getChartFilterOptions([...charts.slice(8), ...charts.slice(0, 8)]).versions).toEqual(versions);
     expect(charts.map((item) => item.version)).toEqual([...versions].reverse());
   });
 
@@ -283,10 +282,10 @@ describe("record browsing", () => {
     const charts = ["Zulu Future", "MATE", "Alpha Future", "New", "AIR", "Alpha Future"]
       .map((version, index) => chart(String(index), { version }));
     const expected = ["AIR", "New", "MATE", "Alpha Future", "Zulu Future"];
-    expect(getRecordsFilterOptions(charts).versions).toEqual(expected);
-    expect(getRecordsFilterOptions([...charts].reverse()).versions).toEqual(expected);
+    expect(getChartFilterOptions(charts).versions).toEqual(expected);
+    expect(getChartFilterOptions([...charts].reverse()).versions).toEqual(expected);
     expect(rows(charts, [], { version: "New", includeUnplayed: true }).map((row) => row.chart.id)).toEqual(["3"]);
     expect(rows(charts, [], { version: "NEW", includeUnplayed: true })).toEqual([]);
-    expect(getRecordsFilterOptions([]).versions).toEqual([]);
+    expect(getChartFilterOptions([]).versions).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SingleRating } from "../types";
+import type { SingleRating } from "../types/score";
 import { DEFAULT_RATE_FILTERS, rankRateCharts, selectRateCharts } from "./achievementRates";
-import { chartKey } from "./b30";
+import { chartKey } from "./catalog/chartKey";
 import { bundledCnCatalog, bundledJpCatalog } from "./catalog";
 import * as snapshot from "./chunirecSnapshot";
 

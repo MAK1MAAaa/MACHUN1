@@ -1,9 +1,10 @@
-import { coverImageUrl } from "../core/coverUrls";
-import { formatScore, SSS_PLUS_SCORE_MINIMUM, SSS_SCORE_MINIMUM } from "../core/rating";
-import { getChartLevel, type RecordsRow } from "../core/recordsView";
-import { formatToleranceRange, justiceRange, scoreTolerance } from "../core/scoreTolerance";
-import type { CatalogChart } from "../types";
-import { VirtualRecordRows } from "./VirtualRecordRows";
+import { coverImageUrl } from "../shared/images/jackets";
+import { formatScore, SSS_PLUS_SCORE_MINIMUM, SSS_SCORE_MINIMUM } from "../core/score/rating";
+import { getChartLevel } from "../core/catalog/levels";
+import type { RecordsRow } from "../core/recordsView";
+import { formatToleranceRange, justiceRange, scoreTolerance } from "../core/score/tolerance";
+import type { CatalogChart } from "../types/catalog";
+import { VirtualRecordRows } from "../shared/ui/VirtualRecordRows";
 import "./ScoreToleranceTable.css";
 
 const targets = [

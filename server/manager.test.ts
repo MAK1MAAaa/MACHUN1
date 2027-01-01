@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { catalog } from "../src/core/catalog";
-import { getRegionCatalog } from "../src/core/regionCatalog";
-import { DIFFICULTIES, type WorkspaceRegion } from "../src/types";
+import { getRegionCatalog } from "../src/core/catalog/regionCatalog";
+import { DIFFICULTIES } from "../src/types/catalog";
+import type { WorkspaceRegion } from "../src/types/workspace";
 import { SourceManager } from "./manager";
 import { LxnsProvider } from "./providers/lxns";
 import type { SavedSource, SourceStore } from "./store";

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { chmod, lstat, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import type { BrowserSource, SourceIdentity } from "../../src/syncTypes";
+import type { BrowserSource, SourceIdentity } from "../../src/types/sync";
 import { SyncError } from "../provider";
 import { withLocalDatabase } from "./sqlite";
 

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bundledJpCatalog } from "../../../core/catalog";
-import type { Difficulty, SingleRating } from "../../../types";
-import type { ConstantTableEntry, ConstantTableGroup } from "../../../core/constantTable";
+import type { Difficulty } from "../../../types/catalog";
+import type { SingleRating } from "../../../types/score";
+import type { ConstantTableEntry, ConstantTableGroup } from "../../../core/catalog/constantTable";
 import { generateConstantTableImage } from "./constantTable";
 
 vi.mock(import("../../../core/catalog"), async importOriginal => {

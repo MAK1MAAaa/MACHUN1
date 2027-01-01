@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import type { B30ExportSlot, B30ExportV3 } from "../core/b30Export";
-import { coverImageUrl } from "../core/coverUrls";
-import { formatScore, ratingTier, scoreGrade } from "../core/rating";
-import { cssBackground, RATING_GRADIENTS } from "../core/scoreColors";
-import { COMBO_LABELS } from "../core/scoreAchievements";
+import type { B30ExportSlot, B30ExportV3 } from "../core/score/b30Export";
+import { coverImageUrl } from "../shared/images/jackets";
+import { formatScore, ratingTier, scoreGrade } from "../core/score/rating";
+import { cssBackground, RATING_GRADIENTS } from "../core/score/colors";
+import { COMBO_LABELS } from "../core/score/achievements";
 import "./B30Section.css";
 
 export const B30_IMAGE_LABELS = {

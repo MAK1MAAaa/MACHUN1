@@ -1,16 +1,18 @@
+import { chartKey } from "./catalog/chartKey";
 import { portalSyncMode, SyncError } from '../../server/provider';
 import { LxnsProvider } from '../../server/providers/lxns';
-import type { WorkspaceSnapshot, WorkspaceResult } from '../accountTypes';
-import { BROWSER_SOURCES, SYNC_SOURCE, type SourceConnection, type SyncResult } from '../syncTypes';
-import type { CatalogChart, LocalState } from '../types';
+import type { WorkspaceSnapshot, WorkspaceResult, LocalState, WorkspaceRegion } from '../types/workspace';
+import { BROWSER_SOURCES, SYNC_SOURCE, type SourceConnection, type SyncResult } from '../types/sync';
+import type { CatalogChart } from '../types/catalog';
 import { callAndroid, isAndroidApp } from './androidBridge';
 import { callIos, isIosApp } from './iosBridge';
 import { createNativeBrowserSources } from './nativeBrowserSources';
-import { calculateChartRating } from './rating';
-import { getRegionCatalog } from './regionCatalog';
-import { workspaceRegion, type WorkspaceRegion } from './regions';
+import { calculateChartRating } from './score/rating';
+import { getRegionCatalog } from './catalog/regionCatalog';
+import { workspaceRegion } from './regions';
 import { EMPTY_STATE } from './storage';
-import { readSyncHistory, readOtogameCheckpoint, type OtogameCheckpoint } from './syncHistory';
+import { readSyncHistory, readOtogameCheckpoint } from './syncHistory';
+import type { OtogameCheckpoint } from '../types/sources';
 import { mergeSyncResult, parseSyncScores } from './sync';
 import { applyWorkspaceAction, mergeLegacyWorkspace, parseLegacyWorkspace, validateWorkspaceAction, type WorkspaceMutation } from './workspaceActions';
 import { cloneWorkspaceData, throwIfAborted } from './workspaceRuntime';
@@ -47,7 +49,7 @@ let workspaceWrites: Promise<void> = Promise.resolve();
 
 function createRegionStore(call: typeof callIos, region: WorkspaceRegion) {
   const regionalCatalog = getRegionCatalog(region);
-  const charts = new Map(regionalCatalog.charts.map(chart => [`${chart.id}:${chart.difficulty}`, chart]));
+  const charts = new Map(regionalCatalog.charts.map(chart => [chartKey(chart), chart]));
 
   async function read<T>(key: StorageKey): Promise<T | null> {
     return await call<T | null>('storage.read', { key, region });

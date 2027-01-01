@@ -1,11 +1,13 @@
 import { emptySyncHistory } from './syncHistory';
-import type { CatalogChart, LocalState } from '../types';
+import type { CatalogChart } from '../types/catalog';
+import type { LocalState, WorkspaceRegion } from '../types/workspace';
 import { importBackup } from './backup';
 import { catalogByKey } from './catalog';
-import { DEFAULT_WORKSPACE_REGION, type WorkspaceRegion } from './regions';
-import { importSourceFile, type ExternalScoreSource, type SourceImportReport } from './sources';
+import { DEFAULT_WORKSPACE_REGION } from './regions';
+import { importSourceFile } from './sources';
+import type { ExternalScoreSource, SourceImportReport } from '../types/sources';
 import { correctScore, EMPTY_STATE, enterManualScore, parseLocalState } from './storage';
-import { SYNC_SOURCE, SYNC_SOURCES } from '../syncTypes';
+import { SYNC_SOURCE, SYNC_SOURCES } from '../types/sync';
 import { cloneWorkspaceData } from './workspaceRuntime';
 
 export type WorkspaceMutation = { state: LocalState; notice?: string; report?: SourceImportReport; exportNickname?: string };

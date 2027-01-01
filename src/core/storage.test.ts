@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { LocalState, SingleRating } from "../types";
+import type { LocalState } from "../types/workspace";
+import type { SingleRating } from "../types/score";
 import { EMPTY_STATE, parseLocalState, upsertHighScore, enterManualScore } from "./storage";
 import { catalog } from "./catalog";
-import { chartKey } from "./b30";
-import { calculateChartRating } from "./rating";
+import { chartKey } from "./catalog/chartKey";
+import { calculateChartRating } from "./score/rating";
 
 function rating(score: number): SingleRating {
   return {

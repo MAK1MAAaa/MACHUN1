@@ -13,17 +13,19 @@ import { prepareImagePacks } from '../server/imagePacks';
 import { createSharedLxnsManager } from '../server/manager';
 import { LxnsProvider } from '../server/providers/lxns';
 import { WorkspaceRepository } from '../server/workspace';
-import type { WorkspaceResult, WorkspaceSnapshot } from '../src/accountTypes';
-import { B30_SIZE, chartKey } from '../src/core/b30';
+import type { WorkspaceResult, WorkspaceSnapshot, LocalState } from '../src/types/workspace';
+import { B30_SIZE } from '../src/core/score/b30';
+import { chartKey } from '../src/core/catalog/chartKey';
 import { CATALOG_GAME_VERSION } from '../src/core/catalog';
 import { encodeChart } from '../src/core/chartCodec';
 import { scrollSpeeds } from '../src/core/chartPlayback';
 import { rateCounts, rateSource } from '../src/core/chunirecSnapshot';
-import { calculateChartRating, calculateRating, formatScore } from '../src/core/rating';
-import { cssBackground, GRADE_COLORS, LAMP_COLORS } from '../src/core/scoreColors';
+import { calculateChartRating, calculateRating, formatScore } from '../src/core/score/rating';
+import { cssBackground, GRADE_COLORS, LAMP_COLORS } from '../src/core/score/colors';
 import { STORAGE_KEY } from '../src/core/storage';
-import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SyncResult } from '../src/syncTypes';
-import { DIFFICULTIES, type CatalogChart, type LocalState, type ScoreSource } from '../src/types';
+import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SyncResult } from '../src/types/sync';
+import { DIFFICULTIES, type CatalogChart } from '../src/types/catalog';
+import type { ScoreSource } from '../src/types/score';
 
 function requiredChart(chart: CatalogChart | undefined): CatalogChart {
   assert(chart, 'A chart fixture is missing from the catalog');

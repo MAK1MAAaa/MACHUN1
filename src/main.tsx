@@ -5,9 +5,16 @@ import { regionArrival } from "./components/RegionSwitcher";
 import { WorkspaceApp } from "./components/WorkspaceApp";
 import { connectAndroidBridge, isAndroidApp } from "./core/androidBridge";
 import { isIosApp } from "./core/iosBridge";
-import "./styles.css";
-import "./mobile.css";
-import "./workspace.css";
+import "./styles/variables.css";
+import "./styles/base.css";
+import "./styles/shell.css";
+import "./styles/controls.css";
+import "./styles/sources.css";
+import "./styles/records.css";
+import "./styles/overlays.css";
+import "./styles/responsive.css";
+import "./styles/mobile.css";
+import "./styles/workspace.css";
 
 if (isIosApp()) document.documentElement.classList.add("machun-ios");
 

@@ -6,27 +6,29 @@ import {
   useRef,
   useState,
 } from "react";
-import type { CatalogChart, SingleRating } from "./types";
-import { chartKey } from "./core/b30";
+import type { CatalogChart } from "./types/catalog";
+import type { SingleRating } from "./types/score";
+import { chartKey } from "./core/catalog/chartKey";
 import { createFullBackup, downloadFullBackup } from "./core/backup";
 import { downloadMunetSongData } from "./core/munetExport";
 import { CATALOG_VERSION, catalog, catalogByKey } from "./core/catalog";
-import { createB30Export, createB30CandidatesExport, createAjB30Export, createOpB30Export, createB50Export } from "./core/b30Export";
+import { createB30Export, createB30CandidatesExport, createAjB30Export, createOpB30Export, createB50Export } from "./core/score/b30Export";
 import { ImageExportDialog } from "./features/image-export/components/ImageExportDialog";
 import { generateB30Image } from "./features/image-export/renderers/best30";
 import { useImageExport } from "./features/image-export/useImageExport";
 import { initialRegionView, useRegionTransition } from "./components/RegionSwitcher";
 import { RegionTransition } from "./components/RegionTransition";
 import { WorkspaceHeader } from "./components/WorkspaceHeader";
-import type { WorkspaceSnapshot } from "./accountTypes";
+import type { WorkspaceSnapshot } from "./types/workspace";
 import { workspaceRegion } from "./core/regions";
-import { getRegionCatalog } from "./core/regionCatalog";
+import { getRegionCatalog } from "./core/catalog/regionCatalog";
 import { useWorkspace } from "./components/useWorkspace";
 import { useSourceSync } from "./components/SourceSyncControls";
 import { regionReportSummary, SyncNotice } from "./components/SyncNotice";
 import { WorkspaceNavigation, workspacePanelId, useWorkspacePanels } from "./components/WorkspaceNavigation";
-import { readSyncHistory, type SyncHistory } from "./core/syncHistory";
-import { SYNC_SOURCE, SYNC_SOURCES } from "./syncTypes";
+import { readSyncHistory } from "./core/syncHistory";
+import type { SyncHistory, ExternalScoreSource, SourceImportReport } from "./types/sources";
+import { SYNC_SOURCE, SYNC_SOURCES } from "./types/sync";
 import { WorkspaceSettings, backupSummaryRows } from "./components/WorkspaceSettings";
 import { OverPowerSection } from "./components/OverPowerSection";
 import { B30_IMAGE_LABELS, B30Section, type B30ImageMode } from "./components/B30Section";
@@ -35,12 +37,8 @@ import { RecordsSection } from "./components/RecordsSection";
 import { ConstantTableSection } from "./components/ConstantTableSection";
 import { TitleSection } from "./components/TitleSection";
 import { SongDetailsDialog } from "./components/SongDetailsDialog";
-import { getSongCharts } from "./core/songDetails";
-import {
-  SCORE_SOURCE_LABELS,
-  type ExternalScoreSource,
-  type SourceImportReport,
-} from "./core/sources";
+import { getSongCharts } from "./core/catalog/songDetails";
+import { SCORE_SOURCE_LABELS } from "./core/sources";
 
 type NoticeKind = "success" | "warning" | "error";
 

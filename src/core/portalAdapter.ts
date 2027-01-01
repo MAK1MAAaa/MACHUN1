@@ -1,9 +1,8 @@
-import type { BrowserProvider, ProviderSession } from "../../server/provider";
-import { SyncError } from "../../server/provider";
+import { type BrowserProvider, type ProviderSession, SyncError } from "../../server/provider";
 import { munetProvider } from "../../server/providers/munet";
 import { otogameProvider } from "../../server/providers/otogame";
 import { rinProvider } from "../../server/providers/rin";
-import type { BrowserSource, SourceIdentity } from "../syncTypes";
+import type { BrowserSource, SourceIdentity } from "../types/sync";
 import { readOtogameCheckpoint } from "./syncHistory";
 
 const providers: Record<BrowserSource, BrowserProvider> = {

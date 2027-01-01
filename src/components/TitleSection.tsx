@@ -1,21 +1,26 @@
 import { useImperativeHandle, useMemo, useState, type CSSProperties } from "react";
-import { chartKey } from "../core/b30";
+import { chartKey } from "../core/catalog/chartKey";
 import { CATALOG_GAME_VERSION, catalog } from "../core/catalog";
-import { CONSTANT_TABLE_DIFFICULTY_COLORS } from "../core/constantTable";
-import { coverImageUrl } from "../core/coverUrls";
-import { formatScore } from "../core/rating";
-import { getRecordsFilterOptions } from "../core/recordsView";
-import type { WorkspaceRegion } from "../core/regions";
-import { cssBackground, RATING_GRADIENTS } from "../core/scoreColors";
-import { formatVersionTitleName, getOfficialTitlePreview } from "../core/titlePreviews";
+import { DIFFICULTY_COLORS } from "../shared/ui/difficultyColors";
+import { coverImageUrl } from "../shared/images/jackets";
+import { formatScore } from "../core/score/rating";
+import { getChartFilterOptions } from "../core/catalog/filters";
+import type { WorkspaceRegion } from "../types/workspace";
+import { cssBackground, RATING_GRADIENTS } from "../core/score/colors";
+import { formatVersionTitleName, getOfficialTitlePreview } from "../shared/images/trophies";
 import {
-  buildTitleProgress, groupTitleChartsByLevel, groupTitleChartsByProgress,
-  TITLE_DIFFICULTIES, TITLE_PLATES, TITLE_SCORE_TARGETS,
-  type TitleChartProgress, type TitleDifficulty, type TitlePlate,
+  buildTitleProgress,
+  groupTitleChartsByLevel,
+  groupTitleChartsByProgress,
+  TITLE_DIFFICULTIES,
+  TITLE_SCORE_TARGETS,
+  type TitleChartProgress,
+  type TitleDifficulty,
 } from "../core/titleProgress";
-import type { CatalogChart, SingleRating } from "../types";
+import { TITLE_PLATES, type TitlePlate, type CatalogChart } from "../types/catalog";
+import type { SingleRating } from "../types/score";
 import type { RegionViewProps } from "./RegionSwitcher";
-import { WorkspaceSection } from "./WorkspaceSection";
+import { WorkspaceSection } from "../shared/ui/WorkspaceSection";
 import "./ConstantTableSection.css";
 import "./TitleSection.css";
 
@@ -40,14 +45,14 @@ export function TitleSection({ region, scores, onOpenSong, initialView, viewRef 
   onOpenSong: (chart: CatalogChart) => void;
 }) {
   const currentVersion = CATALOG_GAME_VERSION;
-  const versions = useMemo(() => getRecordsFilterOptions(catalog.filter(chart => chart.difficulty !== "ULT")).versions, [catalog]);
+  const versions = useMemo(() => getChartFilterOptions(catalog.filter(chart => chart.difficulty !== "ULT")).versions, [catalog]);
   const defaultVersion = region === "jp" ? versions.filter(version => version !== currentVersion).pop() ?? currentVersion : currentVersion;
   const [selectedVersion, setSelectedVersion] = useState(initialView && versions.includes(initialView.version) ? initialView.version : defaultVersion);
   const [difficulty, setDifficulty] = useState<TitleDifficulty>(initialView && TITLE_DIFFICULTIES.includes(initialView.difficulty) ? initialView.difficulty : "MAS");
   const [plate, setPlate] = useState<TitlePlate>(initialView && TITLE_PLATES.includes(initialView.plate) ? initialView.plate : "SPIRIT");
   const [groupByLevel, setGroupByLevel] = useState(initialView?.groupByLevel === true);
   const [failedPreview, setFailedPreview] = useState<string>();
-  const difficultyStyle = { "--constant-difficulty-color": CONSTANT_TABLE_DIFFICULTY_COLORS[difficulty] } as CSSProperties;
+  const difficultyStyle = { "--constant-difficulty-color": DIFFICULTY_COLORS[difficulty] } as CSSProperties;
   const plateStyle = { backgroundImage: plateBackgrounds[plate] };
   const version = versions.includes(selectedVersion) ? selectedVersion : versions[0] ?? "";
   useImperativeHandle(viewRef, () => ({ panel: "titles" as const, version, difficulty, plate, groupByLevel }), [version, difficulty, plate, groupByLevel]);
@@ -123,7 +128,7 @@ export function TitleSection({ region, scores, onOpenSong, initialView, viewRef 
       </div>
       <select className="constant-table-filter-select" aria-label="称号难度" value={difficulty} style={difficultyStyle}
         onChange={event => setDifficulty(event.target.value as TitleDifficulty)}>
-        {TITLE_DIFFICULTIES.map(value => <option key={value} value={value} style={{ color: CONSTANT_TABLE_DIFFICULTY_COLORS[value] }}>
+        {TITLE_DIFFICULTIES.map(value => <option key={value} value={value} style={{ color: DIFFICULTY_COLORS[value] }}>
           {value} {difficultyLabels[value]}
         </option>)}
       </select>

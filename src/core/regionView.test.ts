@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { catalog } from "./catalog";
-import { DEFAULT_CONSTANT_TABLE_FILTERS } from "./constantTable";
+import { DEFAULT_CONSTANT_TABLE_FILTERS } from "./catalog/constantTable";
 import { EMPTY_RECORDS_FILTERS, type RecordsFilters } from "./recordsView";
 import { consumeRegionView, restoreConstantFilters, restoreRecordsFilters, saveRegionView, type RegionView } from "./regionView";
 

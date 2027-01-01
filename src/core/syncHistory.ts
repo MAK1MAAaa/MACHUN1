@@ -1,22 +1,7 @@
-import { SYNC_SOURCES } from "../syncTypes";
-import { DIFFICULTIES } from "../types";
-import { formatScore } from "./rating";
-import type { ExternalScoreSource } from "./sources";
-
-export interface OtogameCheckpoint {
-  accountKey: string;
-  playDate: number;
-  title: string;
-  musicId?: string;
-  difficulty: number;
-  score: number;
-  track?: number;
-}
-
-export interface SyncHistory {
-  lastSuccessAt: Partial<Record<ExternalScoreSource, string | null>>;
-  otogame?: OtogameCheckpoint;
-}
+import { SYNC_SOURCES } from "../types/sync";
+import { DIFFICULTIES } from "../types/catalog";
+import { formatScore } from "./score/rating";
+import type { OtogameCheckpoint, SyncHistory } from "../types/sources";
 
 export function otogamePlaySummary(play?: OtogameCheckpoint) {
   if (!play) return;

@@ -1,4 +1,4 @@
-import { SCORE_GRADIENT_ANGLE, type ScoreColors } from "../../core/scoreColors";
+import { SCORE_GRADIENT_ANGLE, type ScoreColors } from "../../core/score/colors";
 
 export async function waitForFonts(): Promise<void> {
   if (!document.fonts) return;

@@ -1,37 +1,36 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { chartKey } from "../core/b30";
+import { chartKey } from "../core/catalog/chartKey";
 import { catalog } from "../core/catalog";
 import { previewIndex, type PreviewIndex } from "../core/chartPreviewStore";
-import { CONSTANT_TABLE_DIFFICULTY_COLORS } from "../core/constantTable";
-import { coverImageUrl } from "../core/coverUrls";
-import { formatScore, ratingTier, SCORE_MAX } from "../core/rating";
+import { DIFFICULTY_COLORS } from "../shared/ui/difficultyColors";
+import { coverImageUrl } from "../shared/images/jackets";
+import { formatScore, ratingTier, SCORE_MAX } from "../core/score/rating";
 import { recordProgress } from "../core/recordProgress";
-import type { WorkspaceRegion } from "../core/regions";
+import type { WorkspaceRegion } from "../types/workspace";
 import { restoreRecordsFilters } from "../core/regionView";
-import { AJ_HIGH, AJ_LOW, TOLERANCE_DIFFICULTIES } from "../core/scoreTolerance";
+import { AJ_HIGH, AJ_LOW, TOLERANCE_DIFFICULTIES } from "../core/score/tolerance";
 import {
   buildRecordsRows,
   cycleRecordsSort,
   EMPTY_RECORDS_FILTERS,
-  getAvailableChartConstants,
-  getAvailableChartLevels,
-  getChartLevel,
-  getRecordsFilterOptions,
   reconcileRecordsChartFilters,
   type RecordsFilters,
   type RecordsRow,
   type RecordsSortField,
 } from "../core/recordsView";
+import { getAvailableChartConstants, getChartFilterOptions } from "../core/catalog/filters";
+import { getAvailableChartLevels, getChartLevel } from "../core/catalog/levels";
 import { SCORE_SOURCE_LABELS } from "../core/sources";
-import { getSongCharts } from "../core/songDetails";
-import { DIFFICULTIES, SCORE_SOURCES, type CatalogChart, type SingleRating } from "../types";
+import { getSongCharts } from "../core/catalog/songDetails";
+import { DIFFICULTIES, type CatalogChart } from "../types/catalog";
+import { SCORE_SOURCES, type SingleRating } from "../types/score";
 import { ChartPreviewDialog } from "./ChartPreviewDialog";
-import { ScoreBadges } from "./ScoreBadges";
+import { ScoreBadges } from "../shared/ui/ScoreBadges";
 import { ScoreToleranceDialog } from "./ScoreToleranceDialog";
 import { ScoreToleranceTable } from "./ScoreToleranceTable";
 import type { RegionViewProps } from "./RegionSwitcher";
-import { useRecordExpansion, VirtualRecordRows } from "./VirtualRecordRows";
-import { WorkspaceSection } from "./WorkspaceSection";
+import { useRecordExpansion, VirtualRecordRows } from "../shared/ui/VirtualRecordRows";
+import { WorkspaceSection } from "../shared/ui/WorkspaceSection";
 import "./RecordsSection.css";
 
 const mobileLayout = typeof window !== "undefined" ? window.matchMedia("(max-width: 900px)") : null;
@@ -71,7 +70,7 @@ function RecordSummary({ chart, record }: RecordsRow) {
       {record?.rating?.toFixed(4) ?? "—"}
     </strong>
     <span className="record-list-values">
-      <span className="record-list-difficulty" style={{ color: CONSTANT_TABLE_DIFFICULTY_COLORS[chart.difficulty] }}>
+      <span className="record-list-difficulty" style={{ color: DIFFICULTY_COLORS[chart.difficulty] }}>
         {chart.difficulty} <span className="record-list-constant">{chart.constant?.toFixed(1) ?? getChartLevel(chart) ?? "—"}</span>
       </span>
       <span className="record-list-score">{record ? formatScore(record.score) : "—"}</span>
@@ -117,7 +116,7 @@ export function RecordsSection({ active = true, region, scores, nicknameOverride
     : { ...EMPTY_RECORDS_FILTERS });
   const results = useRef<HTMLDivElement>(null);
   const [filtersExpanded, setFiltersExpanded] = useState(initialView?.filtersExpanded === true);
-  const options = useMemo(() => getRecordsFilterOptions(charts), [charts]);
+  const options = useMemo(() => getChartFilterOptions(charts), [charts]);
   const sourceOptions = availableSources(filters.source);
   const levelOptions = useMemo(() => getAvailableChartLevels(charts, filters.difficulty), [charts, filters.difficulty]);
   const constantOptions = useMemo(

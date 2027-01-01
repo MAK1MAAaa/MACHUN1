@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { CatalogChart, LocalState } from "../types";
+import type { CatalogChart } from "../types/catalog";
+import type { LocalState } from "../types/workspace";
 import { createFullBackup, importBackup } from "./backup";
 import { EMPTY_STATE } from "./storage";
 

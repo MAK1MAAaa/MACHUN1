@@ -1,10 +1,12 @@
 import { SyncError } from "../../server/provider";
-import type { CatalogChart, LocalState, WorkspaceRegion } from "../types";
-import type { SyncResult } from "../syncTypes";
+import type { CatalogChart } from "../types/catalog";
+import type { LocalState, WorkspaceRegion } from "../types/workspace";
+import type { SyncResult } from "../types/sync";
 import { catalogByKey } from "./catalog";
-import { importSourcePayload, type ExternalScoreSource } from "./sources";
-import { mergeScoreAchievements } from "./scoreAchievements";
-import { emptySyncHistory, readOtogameCheckpoint, type OtogameCheckpoint } from "./syncHistory";
+import { importSourcePayload } from "./sources";
+import type { ExternalScoreSource, OtogameCheckpoint } from "../types/sources";
+import { mergeScoreAchievements } from "./score/achievements";
+import { emptySyncHistory, readOtogameCheckpoint } from "./syncHistory";
 import { EMPTY_STATE } from "./storage";
 
 export function parseSyncScores(

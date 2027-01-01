@@ -1,4 +1,4 @@
-import { coverImageUrl } from "../../core/coverUrls";
+import { coverImageUrl } from "../../shared/images/jackets";
 
 const COVER_WORKERS = 6;
 

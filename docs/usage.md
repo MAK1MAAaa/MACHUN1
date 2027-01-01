@@ -174,7 +174,12 @@ SSS 和 FC 使用 Rating 的虹色，SSS+、AJ 和 AJC 使用虹极配色。满�
 
 ```text
 src/components/       工作台、成绩表、来源控制和详情卡
-src/core/             Rating、B30、解析、合并、筛选和导出
+src/core/catalog/     曲库、谱面键、等级、版本及筛选
+src/core/score/       Rating、B30、OP、评级和容错
+src/core/             成绩解析、合并、同步和存储
+src/types/            曲库、成绩、数据来源和工作台类型
+src/shared/           公共组件、画布工具与图片地址
+src/styles/           全局样式和响应式布局
 src/data/             全难度曲库、谱面日期和来源快照
 server/providers/     落雪、MuNET、Rin服与大饼的同步适配
 server/db/            SQLite 数据库与来源状态存储

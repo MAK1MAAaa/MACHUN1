@@ -1,17 +1,17 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { chartKey } from "../core/b30";
+import { chartKey } from "../core/catalog/chartKey";
 import { previewIndex, type PreviewIndex } from "../core/chartPreviewStore";
-import { getChartReleaseDate } from "../core/chartReleaseDates";
-import { coverImageUrl } from "../core/coverUrls";
-import { formatScore } from "../core/rating";
-import type { WorkspaceRegion } from "../core/regions";
-import { TOLERANCE_DIFFICULTIES } from "../core/scoreTolerance";
-import type { SongChartDetail } from "../core/songDetails";
-import { DIFFICULTIES, type CatalogChart, type SingleRating } from "../types";
-import { ScoreBadges } from "./ScoreBadges";
+import { getChartReleaseDate } from "../core/catalog/chartReleaseDates";
+import { coverImageUrl } from "../shared/images/jackets";
+import { formatScore } from "../core/score/rating";
+import type { WorkspaceRegion } from "../types/workspace";
+import { TOLERANCE_DIFFICULTIES } from "../core/score/tolerance";
+import { type SongChartDetail, DIFFICULTIES, type CatalogChart } from "../types/catalog";
+import type { SingleRating } from "../types/score";
+import { ScoreBadges } from "../shared/ui/ScoreBadges";
 import { ScoreToleranceDialog } from "./ScoreToleranceDialog";
 import { ChartPreviewDialog } from "./ChartPreviewDialog";
-import { CloseButton } from "./CloseButton";
+import { CloseButton } from "../shared/ui/CloseButton";
 import "./SongDetailsDialog.css";
 
 export interface SongDetailsDialogProps {

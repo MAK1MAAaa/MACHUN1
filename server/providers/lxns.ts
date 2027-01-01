@@ -1,6 +1,6 @@
 import { SyncError, requireIdentity } from "../provider";
-import type { SourceIdentity } from "../../src/syncTypes";
-import { readScoreAchievements } from "../../src/core/scoreAchievements";
+import type { SourceIdentity } from "../../src/types/sync";
+import { readScoreAchievements } from "../../src/core/score/achievements";
 
 const BASE = "https://maimai.lxns.net/api/v0/user/chunithm/player";
 

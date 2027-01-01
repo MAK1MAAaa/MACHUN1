@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { DIFFICULTIES, type CatalogChart } from "../types";
+import { DIFFICULTIES, type CatalogChart } from "../types/catalog";
 import { EMPTY_STATE, parseLocalState } from "./storage";
-import { createB30Export } from "./b30Export";
-import { getRegionCatalog } from "./regionCatalog";
-import { importSourceFile, importSourceJson, importSourcePayload, type ExternalScoreSource } from "./sources";
+import { createB30Export } from "./score/b30Export";
+import { getRegionCatalog } from "./catalog/regionCatalog";
+import { importSourceFile, importSourceJson, importSourcePayload } from "./sources";
+import type { ExternalScoreSource } from "../types/sources";
 
 const charts: CatalogChart[] = [
   { id: "100", title: "Master Song", difficulty: "MAS", constant: 14.3, genre: "ORIGINAL", version: "AIR PLUS", nickname: [], coverUrl: "https://example.com/cover.jpg", bpm: 180, notes: { total: 1000, tap: 500, hold: 100, slide: 150, air: 200, flick: 50 } },

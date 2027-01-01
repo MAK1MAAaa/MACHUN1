@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { catalog } from "./catalog";
+import { catalog, catalogByKey } from "./catalog";
 import { EMPTY_STATE, enterManualScore } from "./storage";
 import { importSourcePayload } from "./sources";
-import type { ExternalScoreSource } from "./sources";
-import { catalogByKey } from "./catalog";
+import type { ExternalScoreSource } from "../types/sources";
 import { mergeSyncResult, parseSyncScores } from "./sync";
-import type { SyncResult } from "../syncTypes";
-import type { CatalogChart } from "../types";
+import type { SyncResult } from "../types/sync";
+import type { CatalogChart } from "../types/catalog";
 
 const chart = catalog[0];
 function result(score: number): SyncResult {

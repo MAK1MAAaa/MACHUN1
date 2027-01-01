@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createSyncClient } from "../core/syncClient";
-import { otogamePlaySummary, type SyncHistory } from "../core/syncHistory";
-import type { ExternalScoreSource } from "../core/sources";
-import { SYNC_SOURCE, SYNC_SOURCES, type ConnectionStatus, type SourceConnection, type SyncResult } from "../syncTypes";
+import { otogamePlaySummary } from "../core/syncHistory";
+import type { SyncHistory, ExternalScoreSource } from "../types/sources";
+import { SYNC_SOURCE, SYNC_SOURCES, type ConnectionStatus, type SourceConnection, type SyncResult } from "../types/sync";
 
 type PendingOperation = "bind" | "sync" | "b50" | "unbind";
 export type SyncOutcome = { source: ExternalScoreSource } & (Pick<SyncResult, "report" | "regionReports"> | { error: string });

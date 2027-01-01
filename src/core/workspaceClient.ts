@@ -1,7 +1,13 @@
-import type { CatalogSnapshot, WorkspaceAction, WorkspaceResult, WorkspaceSnapshot } from '../accountTypes';
-import type { LocalState } from '../types';
+import type { CatalogSnapshot } from '../types/catalog';
+import type {
+  WorkspaceAction,
+  WorkspaceResult,
+  WorkspaceSnapshot,
+  LocalState,
+  WorkspaceRegion,
+} from '../types/workspace';
 import { selectWorkspaceFetch } from './nativeWorkspace';
-import { workspaceApiPath, type WorkspaceRegion } from './regions';
+import { workspaceApiPath } from './regions';
 import { throwIfAborted } from './workspaceRuntime';
 
 class WorkspaceApiError extends Error {

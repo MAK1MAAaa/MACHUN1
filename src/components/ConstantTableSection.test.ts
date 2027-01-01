@@ -2,8 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { catalog } from "../core/catalog";
-import type { ConstantTableEntry } from "../core/constantTable";
-import type { SingleRating } from "../types";
+import type { ConstantTableEntry } from "../core/catalog/constantTable";
+import type { SingleRating } from "../types/score";
 import { ConstantTableCard, ConstantTableSection } from "./ConstantTableSection";
 
 const chart = { ...catalog.find(entry => entry.difficulty === "MAS" && entry.constant === 14)!, constant: 14 };

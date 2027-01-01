@@ -1,0 +1,66 @@
+/* Major Surface Panels */
+.panel,
+.records-section {
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+  backdrop-filter: blur(16px);
+}
+.panel { padding: 26px; }
+.records-section {
+  margin-top: 16px;
+  padding: 26px;
+}
+
+.panel-heading,
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 22px;
+}
+.section-heading {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.panel-heading > div:first-child,
+.section-heading > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.panel-heading h2,
+.section-heading h2 {
+  margin: 0;
+  font-size: 1.32rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+.panel-heading p,
+.section-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* Inputs */
+.field-group { display: grid; gap: 7px; position: relative; }
+.field-group > span {
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.field-group input,
+.record-search input,
+.source-token input {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  color: var(--text);
+  border-radius: var(--radius-sm);
+}
+.field-group input { min-height: 46px; padding: 0 14px; font-size: 0.96rem; }
+input::placeholder { color: var(--muted-light); opacity: 1; }

@@ -1,8 +1,8 @@
-import type { Difficulty } from "../../../types";
-import type { B30ExportSlot, OpB30ExportSlot } from "../../../core/b30Export";
-import { roundRect } from "../../../core/canvasPath";
-import { formatOp } from "../../../core/overPower";
-import { scoreBadges, type ScoreBadge } from "../../../core/scoreBadges";
+import type { Difficulty } from "../../../types/catalog";
+import type { B30ExportSlot, OpB30ExportSlot } from "../../../core/score/b30Export";
+import { roundRect } from "../../../shared/canvas/paths";
+import { formatOp } from "../../../core/score/overPower";
+import { scoreBadges, type ScoreBadge } from "../../../core/score/badges";
 import { SCORE_SOURCE_LABELS } from "../../../core/sources";
 import { drawSparkles, scoreFill } from "../canvas";
 

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { isAndroidApp } from "../../../core/androidBridge";
 import { canSharePreparedFile, downloadPreparedFile, openIosPreparedFile, sharePreparedFile, type DownloadResource } from "../../../core/fileDelivery";
 import { isIosApp } from "../../../core/iosBridge";
-import { CloseButton } from "../../../components/CloseButton";
+import { CloseButton } from "../../../shared/ui/CloseButton";
 import "./ImageExportDialog.css";
 
 export function ImageExportDialog({ file, label, missingCovers, previewAlt, onClose }: {

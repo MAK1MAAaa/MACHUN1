@@ -1,11 +1,9 @@
-import type { CatalogChart, SingleRating } from "../types";
-import { chartKey } from "./b30";
-import { getChartReleaseDate } from "./chartReleaseDates";
-import { S_SCORE_MINIMUM, SSS_SCORE_MINIMUM } from "./rating";
-import { getChartLevel } from "./recordsView";
-
-export const TITLE_PLATES = ["SPIRIT", "TRIBUTE", "LEGEND"] as const;
-export type TitlePlate = (typeof TITLE_PLATES)[number];
+import type { TitlePlate, CatalogChart } from "../types/catalog";
+import type { SingleRating } from "../types/score";
+import { chartKey } from "./catalog/chartKey";
+import { getChartReleaseDate } from "./catalog/chartReleaseDates";
+import { S_SCORE_MINIMUM, SSS_SCORE_MINIMUM } from "./score/rating";
+import { getChartLevel } from "./catalog/levels";
 
 export const TITLE_DIFFICULTIES = ["MAS", "EXP", "ADV", "BAS"] as const;
 export type TitleDifficulty = (typeof TITLE_DIFFICULTIES)[number];

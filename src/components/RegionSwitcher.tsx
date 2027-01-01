@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type Ref } from "react";
-import { selectWorkspaceRegion, workspaceRegion, type WorkspaceRegion } from "../core/regions";
+import { selectWorkspaceRegion, workspaceRegion } from "../core/regions";
+import type { WorkspaceRegion } from "../types/workspace";
 import { consumeRegionView, saveRegionView, type RegionView } from "../core/regionView";
 
 const regions: ReadonlyArray<{ id: WorkspaceRegion; label: string }> = [

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { DIFFICULTIES, type SingleRating } from "../types";
-import { chartKey } from "./b30";
+import { DIFFICULTIES } from "../types/catalog";
+import type { SingleRating } from "../types/score";
+import { chartKey } from "./catalog/chartKey";
 import { bundledJpCatalog } from "./catalog";
 import { createMunetSongData } from "./munetExport";
 import { importSourcePayload } from "./sources";

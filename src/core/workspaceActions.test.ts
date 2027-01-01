@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { LocalState, SingleRating } from '../types';
-import { chartKey } from './b30';
-import { calculateChartRating } from './rating';
-import { getRegionCatalog } from './regionCatalog';
+import type { LocalState } from '../types/workspace';
+import type { SingleRating } from '../types/score';
+import { chartKey } from './catalog/chartKey';
+import { calculateChartRating } from './score/rating';
+import { getRegionCatalog } from './catalog/regionCatalog';
 import { EMPTY_STATE } from './storage';
 import { applyWorkspaceAction, validateWorkspaceAction } from './workspaceActions';
 

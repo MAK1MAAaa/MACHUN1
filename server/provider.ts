@@ -1,6 +1,6 @@
-import type { OtogameCheckpoint } from "../src/core/syncHistory";
+import type { OtogameCheckpoint } from "../src/types/sources";
 import type { BrowserContext, Page } from "playwright";
-import type { BrowserSource, SourceIdentity, SyncProgress } from "../src/syncTypes";
+import type { BrowserSource, SourceIdentity, SyncProgress } from "../src/types/sync";
 
 export interface BrowserSession {
   context: BrowserContext;

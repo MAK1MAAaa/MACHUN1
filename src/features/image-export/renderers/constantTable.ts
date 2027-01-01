@@ -1,17 +1,17 @@
 import {
   constantTableAppearance,
-  CONSTANT_TABLE_DIFFICULTY_COLORS,
   CONSTANT_TABLE_DIFFICULTY_ORDER,
   CONSTANT_TABLE_LAMP_LABELS,
   validateConstantTableSelection,
   type ConstantTableEntry,
   type ConstantTableFilters,
   type ConstantTableGroup,
-} from "../../../core/constantTable";
-import { scoreGrade } from "../../../core/rating";
+} from "../../../core/catalog/constantTable";
+import { DIFFICULTY_COLORS } from "../../../shared/ui/difficultyColors";
+import { scoreGrade } from "../../../core/score/rating";
 import { catalog } from "../../../core/catalog";
-import { getAvailableChartConstants } from "../../../core/recordsView";
-import { roundRect } from "../../../core/canvasPath";
+import { getAvailableChartConstants } from "../../../core/catalog/filters";
+import { roundRect } from "../../../shared/canvas/paths";
 import { drawSparkles, scoreFill, waitForFonts } from "../canvas";
 import { loadExportCovers } from "../covers";
 import { encodeImage } from "../encoder";
@@ -45,7 +45,7 @@ function fitText(context: CanvasRenderingContext2D, text: string, width: number)
 }
 
 function cover(context: CanvasRenderingContext2D, entry: ConstantTableEntry, image: HTMLImageElement | null | undefined, x: number, y: number, size: number, withScore: boolean): void {
-  context.fillStyle = CONSTANT_TABLE_DIFFICULTY_COLORS[entry.chart.difficulty];
+  context.fillStyle = DIFFICULTY_COLORS[entry.chart.difficulty];
   context.fillRect(x, y, size, size);
   const inset = 5;
   const innerSize = size - inset * 2;

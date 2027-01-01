@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import App from '../App';
-import type { WorkspaceSnapshot } from '../accountTypes';
+import type { WorkspaceSnapshot } from '../types/workspace';
 import { isAndroidApp } from '../core/androidBridge';
 import { workspaceClient } from '../core/workspaceClient';
 import { installCatalogSnapshot } from '../core/catalog';
-import { getRegionCatalog } from '../core/regionCatalog';
-import { installSongChartDetails } from '../core/songDetails';
+import { getRegionCatalog } from '../core/catalog/regionCatalog';
+import { installSongChartDetails } from '../core/catalog/songDetails';
 import { loadLocalState } from '../core/storage';
 import { isIosApp } from '../core/iosBridge';
 import { workspaceRegion } from '../core/regions';

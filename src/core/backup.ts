@@ -1,16 +1,10 @@
-import {
-  isDifficulty,
-  type CatalogChart,
-  type ImportMode,
-  type ImportReport,
-  type LocalState,
-  type ScoreSource,
-  type SingleRating,
-} from "../types";
-import { SYNC_SOURCE } from "../syncTypes";
-import { calculateChartRating } from "./rating";
-import { isWorkspaceRegion, type WorkspaceRegion } from "./regions";
-import { readScoreAchievements } from "./scoreAchievements";
+import { isDifficulty, type CatalogChart } from "../types/catalog";
+import type { ImportMode, ImportReport, LocalState, WorkspaceRegion } from "../types/workspace";
+import type { ScoreSource, SingleRating } from "../types/score";
+import { SYNC_SOURCE } from "../types/sync";
+import { calculateChartRating } from "./score/rating";
+import { isWorkspaceRegion } from "./regions";
+import { readScoreAchievements } from "./score/achievements";
 import { upsertHighScore } from "./storage";
 import { emptySyncHistory, mergeSyncHistory, readSyncHistory } from "./syncHistory";
 import { downloadBlob } from "./fileDelivery";

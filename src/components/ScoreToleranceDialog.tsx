@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { formatScore, SSS_PLUS_SCORE_MINIMUM, SSS_SCORE_MINIMUM } from "../core/rating";
-import { cssBackground, GRADE_COLORS, scoreTier } from "../core/scoreColors";
-import { getChartLevel } from "../core/recordsView";
-import { AJ_HIGH, AJ_LOW, ajScore, formatToleranceRange, justiceRange, scoreTolerance } from "../core/scoreTolerance";
-import type { SongChartDetail } from "../core/songDetails";
-import { CloseButton } from "./CloseButton";
+import { formatScore, SSS_PLUS_SCORE_MINIMUM, SSS_SCORE_MINIMUM } from "../core/score/rating";
+import { cssBackground, GRADE_COLORS, scoreTier } from "../core/score/colors";
+import { getChartLevel } from "../core/catalog/levels";
+import { AJ_HIGH, AJ_LOW, ajScore, formatToleranceRange, justiceRange, scoreTolerance } from "../core/score/tolerance";
+import type { SongChartDetail } from "../types/catalog";
+import { CloseButton } from "../shared/ui/CloseButton";
 import "./ScoreToleranceDialog.css";
 
 interface Props {

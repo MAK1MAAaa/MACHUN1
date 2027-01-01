@@ -11,10 +11,10 @@ import { SqliteSourceStore } from "./db/sqliteSourceStore";
 import { createSharedLxnsManager, SourceManager } from "./manager";
 import { LxnsProvider } from "./providers/lxns";
 import { WorkspaceRepository } from "./workspace";
-import type { SourceConnection, SyncResult } from "../src/syncTypes";
-import { chartKey } from "../src/core/b30";
-import { calculateChartRating } from "../src/core/rating";
-import { DIFFICULTIES, type CatalogChart } from "../src/types";
+import type { SourceConnection, SyncResult } from "../src/types/sync";
+import { chartKey } from "../src/core/catalog/chartKey";
+import { calculateChartRating } from "../src/core/score/rating";
+import { DIFFICULTIES, type CatalogChart } from "../src/types/catalog";
 
 const servers: Server[] = [];
 const directories: string[] = [];

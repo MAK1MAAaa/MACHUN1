@@ -1,8 +1,9 @@
-import type { CatalogChart, SingleRating } from "../types";
-import { chartKey } from "./b30";
+import type { CatalogChart } from "../types/catalog";
+import type { SingleRating } from "../types/score";
+import { chartKey } from "./catalog/chartKey";
 import { rateCounts, type RateCounts } from "./chunirecSnapshot";
-import { SS_PLUS_SCORE_MINIMUM, SSS_SCORE_MINIMUM, SSS_PLUS_SCORE_MINIMUM } from "./rating";
-import { getChartLevel } from "./recordsView";
+import { SS_PLUS_SCORE_MINIMUM, SSS_SCORE_MINIMUM, SSS_PLUS_SCORE_MINIMUM } from "./score/rating";
+import { getChartLevel } from "./catalog/levels";
 
 export const RATE_DIFFICULTIES = ["EXP", "MAS", "ULT"] as const;
 export const RATE_METRICS = [

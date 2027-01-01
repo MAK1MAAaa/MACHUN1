@@ -1,12 +1,13 @@
-import { isDifficulty, type CatalogChart, type ScoreSource, type WorkspaceRegion } from "../types";
+import { isDifficulty, type CatalogChart, type TitlePlate } from "../types/catalog";
+import type { ScoreSource } from "../types/score";
+import type { WorkspaceRegion } from "../types/workspace";
 import type { RateFilters } from "./achievementRates";
-import { DEFAULT_CONSTANT_TABLE_FILTERS, type ConstantTableFilters } from "./constantTable";
-import type { OverPowerFilter } from "./overPower";
-import {
-  EMPTY_RECORDS_FILTERS, getAvailableChartConstants, reconcileRecordsChartFilters,
-  resolveChartLevelSelection, type RecordsFilters,
-} from "./recordsView";
-import type { TitleDifficulty, TitlePlate } from "./titleProgress";
+import { DEFAULT_CONSTANT_TABLE_FILTERS, type ConstantTableFilters } from "./catalog/constantTable";
+import type { OverPowerFilter } from "./score/overPower";
+import { EMPTY_RECORDS_FILTERS, reconcileRecordsChartFilters, type RecordsFilters } from "./recordsView";
+import { getAvailableChartConstants } from "./catalog/filters";
+import { resolveChartLevelSelection } from "./catalog/levels";
+import type { TitleDifficulty } from "./titleProgress";
 
 export type RegionView =
   | { panel: "overpower"; scope: OverPowerFilter; query: string; sort: "value" | "remaining" | "progress" }

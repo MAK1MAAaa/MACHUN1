@@ -2,8 +2,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { catalog, catalogByKey } from "../core/catalog";
-import { getSongCharts } from "../core/songDetails";
-import type { CatalogChart, SingleRating } from "../types";
+import { getSongCharts } from "../core/catalog/songDetails";
+import type { CatalogChart } from "../types/catalog";
+import type { SingleRating } from "../types/score";
 import { SongDetailsDialog } from "./SongDetailsDialog";
 
 it("offers a calculator on every available EXP, MAS and ULT even without a chart preview pack", () => {

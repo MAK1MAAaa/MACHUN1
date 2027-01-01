@@ -1,11 +1,10 @@
 import { memo, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { catalog } from "../core/catalog";
-import { chartKey } from "../core/b30";
+import { chartKey } from "../core/catalog/chartKey";
 import {
   buildConstantTableGroups,
   constantTableAppearance,
   constantTableStats,
-  CONSTANT_TABLE_DIFFICULTY_COLORS,
   CONSTANT_TABLE_DIFFICULTY_ORDER,
   CONSTANT_TABLE_LAMP_LABELS,
   DEFAULT_CONSTANT_TABLE_FILTERS,
@@ -13,18 +12,21 @@ import {
   type ConstantTableEntry,
   type ConstantTableFilters,
   type ConstantTableGroup,
-} from "../core/constantTable";
-import { coverImageUrl } from "../core/coverUrls";
-import { getAvailableChartConstants, getAvailableChartLevels, getRecordsFilterOptions, resolveChartLevelSelection } from "../core/recordsView";
-import { formatScore, scoreGrade } from "../core/rating";
-import { cssBackground, GRADE_COLORS, LAMP_COLORS, type ScoreColors } from "../core/scoreColors";
+} from "../core/catalog/constantTable";
+import { DIFFICULTY_COLORS } from "../shared/ui/difficultyColors";
+import { coverImageUrl } from "../shared/images/jackets";
+import { getAvailableChartConstants, getChartFilterOptions } from "../core/catalog/filters";
+import { getAvailableChartLevels, resolveChartLevelSelection } from "../core/catalog/levels";
+import { formatScore, scoreGrade } from "../core/score/rating";
+import { cssBackground, GRADE_COLORS, LAMP_COLORS, type ScoreColors } from "../core/score/colors";
 import { restoreConstantFilters } from "../core/regionView";
 import type { RegionViewProps } from "./RegionSwitcher";
-import type { CatalogChart, Difficulty, SingleRating } from "../types";
+import type { CatalogChart, Difficulty } from "../types/catalog";
+import type { SingleRating } from "../types/score";
 import { ImageExportDialog } from "../features/image-export/components/ImageExportDialog";
 import { generateConstantTableImage } from "../features/image-export/renderers/constantTable";
 import { useImageExport } from "../features/image-export/useImageExport";
-import { WorkspaceSection } from "./WorkspaceSection";
+import { WorkspaceSection } from "../shared/ui/WorkspaceSection";
 import "./ConstantTableSection.css";
 
 const difficultyLabels: Record<Difficulty, string> = { ULT: "黑谱", MAS: "紫谱", EXP: "红谱", ADV: "黄谱", BAS: "绿谱" };
@@ -142,7 +144,7 @@ export function ConstantTableCard({ entry, showScores, onOpenSong }: {
   const { tier, lamp, gradeColors, lampColors, continuous, sparkles } = constantTableAppearance(record);
   const title = `${chart.title} · ${chart.difficulty} ${chart.constant.toFixed(1)} · ${releaseDate ?? "上线日期未知"}`;
   return <li className={`constant-table-card difficulty-${chart.difficulty.toLowerCase()} lamp-${lamp} score-tier-${tier}${showScores ? " with-score" : ""}`}
-    style={{ "--constant-difficulty-color": CONSTANT_TABLE_DIFFICULTY_COLORS[chart.difficulty] } as CSSProperties}
+    style={{ "--constant-difficulty-color": DIFFICULTY_COLORS[chart.difficulty] } as CSSProperties}
     title={title} aria-label={showScores ? `${title}，${record ? `${formatScore(record.score)}，${scoreGrade(record.score)}，${CONSTANT_TABLE_LAMP_LABELS[lamp]}` : "未游玩"}` : title}
     data-chart-key={chartKey(chart)} data-difficulty={chart.difficulty} data-release-date={releaseDate ?? ""}>
     <button type="button" className="constant-table-cover" aria-label={`查看歌曲详情：${chart.title}`}
@@ -190,7 +192,7 @@ export function ConstantTableSection({ scores, onOpenSong, active = true, initia
   const [exportError, setExportError] = useState<string | null>(null);
   const { pending, preview: imageExport, generate, close: closeImageExport } = useImageExport<"scores" | "covers">();
   const exporting = pending !== null;
-  const options = useMemo(() => getRecordsFilterOptions(confirmedCharts), [confirmedCharts]);
+  const options = useMemo(() => getChartFilterOptions(confirmedCharts), [confirmedCharts]);
   const levelOptions = useMemo(() => getAvailableChartLevels(confirmedCharts, filters.difficulty), [confirmedCharts, filters.difficulty]);
   const constantOptions = useMemo(() => getAvailableChartConstants(catalog, filters),
     [catalog, filters.difficulty, filters.level, filters.genre, filters.version]);

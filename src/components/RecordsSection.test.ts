@@ -2,11 +2,11 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { catalog } from "../core/catalog";
-import { chartKey } from "../core/b30";
-import type { WorkspaceRegion } from "../core/regions";
+import { chartKey } from "../core/catalog/chartKey";
+import type { WorkspaceRegion } from "../types/workspace";
 import { EMPTY_RECORDS_FILTERS, type RecordsFilters } from "../core/recordsView";
-import { TOLERANCE_DIFFICULTIES } from "../core/scoreTolerance";
-import type { SingleRating } from "../types";
+import { TOLERANCE_DIFFICULTIES } from "../core/score/tolerance";
+import type { SingleRating } from "../types/score";
 import { RecordsSection } from "./RecordsSection";
 
 const renderState = vi.hoisted(() => ({ filters: {} as Partial<RecordsFilters>, filtersExpanded: false }));

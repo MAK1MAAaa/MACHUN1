@@ -1,9 +1,8 @@
-import type { OtogameCheckpoint } from "../../src/core/syncHistory";
-import type { SourceIdentity, SyncProgress } from "../../src/syncTypes";
-import { requireIdentity, SyncError } from "../provider";
-import type { BrowserProvider, ProviderSession } from "../provider";
-import type { ScoreAchievements } from "../../src/types";
-import { mergeScoreAchievements, readScoreAchievements } from "../../src/core/scoreAchievements";
+import type { OtogameCheckpoint } from "../../src/types/sources";
+import type { SourceIdentity, SyncProgress } from "../../src/types/sync";
+import { requireIdentity, SyncError, type BrowserProvider, type ProviderSession } from "../provider";
+import type { ScoreAchievements } from "../../src/types/score";
+import { mergeScoreAchievements, readScoreAchievements } from "../../src/core/score/achievements";
 
 const ORIGIN = "https://u.otogame.net";
 const RATING_PATH = "game/chunithm/rating";

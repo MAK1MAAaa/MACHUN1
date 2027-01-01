@@ -1,13 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { chartKey } from "../core/b30";
+import { chartKey } from "../core/catalog/chartKey";
 import { secondsAt, tempoAt, tickAt, type PreviewChart } from "../core/chartPreview";
 import { loadPreview, type PreviewIndex, type PreviewRange } from "../core/chartPreviewStore";
-import type { SongChartDetail } from "../core/songDetails";
-import { DIFFICULTIES } from "../types";
+import { type SongChartDetail, DIFFICULTIES } from "../types/catalog";
 import { clock, noteAt, paintScore, paintTimeline, type NoteHit } from "./chartCanvas";
 import { ChartPlayer, type PlaybackCursor, type PlayerView } from "./ChartPlayer";
 import { aidModes, useChartPreferences, type ChartAidMode } from "./chartPreferences";
-import { CloseButton } from "./CloseButton";
+import { CloseButton } from "../shared/ui/CloseButton";
 import { flickStripe, noteColors } from "./chartNoteColors";
 import "./ChartPreviewDialog.css";
 

@@ -1,21 +1,14 @@
-import {
-  DIFFICULTIES,
-  isDifficulty,
-  type CatalogChart,
-  type Difficulty,
-  type LocalState,
-  type ScoreSource,
-  type SingleRating,
-  type WorkspaceRegion,
-} from "../types";
+import { chartKey } from "./catalog/chartKey";
+import type { ExternalScoreSource, SourceImportReport } from "../types/sources";
+import { DIFFICULTIES, isDifficulty, type CatalogChart, type Difficulty } from "../types/catalog";
+import type { LocalState, WorkspaceRegion } from "../types/workspace";
+import type { ScoreSource, SingleRating } from "../types/score";
 import lxnsCatalog from "../data/catalog-sources.json";
 import retiredJp from "../data/jp/retired-songs.json";
-import { calculateChartRating } from "./rating";
+import { calculateChartRating } from "./score/rating";
 import { upsertHighScore } from "./storage";
-import { mergeScoreAchievements, readScoreAchievements } from "./scoreAchievements";
+import { mergeScoreAchievements, readScoreAchievements } from "./score/achievements";
 import { cloneWorkspaceData } from "./workspaceRuntime";
-
-export type ExternalScoreSource = Exclude<ScoreSource, "manual">;
 
 export const SCORE_SOURCE_LABELS: Record<ScoreSource, string> = {
   manual: "神秘游客",
@@ -24,15 +17,6 @@ export const SCORE_SOURCE_LABELS: Record<ScoreSource, string> = {
   lxns: "国服",
   munet: "MuNET",
 };
-
-export interface SourceImportReport {
-  parsedScores: number;
-  importedScores: number;
-  updatedScores: number;
-  skippedScores: number;
-  unknownCharts: number;
-  invalidEntries: number;
-}
 
 const SCORE_FIELDS = ["score", "score_max", "scoreMax"] as const;
 const RETIRED_LXNS_CHARTS = new Set(lxnsCatalog.retiredChartKeys);
@@ -215,7 +199,7 @@ export function importSourcePayload(
       report.unknownCharts += 1;
       continue;
     }
-    const key = `${chart.id}:${chart.difficulty}`;
+    const key = chartKey(chart);
 
     const record: SingleRating = {
       id: chart.id,
@@ -237,7 +221,7 @@ export function importSourcePayload(
 
   const state = cloneWorkspaceData(current);
   for (const record of recordsByChart.values()) {
-    const key = `${record.id}:${record.difficulty}`;
+    const key = chartKey(record);
     const existing = state.scores[key];
     if (source === "munet" && existing?.source === "lxns" && record.score <= existing.score) {
       // MuNET must strictly improve a national-server score to replace its value and source.

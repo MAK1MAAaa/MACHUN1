@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CatalogChart, SingleRating } from "../../../types";
+import type { CatalogChart } from "../../../types/catalog";
+import type { SingleRating } from "../../../types/score";
 import { bundledCnCatalog, CATALOG_GAME_VERSION } from "../../../core/catalog";
-import { createAjB30Export, createB30CandidatesExport, createB30Export, createB50Export, createOpB30Export } from "../../../core/b30Export";
+import { createAjB30Export, createB30CandidatesExport, createB30Export, createB50Export, createOpB30Export } from "../../../core/score/b30Export";
 import { generateB30Image } from "./best30";
 
 describe("B30 image generation", () => {

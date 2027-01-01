@@ -1,16 +1,16 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { lstat, readFile, stat } from "node:fs/promises";
 import { basename, extname, join, resolve, sep } from "node:path";
-import { BROWSER_SOURCES, SYNC_SOURCE } from "../src/syncTypes";
-import { DEFAULT_WORKSPACE_REGION, isWorkspaceRegion, type WorkspaceRegion } from "../src/core/regions";
+import { BROWSER_SOURCES, SYNC_SOURCE } from "../src/types/sync";
+import { DEFAULT_WORKSPACE_REGION, isWorkspaceRegion } from "../src/core/regions";
+import type { WorkspaceRegion } from "../src/types/workspace";
 import { serveChartPreview } from "./chartPreviewAssets";
 import type { ImageDirectories } from "./imagePacks";
-import type { SourceManager } from "./manager";
-import { safeError } from "./manager";
+import { type SourceManager, safeError } from "./manager";
 import type { JpSourceManager } from "./jpSourceManager";
 import { portalSyncMode, SyncError } from "./provider";
 import type { WorkspaceRepository } from "./workspace";
-import type { CatalogSnapshot } from "../src/accountTypes";
+import type { CatalogSnapshot } from "../src/types/catalog";
 
 export type HttpManager = Pick<SourceManager, "connections" | "bind" | "unbind" | "sync">;
 export type HttpBrowserManager = Pick<JpSourceManager, "connections" | "bind" | "unbind" | "sync">;

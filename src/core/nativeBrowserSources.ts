@@ -1,8 +1,8 @@
-import type { OtogameCheckpoint } from './syncHistory';
+import type { OtogameCheckpoint } from '../types/sources';
 import { SyncError, requireIdentity } from '../../server/provider';
-import type { WorkspaceResult } from '../accountTypes';
-import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SourceIdentity, type SyncResult } from '../syncTypes';
-import type { CatalogChart } from '../types';
+import type { WorkspaceResult } from '../types/workspace';
+import { BROWSER_SOURCES, type BrowserSource, type SourceConnection, type SourceIdentity, type SyncResult } from '../types/sync';
+import type { CatalogChart } from '../types/catalog';
 import type { callIos } from './iosBridge';
 import { cloneWorkspaceData } from './workspaceRuntime';
 import { parseSyncScores } from './sync';

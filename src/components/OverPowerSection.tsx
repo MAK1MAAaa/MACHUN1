@@ -1,17 +1,19 @@
 import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { CatalogChart, ComboStatus, SingleRating } from "../types";
-import { chartKey } from "../core/b30";
+import type { CatalogChart } from "../types/catalog";
+import type { ComboStatus, SingleRating } from "../types/score";
+import { chartKey } from "../core/catalog/chartKey";
 import { catalog } from "../core/catalog";
-import { coverImageUrl } from "../core/coverUrls";
-import { buildOverPower, formatOp, projectOverPower, type OverPowerEntry, type OverPowerFilter } from "../core/overPower";
-import { formatScore, SCORE_MAX, SSS_SCORE_MINIMUM, SSS_PLUS_SCORE_MINIMUM } from "../core/rating";
-import { getChartLevel, getRecordsFilterOptions } from "../core/recordsView";
-import { COMBO_LABELS } from "../core/scoreAchievements";
-import { normalizeSearchText } from "../core/search";
-import { CloseButton } from "./CloseButton";
+import { coverImageUrl } from "../shared/images/jackets";
+import { buildOverPower, formatOp, projectOverPower, type OverPowerEntry, type OverPowerFilter } from "../core/score/overPower";
+import { formatScore, SCORE_MAX, SSS_SCORE_MINIMUM, SSS_PLUS_SCORE_MINIMUM } from "../core/score/rating";
+import { getChartLevel } from "../core/catalog/levels";
+import { getChartFilterOptions } from "../core/catalog/filters";
+import { COMBO_LABELS } from "../core/score/achievements";
+import { normalizeSearchText } from "../core/catalog/search";
+import { CloseButton } from "../shared/ui/CloseButton";
 import type { RegionViewProps } from "./RegionSwitcher";
-import { VirtualRecordRows } from "./VirtualRecordRows";
-import { WorkspaceSection } from "./WorkspaceSection";
+import { VirtualRecordRows } from "../shared/ui/VirtualRecordRows";
+import { WorkspaceSection } from "../shared/ui/WorkspaceSection";
 import "./OverPowerSection.css";
 
 const scopeLabels = { version: "版本", genre: "分类", level: "等级" };
@@ -40,7 +42,7 @@ interface Props extends RegionViewProps<"overpower"> {
 export function OverPowerSection({ active, scores, nicknameOverrides, initialView, viewRef }: Props) {
   const options = useMemo(() => {
     const charts = catalog.filter(chart => chart.constant !== null);
-    const { versions, genres } = getRecordsFilterOptions(charts);
+    const { versions, genres } = getChartFilterOptions(charts);
     // OP 的等级选项保留谱面原级别，不将 16 并入 15+。
     const levels = [...new Set(charts.map(getChartLevel).filter(level => level !== null))]
       .sort((a, b) => parseInt(b) - parseInt(a) || b.length - a.length);

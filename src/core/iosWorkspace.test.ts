@@ -1,13 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { WorkspaceSnapshot } from '../accountTypes';
-import { BROWSER_SOURCES, SYNC_SOURCES, type BrowserSource, type SourceIdentity } from '../syncTypes';
+import type { WorkspaceSnapshot, WorkspaceRegion } from '../types/workspace';
+import { BROWSER_SOURCES, SYNC_SOURCES, type BrowserSource, type SourceIdentity } from '../types/sync';
 import { catalogByKey } from './catalog';
 import type { callIos } from './iosBridge';
 import { createIosApiFetch } from './iosWorkspace';
 import { createAndroidApiFetch, selectWorkspaceFetch } from './nativeWorkspace';
-import { calculateChartRating } from './rating';
-import { getRegionCatalog } from './regionCatalog';
-import type { WorkspaceRegion } from './regions';
+import { calculateChartRating } from './score/rating';
+import { getRegionCatalog } from './catalog/regionCatalog';
 import { EMPTY_STATE } from './storage';
 import { createSyncClient } from './syncClient';
 

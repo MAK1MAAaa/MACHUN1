@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { SourceConnection, SyncResult } from "../syncTypes";
+import type { SourceConnection, SyncResult } from "../types/sync";
 import { createSyncClient, LOCAL_SERVICE_MESSAGE } from "./syncClient";
 
 const connection: SourceConnection = {

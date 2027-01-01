@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { CatalogChart, SingleRating } from "../types";
-import { chartKey } from "./b30";
+import type { CatalogChart } from "../types/catalog";
+import type { SingleRating } from "../types/score";
+import { chartKey } from "./catalog/chartKey";
 import { buildTitleProgress, groupTitleChartsByLevel, groupTitleChartsByProgress } from "./titleProgress";
 
 function chart(id: string, difficulty: CatalogChart["difficulty"], version = "X-VERSE"): CatalogChart {

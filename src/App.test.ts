@@ -2,10 +2,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import App from "./App";
-import type { WorkspaceSnapshot } from "./accountTypes";
+import type { WorkspaceSnapshot } from "./types/workspace";
 import { catalog } from "./core/catalog";
-import { calculateRating, ratingTier } from "./core/rating";
-import type { CatalogChart } from "./types";
+import { calculateRating, ratingTier } from "./core/score/rating";
+import type { CatalogChart } from "./types/catalog";
 
 describe("workspace layout", () => {
   it("opens the shared JP settings from CN with all four sources and JP-only data controls", () => {

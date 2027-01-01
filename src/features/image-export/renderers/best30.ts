@@ -1,6 +1,6 @@
-import { B30_SIZE } from "../../../core/b30";
-import type { AjB30Export, B30CandidatesExport, B30ExportV3, B50Export, OpB30Export } from "../../../core/b30Export";
-import { formatOp } from "../../../core/overPower";
+import { B30_SIZE } from "../../../core/score/b30";
+import type { AjB30Export, B30CandidatesExport, B30ExportV3, B50Export, OpB30Export } from "../../../core/score/b30Export";
+import { formatOp } from "../../../core/score/overPower";
 import { waitForFonts } from "../canvas";
 import { loadExportCovers } from "../covers";
 import { encodeImage } from "../encoder";

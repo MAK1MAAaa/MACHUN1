@@ -1,16 +1,17 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { localTransaction, withLocalDatabase } from './db/sqlite';
 import { catalogByKey } from '../src/core/catalog';
-import { DEFAULT_WORKSPACE_REGION, type WorkspaceRegion } from '../src/core/regions';
-import { calculateChartRating } from '../src/core/rating';
-import { chartKey } from '../src/core/b30';
+import { DEFAULT_WORKSPACE_REGION } from '../src/core/regions';
+import type { WorkspaceRegion, LocalState, WorkspaceSnapshot, WorkspaceResult } from '../src/types/workspace';
+import { calculateChartRating } from '../src/core/score/rating';
+import { chartKey } from '../src/core/catalog/chartKey';
 import { EMPTY_STATE } from '../src/core/storage';
 import { applyWorkspaceAction, mergeLegacyWorkspace, parseLegacyWorkspace, validateWorkspaceAction, type WorkspaceMutation } from '../src/core/workspaceActions';
 import { readSyncHistory } from '../src/core/syncHistory';
 import { mergeSyncResult, parseSyncScores } from '../src/core/sync';
-import { SYNC_SOURCE, type SourceConnection, type SyncResult } from '../src/syncTypes';
-import type { CatalogChart, LocalState, SingleRating } from '../src/types';
-import type { WorkspaceSnapshot, WorkspaceResult } from '../src/accountTypes';
+import { SYNC_SOURCE, type SourceConnection, type SyncResult } from '../src/types/sync';
+import type { CatalogChart } from '../src/types/catalog';
+import type { SingleRating } from '../src/types/score';
 import { SyncError } from './provider';
 
 type ScoreRow = {

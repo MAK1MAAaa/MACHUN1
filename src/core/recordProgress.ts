@@ -1,4 +1,4 @@
-import { calculateRating, scoreGrade, SCORE_MAX, S_SCORE_MINIMUM, SSS_SCORE_MINIMUM, SSS_PLUS_SCORE_MINIMUM } from "./rating";
+import { calculateRating, scoreGrade, SCORE_MAX, S_SCORE_MINIMUM, SSS_SCORE_MINIMUM, SSS_PLUS_SCORE_MINIMUM } from "./score/rating";
 
 // Show three readable grade ticks around the score, zooming in on the last 10,000 points at SS.
 function scoreScale(score: number) {

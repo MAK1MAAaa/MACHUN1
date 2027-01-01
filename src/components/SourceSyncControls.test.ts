@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { SourceSyncControls, type useSourceSync } from "./SourceSyncControls";
-import { SYNC_SOURCES, type SourceConnection } from "../syncTypes";
+import { SYNC_SOURCES, type SourceConnection } from "../types/sync";
 
 function render(overrides: Partial<SourceConnection> = {}, source: SourceConnection["source"] = "lxns",
   pending: ReturnType<typeof useSourceSync>["pending"] = {}) {
